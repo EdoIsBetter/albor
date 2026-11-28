@@ -105,10 +105,30 @@ public extension View {
     /// Tab card shared by sidebar rows, split rows and native drag previews: the theme-tinted
     /// selection fill, a hover fill, and a continuous `Tab.radius` shape.
     func nookTabSurface(selected: Bool, hovered: Bool = false) -> some View {
+        modifier(AlborTabSurface(selected: selected, hovered: hovered))
+    }
+}
+
+/// The tab row's fill. Albor: Settings › Appearance › Liquid Glass tab puts the tab you're on
+/// under a pane of Liquid Glass (macOS 26) that reacts to the pointer; otherwise the soft fill.
+struct AlborTabSurface: ViewModifier {
+    let selected: Bool
+    let hovered: Bool
+    @AppStorage("albor.tabs.liquid") private var liquid = false
+
+    func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
-        return clipShape(shape)
-            .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear))
-            .contentShape(shape)
+        if liquid, selected, #available(macOS 26, iOS 26, *) {
+            content
+                .clipShape(shape)
+                .glassEffect(.regular.interactive(), in: shape)
+                .contentShape(shape)
+        } else {
+            content
+                .clipShape(shape)
+                .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear))
+                .contentShape(shape)
+        }
     }
 }
 

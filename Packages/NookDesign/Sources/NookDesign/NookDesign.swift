@@ -188,22 +188,31 @@ public enum NookDesign {
     // MARK: - Motion
 
     public enum Motion {
-        public static let tabReorder = Animation.easeOut(duration: 0.10)
+        public static var tabReorder: Animation { isReduced ? instant : .easeOut(duration: 0.10) }
         public static let tabCloseDuration: TimeInterval = 0.20
         public static let tabClose = Animation.easeOut(duration: tabCloseDuration)
         public static let tabLandingDuration: TimeInterval = 0.10
-        public static let quick = Animation.easeOut(duration: 0.12)      // hover, press
+        /// Albor: Settings › Appearance › Reduce animations, or Low Power Mode with "Save power"
+        /// on: changes happen at once. Read straight from UserDefaults (keys in AlborPrefs).
+        public static var isReduced: Bool {
+            let d = UserDefaults.standard
+            if d.bool(forKey: "albor.motion.reduce") { return true }
+            let lowPowerSimple = d.object(forKey: "albor.motion.lowPower") as? Bool ?? true
+            return lowPowerSimple && ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        private static let instant = Animation.linear(duration: 0)
+        public static var quick: Animation { isReduced ? instant : .easeOut(duration: 0.12) }      // hover, press
         /// A highlight under the pointer shows at once; only leaving fades.
         public static func hover(_ isOn: Bool) -> Animation? { isOn ? nil : quick }
         public static let standardDuration: TimeInterval = 0.22          // `standard`, for AppKit animations
-        public static let standard = Animation.smooth(duration: standardDuration)    // selection, reveal, fold
-        public static let settle = Animation.smooth(duration: 0.6)       // the separator wave rising and flattening
+        public static var standard: Animation { isReduced ? instant : .smooth(duration: standardDuration) }    // selection, reveal, fold
+        public static var settle: Animation { isReduced ? instant : .smooth(duration: 0.6) }       // the separator wave rising and flattening
         public static let pulseDuration: TimeInterval = 0.5              // one fade of `nookPulse`, down or back up
         public static let pulse = Animation.easeInOut(duration: pulseDuration).repeatForever(autoreverses: true)
         public static let pulseDim: Double = 0.4                          // opacity at the bottom of a pulse
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
         public static let flight = Animation.easeIn(duration: 0.6)       // a download flying from the page to its button
-        public static let spring = Animation.snappy(duration: 0.3)      // palette, dialog, toast, drag reorder, gesture-tracked motion
+        public static var spring: Animation { isReduced ? instant : .snappy(duration: 0.3) }      // palette, dialog, toast, drag reorder, gesture-tracked motion
         public static let pageSettle = Animation.spring(response: 0.25, dampingFraction: 1)  // the space pager's settle, so the dots land with the pages
         public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // library open, close and release, the pager's spring
         public static let libraryRubberBand: CGFloat = 0.55              // resistance past fully open
@@ -263,7 +272,7 @@ public enum NookDesign {
         public static let themeGrainOpacity: Double = 0.4     // a space theme's noise at the knob's maximum
         /// A space theme's color over the blurred desktop: mostly see-through at the slider's
         /// left end, nearly solid at its right.
-        public static func themeTintOpacity(intensity: Double) -> Double { 0.3 + 0.62 * intensity }
+        public static func themeTintOpacity(intensity: Double) -> Double { 0.1 + 0.88 * intensity }   // Albor: clear glass to nearly solid
         public static let agentFrameWidth: CGFloat = 3        // frame around the Agent space's page
 
         #if os(macOS)

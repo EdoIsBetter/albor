@@ -34,6 +34,10 @@ enum TopBarMetrics {
 }
 
 struct TopBarView: View {
+    @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
+    @AppStorage(AlborPrefs.Key.showBackButton) private var showBackButton = true
+    @AppStorage(AlborPrefs.Key.showForwardButton) private var showForwardButton = true
+    @AppStorage(AlborPrefs.Key.showReloadButton) private var showReloadButton = true
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
@@ -52,7 +56,7 @@ struct TopBarView: View {
             // Main content
             ZStack {
                 HStack(spacing: 8) {
-                    navigationControls
+                    if showSidebarButton || showBackButton || showForwardButton || showReloadButton { navigationControls }
 
                     urlBar
 
@@ -112,13 +116,17 @@ struct TopBarView: View {
 
     private var navigationControls: some View {
         HStack(spacing: 0) {
-            // Albor: the brand's line icons (brand system "Icons").
+            // Albor: the brand's line icons (brand system "Icons"). Each button can be switched
+            // off in Settings › Appearance › Buttons.
+            if showSidebarButton {
             Button {
                 browserManager.toggleSidebar(for: windowState)
             } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen) } }
             .labelStyle(.iconOnly)
             .foregroundStyle(navButtonColor)
+            }
 
+            if showBackButton {
             Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
@@ -134,7 +142,9 @@ struct TopBarView: View {
                         windowState: windowState
                     )
                 }
+            }
 
+            if showForwardButton {
             Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
             .labelStyle(.iconOnly)
             .foregroundStyle(navButtonColor)
@@ -150,7 +160,9 @@ struct TopBarView: View {
                     windowState: windowState
                 )
             }
+            }
 
+            if showReloadButton {
             Button {
                 if session?.isLoading == true {
                     session?.stop()
@@ -168,6 +180,7 @@ struct TopBarView: View {
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
                 value: navButtonColor
             )
+            }
         }
         .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.buttonHeight, width: TopBarMetrics.buttonWidth, radius: TopBarMetrics.buttonRadius))
         .padding(TopBarMetrics.groupInset)
@@ -185,7 +198,9 @@ struct TopBarView: View {
                 // Two texts so a narrow bar cuts the path or title first and then the host's
                 // head: `accounts.google.com.x.evil.tld` must keep `evil.tld`.
                 HStack(spacing: 0) {
-                    if isOnNewTab {
+                    if isOnSettings {
+                        Text("Settings").foregroundStyle(toolbarIsDark ? Color.white.opacity(0.8) : Color.black.opacity(0.7))
+                    } else if isOnNewTab {
                         Text("Search or enter address")   // Albor: wireframe placeholder
                             .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
                     } else {
@@ -318,8 +333,14 @@ struct TopBarView: View {
         nookSettings.sidebarPosition == .left && !windowState.isSidebarVisible && !windowState.isSidebarMenuVisible
     }
 
+    /// A page Albor draws itself: the new tab page or Settings (they share the bar's colours).
     private var isOnNewTab: Bool {
-        AlborNewTab.isNewTab(browserManager.tabs.selectedSession(in: windowState)?.url)
+        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+        return AlborNewTab.isNewTab(url) || AlborSettingsTab.isSettings(url)
+    }
+
+    private var isOnSettings: Bool {
+        AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url)
     }
 
     private var showsChat: Bool {

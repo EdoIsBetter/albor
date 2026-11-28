@@ -9,6 +9,9 @@
 //
 
 import CoreImage
+#if os(macOS)
+import AppKit
+#endif
 import Foundation
 import SwiftUI
 import NookTabsCore
@@ -72,6 +75,48 @@ public struct FilmGrain: View {
 
     // Texture sizes follow Arc's assets (grain 155, sand 96, denim 300, tweed 128) at 2x.
     nonisolated private static func make(_ overlay: SpaceTheme.Overlay) -> CGImage? {
+        if let tile = fromAsset(overlay) { return tile }
+        return generate(overlay)
+    }
+
+    /// Albor (28 Nov 2026): the textures are tiles in the app's assets (AlborTexture-<name>).
+    /// Each is turned into light and dark specks around its own average brightness, so it adds
+    /// texture without greying the space colour; the grain tile is already specks.
+    nonisolated private static func fromAsset(_ overlay: SpaceTheme.Overlay) -> CGImage? {
+        #if os(macOS)
+        guard let image = NSImage(named: "AlborTexture-\(overlay.rawValue)"),
+              let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        if overlay == .grain { return source }
+        let w = source.width, h = source.height, rowBytes = w * 4
+        var px = [UInt8](repeating: 0, count: rowBytes * h)
+        guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: rowBytes,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
+        // Brightness over a neutral mid grey where the tile is see-through.
+        var lum = [Double](repeating: 0, count: w * h)
+        for i in 0..<(w * h) {
+            let a = Double(px[i * 4 + 3]) / 255
+            let l = (0.299 * Double(px[i * 4]) + 0.587 * Double(px[i * 4 + 1]) + 0.114 * Double(px[i * 4 + 2])) / 255
+            lum[i] = l + (1 - a) * 0.5   // premultiplied: add the grey behind
+        }
+        let mean = lum.reduce(0, +) / Double(lum.count)
+        let spread = lum.map { abs($0 - mean) }.sorted()[Int(Double(lum.count - 1) * 0.98)]
+        guard spread > 0.001 else { return nil }
+        for i in 0..<(w * h) {
+            let d = (lum[i] - mean) / spread
+            let alpha = min(1, abs(d))
+            let v = d > 0 ? alpha : 0
+            px[i * 4] = UInt8(v * 255); px[i * 4 + 1] = px[i * 4]; px[i * 4 + 2] = px[i * 4]
+            px[i * 4 + 3] = UInt8(alpha * 255)
+        }
+        return ctx.makeImage()
+        #else
+        return nil
+        #endif
+    }
+
+    nonisolated private static func generate(_ overlay: SpaceTheme.Overlay) -> CGImage? {
         let size: Int
         let gray: CIImage
         guard let infinite = CIFilter(name: "CIRandomGenerator")?.outputImage else { return nil }
@@ -96,6 +141,9 @@ public struct FilmGrain: View {
             gray = wrapped(size)
                 .applyingFilter("CIMotionBlur", parameters: [kCIInputRadiusKey: 5, kCIInputAngleKey: Double.pi / 4])
                 .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 3.5])
+        case .diamond, .linen:
+            size = 128
+            gray = random.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.2])
         case .tweed:
             // A woven check: two stripe sets crossed, roughened by noise. 4 px stripes divide the tile.
             size = 128

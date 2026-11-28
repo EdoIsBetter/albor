@@ -8,8 +8,10 @@
 
 import NookDesign
 import SwiftUI
+import NookSettings
 
 struct StageFooter: View {
+    @Environment(\.alborSpaceTint) private var spaceTint
     var currentStage: Int
     var totalStages: Int = 3
     var isLoading: Bool = false
@@ -35,6 +37,7 @@ struct StageFooter: View {
             switch currentStage {
             case 0: return "Get Started"
             case 1: return "Move your data"
+            case 4: return AlborAgent.isConnected ? "Continue" : "Skip for now"
             default: return "Continue"
             }
         }
@@ -48,23 +51,24 @@ struct StageFooter: View {
                 HStack {
                     Text(primaryText)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                         .contentTransition(.numericText(value: Double(primaryText.count)))
                     if(isLoading) {
-                        RoundedSpinner(color: .black)
+                        RoundedSpinner(color: .white)
                             .frame(width: 14, height: 14)
                     } else {
                         Image(systemName: "return")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.black.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.8))
                         
                     }
 
                 }
                 .padding(.vertical, 12)
                 .padding(.horizontal, 24)
-                .background(.white)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+                // Albor brand v2: the main action in the space colour, muted, white text.
+                .background(NookDesign.Surface.primary(tint: spaceTint), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                .overlay(NookDesign.Radius.shape(NookDesign.Radius.control).strokeBorder(.white.opacity(0.18), lineWidth: 1))
             }
             .buttonStyle(ScaleButtonStyle())
             .disabled(isLoading)

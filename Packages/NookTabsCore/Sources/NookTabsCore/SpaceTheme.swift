@@ -43,7 +43,7 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     public enum Wheel: String, Codable, Sendable, CaseIterable { case analogous, complementary }
 
     /// The noise texture laid over the chrome.
-    public enum Overlay: String, Codable, Sendable, CaseIterable { case grain, sand, denim, tweed }
+    public enum Overlay: String, Codable, Sendable, CaseIterable { case grain, sand, denim, tweed, diamond, linen }
 
     public static let maxPoints = 3
 

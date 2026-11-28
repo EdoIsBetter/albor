@@ -8,6 +8,8 @@
 
 import NookDesign
 import SwiftUI
+import NookTabsCore
+import NookUI
 
 struct OnboardingView: View {
     @Environment(\.nookSettings) var nookSettings
@@ -20,22 +22,24 @@ struct OnboardingView: View {
     @State private var showSafariImportFlow: Bool = false
     @State private var extensionChoices: [ExtensionChoice] = []
     @State private var isFindingExtensions = false
+    // Albor: Chrome step, first space, arc extensions remembered for later.
+    @State private var showChromeImportFlow = false
+    @State private var importedFromArc = false
+    @State private var spaceDraft = FirstSpaceDraft()
 
     var body: some View {
         ZStack {
             // A fixed dark backdrop: the stages draw white text. The old blur showed glass while
             // the window was key and plain white once it was not.
-            NookDesign.Surface.onboardingBackdrop
-                .overlay {
-                    Image("noise_texture")
-                        .resizable(resizingMode: .tile)
-                        .opacity(NookDesign.Surface.grainOpacity)
-                        .blendMode(.overlay)
-                }
+            // Albor: the window is the space being made, live: its colour, glass and texture, so
+            // every change on the space step shows at once. A soft shade keeps white text legible.
+            SpaceChromeBackground(theme: spaceDraft.theme, accent: spaceTint, isActive: true)
+                .overlay(Color.black.opacity(0.28))
+                .animation(NookDesign.Motion.standard, value: spaceDraft.theme)
                 .ignoresSafeArea()
 
             VStack {
-                StageIndicator(stages: 4, activeStage: currentStage)
+                StageIndicator(stages: 7, activeStage: currentStage)
                 Spacer()
                 stageView
                     .transition(.slideAndBlur)
@@ -43,7 +47,7 @@ struct OnboardingView: View {
                 if !showsOwnButtons {
                     StageFooter(
                         currentStage: currentStage,
-                        totalStages: 4,
+                        totalStages: 7,
                         isLoading: isLoading,
                         canGoBack: !isInstallingExtensions,
                         onContinue: advance,
@@ -56,8 +60,16 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
+        .environment(\.alborSpaceTint, spaceTint)
         .focusable()
         .focusEffectDisabled()
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .alborDebugCommand)) { note in
+            guard let word = note.object as? String else { return }
+            if word == "ob-chrome" { selectedBrowser = .chrome; currentStage = 1; showChromeImportFlow = true }
+            if word.hasPrefix("ob-stage:"), let n = Int(word.dropFirst(9)) { showChromeImportFlow = false; currentStage = n }
+        }
+        #endif
         .onKeyPress(.return) {
             if !isLoading && !showsOwnButtons {
                 advance()
@@ -67,8 +79,13 @@ struct OnboardingView: View {
         }
     }
 
+    /// The space's colour, for the main button and selection rings.
+    private var spaceTint: Color {
+        Color(hex: SpaceTheme.accentColor(spaceDraft.theme.points[0]).hex)
+    }
+
     private var showsOwnButtons: Bool {
-        showSafariImportFlow || currentStage == 2
+        showSafariImportFlow || showChromeImportFlow || currentStage == 5
     }
 
     private var isInstallingExtensions: Bool {
@@ -77,7 +94,13 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var stageView: some View {
-        if showSafariImportFlow {
+        if showChromeImportFlow {
+            ChromeImportFlow(
+                isLoading: $isLoading,
+                onBack: { withAnimation(.easeInOut(duration: 0.25)) { showChromeImportFlow = false } },
+                onComplete: { goToSpace() }
+            )
+        } else if showSafariImportFlow {
             SafariImportFlow(
                 isLoading: $isLoading,
                 onBack: {
@@ -85,33 +108,49 @@ struct OnboardingView: View {
                         showSafariImportFlow = false
                     }
                 },
-                onComplete: {
-                    showExtensions(includingArc: false)
-                }
+                onComplete: { goToSpace() }
             )
         } else {
             switch currentStage {
             case 0: HelloStage()
             case 1: ImportStage(selectedBrowser: $selectedBrowser)
-            case 2: ExtensionsStage(
+            case 2: FirstSpaceStage(draft: $spaceDraft)
+            case 3: LayoutAndSearchStage()
+            case 4: AgentStage()
+            case 5: ExtensionsStage(
                 choices: extensionChoices,
                 preview: { await extensionManager.consentPreview(of: $0) },
                 onDone: finishExtensions
             )
-            case 3: FinalStage(extensionManager: extensionManager)
+            case 6: FinalStage(extensionManager: extensionManager)
             default: EmptyView()
             }
         }
     }
 
     private func advance() {
-        guard currentStage < 4, !isFindingExtensions else { return }
+        guard currentStage < 7, !isFindingExtensions else { return }
+        if currentStage == 2 {
+            spaceDraft.save(to: browserManager.tabs)
+            withAnimation(.easeInOut(duration: 0.25)) { currentStage = 3 }
+            return
+        }
         if currentStage == 3 {
+            withAnimation(.easeInOut(duration: 0.25)) { currentStage = 4 }
+            return
+        }
+        if currentStage == 4 {
+            showExtensions(includingArc: importedFromArc)
+            return
+        }
+        if currentStage == 6 {
             nookSettings.didFinishOnboarding = true
             return
         }
 
-        if currentStage == 1 && selectedBrowser == .safari {
+        if currentStage == 1 && selectedBrowser == .chrome {
+            withAnimation(.easeInOut(duration: 0.25)) { showChromeImportFlow = true }
+        } else if currentStage == 1 && selectedBrowser == .safari {
             withAnimation(.easeInOut(duration: 0.25)) {
                 showSafariImportFlow = true
             }
@@ -119,9 +158,8 @@ struct OnboardingView: View {
             withAnimation(.easeInOut(duration: 0.25)) {
                 isLoading = true
             }
-            performImport {
-                showExtensions(includingArc: selectedBrowser == .arc)
-            }
+            importedFromArc = selectedBrowser == .arc
+            performImport { goToSpace() }
         } else {
             withAnimation(.easeInOut(duration: 0.25)) {
                 currentStage += 1
@@ -152,30 +190,41 @@ struct OnboardingView: View {
             isFindingExtensions = false
             withAnimation(.easeInOut(duration: 0.25)) {
                 showSafariImportFlow = false
+                showChromeImportFlow = false
                 isLoading = false
                 extensionChoices = choices
-                currentStage = choices.isEmpty ? 3 : 2
+                currentStage = choices.isEmpty ? 6 : 5
             }
         }
     }
 
     private func finishExtensions(_ chosen: [ExtensionOffer]) {
-        guard currentStage == 2 else { return }
+        guard currentStage == 5 else { return }
         extensionManager.install(chosen)
         withAnimation(.easeInOut(duration: 0.25)) {
-            currentStage = 3
+            currentStage = 6
         }
     }
 
     private func skipImport() {
         guard !isFindingExtensions else { return }
-        showExtensions(includingArc: false)
+        goToSpace()
     }
 
     private func goBack() {
         guard currentStage > 0 else { return }
         withAnimation(.easeInOut(duration: 0.25)) {
-            currentStage = currentStage == 3 ? 1 : currentStage - 1
+            currentStage = currentStage == 6 ? 4 : currentStage - 1
+        }
+    }
+
+    /// After the import (or skipping it): make the first space.
+    private func goToSpace() {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            showSafariImportFlow = false
+            showChromeImportFlow = false
+            isLoading = false
+            currentStage = 2
         }
     }
 

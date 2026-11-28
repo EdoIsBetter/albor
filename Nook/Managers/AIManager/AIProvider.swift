@@ -29,12 +29,17 @@ struct AIMessage: Equatable {
     let content: String
     var toolCalls: [AIToolCall]
     var toolResults: [AIToolResult]
+    /// Albor: a provider's own record of an assistant turn (Claude's content blocks, with its
+    /// thinking and web search results), replayed unchanged on the next request of a tool loop.
+    var providerPayload: Data?
 
-    init(role: AIMessageRole, content: String, toolCalls: [AIToolCall] = [], toolResults: [AIToolResult] = []) {
+    init(role: AIMessageRole, content: String, toolCalls: [AIToolCall] = [], toolResults: [AIToolResult] = [],
+         providerPayload: Data? = nil) {
         self.role = role
         self.content = content
         self.toolCalls = toolCalls
         self.toolResults = toolResults
+        self.providerPayload = providerPayload
     }
 }
 
@@ -53,19 +58,23 @@ struct AIResponse: Equatable {
     let citations: [URLCitation]
     let usage: AIUsage?
     let finishReason: AIFinishReason
+    /// See `AIMessage.providerPayload`.
+    var providerPayload: Data?
 
     init(
         content: String = "",
         toolCalls: [AIToolCall] = [],
         citations: [URLCitation] = [],
         usage: AIUsage? = nil,
-        finishReason: AIFinishReason = .stop
+        finishReason: AIFinishReason = .stop,
+        providerPayload: Data? = nil
     ) {
         self.content = content
         self.toolCalls = toolCalls
         self.citations = citations
         self.usage = usage
         self.finishReason = finishReason
+        self.providerPayload = providerPayload
     }
 }
 

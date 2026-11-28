@@ -342,3 +342,145 @@ private struct AlborSettingsAboutRow: View {
         .onHoverTracking { isHovering = $0 }
     }
 }
+
+// MARK: - Albor: Settings as a page in a tab (28 Nov 2026)
+
+/// Settings in the page card of a tab, as in the Search browser: a column of sections with a
+/// "Find a setting" field, and the section on the right under its icon and title.
+struct AlborSettingsPage: View {
+    @EnvironmentObject var browserManager: BrowserManager
+    @EnvironmentObject var gradientColorManager: GradientColorManager
+    @State private var query = ""
+    @State private var path: [SettingsSubPane] = []
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        let navigation = SettingsNavigation.shared
+        let tab = navigation.currentSettingsTab
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Settings").font(.system(size: 15, weight: .semibold)).padding(.leading, 8)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Find a setting", text: $query).textFieldStyle(.plain).focused($searchFocused)
+                    Text("⌘F").font(.system(size: 11, weight: .medium)).foregroundStyle(.tertiary)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                ScrollView {
+                    AlborSettingsSectionList(query: query, selected: tab) { item in
+                        path = []
+                        navigation.currentSettingsTab = item
+                    }
+                }
+                .scrollIndicators(.never)
+                AlborSettingsAboutRow()
+            }
+            .padding(16)
+            .frame(width: 270)
+            .frame(maxHeight: .infinity)
+            .background(Color(nsColor: NookDesign.Surface.alborWin).opacity(0.6))
+
+            Rectangle().fill(NookDesign.Surface.hairline).frame(width: NookDesign.Size.hairlineWidth)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    if !path.isEmpty {
+                        Button { path.removeLast() } label: { Image(systemName: "chevron.left") }
+                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                    }
+                    AlborIcon(tab.alborIcon, size: 20)
+                    Text(tab.name).font(.system(size: 22, weight: .semibold))
+                }
+                .padding(.horizontal, 36)
+                .padding(.top, 28)
+                .padding(.bottom, 16)
+                .frame(maxWidth: 900, alignment: .leading)
+                .frame(maxWidth: .infinity)
+
+                Group {
+                    if let pane = path.last {
+                        pane.view(browserManager)
+                    } else if tab == .appearance {
+                        // The new rows: a page that scrolls, centred and no wider than 900.
+                        ScrollView {
+                            AlborAppearancePage()
+                                .frame(maxWidth: 860)
+                                .padding(.horizontal, 36)
+                                .padding(.bottom, 40)
+                                .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        SettingsTabPage(tab: tab)
+                            .frame(maxWidth: 900)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .environment(\.showSettingsSubPane) { path.append($0) }
+                .environmentObject(browserManager)
+                .environmentObject(gradientColorManager)
+                .scrollContentBackground(.hidden)
+                .id(tab)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .toggleStyle(SettingsSwitch())
+        .background(NookDesign.Surface.raised)
+        .background {
+            Button("") { searchFocused = true }.keyboardShortcut("f", modifiers: .command).opacity(0)
+        }
+    }
+}
+
+/// A section's own page, as the Settings window shows it.
+private struct SettingsTabPage: View {
+    let tab: SettingsTabs
+    @EnvironmentObject var browserManager: BrowserManager
+
+    var body: some View {
+        switch tab {
+        case .general: SettingsGeneralTab()
+        case .appearance: SettingsAppearanceTab()
+        case .ai: SettingsAITab()
+        case .privacy:
+            PrivacySettingsView(cookieManager: browserManager.cookieManager, cacheManager: browserManager.cacheManager)
+        case .passwords: AlborPasswordsSettingsView()
+        case .adBlocker: SettingsAdBlockerTab()
+        case .tweaks: SettingsTweaksTab()
+        case .links: LinksSettingsView()
+        case .spaces: SpacesSettingsView()
+        case .shortcuts: ShortcutsSettingsView()
+        case .extensions:
+            if browserManager.extensionManager != nil { ExtensionSetsSettingsView() }
+        case .developer: SettingsDeveloperTab()
+        }
+    }
+}
+
+private struct AlborSettingsSectionList: View {
+    let query: String
+    let selected: SettingsTabs
+    let pick: (SettingsTabs) -> Void
+    @EnvironmentObject var browserManager: BrowserManager
+
+    private func visible(_ group: [SettingsTabs]) -> [SettingsTabs] {
+        group.filter { $0.matches(query) && ($0 != .extensions || browserManager.extensionManager != nil) }
+    }
+
+    var body: some View {
+        let groups: [[SettingsTabs]] = SettingsTabs.sidebarGroups.map { visible($0.tabs) }.filter { !$0.isEmpty }
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(groups.indices, id: \.self) { index in
+                if index > 0 && query.isEmpty {
+                    Rectangle().fill(NookDesign.Surface.hairline).frame(height: NookDesign.Size.hairlineWidth)
+                        .padding(.vertical, 8).padding(.horizontal, 8)
+                }
+                ForEach(groups[index], id: \.self) { item in
+                    SettingsSidebarRow(tab: item, isSelected: selected == item) { pick(item) }
+                }
+            }
+        }
+    }
+}

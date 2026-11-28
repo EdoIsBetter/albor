@@ -52,6 +52,11 @@ enum AlborTopTabsMetrics {
 
 struct AlborTopTabsBar: View {
     @EnvironmentObject private var browserManager: BrowserManager
+    // Albor: Settings › Appearance (Search's list).
+    @AppStorage(AlborPrefs.Key.shortTabBar) private var shortBar = false
+    @AppStorage(AlborPrefs.Key.showBackButton) private var showBack = true
+    @AppStorage(AlborPrefs.Key.showForwardButton) private var showForward = true
+    @AppStorage(AlborPrefs.Key.showReloadButton) private var showReload = true
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
 
@@ -62,7 +67,7 @@ struct AlborTopTabsBar: View {
         let pinned = spaceID.map { tabs.children(of: .pinned(spaceID: $0)) } ?? []
         let open = spaceID.map { flatten(tabs.children(of: .tabs(spaceID: $0))) } ?? []
         HStack(spacing: 6) {
-            navigation
+            if showBack || showForward || showReload { navigation }
             AlborTopAddressField()
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -73,7 +78,7 @@ struct AlborTopTabsBar: View {
                         }
                         ForEach(open) { item in AlborTopTab(item: item).id(item.id) }
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, shortBar ? 2 : 6)
                 }
                 // The chosen tab is always in sight.
                 .onChange(of: windowState.selectedItemID, initial: true) { _, id in
@@ -113,7 +118,8 @@ struct AlborTopTabsBar: View {
         .padding(.leading, windowState.isSidebarMenuVisible ? 6 : AlborTopTabsMetrics.leadingClearance)
         .animation(NookDesign.Motion.standard, value: windowState.isSidebarMenuVisible)
         .padding(.trailing, 6)
-        .frame(height: AlborTopTabsMetrics.barHeight)
+        // Shorter tab bar: a few points above and below the tabs, for more of the page.
+        .frame(height: shortBar ? AlborTopTabsMetrics.tabHeight + 6 : AlborTopTabsMetrics.barHeight)
         .background {
             let shape = NookDesign.Radius.shape(AlborTopTabsMetrics.barRadius)
             shape.fill(NookDesign.Surface.raised)
@@ -131,20 +137,26 @@ struct AlborTopTabsBar: View {
         let session = tabs.controllableSession(in: windowState)
         let web = session.flatMap { browserManager.webViewCoordinator?.getWebView(for: $0.itemID, in: windowState.id) }
         return HStack(spacing: 0) {
-            Button { session?.goBack(in: web) } label: { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
-                .disabled(!(session?.canGoBack ?? false))
-            Button { if let web { web.goForward() } else { session?.goForward() } } label: {
-                Label { Text("Go Forward") } icon: { AlborIcon(.forward) }
+            if showBack {
+                Button { session?.goBack(in: web) } label: { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
+                    .disabled(!(session?.canGoBack ?? false))
             }
-            .disabled(!(session?.canGoForward ?? false))
-            Button { session?.isLoading == true ? session?.stop() : session?.refresh() } label: {
-                Label { Text("Reload") } icon: { AlborIcon(session?.isLoading == true ? .close : .reload).id(session?.isLoading == true) }
+            if showForward {
+                Button { if let web { web.goForward() } else { session?.goForward() } } label: {
+                    Label { Text("Go Forward") } icon: { AlborIcon(.forward) }
+                }
+                .disabled(!(session?.canGoForward ?? false))
+            }
+            if showReload {
+                Button { session?.isLoading == true ? session?.stop() : session?.refresh() } label: {
+                    Label { Text("Reload") } icon: { AlborIcon(session?.isLoading == true ? .close : .reload).id(session?.isLoading == true) }
+                }
             }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(NookIconButtonStyle(size: 28, width: 32, radius: 12))
         .padding(2)
-        .frame(height: 32)
+        .frame(height: shortBar ? 28 : 32)
         .nookControlSurface(in: NookDesign.Radius.shape(14))
     }
 
@@ -286,6 +298,8 @@ struct AlborFavoritesBar: View {
 
 private struct AlborFavoriteChip: View {
     @EnvironmentObject private var browserManager: BrowserManager
+    /// Settings › Appearance › Show icons only on the bookmarks bar (the name on hover).
+    @AppStorage(AlborPrefs.Key.bookmarksIconsOnly) private var iconsOnly = false
     @Environment(BrowserWindowState.self) private var windowState
     let item: Item
     @State private var hovering = false
@@ -297,7 +311,9 @@ private struct AlborFavoriteChip: View {
                 ItemFavicon(item: item, session: tabs.session(for: item.id))
                     .frame(width: 14, height: 14)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
-                Text(tabs.title(for: item)).font(.system(size: 11)).lineLimit(1).frame(maxWidth: 140, alignment: .leading)
+                if !iconsOnly {
+                    Text(tabs.title(for: item)).font(.system(size: 11)).lineLimit(1).frame(maxWidth: 140, alignment: .leading)
+                }
             }
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
@@ -307,6 +323,7 @@ private struct AlborFavoriteChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .help(browserManager.tabs.title(for: item))
         .contextMenu {
             TabContextMenu(itemID: item.id, context: .favorite)
                 .environment(windowState)
@@ -322,9 +339,10 @@ private struct AlborTopAddressField: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
     @State private var hovering = false
+    /// Settings › Appearance › Address width.
+    @AppStorage(AlborPrefs.Key.addressWidth) private var width = 260.0
 
-    static let minWidth: CGFloat = 180
-    static let idealWidth: CGFloat = 280
+    static let minWidth: CGFloat = 140
 
     var body: some View {
         let url = browserManager.tabs.selectedSession(in: windowState)?.url
@@ -341,7 +359,7 @@ private struct AlborTopAddressField: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .frame(minWidth: Self.minWidth, idealWidth: Self.idealWidth, maxWidth: Self.idealWidth,
+            .frame(minWidth: min(Self.minWidth, width), idealWidth: width, maxWidth: width,
                    minHeight: AlborTopTabsMetrics.tabHeight, maxHeight: AlborTopTabsMetrics.tabHeight)
             .nookControlSurface(in: shape)
             .overlay(shape.fill(hovering ? NookDesign.Surface.fill : .clear))

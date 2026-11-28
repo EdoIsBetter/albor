@@ -48,6 +48,8 @@
 	<string>Websites you allow can use your camera, for example for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Websites you allow can use your microphone, for example for calls.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Albor asks Google Chrome for its open tabs when you move your tabs over.</string>
 	<key>SUFeedURL</key>
 	<string>https://edoisbetter.github.io/albor/appcast.xml</string>
 	<key>SUPublicEDKey</key>

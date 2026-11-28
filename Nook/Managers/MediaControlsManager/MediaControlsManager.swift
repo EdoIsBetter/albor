@@ -88,6 +88,45 @@ final class MediaControlsManager {
         }
     }
 
+    /// Albor: what's playing in a tab, from the page's Media Session (title, artist, artwork) or
+    /// its meta tags, with the playing element's position.
+    struct NowPlaying: Equatable {
+        var title = ""
+        var artist = ""
+        var artwork: URL?
+        var position: Double = 0
+        var duration: Double = 0
+    }
+
+    func nowPlaying(for tab: PageSession) async -> NowPlaying? {
+        let script = """
+        (function(){
+          var m = navigator.mediaSession && navigator.mediaSession.metadata;
+          var els = Array.prototype.slice.call(document.querySelectorAll('video,audio'));
+          var v = els.find(function(e){ return !e.paused; }) || els[0];
+          var art = '';
+          if (m && m.artwork && m.artwork.length) { art = m.artwork[m.artwork.length - 1].src; }
+          if (!art) { var og = document.querySelector('meta[property="og:image"]'); if (og) art = og.content; }
+          if (!art && v && v.poster) art = v.poster;
+          return JSON.stringify({ t: (m && m.title) || '', a: (m && (m.artist || m.album)) || '', art: art || '',
+            cur: v ? v.currentTime : 0, dur: (v && isFinite(v.duration)) ? v.duration : 0 });
+        })()
+        """
+        for webView in resolveWebViews(for: tab) {
+            guard let json = try? await webView.evaluateJavaScript(script) as? String,
+                  let data = json.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            var info = NowPlaying()
+            info.title = obj["t"] as? String ?? ""
+            info.artist = obj["a"] as? String ?? ""
+            if let art = obj["art"] as? String, !art.isEmpty { info.artwork = URL(string: art, relativeTo: tab.url)?.absoluteURL }
+            info.position = obj["cur"] as? Double ?? 0
+            info.duration = obj["dur"] as? Double ?? 0
+            return info
+        }
+        return nil
+    }
+
     /// Check if a URL is from a supported media host
     private func isMediaHostURL(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }

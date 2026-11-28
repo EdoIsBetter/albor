@@ -673,7 +673,26 @@ class BrowserManager: ObservableObject {
     }
 
     func toggleSidebar(for windowState: BrowserWindowState) {
-        withAnimation(.easeInOut(duration: 0.1)) {
+        let defaults = UserDefaults.standard
+        // Albor: ⌘S makes the column icons only (Settings › Appearance): the tabs stay in sight as
+        // a strip of icons, and ⌘S again brings the titles back at their old width.
+        if defaults.bool(forKey: AlborPrefs.Key.commandSIconsOnly), windowState.isSidebarVisible {
+            let wideKey = "albor.sidebar.wideWidth"
+            withAnimation(NookDesign.Motion.standard) {
+                if windowState.sidebarWidth > SidebarWidth.compactBelow {
+                    defaults.set(Double(windowState.sidebarWidth), forKey: wideKey)
+                    updateSidebarWidth(SidebarWidth.compact, for: windowState)
+                } else {
+                    let wide = defaults.double(forKey: wideKey)
+                    updateSidebarWidth(CGFloat(wide > SidebarWidth.compactBelow ? wide : 250), for: windowState)
+                }
+            }
+            saveSidebarSettings()
+            return
+        }
+        // Albor: Slide the column in and out: a gentler slide; off, the quick fold Nook had.
+        let slides = defaults.object(forKey: AlborPrefs.Key.slideColumn) as? Bool ?? true
+        withAnimation(slides ? NookDesign.Motion.standard : (NookDesign.Motion.isReduced ? .linear(duration: 0) : .easeInOut(duration: 0.1))) {
             windowState.isSidebarVisible.toggle()
             // Width stays the same whether visible or hidden
         }
@@ -829,7 +848,8 @@ class BrowserManager: ObservableObject {
 
     func openSettings(tab: SettingsTabs) {
         SettingsNavigation.shared.currentSettingsTab = tab
-        openSettingsAction?.callAsFunction()
+        // Albor: Settings is a tab of its own (AlborSettingsPage), not a window.
+        AlborSettingsTab.open(in: windowRegistry?.activeWindow ?? windowRegistry?.mostRecentRegularWindow, tabs: tabs)
     }
 
     func closeDialog() {

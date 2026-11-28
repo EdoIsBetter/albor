@@ -23,6 +23,10 @@ public struct SpaceChromeBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.nookSettings) private var settings
+    // Albor: Settings › Appearance › Glass (style, transparency and grain for spaces with no theme).
+    @AppStorage("albor.glass.style") private var glassStyle = "frosted"
+    @AppStorage("albor.glass.clear") private var glassClear = 0.4
+    @AppStorage("albor.glass.grain") private var glassGrain = 0.0
 
     public init(theme: SpaceTheme?, accent: Color, isActive: Bool, blursBehind: Bool = true) {
         self.theme = theme
@@ -45,7 +49,7 @@ public struct SpaceChromeBackground: View {
                 .opacity(!translucent ? 1 : NookDesign.Surface.themeTintOpacity(intensity: theme.intensity))
                 .background {
                     #if os(macOS)
-                    if translucent { BehindWindowBlur(isDark: resolved.isDark) }
+                    if translucent { BehindWindowBlur(isDark: resolved.isDark, liquid: glassStyle == "liquid") }
                     #endif
                 }
                 .overlay {
@@ -58,11 +62,17 @@ public struct SpaceChromeBackground: View {
         } else if translucent {
             // Albor: liquid glass for plain spaces too (EBrowse): the space colour at 62% over the
             // desktop, blurred by WindowServer.
+            // Albor: the Transparency slider, from the space's colour on the glass to clear glass.
             NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
-                .opacity(0.62)
+                .opacity(0.92 - 0.82 * glassClear)
                 #if os(macOS)
-                .background { BehindWindowBlur(isDark: colorScheme == .dark) }
+                .background { BehindWindowBlur(isDark: colorScheme == .dark, liquid: glassStyle == "liquid") }
                 #endif
+                .overlay {
+                    if glassGrain > 0.001 {
+                        FilmGrain(opacity: glassGrain * NookDesign.Surface.themeGrainOpacity, overlay: .grain, blend: .normal)
+                    }
+                }
         } else {
             NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
         }
@@ -72,7 +82,21 @@ public struct SpaceChromeBackground: View {
 #if os(macOS)
 /// The desktop, blurred, behind a themed space's chrome. WindowServer does the blur, and only
 /// themed spaces pay for it; a space without a theme keeps the flat gradient.
-private struct BehindWindowBlur: NSViewRepresentable {
+private struct BehindWindowBlur: View {
+    let isDark: Bool
+    /// Albor: Glass style › Liquid Glass (macOS 26's NSGlassEffectView); frosted otherwise.
+    var liquid = false
+
+    var body: some View {
+        if liquid, #available(macOS 26, *) {
+            LiquidGlassFill(isDark: isDark)
+        } else {
+            FrostedFill(isDark: isDark)
+        }
+    }
+}
+
+private struct FrostedFill: NSViewRepresentable {
     let isDark: Bool
 
     func makeNSView(context: Context) -> NSVisualEffectView {
@@ -86,6 +110,22 @@ private struct BehindWindowBlur: NSViewRepresentable {
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
         // A theme's forced light or dark mode has to reach the material too.
+        view.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+    }
+}
+
+@available(macOS 26, *)
+private struct LiquidGlassFill: NSViewRepresentable {
+    let isDark: Bool
+
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let view = NSGlassEffectView()
+        view.style = .clear
+        view.cornerRadius = 0
+        return view
+    }
+
+    func updateNSView(_ view: NSGlassEffectView, context: Context) {
         view.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
     }
 }

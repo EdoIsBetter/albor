@@ -57,14 +57,23 @@ public struct SpaceThemePanel: View {
             // Albor (28 Nov 2026): labelled controls instead of an unlabelled slider and a dial
             // that seemed to do nothing (Search shows its strength and grain this plainly).
             VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-                themeSlider("Colour strength", value: $theme.intensity)
+                // Albor: how see-through the window is, from clear glass to tinted glass.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Window").font(.system(size: 12)).foregroundStyle(.secondary)
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Text("Glass").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Slider(value: $theme.intensity) { Text("Glass to tinted") }.labelsHidden()
+                            .accessibilityLabel("Glass to tinted")
+                        Text("Tinted").font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
                 themeSlider("Grain", value: $theme.grain)
                 // Albor: the textures as swatches you can see, the label above them (beside a
                 // segmented picker it was squeezed to a letter a line, and the names alone said
                 // nothing about how each looks).
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Texture").font(.system(size: 12)).foregroundStyle(.secondary)
-                    HStack(spacing: NookDesign.Spacing.sm) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NookDesign.Spacing.sm), count: 3), spacing: NookDesign.Spacing.sm) {
                         ForEach(SpaceTheme.Overlay.allCases, id: \.self) { overlay in
                             TextureSwatch(overlay: overlay, selected: theme.overlay == overlay, theme: theme, isDark: isDark) {
                                 theme.overlay = overlay

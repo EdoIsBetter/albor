@@ -13,6 +13,7 @@ import SwiftUI
 import NookDesign
 import NookUI
 import NookWeb
+import NookSettings
 
 enum AlborAskMetrics {
     static let column: CGFloat = 720
@@ -39,7 +40,7 @@ struct AlborAskPage: View {
                 ScrollViewReader { reader in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            if !aiService.hasApiKey {
+                            if !AlborAgent.isConnected {
                                 setupNote
                             } else if aiService.messages.isEmpty && !aiService.isLoading {
                                 // A welcome while there's nothing yet, instead of an empty expanse.
@@ -86,7 +87,7 @@ struct AlborAskPage: View {
         }
         .onAppear {
             fieldFocused = true
-            if let pending = windowState.agentDraft, !pending.isEmpty, !aiService.hasApiKey {
+            if let pending = windowState.agentDraft, !pending.isEmpty, !AlborAgent.isConnected {
                 draft = pending
             }
         }
@@ -113,8 +114,8 @@ struct AlborAskPage: View {
 
     private var setupNote: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Albor AI isn't set up yet").font(.system(size: 14, weight: .semibold))
-            Text("Choose a provider in Settings › AI (Gemini, OpenRouter, a local Ollama and more). Your question is kept below.")
+            Text("Connect your agent to ask Albor").font(.system(size: 14, weight: .semibold))
+            Text("Ask Albor searches the web and takes on bigger tasks with your own Claude, ChatGPT or Gemini. Connect one in Settings › AI. Your question is kept below.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
             Button("Open Settings › AI") { browserManager.openSettings(tab: .ai) }
@@ -179,8 +180,8 @@ struct AlborAskPage: View {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !aiService.isLoading else { return }
         draft = ""
-        if aiService.hasApiKey {
-            Task { await aiService.sendMessage(text, windowState: windowState) }
+        if AlborAgent.isConnected {
+            Task { await aiService.sendMessage(text, windowState: windowState, useAgent: true) }
         } else {
             draft = text
         }

@@ -18,6 +18,9 @@ import NookWeb
 import NookUI
 
 struct SpacesSideBarView: View {
+    @AppStorage(AlborPrefs.Key.showLibraryButton) private var showLibraryButton = true
+    @AppStorage(AlborPrefs.Key.showSpaceIcons) private var showSpaceIcons = true
+    @AppStorage(AlborPrefs.Key.showNewSpaceButton) private var showNewSpaceButton = true
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
@@ -162,7 +165,8 @@ struct SpacesSideBarView: View {
                 .environmentObject(browserManager)
                 .environment(windowState)
 
-            // Bottom bar (menu, spaces indicators, new space)
+            // Bottom bar (menu, spaces indicators, new space); gone when all three are switched off.
+            if showLibraryButton || showSpaceIcons || showNewSpaceButton {
             SidebarBottomBar(
                 isMenuButtonHovered: $isMenuButtonHovered,
                 onMenuTap: handleMenuTap,
@@ -171,6 +175,7 @@ struct SpacesSideBarView: View {
             )
             .environmentObject(browserManager)
             .environment(windowState)
+            }
         }
         // Extra top padding when sidebar is on the left to avoid overlapping native traffic light buttons.
         // Albor: in the floating card the first tiles sit 12 below the tray (card y 50).

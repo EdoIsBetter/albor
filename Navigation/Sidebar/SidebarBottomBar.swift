@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookSettings
 import NookDesign
 import NookTabsCore
 import NookWeb
@@ -24,13 +25,17 @@ struct SidebarBottomBar: View {
     let onMenuTap: () -> Void
     let onNewSpaceTap: () -> Void
     let onMenuHover: (Bool) -> Void
+    // Albor: Settings › Appearance › Buttons under the column.
+    @AppStorage(AlborPrefs.Key.showLibraryButton) private var showLibrary = true
+    @AppStorage(AlborPrefs.Key.showSpaceIcons) private var showSpaceIcons = true
+    @AppStorage(AlborPrefs.Key.showNewSpaceButton) private var showNewSpace = true
     
     var body: some View {
         GeometryReader { geo in
             let reserve = sideReserve
             ZStack {
                 // The space dots sit on the bar's center line whatever the side clusters hold.
-                if !windowState.isIncognito && !compactSidebar {   // Albor: no room on the icon strip
+                if !windowState.isIncognito && !compactSidebar && showSpaceIcons {   // Albor: no room on the icon strip
                     SpacesList()
                         .frame(width: max(geo.size.width - 2 * reserve, 0))
                         .environmentObject(browserManager)
@@ -39,8 +44,10 @@ struct SidebarBottomBar: View {
 
                 HStack(alignment: .center, spacing: NookDesign.SidebarChrome.gap) {
                     // Above the space dots, so its hint draws over them.
-                    menuButton
-                        .zIndex(1)
+                    if showLibrary {
+                        menuButton
+                            .zIndex(1)
+                    }
 
                     // Albor: the space bar holds library, dots and new space only (wireframe item 6);
                     // the assistant has the Chat button on the toolbar.
@@ -48,7 +55,7 @@ struct SidebarBottomBar: View {
                     Spacer(minLength: 0)
 
                     // Hide new space button in incognito windows
-                    if !windowState.isIncognito {
+                    if !windowState.isIncognito && showNewSpace {
                         newSpaceButton
                     }
                 }

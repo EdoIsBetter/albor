@@ -37,6 +37,8 @@ public struct ItemFavicon: View {
     let item: Item
     let session: PageSession?
     @State private var cached: Image?
+    /// Albor: Settings › Appearance › Tabs show › A letter.
+    @AppStorage("albor.tabs.letter") private var showLetter = false
 
     public init(item: Item, session: PageSession?) {
         self.item = item
@@ -45,8 +47,12 @@ public struct ItemFavicon: View {
 
     public var body: some View {
         Group {
+            // Albor: the Settings tab shows a gear.
+            if (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank#albor-settings") == true {
+                Image(systemName: "gearshape").resizable().scaledToFit().padding(1).foregroundStyle(.secondary)
+            } else
             // A new tab shows the Albor mark, not whatever blank-page icon WebKit reports.
-            if (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank") != true,
+            if !showLetter, (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank") != true,
                // A session's placeholder globe is not an icon: only a real one shows, else the
                // brand fallback (initial tile or mark).
                let image = (session?.hasFavicon == true ? session?.favicon : nil) ?? cached {

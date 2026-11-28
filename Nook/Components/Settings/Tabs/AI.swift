@@ -9,6 +9,7 @@
 import NookSettings
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct SettingsAITab: View {
     @Environment(\.nookSettings) var nookSettings
@@ -32,6 +33,15 @@ struct SettingsAITab: View {
     var body: some View {
         @Bindable var settings = nookSettings
         Form {
+            // Albor: your own agent for the heavier work; Apple's model keeps the quick things.
+            Section {
+                AlborAgentConnect()
+                    .padding(.vertical, 6)
+            } header: {
+                Text("Your agent")
+            } footer: {
+                Text("Albor AI runs on this Mac with Apple Intelligence for quick things: this page, your tabs, tidying text, getting around Albor. Connect Claude, ChatGPT or Gemini for web searches and bigger tasks.")
+            }
             Section {
                 Toggle(isOn: $settings.showAIAssistant) {
                     VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {

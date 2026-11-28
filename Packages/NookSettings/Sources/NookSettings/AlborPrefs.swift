@@ -33,6 +33,32 @@ public enum AlborPrefs {
         public static let fillSignIns = "albor.passwords.fill"
         public static let touchIDBeforeFilling = "albor.passwords.touchID"
         public static let neverSaveSites = "albor.passwords.never"
+        // Appearance, the rest of Search's list (28 Nov 2026).
+        public static let pageCard = "albor.layout.cards"
+        public static let pageCardFullScreen = "albor.layout.cardsFullScreen"
+        public static let shortTabBar = "albor.tabs.shortBar"
+        public static let addressWidth = "albor.tabs.addressWidth"
+        public static let fadeScrollBars = "albor.scrollbars.fade"
+        public static let glassStyle = "albor.glass.style"          // "frosted" | "liquid"
+        public static let glassClear = "albor.glass.clear"          // 0 = the space's colour, 1 = clear
+        public static let glassGrain = "albor.glass.grain"
+        public static let liquidGlassTab = "albor.tabs.liquid"
+        public static let showBackButton = "albor.toolbar.back"
+        public static let showForwardButton = "albor.toolbar.forward"
+        public static let showReloadButton = "albor.toolbar.reload"
+        public static let showSidebarButton = "albor.toolbar.sidebar"
+        public static let showLibraryButton = "albor.spacebar.library"
+        public static let showSpaceIcons = "albor.spacebar.spaces"
+        public static let showNewSpaceButton = "albor.spacebar.newSpace"
+        public static let commandSIconsOnly = "albor.sidebar.commandSIcons"
+        public static let slideColumn = "albor.sidebar.slide"
+        public static let tabsShowLetter = "albor.tabs.letter"      // a letter, not the site's icon
+        public static let pinCounts = "albor.pins.counts"
+        public static let bookmarksBarAbovePage = "albor.bookmarks.abovePage"
+        public static let bookmarksIconsOnly = "albor.bookmarks.iconsOnly"
+        public static let bookmarksNewTabsOnly = "albor.bookmarks.newTabsOnly"
+        public static let reduceAnimations = "albor.motion.reduce"
+        public static let lowPowerSimple = "albor.motion.lowPower"
     }
 
     /// Defaults, registered once so `@AppStorage` and these getters agree before anything is set.
@@ -56,6 +82,31 @@ public enum AlborPrefs {
         Key.offerToSavePasswords: true,
         Key.fillSignIns: true,
         Key.touchIDBeforeFilling: true,
+        Key.pageCard: true,
+        Key.pageCardFullScreen: true,
+        Key.shortTabBar: false,
+        Key.addressWidth: 260.0,
+        Key.fadeScrollBars: false,
+        Key.glassStyle: "frosted",
+        Key.glassClear: 0.4,
+        Key.glassGrain: 0.0,
+        Key.liquidGlassTab: false,
+        Key.showBackButton: true,
+        Key.showForwardButton: true,
+        Key.showReloadButton: true,
+        Key.showSidebarButton: true,
+        Key.showLibraryButton: true,
+        Key.showSpaceIcons: true,
+        Key.showNewSpaceButton: true,
+        Key.commandSIconsOnly: false,
+        Key.slideColumn: true,
+        Key.tabsShowLetter: false,
+        Key.pinCounts: true,
+        Key.bookmarksBarAbovePage: false,
+        Key.bookmarksIconsOnly: false,
+        Key.bookmarksNewTabsOnly: false,
+        Key.reduceAnimations: false,
+        Key.lowPowerSimple: true,
     ]
 
     /// Safe to call more than once; the getters call it on first use.

@@ -8,6 +8,7 @@
 
 import CoreGraphics
 import NookDesign
+import NookSettings
 
 enum AlborLayout {
     /// Window top → toolbar: 12, the same as the side and bottom gaps (28 Nov 2026). The window
@@ -25,9 +26,9 @@ enum AlborLayout {
 
 /// Albor features built but not shown yet.
 enum AlborFeatures {
-    /// Ask Albor (28 Nov 2026: hidden until it can search the web). The address panel's Ask toggle,
-    /// the top bar's Ask button and the full Ask page stay in the code, out of sight.
-    static let askAlbor = false
+    /// Ask Albor: shown once the user's own agent is connected (it can search the web and do
+    /// bigger tasks); hidden while only Apple's on-device model is there.
+    static var askAlbor: Bool { AlborAgent.isConnected }
 }
 
 enum AlborSpaceBar {

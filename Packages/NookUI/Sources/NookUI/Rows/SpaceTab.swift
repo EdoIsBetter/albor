@@ -248,7 +248,9 @@ public struct SpaceTab: View {
                 }
             }
         }
-        .buttonStyle(NookTabButtonStyle(onPress: selectOnPress))
+        // Albor (28 Nov 2026): selects on release, not on press, so dragging a tab onto the page
+        // for a split keeps you on the tab you were on.
+        .buttonStyle(NookTabButtonStyle())
         .padding(.vertical, NookDesign.Tab.verticalInset)
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {

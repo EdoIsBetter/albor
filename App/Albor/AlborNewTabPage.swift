@@ -54,7 +54,9 @@ enum AlborNewTab {
     /// The URL a new tab opens on: blank, marked so the page card shows the new tab page over it.
     static let url = URL(string: "about:blank#albor-new-tab")!
 
-    static func isNewTab(_ url: URL?) -> Bool { url?.absoluteString.hasPrefix("about:blank") ?? false }
+    static func isNewTab(_ url: URL?) -> Bool {
+        (url?.absoluteString.hasPrefix("about:blank") ?? false) && !AlborSettingsTab.isSettings(url)
+    }
 
     /// New Tab / ⌘T: a real tab in the sidebar, showing the new tab page, its field focused.
     @MainActor static func open(in window: BrowserWindowState?, tabs: TabsController) {

@@ -39,6 +39,15 @@ struct MediaControlsView: View {
     @State private var overrideIsMuted: Bool? = nil
     @State private var mediaControlsManager: MediaControlsManager?
     @State private var updateTask: Task<Void, Never>?
+    @State private var nowPlaying: MediaControlsManager.NowPlaying?
+
+    private func run(_ action: @escaping (MediaControlsManager) async -> Void) {
+        Task {
+            guard let manager = mediaControlsManager else { return }
+            await action(manager)
+            await MainActor.run { updateMediaState() }
+        }
+    }
 
     // Width thresholds for collapsing behavior
     private var effectiveWidth: CGFloat {
@@ -78,143 +87,52 @@ struct MediaControlsView: View {
         Group {
             // The tab just returned to is in view; its bar would pop back for one debounce.
             if hasActiveMedia, !isVideoShowing, let tab = activeMediaTab, tab.itemID != windowState.selectedItemID {
-                VStack(spacing: 8) {
-                    // Tab name (shows on hover)
-                    if isHovering {
-                        MediaControlsTabTitle(tab: tab)
-                    }
-                    HStack(spacing: 0) {
-                        // Tab favicon (collapses first)
-                        if shouldShowFavicon {
-                            tab.favicon
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 20, height: 20)
-                                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
-                                .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        }
-
-                        if shouldShowFavicon {
-                            Spacer(minLength: 0)
-                        }
-
-                        // Previous button (collapses second)
-                        if shouldShowPreviousButton {
-                            Button("Previous", systemImage: "backward.end.fill") {
-                                Task {
-                                    guard let manager = mediaControlsManager else { return }
-                                    await manager.previous(tab: tab)
-                                    await MainActor.run {
-                                        updateMediaState()
-                                    }
-                                }
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(NookIconButtonStyle(size: 24))
-                            .foregroundStyle(Color.white)
-                            .help("Previous")
-                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        }
-
-                        if shouldShowPreviousButton || shouldShowFavicon {
-                            Spacer(minLength: 0)
-                        }
-
-                        // Play/Pause button
-                        Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
-                            Task {
-                                guard let manager = mediaControlsManager else { return }
-                                let newState = await manager.playPause(tab: tab)
-                                await MainActor.run {
-                                    if let newState {
-                                        overrideIsPlaying = newState
-                                    }
-                                    updateMediaState()
-                                }
+                // Albor (28 Nov 2026): the What's playing card. The artwork, blurred, lights the
+                // card from behind; equaliser bars move while it plays; a thin line shows how far in.
+                AlborNowPlayingCard(
+                    tab: tab,
+                    info: nowPlaying,
+                    isPlaying: isPlaying,
+                    isMuted: isMuted,
+                    isHovering: isHovering,
+                    canMaximize: tab.hasVideoContent || tab.hasPlayingVideo,
+                    onPrevious: { run { await $0.previous(tab: tab) } },
+                    onPlayPause: {
+                        Task {
+                            guard let manager = mediaControlsManager else { return }
+                            let newState = await manager.playPause(tab: tab)
+                            await MainActor.run {
+                                if let newState { overrideIsPlaying = newState }
+                                updateMediaState()
                             }
                         }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
-                        .help(isPlaying ? "Pause" : "Play")
-
-                        Spacer(minLength: 0)
-
-                        // Next button
-                        Button("Next", systemImage: "forward.end.fill") {
-                            Task {
-                                guard let manager = mediaControlsManager else { return }
-                                await manager.next(tab: tab)
-                                await MainActor.run {
-                                    updateMediaState()
-                                }
+                    },
+                    onNext: { run { await $0.next(tab: tab) } },
+                    onReturn: { browserManager.tabs.select(tab.itemID, in: windowState) },
+                    onMute: {
+                        Task {
+                            guard let manager = mediaControlsManager else { return }
+                            let newMuted = await manager.toggleMute(tab: tab)
+                            await MainActor.run {
+                                if let newMuted { overrideIsMuted = newMuted }
+                                updateMediaState()
                             }
                         }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
-                        .help("Next")
-
-                        Spacer(minLength: 0)
-
-                        Button("Return to Tab", systemImage: "arrow.up.forward.app") {
-                            browserManager.tabs.select(tab.itemID, in: windowState)
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
-                        .help("Return to Tab")
-
-                        Spacer(minLength: 0)
-
-                        // Mute toggle
-                        Button(isMuted ? "Unmute" : "Mute", systemImage: isMuted ? "speaker.slash.fill": "speaker.wave.2.fill") {
-                            Task {
-                                guard let manager = mediaControlsManager else { return }
-                                let newMutedState = await manager.toggleMute(tab: tab)
-                                await MainActor.run {
-                                    if let newMutedState {
-                                        overrideIsMuted = newMutedState
-                                    }
-                                    updateMediaState()
-                                }
-                            }
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(NookIconButtonStyle(size: 24))
-                        .foregroundStyle(Color.white)
-                        .help(isMuted ? "Unmute" : "Mute")
-
-                        // Bring the video itself back into the sidebar above this bar.
-                        if tab.hasVideoContent || tab.hasPlayingVideo {
-                            Spacer(minLength: 0)
-
-                            Button("Maximize", systemImage: "arrow.up.left.and.arrow.down.right") {
-                                maximize(tab)
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(NookIconButtonStyle(size: 24))
-                            .foregroundStyle(Color.white)
-                            .help("Show video in the sidebar")
-                        }
-                    }
-                }
-                // Flexible gaps must shrink before the bar consumes the sidebar's outer inset.
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
-                        .fill(Color.black)
-                )
-                .overlay(
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
-                        .stroke(Color.white.opacity(0.2), lineWidth: 0.5)
+                    },
+                    onMaximize: { maximize(tab) }
                 )
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in
-                    withAnimation(NookDesign.Motion.quick) {
-                        isHovering = hovering
+                    withAnimation(NookDesign.Motion.quick) { isHovering = hovering }
+                }
+                // Polls the page for its title, artwork and position while the card shows.
+                .task(id: tab.itemID) {
+                    while !Task.isCancelled {
+                        if let manager = mediaControlsManager, let info = await manager.nowPlaying(for: tab) {
+                            if info != nowPlaying { nowPlaying = info }
+                        }
+                        try? await Task.sleep(nanoseconds: 1_000_000_000)
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -346,6 +264,167 @@ struct MediaControlsView: View {
                 overrideIsPlaying = nil
                 overrideIsMuted = nil
             }
+        }
+    }
+}
+
+/// Albor: the What's playing card.
+private struct AlborNowPlayingCard: View {
+    let tab: PageSession
+    let info: MediaControlsManager.NowPlaying?
+    let isPlaying: Bool
+    let isMuted: Bool
+    let isHovering: Bool
+    let canMaximize: Bool
+    let onPrevious: () -> Void
+    let onPlayPause: () -> Void
+    let onNext: () -> Void
+    let onReturn: () -> Void
+    let onMute: () -> Void
+    let onMaximize: () -> Void
+
+    private var title: String {
+        let t = info?.title ?? ""
+        return t.isEmpty ? tab.title : t
+    }
+    private var subtitle: String {
+        if let a = info?.artist, !a.isEmpty { return a }
+        return tab.url.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
+    }
+
+    var body: some View {
+        let shape = NookDesign.Radius.shape(16)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                artwork
+                    .frame(width: 42, height: 42)
+                    .clipShape(NookDesign.Radius.shape(10))
+                    .overlay(alignment: .bottomTrailing) {
+                        AlborEqualizer(playing: isPlaying)
+                            .frame(width: 14, height: 11)
+                            .padding(3)
+                            .background(.black.opacity(0.45), in: NookDesign.Radius.shape(5))
+                            .offset(x: 4, y: 4)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                    .onTapGesture(perform: onReturn)
+                    .help("Go to this tab")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                Spacer(minLength: 0)
+            }
+
+            if let info, info.duration > 1 {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.2))
+                        Capsule().fill(.white.opacity(0.9))
+                            .frame(width: geo.size.width * min(1, info.position / info.duration))
+                    }
+                }
+                .frame(height: 3)
+                .animation(.linear(duration: 1), value: info.position)
+            }
+
+            HStack(spacing: 0) {
+                control("backward.fill", "Previous", action: onPrevious)
+                Spacer(minLength: 0)
+                Button(action: onPlayPause) {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 34, height: 34)
+                        .background(.white, in: Circle())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .help(isPlaying ? "Pause" : "Play")
+                Spacer(minLength: 0)
+                control("forward.fill", "Next", action: onNext)
+                Spacer(minLength: 0)
+                control(isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", isMuted ? "Unmute" : "Mute", action: onMute)
+                if canMaximize {
+                    Spacer(minLength: 0)
+                    control("pip.exit", "Show video in the sidebar", action: onMaximize)
+                }
+            }
+        }
+        .padding(12)
+        .background {
+            ZStack {
+                // Inside a clear layer, so the filled artwork can't grow the card.
+                Color.clear.overlay {
+                    artwork
+                        .scaleEffect(2.4)
+                        .blur(radius: 26)
+                        .saturation(1.6)
+                }
+                Color.black.opacity(0.38)
+                LinearGradient(colors: [.white.opacity(0.10), .clear], startPoint: .top, endPoint: .bottom)
+            }
+            .clipShape(shape)
+        }
+        .overlay(shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+        .scaleEffect(isHovering ? 1.01 : 1)
+        .animation(NookDesign.Motion.quick, value: isHovering)
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        if let url = info?.artwork {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() } else { fallbackArt }
+            }
+        } else {
+            fallbackArt
+        }
+    }
+
+    private var fallbackArt: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.95, green: 0.55, blue: 0.3), Color(red: 0.55, green: 0.25, blue: 0.6)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            tab.favicon.resizable().scaledToFit().padding(10)
+        }
+    }
+
+    private func control(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+    }
+}
+
+/// Three bars that dance while something plays and rest when paused.
+private struct AlborEqualizer: View {
+    let playing: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 1.5) {
+                ForEach(0..<3, id: \.self) { i in
+                    let phase = sin(t * (5.5 + Double(i) * 1.7) + Double(i) * 1.3)
+                    Capsule().fill(.white)
+                        .frame(height: playing ? 3 + 8 * (0.5 + 0.5 * phase) : 3)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }

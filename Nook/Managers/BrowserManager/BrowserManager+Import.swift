@@ -131,11 +131,11 @@ extension BrowserManager {
     /// A regular window: intents need one to pick the main tree. Imports never go to a private
     /// window. Onboarding imports run before any browser window registers; an unregistered window
     /// state still targets the main tree, and background opens never select in it.
-    private var importWindow: BrowserWindowState? {
+    var importWindow: BrowserWindowState? {
         windowRegistry?.mostRecentRegularWindow ?? BrowserWindowState()
     }
 
-    private func importSpaceID(_ window: BrowserWindowState) -> UUID? {
+    func importSpaceID(_ window: BrowserWindowState) -> UUID? {
         window.spaceID ?? tabs.orderedSpaces.first?.id
     }
 
@@ -164,7 +164,7 @@ extension BrowserManager {
 
     /// Adds tabs under `parent` in source order without loading pages or changing selection.
     /// `open` inserts at the top, so the list goes in reversed.
-    private func importTabs(_ urls: [String], into parent: Parent, window: BrowserWindowState) {
+    func importTabs(_ urls: [String], into parent: Parent, window: BrowserWindowState) {
         for string in urls.reversed() {
             guard let url = URL(string: string), url.scheme != nil else { continue }
             tabs.open(url: url, in: window, placement: .background, parent: parent)

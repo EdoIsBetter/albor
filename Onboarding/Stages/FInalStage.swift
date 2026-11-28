@@ -15,11 +15,12 @@ struct FinalStage: View {
         let progress = extensionManager.listInstallProgress
         let isInstalling = progress.map { !$0.isDone } ?? false
         VStack(spacing: 24){
-            Text(isInstalling ? "Almost done" : "All done")
+            AlborDoneCards()
+            Text(isInstalling ? "Almost done" : "You're all set")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(.white)
             if !isInstalling {
-                Text("Welcome onboard")
+                Text("Welcome to Albor. Your space is ready.")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
             }
@@ -51,5 +52,25 @@ struct FinalStage: View {
             return "\(installed) of \(progress.total) extensions installed"
         }
         return installed == 1 ? "1 extension installed" : "\(installed) extensions installed"
+    }
+}
+
+/// Albor brand v2's first-run illustration: stacked cards in the space colour holding the Dawn mark.
+private struct AlborDoneCards: View {
+    @Environment(\.alborSpaceTint) private var tint
+
+    var body: some View {
+        let color = tint ?? .white
+        ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(color.opacity(0.35))
+                .frame(width: 120, height: 92).rotationEffect(.degrees(-9)).offset(x: -16, y: 6)
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(color.opacity(0.55))
+                .frame(width: 120, height: 92).rotationEffect(.degrees(7)).offset(x: 16, y: 2)
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(color.opacity(0.9))
+                .frame(width: 120, height: 92)
+                .overlay { AlborMark(glyph: 34) }
+                .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
+        }
+        .frame(height: 120)
     }
 }

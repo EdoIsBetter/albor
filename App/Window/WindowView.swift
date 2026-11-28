@@ -13,6 +13,7 @@ import NookDesign
 import NookTabsCore
 import NookWeb
 import NookUI
+import NookSettings
 
 /// Main window view that orchestrates the browser UI layout
 struct WindowView: View {
@@ -32,14 +33,34 @@ struct WindowView: View {
     @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
     @AppStorage(AlborTabLayout.favoritesBarKey) private var showFavoritesBar = true
     private var topTabs: Bool { tabLayout == AlborTabLayout.top.rawValue }
+    /// Albor: Settings › Appearance › The page as a card (Nook's "hide border", inverted), and
+    /// whether the card stays in full screen.
+    @AppStorage(AlborPrefs.Key.pageCardFullScreen) private var cardInFullScreen = true
+    @AppStorage(AlborPrefs.Key.bookmarksBarAbovePage) private var bookmarksAbovePage = false
+    @AppStorage(AlborPrefs.Key.bookmarksNewTabsOnly) private var bookmarksNewTabsOnly = false
+
+    /// The favorites (bookmarks) bar: with tabs across the top its own switch, down the side the
+    /// "above the page" one; only with favorites to show, and only on a new tab if asked.
+    private func showsBookmarksBar(topTabs: Bool) -> Bool {
+        guard topTabs ? showFavoritesBar : bookmarksAbovePage,
+              let space = windowState.spaceID, !browserManager.tabs.favorites(of: space).isEmpty else { return false }
+        if bookmarksNewTabsOnly {
+            let url = browserManager.tabs.selectedSession(in: windowState)?.url
+            return url == nil || AlborNewTab.isNewTab(url)
+        }
+        return true
+    }
+
+    private var pageIsCard: Bool {
+        !nookSettings.hideWebContentBorder && (cardInFullScreen || !AlborWindowUI.of(windowState.id).fullScreen)
+    }
 
     var body: some View {
         ZStack {
             WindowBackground()
                 .contextMenu {
                     Button("Space Settings...") {
-                        SettingsNavigation.shared.currentSettingsTab = .spaces
-                        openSettings()
+                        browserManager.openSettings(tab: .spaces)
                     }
                     .disabled(windowState.spaceID.flatMap { tabs.space($0) } == nil)
                 }
@@ -135,6 +156,12 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("palette-text:"):
                         windowState.commandPalette?.openFromAddressField(nil, prefill: String(word.dropFirst(13)))
                     case "ai-chat": browserManager.toggleAISidebar(for: windowState)
+                    case "close-test-tabs":
+                        // Closes tabs on the local test server (127.0.0.1) in this window's space.
+                        if let space = windowState.spaceID {
+                            tabs.items(inSpace: space).filter { (tabs.session(for: $0.id)?.url ?? $0.url)?.host == "127.0.0.1" }
+                                .forEach { tabs.remove($0.id) }
+                        }
                     case "ask-open": AlborWindowUI.of(windowState.id).askOpen = true
                     case "ask-close": AlborWindowUI.of(windowState.id).askOpen = false
                     case "palette-close": windowState.commandPalette?.close()
@@ -450,7 +477,7 @@ struct WindowView: View {
         let sidebarVisible = windowState.isSidebarVisible && !topTabs
         let sidebarOnRight = nookSettings.sidebarPosition == .right
         let sidebarOnLeft = nookSettings.sidebarPosition == .left
-        let bordered = !nookSettings.hideWebContentBorder
+        let bordered = pageIsCard
 
         HStack(spacing: 0) {
             if aiAppearsOnTrailingEdge {
@@ -530,9 +557,9 @@ struct WindowView: View {
 
     @ViewBuilder
     private func WebContent() -> some View {
-        let cornerRadius = NookDesign.Radius.page
+        let cornerRadius = pageIsCard ? NookDesign.Radius.page : 0
         let hasTopBar = nookSettings.topBarAddressView || topTabs
-        let bordered = !nookSettings.hideWebContentBorder
+        let bordered = pageIsCard
 
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
@@ -550,7 +577,7 @@ struct WindowView: View {
                         .environment(commandPalette)
                         .zIndex(2500)
                     // Only with favorites to show: an empty row of hint text was a gap that threw the spacing off.
-                    if showFavoritesBar, let space = windowState.spaceID, !browserManager.tabs.favorites(of: space).isEmpty {
+                    if showsBookmarksBar(topTabs: true) {
                         AlborFavoritesBar()
                             .environmentObject(browserManager)
                             .environment(windowState)
@@ -563,6 +590,13 @@ struct WindowView: View {
                         .environment(windowState)
                         .padding(.bottom, AlborLayout.toolbarGap)
                         .zIndex(2500)
+                    // Albor: Show the bookmarks bar above the page, with tabs down the side too.
+                    if showsBookmarksBar(topTabs: false) {
+                        AlborFavoritesBar()
+                            .environmentObject(browserManager)
+                            .environment(windowState)
+                            .padding(.bottom, AlborLayout.toolbarGap)
+                    }
                 }
 
                 VStack(spacing: 0) {
@@ -588,6 +622,16 @@ struct WindowView: View {
                         if showsNewTab {
                             AlborNewTabPage()
                                 .environmentObject(browserManager)
+                                .environment(windowState)
+                                .clipShape(NookDesign.Radius.shape(cornerRadius))
+                        }
+                    }
+                    // Albor: Settings, as a page in its own tab.
+                    .overlay {
+                        if AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) {
+                            AlborSettingsPage()
+                                .environmentObject(browserManager)
+                                .environmentObject(browserManager.gradientColorManager)
                                 .environment(windowState)
                                 .clipShape(NookDesign.Radius.shape(cornerRadius))
                         }

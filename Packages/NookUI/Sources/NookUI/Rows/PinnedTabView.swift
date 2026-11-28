@@ -29,8 +29,22 @@ public struct PinnedTabView<Icon: View>: View {
 
     @State private var isHovered: Bool = false
     @State private var glow: CGImage?
+    /// Albor: Settings › Appearance › Show counts on pins.
+    @AppStorage("albor.pins.counts") private var showCounts = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// A page's unread count from its title, as sites put it: "(3) Inbox", "Inbox (3)".
+    static func unreadCount(in title: String) -> Int? {
+        let patterns = [#"^\((\d{1,4})\)"#, #"\((\d{1,4})\)\s*$"#, #"^\[(\d{1,4})\]"#]
+        for pattern in patterns {
+            if let range = title.range(of: pattern, options: .regularExpression) {
+                let digits = title[range].filter(\.isNumber)
+                if let n = Int(digits), n > 0 { return n }
+            }
+        }
+        return nil
+    }
 
     public init(
         tabName: String,
@@ -106,9 +120,24 @@ public struct PinnedTabView<Icon: View>: View {
             .frame(minWidth: NookDesign.Size.favoriteTile)
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
             .modifier(TileSelection(isActive: isActive, themed: colors != nil))
+            .overlay(alignment: .topTrailing) {
+                if showCounts, let count = Self.unreadCount(in: tabName) {
+                    Text(count > 99 ? "99+" : "\(count)")
+                        .font(.system(size: 9.5, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4.5)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(Capsule().fill(Color(red: 0.93, green: 0.33, blue: 0.29)))
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                        .offset(x: 3, y: -3)
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityLabel("\(count) unread")
+                }
+            }
         }
-        // The action is a selection, safe to run on the press and again on the release.
-        .buttonStyle(NookPressButtonStyle(onPress: action))
+        // Albor: selects on release (the Button's own action), so a drag onto the page for a
+        // split doesn't switch tabs first.
+        .buttonStyle(NookPressButtonStyle(onPress: {}))
         .onHoverTracking { hovering in
             self.isHovered = hovering
         }

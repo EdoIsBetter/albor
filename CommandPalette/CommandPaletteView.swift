@@ -794,8 +794,8 @@ struct CommandPaletteView: View {
         commandPalette.close()
         // Albor (28 Nov 2026): answers open as a full page in the page card, not the side panel.
         withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
-        if aiService.hasApiKey {
-            Task { await aiService.sendMessage(question, windowState: windowState) }
+        if AlborAgent.isConnected {
+            Task { await aiService.sendMessage(question, windowState: windowState, useAgent: true) }
         } else {
             windowState.agentDraft = question
         }

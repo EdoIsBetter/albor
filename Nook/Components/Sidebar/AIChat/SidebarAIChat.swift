@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookSettings
 import AppKit
 import NookDesign
 import NookWeb
@@ -332,9 +333,11 @@ struct SidebarAIChat: View {
             }
             .padding(.top, 2)
             HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "network.slash")
+                Image(systemName: AlborAgent.isConnected ? "network" : "network.slash")
                     .font(NookDesign.Font.caption)
-                Text("It doesn't search the web. For that, type in the address bar.")
+                Text(AlborAgent.isConnected
+                     ? "Web searches and bigger tasks go to your \(AlborAgent.kind?.name ?? "agent")."
+                     : "It doesn't search the web. Connect your own agent in Settings › AI for that.")
                     .font(NookDesign.Font.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }

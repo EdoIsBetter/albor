@@ -89,7 +89,11 @@ struct NookCommands: Commands {
         CommandGroup(replacing: .newItem) {}
         CommandGroup(replacing: .windowList) {}
 
-        // The Settings scene supplies the standard Settings… item at ⌘,
+        // Albor: Settings… (⌘,) opens Settings as a tab.
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { browserManager.openSettings(tab: SettingsNavigation.shared.currentSettingsTab) }
+                .keyboardShortcut(",", modifiers: .command)
+        }
         CommandGroup(after: .appSettings) {
             Button("Import from another Browser") {
                 browserManager.dialogManager.showDialog(
@@ -470,8 +474,7 @@ struct NookCommands: Commands {
                 .modifier(dynamicShortcut(.installExtension))
 
                 Button("Manage Extensions...") {
-                    SettingsNavigation.shared.currentSettingsTab = .extensions
-                    openSettings()
+                    browserManager.openSettings(tab: .extensions)
                 }
 
                 Divider()

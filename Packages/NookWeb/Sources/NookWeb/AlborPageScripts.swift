@@ -22,6 +22,9 @@ enum AlborPageScripts {
         if AlborPrefs.darkenLightPages {
             out.append(WKUserScript(source: darken, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
+        if UserDefaults.standard.bool(forKey: AlborPrefs.Key.fadeScrollBars) {
+            out.append(WKUserScript(source: fadeScrollBars, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         return out
     }
 
@@ -73,6 +76,29 @@ enum AlborPageScripts {
 
     /// Settings › Appearance: in dark mode, a page with no dark look of its own is inverted, its
     /// pictures and videos turned back, so it reads light on dark.
+    /// Settings › Appearance › Fade scroll bars: thin bars over the page that show only while it
+    /// scrolls (and under the pointer at the edge), even with a mouse.
+    private static let fadeScrollBars = """
+    // Nook (Albor) fade-scroll-bars
+    (function () {
+      var css = '::-webkit-scrollbar{width:8px;height:8px;background:transparent}' +
+        '::-webkit-scrollbar-track{background:transparent}' +
+        '::-webkit-scrollbar-thumb{background:transparent;border-radius:8px;border:2px solid transparent;background-clip:padding-box}' +
+        'html.albor-scrolling ::-webkit-scrollbar-thumb,::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.55)}' +
+        '::-webkit-scrollbar-corner{background:transparent}';
+      var style = document.createElement('style');
+      style.id = 'albor-fade-scrollbars';
+      style.textContent = css;
+      (document.head || document.documentElement).appendChild(style);
+      var timer;
+      window.addEventListener('scroll', function () {
+        document.documentElement.classList.add('albor-scrolling');
+        clearTimeout(timer);
+        timer = setTimeout(function () { document.documentElement.classList.remove('albor-scrolling'); }, 900);
+      }, { capture: true, passive: true });
+    })();
+    """
+
     private static let darken = """
     // Nook (Albor) darken-light-pages
     (function () {

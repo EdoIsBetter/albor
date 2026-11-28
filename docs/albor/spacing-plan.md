@@ -1,0 +1,319 @@
+# Albor spacing plan
+
+Written before any UI code. Every element is built to these numbers, then measured in the
+running app (2× screenshot → pixel edges ÷ 2) and ticked off here. No fix-up edits by eye.
+
+Source of truth: EBrowse's audited CSS (`~/ebrowse/src/ui/layout.css`, "spacing audit" block),
+checked against an EBrowse screenshot from 2026-11-27 (1440 × 900 pt window).
+Units are points. "Nook:" names the token or file that carries the value in this fork.
+
+## The system
+
+| Name | Value | Meaning |
+|---|---|---|
+| G | 12 | Window gap. Every first-level card sits 12 in from the window edge and 12 from its neighbour. |
+| R | 20 | First-level card radius (toolbar, page, notes, auto-hide sidebar card). |
+| Nested radius | R − inset | Concentric. 8 inset → 12; 4 inset → 16; 8 inset in a 16 → 8. |
+| Corners | continuous (G2) | Rounded rects use `.continuous`; circles and capsules are G1. |
+
+## 1. Window frame
+
+| Element | Value | Nook |
+|---|---|---|
+| Page card, left (sidebar pinned) | sidebar column right edge + 12 | WindowView `SpacesSidebar` trailing padding 12 |
+| Page card, left (sidebar hidden/auto) | 12 | `Chrome.pageInset` 10 → **12** |
+| Page card, right (no notes) | 12 | `Chrome.pageInset` |
+| Page card, right (notes open) | notes width + 24 | notes column, see §5 |
+| Page card, bottom | 12 | `Chrome.pageInset` |
+| Page card, top | 12 + 44 + 8 = **64** | toolbar card + 8 gap (§2) |
+| Page card radius | 20, all four corners | `Radius.page` 14 → **20** |
+| Split view gap | 12 | `Chrome.splitGap` = pageInset (follows) |
+
+## 2. Toolbar card (Nook's `TopBarView`, detached from the page)
+
+| Element | Value | Nook |
+|---|---|---|
+| Position | top 12, left/right = page card's left/right | WebContent: top bar above page with 8 spacing |
+| Height | 44 | `TopBarMetrics.height` 40 → **44** |
+| Radius | 20, all corners (it's its own card, not the page's top edge) | TopBarView clip shape |
+| Inner padding | 4 all round → controls are 36 tall | `horizontalPadding` 6 → **4**, `verticalPadding` 5 → **4** |
+| Gap to page card | 8 | VStack spacing 8; drop the 1pt bottom border |
+| Nav group (sidebar toggle, back, forward, reload) | one capsule-ish group, 36 tall, radius 16, padding 4 | navigationControls container |
+| Buttons inside the group | 32 × 28, radius 12 (16 − 4), no gap between | nav buttons |
+| Group → address field | 8 | HStack spacing 8 |
+| Address field | 36 tall, radius 16 (20 − 4), fills the width | urlBar |
+| Trailing buttons (focus, notes, extensions) | 28 × 28, radius 12, centre-to-centre 40 (gap 12) | trailing HStack |
+| Last button → card right edge | 8 (4 padding + 4 margin) | trailing padding 4 |
+
+Concentric check: card R20 → 4 inset → group/field R16 → 4 inset → buttons R12. ✔
+
+## 3. Sidebar (pinned)
+
+Column: x 12 → sidebar width − 12 from the window's left edge; content inset 8 inside it, so
+rows and tiles start at **x 20**.
+
+Revised 2026-11-27 before building, after measuring the native lights on macOS 27: they sit at
+x 19–79, y 19–33 (14pt, 23 apart). They stay where AppKit puts them (moving them is what makes
+lights jitter on resize/full screen); the tray is drawn around them instead. Nook's space title
+row stays between tiles and tabs: it also folds pinned tabs and is the pin drop target (confirmed by the user 2026-11-27).
+
+| Element | Value | Nook |
+|---|---|---|
+| Column outer padding | leading 12 (window gap), trailing 12 (gap to page) | WindowView `SpacesSidebar` |
+| Content inset | 8 | `Spacing.sidebarInset` 8 ✔ |
+| Window-button tray | x 12, y 12, **76 × 30**, radius 15 (capsule), a *well* (see Materials) | `AlborWindowButtonTray`, drawn at window level so it never moves with a card |
+| Traffic lights | moved to x 20 / 43 / 66, y 20 (14pt): 8 clear inside the tray on every side | `AlborWindowButtons`: re-applied whenever AppKit lays them out again; left alone in full screen |
+| Duplicate sidebar toggle | removed from the sidebar (it lives in the toolbar's nav group) | `titleRow`, left position only |
+| Tray → pinned tiles | 12 (window gap): tiles top = 12 + 30 + 12 = **54** | `Spacing.sidebarTop` 52 → **54** |
+| Pinned tiles | 44 tall, radius 12, gap 8 | `Size.favoriteTile` 48 → **44**, `favoriteGap` 8 ✔ |
+| Tiles → space title row | 12 | `Spacing.sectionGap` 10 → **12** |
+| Space title row | 32 tall (same box as a tab row), radius 12 | uses `Tab.height` |
+| Space title → first tab | 12 | `sectionGap` |
+| Tab rows | 32 tall, radius 12, 2 apart | `Tab.height` 36 → **32**, `Tab.verticalInset` 2 → **1** (stride 34) |
+| Row icon → title | icon 16 at x 28, gap 8 → title x 52 | `rowPadding` 8, `Spacing.md` 8 ✔ |
+| Footer buttons | 28 × 28, bottom edge 12 from the window, first at x 20 | `SidebarChrome.button` 30 → **28**, `Size.bottomBar` 40 → **28**, sidebar bottom padding 8 → **12** |
+
+## 4. Auto-hide sidebar card
+
+Nook's auto-hide mechanics (hover edge, timing, motion) stay. Only the look changes. No notch
+(the user turned it down, 2026-11-27): the window buttons move into the card instead.
+
+| Element | Value |
+|---|---|
+| Card | x 12 → 12 + sidebar width (the pinned sidebar's column), y 12 → bottom 12; radius 20 |
+| Material | raised surface, hairline edge, floating shadow (Nook's `nookFloatingSurface`) |
+| Tray in the card | 8 from the card's corner → window (20, 20), 76 × 30 |
+| Traffic lights | 8 inside the tray → close button at window (28, 28); back to (20, 20) when the card goes |
+| Rows and tiles | same x as pinned (20 → width − 8); first tiles 12 below the tray → window y **62** (card y 50) |
+| Footer | 8 from the card's bottom (window 700) |
+| Page card | left 12 (window gap) while the sidebar is hidden |
+| Full screen | no tray (AppKit shows its own lights in the hover band) |
+
+## Materials (from the EBrowse wireframe, "Materials and the well")
+
+| Material | Meaning | Look |
+|---|---|---|
+| Well | fixed home for a group of 2+ chrome controls (window buttons, toolbar nav group) | darker than its surface, pressed in: dark fill black 28%, inner shadow 0/1/2 black 45%, 0.5 inner hairline black 30%, 0.5 bottom highlight white 7%; light fill black 7%, shadow 14%, hairline 8%, highlight white 80% |
+| Glass | temporary, floats above (menus, suggestions, hover cards) | Nook's existing popover materials |
+| Flat | content (page card, active row, notes) | plain surface, hairline edge |
+
+No well inside a well or inside glass; a single button never sits in a well.
+
+## 2b. Thin top bar (revised 2026-11-27: "more standard page size"; padding stays, contents shrink)
+
+| Element | Value |
+|---|---|
+| Bar | top **7**, height **40**, gap to page **7** → page top **54** (was 12 / 44 / 8 → 64) |
+| Why 7 | the bar's centre lands on y 27, the window buttons' centre, so lights and controls share a line |
+| Inner padding | **4** (unchanged, user) → controls **32** tall |
+| Bar radius | **18**; controls **14** (18 − 4); buttons in the nav well **12** (14 − 2) |
+| Nav well | 32 tall, inset 2 → buttons 32 × 28 (unchanged size and radius) |
+| Address field | 32 tall, r14, text at 10 |
+| Trailing buttons | 28 × 28, r12 (18 − 6); last one 6 from the bar's edge (4 padding + 2) |
+| Page sides / bottom | unchanged, 12 |
+
+## 5. Notes panel (wireframe "Notes open", styled like Nook's AI panel at the user's request)
+
+| Element | Value |
+|---|---|
+| Column | no card: straight on the window background (the space colour), like the AI panel; full window height |
+| Width | **238** default (wireframe), 200–480, resized from its left edge with a rubber band past the ends |
+| Edges | 12 from the page card, 12 from the window's right edge; the bar shrinks with the page |
+| Header | top 7, **40** tall (same band as the toolbar, centre y 27): "Notes · this space ⌄" at x 8, close button 28 × 28 6 from the right |
+| Text | 8 from the column's edges, 4 below the header, 12 at the bottom |
+| Storage | one plain-text note per scope key (space id / host / URL), saved as you type |
+| Toolbar notes button | 28 × 28 r12 on the bar; "on" = a raised chip that follows the bar's light/dark, never colour |
+
+## 5b. Space bar well (wireframe item 6)
+
+| Element | Value |
+|---|---|
+| Well | capsule, **30** tall (r15), x 20 → sidebar width − 8 (same as rows), bottom 12 from the window |
+| Inside | inset 1 → 28pt circular buttons (r14, concentric with the capsule) |
+| Contents | library left, space dots centred, new space right; nothing else (settings live in the app menu and ⌘,) |
+
+## 5c. New tab page (wireframe "New tab")
+
+| Element | Value |
+|---|---|
+| Where | inside the page card whenever the space has no tab showing |
+| Mark | Dawn mark, 76 pt, gold #EEB048: the only gold in the window |
+| Greeting | 24 pt semibold, 24 below the mark ("Good morning / afternoon / evening") |
+| Search field | 44 tall, radius 16, 480 wide (narrower on small pages: page width − 96), 20 below the greeting, focused on open; Return opens it like the address bar |
+| Group | mark + greeting + field centred, nudged up by 1/10 of the page height |
+| Watermark | the mark at 6% opacity, 420 pt, bottom-right, bleeding 25% off the card |
+| Grain | Nook's film grain, faint |
+| Shortcuts | not yet (the wireframe leaves it open) |
+
+## 6. Hover card, focus mode
+
+| Element | Value |
+|---|---|
+| Hover card | radius 16, padding 8, preview radius 8 (16 − 8), 8 from the row |
+| Focus mode | page card inset 12 on all sides; toolbar slides down from the top edge on hover, same 44 card |
+
+## Measuring
+
+Per element: build → `scripts/albor/measure` screenshot at 2× → read edges → tick here with
+the measured numbers. Nothing ships with an unticked row.
+
+Tools: `scripts/albor/run` (build + launch with snapshots), `scripts/albor/snap` (window → 2× PNG +
+traffic-light frames), `scripts/albor/edges.py IMAGE row|col AT [FROM TO]` (colour edges in pt).
+
+### Layout (§1–2), 2026-11-27, 1200 × 720 window, sidebar pinned at width 260
+
+| Element | Planned | Measured | ✔ |
+|---|---|---|---|
+| Toolbar card top / bottom | 12 / 56 | 12 / 56 | ✔ |
+| Toolbar → page gap | 8 | 8 (page top 64) | ✔ |
+| Page card left | 12 + 260 + 12 = 284 | 284 | ✔ |
+| Page card right | 1200 − 12 = 1188 | 1188 | ✔ |
+| Page card bottom | 720 − 12 = 708 | 708 | ✔ |
+| Toolbar left / right | = page (284 / 1188) | 284 / 1188 | ✔ |
+| Nav group inset | 4 (x 288, y 16–52) | x 288, y 16.5–51.5 (anti-aliased) | ✔ |
+| Nav group width | 4 + 4 × 32 + 4 = 136 → ends 424 | ends 424 | ✔ |
+| Group → address text | 8 + 10 = 18 → x 442 | 442.5 | ✔ |
+| Trailing button | 28 tall (y 20–48), right edge 8 from card (1180) | y 20–48, 1179.5 | ✔ |
+| Sidebar rows left / right | 12 + 8 = 20 / 272 − 8 = 264 | 20 / 264 | ✔ |
+| Sidebar row → page | 8 + 12 = 20 | 20 | ✔ |
+
+### Sidebar (§3), 2026-11-27, 1200 × 720 window, sidebar width 260, no favorites or pinned tabs yet
+
+Found while measuring, fixed at the cause (not nudged): the space pager's hosting views took the
+title bar's safe area and pushed every page down 14 (`PlatformPageView+macOS` → `safeAreaRegions = []`);
+the separator is a 15pt band with its hairline 7 down, so the gaps around it are cut by
+`AlborLayout.separatorLead`; New Tab now sits on the row stride (it reads as the list's first row).
+
+| Element | Planned | Measured | ✔ |
+|---|---|---|---|
+| Tray | x 12–86, y 12–40 | x 12–86, y 12–40 | ✔ |
+| Tray clearance round the lights (19–79 × 19–33) | 7 every side | 7 / 7 / 7 / 7 | ✔ |
+| Favorites top | 52 | 52 | ✔ |
+| Favorites → space title row | 12 | 12 (box ends 160, row 172–204) | ✔ |
+| Title row → separator hairline | 12 | 12 (hairline 216–217) | ✔ |
+| Hairline → New Tab row | 12 | 12 (row 229–261) | ✔ |
+| New Tab → first tab | 2 | 2 (tab 263–295) | ✔ |
+| Tab row height / sides | 32, x 20–264 | 32, x 20–264 | ✔ |
+| Row favicon / title | x 28 / 52 | 28 / 52.5 (text anti-aliasing) | ✔ |
+| Footer buttons | 28, bottom 708, first at x 20 | glyphs centred at y 694, x 34 → 680–708, 20–48 (button fill only shows on hover) | ✔ |
+| Pinned tiles 44, gap 8 | 44 / 8 | not measured: the test profile has no favorites | — |
+| Pinned rows (title → pinned, pinned → hairline 12) | 12 / 12 | not measured: no pinned tabs | — |
+
+### Window buttons, tray and auto-hide card (§3–4), 2026-11-27, 1512 × 902 window
+
+Lights are moved the Electron/Tauri way (frames shifted inside AppKit's own title bar view, each
+button re-applied on every AppKit layout; never reparented). Debug commands drove the states:
+`scripts/albor/cmd sidebar-show | sidebar-hide | overlay-show | fullscreen`.
+
+| Element | Planned | Measured | ✔ |
+|---|---|---|---|
+| Lights, pinned | x 20 / 43 / 66, y 20 | 20 / 43 / 66, y 20 | ✔ |
+| Tray, pinned | 12–88 × 12–42 | 12–88 × 12–42 (+0.5 lit lip) | ✔ |
+| Favorites top, pinned | 54 | 54 | ✔ |
+| Card | x 12–272, top 12, bottom 12 | 12–272, 12, 890 of 902 | ✔ |
+| Tray in card | 20–96 × 20–50 | 20–96 × 20–50 | ✔ |
+| Lights in card | x 28 / 51 / 74, y 28 | 28 / 51 / 74, y 28 | ✔ |
+| Favorites top in card | 62 | 62 | ✔ |
+| Footer in card | 8 from the card's bottom | buttons 854–882, card ends 890 | ✔ |
+| Full screen | no tray, AppKit's lights | no tray; lights in AppKit's band | ✔ |
+| After leaving full screen | lights back at 20, tray back | 20 / 43 / 66 · tray 12–88 | ✔ |
+
+### Fixes 2026-11-27 (after user testing)
+
+- Full screen: AppKit moves the real buttons into its hover band, so the tray stays and draws
+  its own lights (`AlborFullScreenLights`): red closes, minimise is disabled (as macOS does in
+  full screen), green leaves full screen. Measured: red x 20–34, green x 66–80 at y 20–34. ✔
+- The window-button helper view no longer takes clicks (it sat over the toolbar's sidebar toggle
+  whenever the sidebar was hidden).
+- The auto-hide card resizes from its edge (Nook's handle, in a floating mode that stops at the
+  narrowest width instead of hiding the sidebar).
+- Space colour follows the swipe live: the pager runs its own event loop, where SwiftUI doesn't
+  redraw, so the neighbouring fills are layers whose opacity the pager sets directly
+  (`AlborSwipeCenter`). Fake swipe: grey 51,51,53 → ¼ 48,52,63 → ½ 45,53,72 → back on release. ✔
+
+### Top bar, notes, space bar, new tab (§2b, 5, 5b, 5c), 2026-11-27, 1512 × 902 window
+
+| Element | Planned | Measured | ✔ |
+|---|---|---|---|
+| Bar top / bottom | 7 / 47 | 7 / 47 | ✔ |
+| Page top | 54 | 54 | ✔ |
+| Nav well | 4 in: y 11–43, x bar + 4 | 11–43, 202 (bar 198) | ✔ |
+| Notes chip | 28 × 28, y 13–41 | 1137–1165 × 13–41 | ✔ |
+| Notes column | 238 wide, 12 from page and window | page ends 1250, text 1271 (column 1262 + 8), window 1512 | ✔ |
+| Notes header | centred on y 27 | title glyphs 24.5–32 | ✔ |
+| Space bar well | 30 tall, bottom 12 | 860–890 of 902 | ✔ |
+| New tab mark | glyph 76 wide | 811–887 | ✔ |
+
+### New tab and glass, 2026-11-27 (after user feedback)
+
+- New tab page opens from New Tab, ⌘T and the sidebar's New Tab row (`AlborWindowUI.newTabOpen`), closes on
+  opening something, picking a tab, or Esc. The web view under it is hidden, so its circular-cornered fill no
+  longer fringes the card's continuous corner.
+- Wireframe values: mark 76 on the glyph, greeting 14 below it, field 18 below (radius 14, 44 tall). Placement
+  from the user's reference (Dia): field ≈ half the page wide (400–600) with its centre at 42% of the card.
+  Measured: field ≈ 598 wide, centred, centre at 41.7%. ✔
+- Watermark: 520 on the glyph, 150 / 210 past the card's right / bottom; dark: black 22% (darker than the card,
+  recedes), light: #888 at 6% (wireframe).
+- Paper: seamless tile generated by `scripts/albor/paper.py` (fine fibre, emboss 1.2, alpha .30), shown at 16% in
+  dark / 30% in light. Measured contrast in dark: ±6 levels.
+- Glass: every `nookFloatingSurface` is now material glass with a 12% edge; centred pop-ups (palette, tab
+  switcher, dialogs) are thick glass; the palette has a light scrim and sizes from its own window.
+
+### Brand pass and address panel, 2026-11-27
+
+- New Tab / ⌘T opens a real tab ("New Tab", about:blank#albor-new-tab) that shows the new tab page; typing there
+  loads in that tab. The bar shows "Search or enter address" and takes the page's colour on a new tab.
+- Address panel (Dia-style): clicking the address field opens the palette anchored on the field (top = bar top,
+  left = field − 4, width = field + 8, radius 18), thick glass. Footer: "Ask Albor AI" toggle (raised when on;
+  Return then asks the assistant in the side panel, or leaves the question in its field without an API key) and
+  Go, the panel's one gold element (gold ink on gold).
+- Glass window background: Nook's translucency setting, now on by default, renamed "Glass window background",
+  covering plain spaces too (space colour at 62% over the blurred desktop); solid in full screen. Not visible in
+  the in-app snapshot (WindowServer draws the blur), so unmeasured.
+- Icons: the brand's 21 line icons (16 grid, 1.5 stroke, round) as template assets `AlborIcons/*`; used in the
+  toolbar, notes, footer and New Tab row.
+- Dawn (#EEB048 / #F2B95A dark) as `NookDesign.Surface.dawn`: the loading light, the active space's icon/dot.
+  One gold per region: the new tab page's gold is the mark, the address panel's is Go.
+- Wordmark: "albor" in Comfortaa (brand direction D, OFL, Nook/Fonts) in the first-run hello and the About window.
+
+## Pass: bar contrast, library, settings, warm neutrals (2026-11-27)
+
+Decisions: field icons and placeholder follow the bar's darkness, not the system theme; hover
+is a tint over the bar (white 8% on dark, black 4% on light), never a new colour. Warm brand
+neutrals replace Nook's cool greys: window #F3EFE8 / #1B1916, raised #FFFDF9 / #252220
+(`NookDesign.Surface.alborWin` / `alborSurface`). Toggles keep the macOS accent (brand rule).
+
+| Element | Plan | Measured |
+|---|---|---|
+| Library column | 148 wide, hairline on its edge | hairline at x 147–148 |
+| Library header | top 54, 32 tall; back icon centred on the rows' icon column | chevron moved +2 to x 21–23.5 (glyph sits left of its 16 box, same as rows' icons) |
+| Library labels | text line x 40 for header and rows | "Library" and "History" both start at x 41 |
+| Library rows | 32 tall, 2 gap, chosen row raised | Downloads fill 195–225 (Tab 32 with 1 inset) |
+| Download x | 24 round, right edge on the row's 4 inset | layout only (hover-only, not snapped) |
+| Settings | brand line icons in 20 boxes, no tiles; About row at the foot, row metrics | snapped; title bar on the page surface, no seam |
+| Spaces "+" | 32 gold circle, gold ink plus (the page's one gold) | snapped |
+
+## Pass: sidebar brand + spaces cards (2026-11-27, later)
+
+Radius: rows (`Radius.md`) 8 → 12, matching the tab row and the nested rule (card 20 − inset 8).
+
+| Element | Plan | Measured |
+|---|---|---|
+| Favorites empty | 3 ghost tiles 44 tall r12, 8 apart, caption 6 below; drop wells while dragging | snapped: tiles at the sidebar top, caption one line |
+| Space header | 20 logo tile centred on the favicon column (x 16), name on the tab-title line (x 32): 6 + 20 + 6; ⌄ menu after the name | name and tab titles start on the same x; tile centre = favicon centre |
+| Favicon fallback | site initial on a warm tile r 25% of side; new tab shows the mark | snapped (data: URL shows "D") |
+| Spaces cards | flat warm surface r20, hairline; glow 160 tall at ≤35%; current raised | both card tops y 12, header glyphs y 28.5 |
+| Library hint | "View Library" on glass capsule, 28 tall | layout only (hover) |
+
+## Pass: brand v2 adopted (2026-11-27)
+
+See docs/albor/brand-v2.md. Chrome = space colour 16% / 22% over the window neutral; soft controls
+9% / 12% over the surface with a 22% hairline, r14; panel rows 40; main action = space colour muted.
+
+| Element | Plan | Measured |
+|---|---|---|
+| Create a Space rows | 40 tall, 12 apart, r14 | rows 40, gaps 12–13 (snapped) |
+| Create a Space title | one centred line, scales to 75% | one line at sidebar width |
+| New tab shortcuts | 44 tiles r14, 56 wide with caption, 10 apart, 18 under the field | layout only (no favorites in test space) |
+| Toolbar nav group | soft control r14 in the space colour | snapped (blue on School) |
+| Go button | space colour muted, white text | snapped (muted blue) |

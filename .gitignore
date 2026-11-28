@@ -138,6 +138,8 @@ build-release-signed/
 # notes. adblocker-architecture.md is the one committed doc.
 docs/*
 !docs/adblocker-architecture.md
+# Albor: its design docs (spacing plan, brand rules, sketches) are committed.
+!docs/albor/
 tasks/
 .superpowers/
 .playwright-mcp/

@@ -1,0 +1,131 @@
+<title>Albor Tab Layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: four 1:1 window sketches in a grid (one column on phones), each with notes under it. */
+:root {
+  --page: #E9E4DB; --space: #6F94C8; --win: #F3EFE8; --surface: #FFFDF9; --ink: #1F1B16; --ink2: rgba(31,27,22,.58); --ink3: rgba(31,27,22,.34);
+  --line: rgba(31,27,22,.10); --hover: rgba(31,27,22,.06);
+  --raised: 0 0 0 .5px rgba(31,27,22,.10), 0 1px 2px rgba(31,27,22,.08);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #121110; --win: #1B1916; --surface: #2A2724; --ink: rgba(255,248,238,.93); --ink2: rgba(255,248,238,.58); --ink3: rgba(255,248,238,.34);
+  --line: rgba(255,248,238,.10); --hover: rgba(255,248,238,.06); --raised: 0 0 0 .5px rgba(255,248,238,.10), 0 1px 2px rgba(0,0,0,.45); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #121110; --win: #1B1916; --surface: #2A2724; --ink: rgba(255,248,238,.93); --ink2: rgba(255,248,238,.58); --ink3: rgba(255,248,238,.34);
+  --line: rgba(255,248,238,.10); --hover: rgba(255,248,238,.06); --raised: 0 0 0 .5px rgba(255,248,238,.10), 0 1px 2px rgba(0,0,0,.45); color-scheme: dark }
+:root { --chrome: color-mix(in oklab, var(--space) 16%, var(--win)); --control: color-mix(in oklab, var(--space) 10%, var(--surface)); --edge: color-mix(in oklab, var(--space) 22%, transparent); }
+body { background: var(--page); color: var(--ink); font: 13px/1.4 var(--font); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 22px; }
+h1 { font-size: 22px; margin: 0; text-wrap: balance; } .lede { color: var(--ink2); margin: 4px 0 0; max-width: 70ch; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 24px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+figcaption b { font-size: 15px; display: block; } figcaption span { color: var(--ink2); }
+ul.n { margin: 0; padding-left: 18px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+.win { position: relative; height: 330px; border-radius: 16px; background: var(--chrome); overflow: hidden; box-shadow: 0 0 0 .5px var(--line), 0 18px 40px -22px rgba(0,0,0,.4); max-width: 100%; }
+.tray { position: absolute; left: 10px; top: 10px; width: 64px; height: 26px; border-radius: 13px; background: rgba(0,0,0,.07); display: flex; gap: 7px; align-items: center; padding: 0 7px; }
+.tray i { width: 12px; height: 12px; border-radius: 50%; } .tray i:nth-child(1){background:#FF5F57} .tray i:nth-child(2){background:#FEBC2E} .tray i:nth-child(3){background:#28C840}
+.page { position: absolute; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 .5px var(--line); }
+.page .l { height: 8px; border-radius: 4px; background: var(--hover); margin: 14px 18px 0; } .page .h { height: 16px; width: 40%; border-radius: 5px; background: var(--hover); margin: 22px 18px 0; }
+.bar { position: absolute; height: 34px; border-radius: 15px; background: var(--surface); box-shadow: var(--raised); display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+.nav { display: flex; height: 26px; padding: 2px; border-radius: 12px; background: var(--control); box-shadow: inset 0 0 0 .5px var(--edge); gap: 2px; }
+.nav i { width: 22px; height: 22px; border-radius: 9px; display: block; position: relative; } .nav i::after { content: ""; position: absolute; inset: 7px; border-radius: 3px; background: var(--ink3); }
+.addr { flex: 1; color: var(--ink2); font-size: 12px; padding-left: 4px; white-space: nowrap; overflow: hidden; }
+.side { position: absolute; left: 8px; top: 44px; bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
+.row { height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 7px; border-radius: 10px; white-space: nowrap; font-size: 12px; overflow: hidden; }
+.row.on { background: var(--surface); box-shadow: var(--raised); }
+.fav { width: 14px; height: 14px; border-radius: 4px; flex: none; background: var(--control); box-shadow: inset 0 0 0 .5px var(--edge); display: grid; place-items: center; font: 700 8px var(--font); color: var(--ink2); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; } .tiles div { height: 30px; border-radius: 11px; background: var(--control); box-shadow: inset 0 0 0 .5px var(--edge); }
+.spacebar { margin-top: auto; height: 24px; border-radius: 12px; background: rgba(0,0,0,.07); }
+/* top tabs */
+.tabs { display: flex; gap: 4px; min-width: 0; flex: 1; }
+.tab { height: 26px; min-width: 0; flex: 1; max-width: 150px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.tab.on { background: var(--control); box-shadow: inset 0 0 0 .5px var(--edge); }
+.tab.pin { flex: none; max-width: none; padding: 0 6px; }
+.favbar { position: absolute; height: 24px; display: flex; align-items: center; gap: 4px; }
+.chip { height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 11px; font-size: 11px; color: var(--ink2); }
+.chip:hover { background: var(--hover); }
+/* icons only */
+.strip { position: absolute; left: 8px; top: 44px; bottom: 8px; width: 40px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ico { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; } .ico.on { background: var(--surface); box-shadow: var(--raised); }
+.ico .fav { width: 16px; height: 16px; font-size: 9px; }
+/* roomy */
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; background: var(--chrome); border-radius: 16px; box-shadow: 0 0 0 .5px var(--line); }
+.cmp h3 { margin: 0 0 8px; font-size: 12px; color: var(--ink2); font-weight: 600; }
+.r32 .row { height: 32px; font-size: 13px; } .r38 .row { height: 38px; font-size: 14px; } .r38 .fav { width: 18px; height: 18px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Tab layouts: the options</h1>
+    <p class="lede">Sketches at window scale in the brand v2 style (a blue space). Pick which to offer; each becomes a choice in Settings › Appearance, and the sidebar stays the default.</p>
+  </header>
+
+  <div class="grid">
+    <figure>
+      <div class="win" role="img" aria-label="Today: tabs down the side">
+        <div class="tray"><i></i><i></i><i></i></div>
+        <div class="side" style="width:170px">
+          <div class="tiles"><div></div><div></div><div></div></div>
+          <div class="row"><span class="fav">+</span>New Tab</div>
+          <div class="row on"><span class="fav">A</span>Albor brand system</div>
+          <div class="row"><span class="fav">F</span>Figma: round 2</div>
+          <div class="row"><span class="fav">R</span>Reading list</div>
+          <div class="spacebar"></div>
+        </div>
+        <div class="bar" style="left:186px;right:8px;top:8px"><div class="nav"><i></i><i></i><i></i><i></i></div><div class="addr">albor.org/brand</div></div>
+        <div class="page" style="left:186px;right:8px;top:48px;bottom:8px"><div class="h"></div><div class="l"></div><div class="l"></div><div class="l" style="width:60%"></div></div>
+      </div>
+      <figcaption><b>A · Sidebar (today)</b><span>Tabs down the side, favorites as tiles, the space bar at the foot.</span></figcaption>
+    </figure>
+
+    <figure>
+      <div class="win" role="img" aria-label="Tabs across the top">
+        <div class="tray"><i></i><i></i><i></i></div>
+        <div class="bar" style="left:84px;right:8px;top:6px">
+          <div class="nav"><i></i><i></i><i></i></div>
+          <div class="tabs">
+            <div class="tab pin"><span class="fav">M</span></div>
+            <div class="tab pin"><span class="fav">C</span></div>
+            <div class="tab on"><span class="fav">A</span>Albor brand system</div>
+            <div class="tab"><span class="fav">F</span>Figma: round 2</div>
+            <div class="tab"><span class="fav">R</span>Reading list</div>
+          </div>
+        </div>
+        <div class="favbar" style="left:12px;right:8px;top:46px">
+          <span class="chip"><span class="fav">G</span>GitHub</span><span class="chip"><span class="fav">L</span>Linear</span><span class="chip"><span class="fav">N</span>Notion</span>
+        </div>
+        <div class="page" style="left:8px;right:8px;top:74px;bottom:8px"><div class="h"></div><div class="l"></div><div class="l"></div><div class="l" style="width:60%"></div></div>
+      </div>
+      <figcaption><b>B · Tabs across the top</b><span>One bar: window buttons, back/forward/reload, pinned tabs as icons, then open tabs. The address shows on the chosen tab and opens the address panel on click.</span></figcaption>
+      <ul class="n"><li>Favorites become a bar of chips under it (the bookmarks bar); can be hidden.</li><li>Spaces: a small menu at the bar's right, and ⌃1–9 / swipe as today.</li></ul>
+    </figure>
+
+    <figure>
+      <div class="win" role="img" aria-label="Icons-only sidebar">
+        <div class="tray" style="width:40px;padding:0 4px;gap:2px"><i style="width:9px;height:9px"></i><i style="width:9px;height:9px"></i><i style="width:9px;height:9px"></i></div>
+        <div class="strip">
+          <div class="ico"><span class="fav">M</span></div><div class="ico"><span class="fav">C</span></div>
+          <div style="width:20px;height:.5px;background:var(--line);margin:2px 0"></div>
+          <div class="ico on"><span class="fav">A</span></div><div class="ico"><span class="fav">F</span></div><div class="ico"><span class="fav">R</span></div>
+        </div>
+        <div class="bar" style="left:58px;right:8px;top:8px"><div class="nav"><i></i><i></i><i></i><i></i></div><div class="addr">albor.org/brand</div></div>
+        <div class="page" style="left:58px;right:8px;top:48px;bottom:8px"><div class="h"></div><div class="l"></div><div class="l"></div><div class="l" style="width:60%"></div></div>
+      </div>
+      <figcaption><b>C · Icons only</b><span>The sidebar as a 56 pt strip of site icons; titles on hover. Drag the sidebar narrower than 200 pt to get it, wider to get titles back.</span></figcaption>
+      <ul class="n"><li>The window buttons move into a narrower tray above the strip.</li><li>Folders show as stacked icons; click to fan them out.</li></ul>
+    </figure>
+
+    <figure>
+      <div class="cmp" role="img" aria-label="Regular and roomier tab rows">
+        <div class="r32"><h3>Regular · 32 pt rows</h3>
+          <div class="row"><span class="fav">A</span>Albor brand system</div><div class="row on"><span class="fav">F</span>Figma: round 2</div><div class="row"><span class="fav">R</span>Reading list</div>
+        </div>
+        <div class="r38"><h3>Roomier · 38 pt rows</h3>
+          <div class="row"><span class="fav">A</span>Albor brand system</div><div class="row on"><span class="fav">F</span>Figma: round 2</div><div class="row"><span class="fav">R</span>Reading list</div>
+        </div>
+      </div>
+      <figcaption><b>D · Roomier tabs</b><span>Taller rows, larger titles and bigger icons, for bigger screens or easier reading. Works with A and C.</span></figcaption>
+    </figure>
+  </div>
+</div>

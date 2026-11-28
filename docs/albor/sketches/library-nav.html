@@ -1,0 +1,152 @@
+<title>Albor Library Nav Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: two mock Library panels side by side (stack on phones), each a 1:1 sketch in points. */
+:root {
+  --page: #E9E4DB; --win: #F3EFE8; --surface: #FFFDF9; --fg: #1F1B16; --fg2: rgba(31,27,22,.58); --fg3: rgba(31,27,22,.38);
+  --line: rgba(31,27,22,.10); --hover: rgba(31,27,22,.06);
+  --well: rgba(0,0,0,.07); --well-shadow: inset 0 1px 1px rgba(0,0,0,.14), inset 0 0 0 .5px rgba(0,0,0,.08), 0 .5px 0 rgba(255,255,255,.8);
+  --raised-shadow: 0 0 0 .5px rgba(31,27,22,.10), 0 1px 2px rgba(31,27,22,.08);
+  --light-off: #C9C3BA; --tile: #E6E0D6;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #121110; --win: #1B1916; --surface: #2A2724; --fg: rgba(255,248,238,.93); --fg2: rgba(255,248,238,.58); --fg3: rgba(255,248,238,.36);
+  --line: rgba(255,248,238,.10); --hover: rgba(255,248,238,.06);
+  --well: rgba(0,0,0,.28); --well-shadow: inset 0 1px 1px rgba(0,0,0,.45), inset 0 0 0 .5px rgba(0,0,0,.3), 0 .5px 0 rgba(255,255,255,.07);
+  --raised-shadow: 0 0 0 .5px rgba(255,248,238,.10), 0 1px 2px rgba(0,0,0,.4);
+  --light-off: #4A4540; --tile: #34302C; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #121110; --win: #1B1916; --surface: #2A2724; --fg: rgba(255,248,238,.93); --fg2: rgba(255,248,238,.58); --fg3: rgba(255,248,238,.36);
+  --line: rgba(255,248,238,.10); --hover: rgba(255,248,238,.06);
+  --well: rgba(0,0,0,.28); --well-shadow: inset 0 1px 1px rgba(0,0,0,.45), inset 0 0 0 .5px rgba(0,0,0,.3), 0 .5px 0 rgba(255,255,255,.07);
+  --raised-shadow: 0 0 0 .5px rgba(255,248,238,.10), 0 1px 2px rgba(0,0,0,.4);
+  --light-off: #4A4540; --tile: #34302C; color-scheme: dark }
+body { background: var(--page); color: var(--fg); font: 13px/1.35 var(--font); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 32px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 4px; text-wrap: balance; }
+.lede { color: var(--fg2); margin: 0 0 24px; max-width: 64ch; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 24px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+figcaption b { display: block; font-size: 15px; font-weight: 600; }
+figcaption span { color: var(--fg2); font-size: 13px; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* the panel: window colour, 12 gap, lights tray at 12,12 */
+.panel { position: relative; background: var(--win); border-radius: 18px; height: 520px; overflow: hidden; box-shadow: 0 0 0 .5px var(--line), 0 18px 40px -20px rgba(0,0,0,.35); max-width: 100%; }
+.tray { position: absolute; left: 12px; top: 12px; width: 76px; height: 30px; border-radius: 15px; background: var(--well); box-shadow: var(--well-shadow); display: flex; gap: 9px; align-items: center; padding: 0 8px; }
+.tray i { width: 14px; height: 14px; border-radius: 50%; background: var(--light-off); }
+.well { background: var(--well); box-shadow: var(--well-shadow); }
+.raised { background: var(--surface); box-shadow: var(--raised-shadow); }
+.list { display: flex; flex-direction: column; gap: 2px; }
+.search { height: 32px; border-radius: 12px; background: var(--hover); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--fg3); }
+.day { font-size: 11px; font-weight: 600; color: var(--fg2); padding: 10px 8px 4px; }
+.dl { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-radius: 12px; }
+.dl .th { width: 36px; height: 36px; border-radius: 8px; background: var(--tile); box-shadow: inset 0 0 0 .5px var(--line); flex: none; }
+.dl .t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dl .t b { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl .t span { color: var(--fg2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl.hover { background: var(--hover); }
+.x { width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; color: var(--fg2); }
+.x:hover { background: var(--hover); }
+.head { display: flex; align-items: center; gap: 2px; height: 32px; font-weight: 600; }
+.ib { width: 28px; height: 28px; border-radius: 12px; display: grid; place-items: center; color: var(--fg2); }
+
+/* A: icon rail */
+.a .rail { position: absolute; left: 0; top: 54px; bottom: 0; width: 100px; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.a .rail .back { height: 32px; display: flex; align-items: center; justify-content: center; color: var(--fg2); margin-bottom: 6px; }
+.a .tile { height: 56px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--fg2); font-size: 11px; font-weight: 500; }
+.a .tile svg.i { width: 18px; height: 18px; }
+.a .tile.on { color: var(--fg); }
+.a .tile:not(.on):hover { background: var(--hover); }
+.a .rule { position: absolute; left: 100px; top: 0; bottom: 0; width: .5px; background: var(--line); }
+.a .content { position: absolute; left: 112px; right: 12px; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+/* B: segmented well on top */
+.b .content { position: absolute; left: 12px; right: 12px; top: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.b .top { display: flex; align-items: center; gap: 8px; height: 30px; padding-left: 84px; }
+.b .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 2px; height: 36px; border-radius: 16px; margin-top: 4px; }
+.b .seg div { border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--fg2); font-weight: 500; font-size: 12px; min-width: 0; }
+.b .seg div.on { color: var(--fg); }
+.b .seg div span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.notes { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--fg2); padding: 0; margin: 0; list-style: none; }
+.notes li::before { content: "+ "; color: var(--fg); font-weight: 600; }
+.notes li.minus::before { content: "– "; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+  <symbol id="clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M8 5v3l2 1.5"/></symbol>
+  <symbol id="archive" viewBox="0 0 16 16"><rect x="2.25" y="3" width="11.5" height="3" rx="1"/><path d="M3.25 6v6a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V6M6.5 8.75h3"/></symbol>
+  <symbol id="spaces" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="2"/><path d="M11 3.25A1.75 1.75 0 0 0 9.25 2.5H4.25A1.75 1.75 0 0 0 2.5 4.25v5c0 .8.5 1.5 1.25 1.7"/></symbol>
+  <symbol id="download" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7.25 8 10.25l3-3"/><path d="M3 11.5v.75A1.25 1.25 0 0 0 4.25 13.5h7.5A1.25 1.25 0 0 0 13 12.25v-.75"/></symbol>
+  <symbol id="search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></symbol>
+  <symbol id="close" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1>Library navigation: two options</h1>
+  <p class="lede">Both use the brand's warm neutrals, line icons, and raise the chosen section instead of colouring it. Sizes are 1:1 in points. The list shows Downloads with a row hovered.</p>
+
+  <div class="grid">
+    <figure>
+      <div class="panel a" role="img" aria-label="Option A: icon rail">
+        <div class="tray"><i></i><i></i><i></i></div>
+        <div class="rail">
+          <div class="back"><svg class="i"><use href="#back"/></svg></div>
+          <div class="tile"><svg class="i"><use href="#clock"/></svg>History</div>
+          <div class="tile"><svg class="i"><use href="#archive"/></svg>Archive</div>
+          <div class="tile"><svg class="i"><use href="#spaces"/></svg>Spaces</div>
+          <div class="tile on raised"><svg class="i"><use href="#download"/></svg>Downloads</div>
+        </div>
+        <div class="rule"></div>
+        <div class="content">
+          <div class="search"><svg class="i"><use href="#search"/></svg>Search downloads</div>
+          <div class="list">
+            <div class="day">Today</div>
+            <div class="dl hover"><div class="th"></div><div class="t"><b>unnamed (1).png</b><span>Image from play-lh.googleusercontent.com</span></div><div class="x"><svg class="i"><use href="#close"/></svg></div></div>
+            <div class="dl"><div class="th"></div><div class="t"><b>unnamed.png</b><span>Image from play-lh.googleusercontent.com</span></div></div>
+            <div class="day">Yesterday</div>
+            <div class="dl"><div class="th"></div><div class="t"><b>Albor-1.0.dmg</b><span>Disk Image from github.com</span></div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>A · Icon rail</b><span>100 pt column under the window buttons. 56 pt tiles, icon over label.</span></figcaption>
+      <ul class="notes">
+        <li>Familiar from Nook and Arc. Sections stay visible down the side.</li>
+        <li>Tiles are big targets.</li>
+        <li class="minus">Takes 100 pt from every list, and most of the column is empty.</li>
+      </ul>
+    </figure>
+
+    <figure>
+      <div class="panel b" role="img" aria-label="Option B: segmented well on top">
+        <div class="tray"><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="top head"><div class="ib"><svg class="i"><use href="#back"/></svg></div>Library</div>
+          <div class="seg well">
+            <div><svg class="i"><use href="#clock"/></svg><span>History</span></div>
+            <div><svg class="i"><use href="#archive"/></svg><span>Archive</span></div>
+            <div><svg class="i"><use href="#spaces"/></svg><span>Spaces</span></div>
+            <div class="on raised"><svg class="i"><use href="#download"/></svg><span>Downloads</span></div>
+          </div>
+          <div class="search"><svg class="i"><use href="#search"/></svg>Search downloads</div>
+          <div class="list">
+            <div class="day">Today</div>
+            <div class="dl hover"><div class="th"></div><div class="t"><b>unnamed (1).png</b><span>Image from play-lh.googleusercontent.com</span></div><div class="x"><svg class="i"><use href="#close"/></svg></div></div>
+            <div class="dl"><div class="th"></div><div class="t"><b>unnamed.png</b><span>Image from play-lh.googleusercontent.com</span></div></div>
+            <div class="day">Yesterday</div>
+            <div class="dl"><div class="th"></div><div class="t"><b>Albor-1.0.dmg</b><span>Disk Image from github.com</span></div></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>B · Segmented well on top</b><span>Back + "Library" beside the window buttons. The four sections sit in one 36 pt well, like the toolbar's nav group.</span></figcaption>
+      <ul class="notes">
+        <li>Lists use the panel's full width, so file names and URLs truncate less.</li>
+        <li>Uses the brand's well, which is meant for a fixed group of controls.</li>
+        <li class="minus">Labels get tight if the panel is narrow (they become icons only below about 380 pt).</li>
+      </ul>
+    </figure>
+  </div>
+</div>

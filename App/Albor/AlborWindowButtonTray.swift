@@ -26,10 +26,16 @@ enum AlborTray {
     static let light: CGFloat = 14
     static let width: CGFloat = 76
     static let height: CGFloat = light + clearance * 2         // 30
-    /// The tray's corner: the window gap, plus the card inset while the auto-hide card is out.
+    /// The tray's left edge: the window gap, plus the card inset while the auto-hide card is out.
     static func trayOrigin(inCard: Bool) -> CGFloat { origin + (inCard ? clearance : 0) }   // 12 or 20
+    /// The tray's top: centred on the toolbar (12 + (40 − 30) / 2 = 17), or 8 inside the
+    /// auto-hide card's corner (20), concentric with it.
+    static func trayTop(inCard: Bool) -> CGFloat {
+        inCard ? origin + clearance : AlborLayout.toolbarTop + (TopBarMetrics.height - height) / 2
+    }
     /// The close button's corner: 8 inside the tray.
     static func lightsOrigin(inCard: Bool) -> CGFloat { trayOrigin(inCard: inCard) + clearance }   // 20 or 28
+    static func lightsTop(inCard: Bool) -> CGFloat { trayTop(inCard: inCard) + clearance }       // 25 or 28
 }
 
 extension EnvironmentValues {
@@ -53,10 +59,12 @@ struct AlborWindowButtonTray: View {
                 if fullScreen { AlborFullScreenLights(window: windowState.window) }
             }
             .frame(width: AlborTray.width, height: AlborTray.height)
-            .padding([.top, .leading], AlborTray.trayOrigin(inCard: inCard))
+            .padding(.leading, AlborTray.trayOrigin(inCard: inCard))
+            .padding(.top, AlborTray.trayTop(inCard: inCard))
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible && fullScreen)
-            .background(AlborWindowButtons(lightsOrigin: AlborTray.lightsOrigin(inCard: inCard), windowID: windowState.id, fullScreen: $fullScreen))
+            .background(AlborWindowButtons(lightsOrigin: AlborTray.lightsOrigin(inCard: inCard), lightsTop: AlborTray.lightsTop(inCard: inCard),
+                                           windowID: windowState.id, fullScreen: $fullScreen))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -64,6 +72,7 @@ struct AlborWindowButtonTray: View {
 /// Keeps the standard window buttons at `AlborTray.lightsOrigin`, and reports full screen.
 struct AlborWindowButtons: NSViewRepresentable {
     let lightsOrigin: CGFloat
+    let lightsTop: CGFloat
     var windowID: UUID?
     @Binding var fullScreen: Bool
 
@@ -77,6 +86,7 @@ struct AlborWindowButtons: NSViewRepresentable {
     }
 
     func updateNSView(_ view: AlborWindowButtonsView, context: Context) {
+        view.lightsTop = lightsTop
         view.lightsOrigin = lightsOrigin
     }
 }
@@ -85,6 +95,9 @@ final class AlborWindowButtonsView: NSView {
     var onFullScreen: (Bool) -> Void = { _ in }
     var lightsOrigin: CGFloat = AlborTray.lightsOrigin(inCard: false) {
         didSet { if lightsOrigin != oldValue { apply() } }
+    }
+    var lightsTop: CGFloat = AlborTray.lightsTop(inCard: false) {
+        didSet { if lightsTop != oldValue { apply() } }
     }
     private var observers: [any NSObjectProtocol] = []
     private var applying = false
@@ -148,7 +161,7 @@ final class AlborWindowButtonsView: NSView {
             guard let parent = button.superview else { continue }
             let inWindow = button.convert(button.bounds, to: nil)
             let dx = lightsOrigin + CGFloat(index) * (stride ?? 0) - inWindow.minX
-            let dy = lightsOrigin - (window.frame.height - inWindow.maxY)   // + is down
+            let dy = lightsTop - (window.frame.height - inWindow.maxY)   // + is down
             guard abs(dx) > 0.01 || abs(dy) > 0.01 else { continue }
             var origin = button.frame.origin
             origin.x += dx

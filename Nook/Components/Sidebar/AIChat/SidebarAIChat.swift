@@ -68,9 +68,9 @@ struct SidebarAIChat: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         if !aiService.hasApiKey {
-                            apiKeyRequiredView
+                            if onDevice { onDeviceUnavailableView } else { apiKeyRequiredView }
                         } else if aiService.messages.isEmpty {
-                            emptyStateView
+                            if onDevice { onDeviceEmptyState } else { emptyStateView }
                         } else {
                             ForEach(aiService.messages) { message in
                                 MessageBubble(message: message)
@@ -140,7 +140,7 @@ struct SidebarAIChat: View {
     private var headerView: some View {
         HStack(spacing: 8) {
             if !aiService.messages.isEmpty {
-                Text("Ask Albor")
+                Text("Albor AI")
                     .font(NookDesign.Font.title)
                     .foregroundStyle(.primary)
                     .transition(.blur.animation(NookDesign.Motion.standard))
@@ -174,7 +174,7 @@ struct SidebarAIChat: View {
 
     private var inputAreaView: some View {
         VStack(spacing: 8) {
-            TextField("Ask about this page...", text: $messageText, axis: .vertical)
+            TextField(onDevice ? "Ask about this page or your tabs…" : "Ask about this page...", text: $messageText, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(NookDesign.Font.body)
                 .foregroundStyle(.primary)
@@ -308,6 +308,82 @@ struct SidebarAIChat: View {
     }
 
     // MARK: - Empty/Loading States
+
+    /// Albor: Albor AI on Apple's on-device model.
+    private var onDevice: Bool { configService.activeProviderType == .appleIntelligence }
+
+    /// What Albor AI on this Mac can and can't do, so nobody takes it for a web search.
+    private var onDeviceEmptyState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "sparkle")
+                .font(NookDesign.Font.display)
+                .foregroundStyle(.tertiary)
+            Text("Albor AI")
+                .font(NookDesign.Font.label)
+                .foregroundStyle(.primary)
+            Text("Runs privately on this Mac.")
+                .font(NookDesign.Font.secondary)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                capability("doc.text", "Summarise or explain this page")
+                capability("magnifyingglass", "Find something on this page")
+                capability("square.on.square", "Find, open or switch tabs")
+                capability("text.cursor", "Rewrite or tidy selected text")
+            }
+            .padding(.top, 2)
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "network.slash")
+                    .font(NookDesign.Font.caption)
+                Text("It doesn't search the web. For that, type in the address bar.")
+                    .font(NookDesign.Font.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, 48)
+    }
+
+    private func capability(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(NookDesign.Font.caption)
+                .foregroundStyle(.tertiary)
+                .frame(width: 16)
+            Text(text)
+                .font(NookDesign.Font.secondary)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Apple Intelligence is off or unsupported on this Mac.
+    private var onDeviceUnavailableView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "sparkle")
+                .font(NookDesign.Font.display)
+                .foregroundStyle(.tertiary)
+            Text("Albor AI needs Apple Intelligence")
+                .font(NookDesign.Font.label)
+                .foregroundStyle(.primary)
+            Text("Turn it on in System Settings › Apple Intelligence & Siri. Albor AI then runs privately on this Mac.")
+                .font(NookDesign.Font.secondary)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+            Button("Open System Settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension") { NSWorkspace.shared.open(url) }
+            }
+            .font(NookDesign.Font.secondary)
+            .buttonStyle(RectNavButtonStyle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, 60)
+    }
 
     private var apiKeyRequiredView: some View {
         VStack(spacing: 12) {

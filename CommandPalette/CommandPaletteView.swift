@@ -176,7 +176,13 @@ struct CommandPaletteView: View {
     
     /// Caclulate the correct command palette width
     private var effectiveCommandPaletteWidth: CGFloat {
-        if let anchor = alborAnchor { return anchor.width + Self.alborAnchorOutset * 2 }
+        // Albor: from a field, as wide as it; at least 560 (a short field, e.g. in the top tabs bar),
+        // never past the window's 12 pt gaps.
+        if let anchor = alborAnchor, isInline { return anchor.width }
+        if let anchor = alborAnchor {
+            let window = windowState.window?.contentView?.bounds.width ?? 1000
+            return min(max(anchor.width + Self.alborAnchorOutset * 2, Self.alborMinWidth), window - NookDesign.Chrome.pageInset * 2)
+        }
         if isWindowTooNarrow {
             return max(200, currentWindowWidth - (commandPaletteHorizontalPadding * 2))
         } else {
@@ -187,20 +193,36 @@ struct CommandPaletteView: View {
     /// Albor: the address field's frame when the palette was opened from it.
     private var alborAnchor: CGRect? {
         guard commandPalette.alborAnchored else { return nil }
-        let frame = AlborWindowUI.of(windowState.id).addressFrame
+        let frame = commandPalette.alborAnchorFrame ?? AlborWindowUI.of(windowState.id).addressFrame
         return frame.width > 0 ? frame : nil
     }
 
+    /// Albor: the field itself is the panel (see `CommandPalette.alborInline`).
+    private var isInline: Bool { alborAnchor != nil && commandPalette.alborInline }
+
     /// The panel covers the field and the bar's 4pt padding round it, so it reads as the bar growing.
     static let alborAnchorOutset: CGFloat = TopBarMetrics.horizontalPadding
+    static let alborMinWidth: CGFloat = 560
 
     /// From the centred layout to the field: the stack is centred in the window, 328 tall.
     private var alborAnchorOffset: CGSize {
         guard let anchor = alborAnchor, let size = windowState.window?.contentView?.bounds.size else { return .zero }
         let width = effectiveCommandPaletteWidth
-        let left = anchor.minX - Self.alborAnchorOutset
+        if isInline {
+            return CGSize(width: anchor.minX - (size.width - width) / 2, height: anchor.minY - (size.height - alborStackHeight) / 2)
+        }
+        // Kept inside the window when the panel is wider than the field.
+        let left = min(anchor.minX - Self.alborAnchorOutset, size.width - NookDesign.Chrome.pageInset - width)
         let top = anchor.minY - TopBarMetrics.verticalPadding
-        return CGSize(width: left - (size.width - width) / 2, height: top - (size.height - 328) / 2)
+        return CGSize(width: left - (size.width - width) / 2, height: top - (size.height - alborStackHeight) / 2)
+    }
+
+    /// The panel's frame: 328 centred; from the address field, everything below the field to 12
+    /// above the window's bottom, so the list has room downward and never pushes the panel up.
+    private var alborStackHeight: CGFloat {
+        guard let anchor = alborAnchor, let size = windowState.window?.contentView?.bounds.size else { return 328 }
+        if isInline { return max(AlborInlineField.height, size.height - anchor.minY - NookDesign.Chrome.pageInset) }
+        return max(328, size.height - (anchor.minY - TopBarMetrics.verticalPadding) - NookDesign.Chrome.pageInset)
     }
 
     var body: some View {
@@ -209,7 +231,7 @@ struct CommandPaletteView: View {
 
         return ZStack {
             // Albor: a light scrim, so the window behind softens (wireframe pop-ups).
-            Color.black.opacity(0.14)
+            Color.black.opacity(isInline ? 0 : 0.14)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .backgroundDraggable(onClick: {
@@ -222,13 +244,18 @@ struct CommandPaletteView: View {
                     Spacer()
                     VStack {
                         VStack(alignment: .center,spacing: 6) {
-                            HStack(spacing: 15) {
-                                Image(systemName: leadingIconName)
-                                .id(leadingIconName)
-                                .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
-                                .font(NookDesign.Font.bodyRegular)
-                                .foregroundStyle(Color.primary)
-                                .frame(width: 15)
+                            HStack(spacing: isInline ? AlborInlineField.spacing : 15) {
+                                if isInline {
+                                    // The field's own icon, where it was.
+                                    AlborIcon(.search, size: 15).foregroundStyle(.secondary)
+                                } else {
+                                    Image(systemName: leadingIconName)
+                                    .id(leadingIconName)
+                                    .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
+                                    .font(NookDesign.Font.bodyRegular)
+                                    .foregroundStyle(Color.primary)
+                                    .frame(width: 15)
+                                }
 
                                 if let site = activeSiteSearch {
                                     Text(site.name)
@@ -250,17 +277,17 @@ struct CommandPaletteView: View {
                                             ? "Ask Albor anything…"
                                             : activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
-                                            : "Search or enter URL...",
+                                            : isInline ? "Search or enter address" : "Search or enter URL...",
                                         text: $text
                                     )
                                     .textFieldStyle(.plain)
-                                    .font(NookDesign.Font.heading)
+                                    .font(isInline ? NookDesign.Font.body : NookDesign.Font.heading)
                                     .foregroundColor(textFieldColor)
                                     .tint(gradientColorManager.accentColor)
                                     .overlay(alignment: .leading) {
                                         if let suffix = inlineCompletionSuffix {
                                             (Text(text).foregroundColor(.clear) + Text(suffix).foregroundColor(.secondary))
-                                                .font(NookDesign.Font.heading)
+                                                .font(isInline ? NookDesign.Font.body : NookDesign.Font.heading)
                                                 .lineLimit(1)
                                                 .allowsHitTesting(false)
                                         }
@@ -376,8 +403,9 @@ struct CommandPaletteView: View {
                                 }
                             }
                             .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
-                            .padding(.vertical, 8)
-                            .padding(.horizontal, 8)
+                            .padding(.vertical, isInline ? 0 : 8)
+                            .padding(.horizontal, isInline ? AlborInlineField.inset : 8)
+                            .frame(height: isInline ? AlborInlineField.height : nil)
 
                             if !visibleSuggestions.isEmpty {
                                 Capsule()
@@ -396,24 +424,28 @@ struct CommandPaletteView: View {
                                         selectRow(index)
                                     }
                                 )
+                                .padding(.horizontal, isInline ? 6 : 0)
                             }
 
                             // Albor: Dia's footer: Ask Albor AI (a toggle) and Go.
                             AlborPaletteFooter(askMode: Bindable(commandPalette).alborAskMode, onGo: handleReturn)
+                                .padding(.horizontal, isInline ? 8 : 0)
                         }
-                        .padding(10)
+                        .padding(isInline ? EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
                         .frame(maxWidth: .infinity)
                         .frame(width: effectiveCommandPaletteWidth)
-                        .nookFloatingSurface(in: NookDesign.Radius.shape(alborAnchor != nil ? TopBarMetrics.barRadius : NookDesign.Radius.xxl), thick: true)  // Albor: thick glass
+                        .modifier(AlborPaletteSurface(inline: isInline, radius: alborAnchor != nil ? TopBarMetrics.barRadius : NookDesign.Radius.xxl))
                         .animation(
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
                         )
                         Spacer()
                     }
+                    // Albor: top-aligned, so a long list only ever grows downward from the field.
                     .frame(
                         width: effectiveCommandPaletteWidth,
-                        height: 328
+                        height: alborStackHeight,
+                        alignment: .top
                     )
 
                     Spacer()
@@ -441,11 +473,14 @@ struct CommandPaletteView: View {
                     searchManager.showOpenTabs()
                 }
 
+                let inline = commandPalette.alborInline
                 DispatchQueue.main.async {
                     isSearchFocused = true
                     DispatchQueue.main.async {
                         NSApplication.shared.sendAction(
-                            #selector(NSText.selectAll(_:)),
+                            // Albor: carrying on typing from the field, the caret goes after the
+                            // text; a selected first letter would be replaced by the second.
+                            inline ? #selector(NSResponder.moveToEndOfDocument(_:)) : #selector(NSText.selectAll(_:)),
                             to: nil,
                             from: nil
                         )
@@ -568,7 +603,7 @@ struct CommandPaletteView: View {
     }
 
     private func handleReturn() {
-        if commandPalette.alborAskMode {
+        if AlborFeatures.askAlbor, commandPalette.alborAskMode {
             alborAsk(text)
             return
         }
@@ -757,7 +792,8 @@ struct CommandPaletteView: View {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
         commandPalette.close()
-        withAnimation(NookDesign.Motion.standard) { windowState.isSidebarAIChatVisible = true }
+        // Albor (28 Nov 2026): answers open as a full page in the page card, not the side panel.
+        withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
         if aiService.hasApiKey {
             Task { await aiService.sendMessage(question, windowState: windowState) }
         } else {
@@ -805,5 +841,38 @@ struct CommandPaletteView: View {
 
     private var inlineCompletionSuffix: String? {
         autofillTarget.map { String($0.dropFirst(text.count)) }
+    }
+}
+
+
+// MARK: - Albor inline field
+
+/// The new tab page's field, grown: its metrics, so the text and icon don't move when it opens.
+enum AlborInlineField {
+    static let height: CGFloat = 44                         // AlborNewTab.field
+    static let inset: CGFloat = NookDesign.Radius.control   // AlborNewTab.fieldRadius, its side padding
+    static let spacing: CGFloat = NookDesign.Spacing.md
+}
+
+/// The palette's surface: thick glass as a floating panel, or the field's own soft control look
+/// (opaque, the space colour's hairline) with a lift once it has grown.
+private struct AlborPaletteSurface: ViewModifier {
+    let inline: Bool
+    let radius: CGFloat
+    @Environment(\.alborSpaceTint) private var spaceTint
+
+    func body(content: Content) -> some View {
+        if inline {
+            let shape = NookDesign.Radius.shape(NookDesign.Radius.control)
+            content
+                .background {
+                    shape.fill(NookDesign.Surface.control(tint: spaceTint))
+                        .overlay(shape.strokeBorder(NookDesign.Surface.controlEdge(tint: spaceTint), lineWidth: NookDesign.Size.hairlineWidth))
+                        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+                }
+                .clipShape(shape)
+        } else {
+            content.nookFloatingSurface(in: NookDesign.Radius.shape(radius), thick: true)  // Albor: thick glass
+        }
     }
 }

@@ -33,7 +33,9 @@ public struct FilmGrain: View {
     public var body: some View {
         Group {
             if let tile = tile ?? Self.cache.tile(overlay) {
-                Image(decorative: tile, scale: scale ?? displayScale)
+                // Albor: one texture pixel to two screen pixels on a Retina display. At one to one
+                // the four textures were the same faint fuzz, and picking one seemed to do nothing.
+                Image(decorative: tile, scale: scale ?? max(1, displayScale / 2))
                     .resizable(resizingMode: .tile)
                     .blendMode(blend)
                     .opacity(opacity)
@@ -63,6 +65,10 @@ public struct FilmGrain: View {
     }
 
     private static let cache = Cache()
+
+    /// Makes a texture ahead of drawing (debug renders, which run no `.task`). True when it exists.
+    public static func prepare(_ overlay: SpaceTheme.Overlay) async -> Bool { await cache.load(overlay) != nil }
+    public static func isReady(_ overlay: SpaceTheme.Overlay) -> Bool { cache.tile(overlay) != nil }
 
     // Texture sizes follow Arc's assets (grain 155, sand 96, denim 300, tweed 128) at 2x.
     nonisolated private static func make(_ overlay: SpaceTheme.Overlay) -> CGImage? {
@@ -112,7 +118,13 @@ public struct FilmGrain: View {
             format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
         // Above middle gray becomes white, below black, with alpha growing away from the middle.
         for i in stride(from: 0, to: pixels.count, by: 4) {
-            let g = Double(pixels[i]) / 255
+            var g = Double(pixels[i]) / 255
+            if overlay == .denim {
+                // Albor: a 45° twill, 6 px a repeat (300 divides by 6, so it tiles), under the streaks.
+                let x = (i / 4) % size, y = (i / 4) / size
+                let twill: Double = (x + y) % 6 < 2 ? 0.95 : ((x + y) % 6 < 3 ? 0.6 : 0.2)
+                g = g * 0.45 + twill * 0.55
+            }
             let alpha = min(1, abs(g - 0.5) * 2)
             let value = g > 0.5 ? alpha : 0
             pixels[i] = UInt8(value * 255); pixels[i + 1] = pixels[i]; pixels[i + 2] = pixels[i]

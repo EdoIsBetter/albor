@@ -48,7 +48,8 @@ struct WindowView: View {
             // In its own view, so a swipe re-renders the push and not this whole window.
             // The window buttons sit in the sidebar's header, so they come and go with it, and
             // with the library while it is out (the container knows how far that is).
-            LibraryPushContainer(lightsVisible: windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible) {
+            // Albor: the window buttons always show (28 Nov 2026), at the toolbar's left end when the sidebar is closed.
+            LibraryPushContainer(lightsVisible: true) {
                 SidebarWebViewStack()
             }
             .environmentObject(browserManager)
@@ -63,8 +64,7 @@ struct WindowView: View {
 
             // Albor: the window buttons' well, fixed at the window's corner over sidebar, card and toolbar.
             AlborWindowButtonTray(
-                visible: nookSettings.sidebarPosition == .left
-                    && (topTabs || windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible || windowState.isSidebarMenuVisible),
+                visible: nookSettings.sidebarPosition == .left,
                 inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible
             )
             #if DEBUG
@@ -132,6 +132,12 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("sidebar-width:"):
                         if let w = Double(word.dropFirst(14)) { browserManager.updateSidebarWidth(CGFloat(w), for: windowState) }
                     case "sync-now": AlborFolderSync.shared.syncNow()
+                    case let word? where word.hasPrefix("palette-text:"):
+                        windowState.commandPalette?.openFromAddressField(nil, prefill: String(word.dropFirst(13)))
+                    case "ai-chat": browserManager.toggleAISidebar(for: windowState)
+                    case "ask-open": AlborWindowUI.of(windowState.id).askOpen = true
+                    case "ask-close": AlborWindowUI.of(windowState.id).askOpen = false
+                    case "palette-close": windowState.commandPalette?.close()
                     case "export-test":
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? AlborExportSpaces.html(tabs).write(toFile: dir + "/spaces.html", atomically: true, encoding: .utf8)
@@ -141,6 +147,35 @@ struct WindowView: View {
                             .write(toFile: dir + "/url.txt", atomically: true, encoding: .utf8)
                     case "new-space": windowState.spaceDraftTheme = .randomPreset()
                     case "new-space-close": windowState.spaceDraftTheme = nil
+                    case let word? where word.hasPrefix("texture:"):
+                        // texture:<grain|sand|denim|tweed>, at full grain, as a draft on the current space.
+                        if let overlay = SpaceTheme.Overlay(rawValue: String(word.dropFirst(8))) {
+                            var theme = windowState.spaceDraftTheme ?? tabs.space(windowState.spaceID ?? UUID())?.theme ?? .randomPreset()
+                            theme.grain = 1
+                            theme.overlay = overlay
+                            windowState.spaceDraftTheme = theme
+                            // Render the chrome fill on its own, once the texture has had time to load.
+                            let wasReady = FilmGrain.isReady(overlay)
+                            Task { @MainActor in
+                                var made = true
+                                for o in SpaceTheme.Overlay.allCases { made = await FilmGrain.prepare(o) && made }
+                                _ = (wasReady, made)
+                                let view = HStack(alignment: .top, spacing: 0) {
+                                    SpaceChromeBackground(theme: theme, accent: .blue, isActive: true, blursBehind: false)
+                                        .frame(width: 300, height: 200)
+                                    SpaceThemePanel(theme: .constant(theme))
+                                        .background(Color(white: 0.16))
+                                }
+                                .environment(\.colorScheme, .dark)
+                                let renderer = ImageRenderer(content: view)
+                                renderer.scale = 2
+                                let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                                if let cg = renderer.cgImage {
+                                    try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
+                                        .write(to: URL(fileURLWithPath: dir + "/texture-\(overlay.rawValue).png"))
+                                }
+                            }
+                        }
                     case "icon-sheet":
                         // Every icon at 6 moments of its hover animation, 4× size, into the snapshot folder.
                         let times = [0.0, 0.1, 0.2, 0.35, 0.6, 1.2]
@@ -514,7 +549,8 @@ struct WindowView: View {
                         .environment(windowState)
                         .environment(commandPalette)
                         .zIndex(2500)
-                    if showFavoritesBar {
+                    // Only with favorites to show: an empty row of hint text was a gap that threw the spacing off.
+                    if showFavoritesBar, let space = windowState.spaceID, !browserManager.tabs.favorites(of: space).isEmpty {
                         AlborFavoritesBar()
                             .environmentObject(browserManager)
                             .environment(windowState)
@@ -554,6 +590,16 @@ struct WindowView: View {
                                 .environmentObject(browserManager)
                                 .environment(windowState)
                                 .clipShape(NookDesign.Radius.shape(cornerRadius))
+                        }
+                    }
+                    // Albor: Ask Albor's full page, over whatever the card shows.
+                    .overlay {
+                        if AlborWindowUI.of(windowState.id).askOpen {
+                            AlborAskPage()
+                                .environmentObject(browserManager)
+                                .environment(windowState)
+                                .clipShape(NookDesign.Radius.shape(cornerRadius))
+                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {

@@ -26,7 +26,7 @@ struct SidebarMenu: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .frame(height: AlborTray.height)
-                .padding(.top, AlborTray.origin)
+                .padding(.top, AlborTray.trayTop(inCard: false))
                 .padding(.leading, nookSettings.sidebarPosition == .left ? AlborTray.origin + AlborTray.width + 8 : AlborTray.origin)
             AlborLibrarySegments()
                 .frame(maxWidth: AlborLibraryMetrics.maxWellWidth, alignment: .leading)

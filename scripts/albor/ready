@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Makes sure a running Debug Albor has a window, so snapshots are current. Waits up to ~15 s.
+root=${0:A:h:h:h}; cd "$root"
+for i in {1..15}; do
+  rm -f build/snap/frames.json; scripts/albor/snap >/dev/null 2>&1
+  n=$(python3 -c "import json;print(len(json.load(open('build/snap/frames.json'))))" 2>/dev/null || echo 0)
+  [[ "$n" -gt 0 ]] && { echo "ready ($n window)"; exit 0 }
+  [[ $i -eq 2 || $i -eq 8 ]] && scripts/albor/cmd new-window >/dev/null 2>&1
+  sleep 1
+done
+echo "no window"; exit 1

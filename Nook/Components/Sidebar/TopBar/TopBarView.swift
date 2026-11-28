@@ -74,6 +74,10 @@ struct TopBarView: View {
 
             }
             .padding(.horizontal, TopBarMetrics.horizontalPadding)
+            // Albor: with the sidebar closed the window buttons sit at the bar's left end; the
+            // bar's own content starts 8 past their tray (12 + 76 + 8 = 96 from the window).
+            .padding(.leading, clearsWindowButtons ? AlborTray.width + 8 - TopBarMetrics.horizontalPadding : 0)
+            .animation(NookDesign.Motion.standard, value: clearsWindowButtons)
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
             .frame(height: TopBarMetrics.height)
@@ -226,7 +230,14 @@ struct TopBarView: View {
                     }
                 }
             } else {
-                EmptyView()
+                // Albor: no tab open (the start page): the field still opens the address panel.
+                Text("Search or enter address")
+                    .font(NookDesign.Font.body)
+                    .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { commandPalette.openFromAddressField(nil) }
             }
         }
         // Albor: icons inside the field take the bar's colour (a white page made them vanish).
@@ -300,6 +311,11 @@ struct TopBarView: View {
         // Fallback to system theme colors when no tab or color available
         // This ensures the top bar has a proper background even before page loads
         return Color(nsColor: NookDesign.Surface.alborWin)
+    }
+
+    /// The window buttons' tray is over this bar's left end: sidebar closed, library shut.
+    private var clearsWindowButtons: Bool {
+        nookSettings.sidebarPosition == .left && !windowState.isSidebarVisible && !windowState.isSidebarMenuVisible
     }
 
     private var isOnNewTab: Bool {
@@ -481,7 +497,7 @@ struct ChatButton: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "message.fill")
-                Text("Chat")
+                Text("Albor AI")
             }
             .font(NookDesign.Font.body)
             .foregroundStyle(navButtonColor)

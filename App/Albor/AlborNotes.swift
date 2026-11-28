@@ -76,6 +76,8 @@ final class AlborWindowUI {
     }
 
     var notesOpen = false
+    /// Ask Albor's full page is showing in the page card.
+    var askOpen = false
     /// Full screen: the window background goes solid (no desktop to show through).
     var fullScreen = false
     /// The toolbar's address field, in window coordinates: the address panel grows from it.

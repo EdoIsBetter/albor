@@ -54,17 +54,81 @@ public struct SpaceThemePanel: View {
             ThemeCanvas(theme: $theme, isDark: isDark)
                 .frame(height: canvasHeight)
             ThemeSwatches(theme: $theme)
-            HStack(spacing: NookDesign.Spacing.lg) {
-                Slider(value: $theme.intensity) { Text("Intensity") }
-                    .labelsHidden()
-                    .accessibilityLabel("Intensity")
-                NoiseKnob(theme: $theme)
+            // Albor (28 Nov 2026): labelled controls instead of an unlabelled slider and a dial
+            // that seemed to do nothing (Search shows its strength and grain this plainly).
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
+                themeSlider("Colour strength", value: $theme.intensity)
+                themeSlider("Grain", value: $theme.grain)
+                // Albor: the textures as swatches you can see, the label above them (beside a
+                // segmented picker it was squeezed to a letter a line, and the names alone said
+                // nothing about how each looks).
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Texture").font(.system(size: 12)).foregroundStyle(.secondary)
+                    HStack(spacing: NookDesign.Spacing.sm) {
+                        ForEach(SpaceTheme.Overlay.allCases, id: \.self) { overlay in
+                            TextureSwatch(overlay: overlay, selected: theme.overlay == overlay, theme: theme, isDark: isDark) {
+                                theme.overlay = overlay
+                                // Picking a texture with no grain would show nothing: give it some.
+                                if theme.grain < 0.05 { theme.grain = 0.6 }
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 4)
             }
         }
         .padding(NookDesign.Spacing.lg)
         .frame(width: width)
         // The panel takes the appearance it is choosing, as Arc's does.
         .preferredColorScheme(theme.mode == .auto ? nil : (isDark ? .dark : .light))
+    }
+}
+
+extension SpaceThemePanel {
+    fileprivate func themeSlider(_ title: String, value: Binding<Double>) -> some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            Text(title).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+            Slider(value: value) { Text(title) }.labelsHidden().accessibilityLabel(title)
+            Text("\(Int((value.wrappedValue * 100).rounded()))%")
+                .font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
+                .frame(width: 34, alignment: .trailing)
+        }
+    }
+}
+
+/// One texture, drawn over the theme's own colour at full grain, with its name under it.
+private struct TextureSwatch: View {
+    let overlay: SpaceTheme.Overlay
+    let selected: Bool
+    let theme: SpaceTheme
+    let isDark: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let resolved = theme.resolve(systemDark: isDark)
+        let shape = NookDesign.Radius.shape(10)
+        Button(action: action) {
+            VStack(spacing: 4) {
+                LinearGradient(colors: resolved.stops.map { Color(.sRGB, red: $0.r, green: $0.g, blue: $0.b) }, startPoint: .top, endPoint: .bottom)
+                    .overlay { FilmGrain(opacity: NookDesign.Surface.themeGrainOpacity * 1.6, overlay: overlay, blend: .normal) }
+                    .frame(height: 38)
+                    .clipShape(shape)
+                    .overlay {
+                        shape.strokeBorder(selected ? Color.accentColor : Color.primary.opacity(hovering ? 0.25 : 0.12),
+                                           lineWidth: selected ? 2 : 1)
+                    }
+                Text(overlay.rawValue.capitalized)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? .primary : .secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel("\(overlay.rawValue.capitalized) texture")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

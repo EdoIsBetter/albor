@@ -58,7 +58,7 @@ public enum NookDesign {
         #else
         public static let folderIndent: CGFloat = 20
         #endif
-        public static let sidebarTop: CGFloat = 54     // Albor: 12 + 30 window-button tray + 12
+        public static let sidebarTop: CGFloat = 59     // Albor: the page card's top (12 + 40 + 7), below the tray (17–47)
         public static let trafficLights: CGFloat = 88  // leading space the traffic lights take in the title row
         public static let titleFade: CGFloat = 20      // trailing fade on long row titles
     }

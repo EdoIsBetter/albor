@@ -134,6 +134,9 @@ struct LibraryPushContainer<Content: View>: View {
                 }
             }
         }
+        // Albor: in full screen the title bar's band (about 58 pt) is a safe area; the library is
+        // laid out from the window's real top, beside the window buttons, as in a window.
+        .ignoresSafeArea()
     }
 }
 
@@ -177,7 +180,9 @@ struct LibraryPanel: View {
                 .environment(windowState)
                 .frame(width: width)
                 .frame(maxHeight: .infinity)
-                .padding(.top, NookDesign.Spacing.sidebarTop)
+                // Albor: SidebarMenu places its header from the window's top itself (beside the
+                // window buttons), in a window and in full screen alike.
+                .ignoresSafeArea()
                 .spaceThemeAppearance(theme)
                 // Trails the browser in, so it reads as underneath, fading in as it comes. No blur or
                 // scale: those flatten the AppKit views inside into a picture (see LibraryFade).

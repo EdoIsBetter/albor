@@ -101,10 +101,12 @@ struct AlborNewTabPage: View {
     @Environment(\.alborSpaceTint) private var spaceTint
     @State private var query = ""
     @State private var showCustomize = false
+    @State private var fieldFrame: CGRect = .zero
+    @Environment(CommandPalette.self) private var commandPalette
     @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var scheme
 
-    @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.paper.rawValue
+    @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.colour.rawValue
     @AppStorage(AlborNewTabKeys.greeting) private var showGreeting = true
     @AppStorage(AlborNewTabKeys.name) private var name = ""
     @AppStorage(AlborNewTabKeys.clock) private var showClock = false
@@ -160,11 +162,12 @@ struct AlborNewTabPage: View {
         .onReceive(NotificationCenter.default.publisher(for: .alborDebugCommand)) { note in
             switch note.object as? String {
             case "newtab-customize": showCustomize = true
+            case "newtab-field": commandPalette.openFromAddressField(nil, frame: fieldFrame, prefill: "jen", inline: true)
             case "newtab-all":
                 background = AlborNewTabBackground.colour.rawValue
                 showClock = true; showNote = true; showGreeting = true; name = "Edo"
             case "newtab-reset":
-                background = AlborNewTabBackground.paper.rawValue
+                background = AlborNewTabBackground.colour.rawValue
                 showClock = false; showNote = false; name = ""
             default: break
             }
@@ -183,7 +186,8 @@ struct AlborNewTabPage: View {
         case .colour:
             // Morning light in the space colour from the top (brand: tints only as glow, ≤35%).
             base.overlay(paper)
-                .overlay(LinearGradient(colors: [(spaceTint ?? AlborNewTab.gold).opacity(scheme == .dark ? 0.35 : 0.28), .clear],
+                // Gentle by default (28 Nov 2026): about half the strength it had.
+                .overlay(LinearGradient(colors: [(spaceTint ?? AlborNewTab.gold).opacity(scheme == .dark ? 0.16 : 0.12), .clear],
                                         startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.7)))
         case .photo:
             if let image = NSImage(contentsOf: AlborNewTabKeys.photoURL) {
@@ -270,17 +274,38 @@ struct AlborNewTabPage: View {
     private func field(width: CGFloat) -> some View {
         let shape = NookDesign.Radius.shape(AlborNewTab.fieldRadius)
         return HStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            AlborIcon(.search, size: 15).foregroundStyle(.secondary)
             TextField("Search or enter address", text: $query)
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(open)
+                // Typing hands over to the address panel, grown on this field: the same
+                // suggestions and Ask Albor as the toolbar's.
+                .onChange(of: query) { _, text in
+                    guard !text.isEmpty, !commandPalette.isVisible else { return }
+                    commandPalette.openFromAddressField(nil, frame: fieldFrame, prefill: text, inline: true)
+                    query = ""
+                }
         }
         .font(NookDesign.Font.body)
         .padding(.horizontal, AlborNewTab.fieldRadius)
         .frame(width: width, height: AlborNewTab.field)
+        // The whole field's frame: the address panel opens exactly on it, as the field grown.
+        .background(GeometryReader { geo in
+            Color.clear.onChange(of: geo.frame(in: .global), initial: true) { _, frame in
+                fieldFrame = frame
+                // Grown, it follows the field (a resize, the sidebar or library opening).
+                if commandPalette.isVisible && commandPalette.alborInline { commandPalette.alborAnchorFrame = frame }
+            }
+        })
+        .contentShape(shape)
+        .onTapGesture { commandPalette.openFromAddressField(nil, frame: fieldFrame, inline: true) }
         // Albor brand v2: a soft filled control in the space colour.
         .nookControlSurface(in: shape)
+        // While it is grown, the panel is the field: this one steps aside.
+        .opacity(commandPalette.isVisible && commandPalette.alborInline ? 0 : 1)
+        // The page going (another tab, another space) takes the grown field with it.
+        .onDisappear { if commandPalette.isVisible && commandPalette.alborInline { commandPalette.close() } }
     }
 
     /// The space's favorites as soft tiles; clicking one opens it, as its sidebar tile does.
@@ -405,7 +430,7 @@ private struct AlborNewTabNote: View {
 
 /// The Customize panel: what the new tab page shows.
 private struct AlborNewTabCustomize: View {
-    @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.paper.rawValue
+    @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.colour.rawValue
     @AppStorage(AlborNewTabKeys.greeting) private var showGreeting = true
     @AppStorage(AlborNewTabKeys.name) private var name = ""
     @AppStorage(AlborNewTabKeys.clock) private var showClock = false

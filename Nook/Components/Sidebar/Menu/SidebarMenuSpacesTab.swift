@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 import NookDesign
 import NookTabsCore
 import NookWeb
@@ -72,6 +73,27 @@ private struct SpaceColumn: View {
 
     @State private var isHovering = false
     @State private var showThemeEditor = false
+    @State private var renaming = false
+    @State private var draftName = ""
+    @State private var confirmDelete = false
+    @State private var showIconPicker = false
+    @State private var draftIcon = ""
+    @State private var dropTargeted = false
+
+    /// The spaces in the order the page shows them.
+    private var order: [UUID] { tabs.orderedSpaces.filter { !$0.isAgent }.map(\.id) }
+    private var index: Int { order.firstIndex(of: space.id) ?? 0 }
+
+    private func move(by step: Int) { move(to: index + step) }
+
+    /// Puts this space at `position` in the order (`moveSpace` places it after another).
+    private func move(to position: Int) {
+        var rest = order.filter { $0 != space.id }
+        let target = min(max(position, 0), rest.count)
+        let after: UUID? = target == 0 ? nil : rest[target - 1]
+        rest.insert(space.id, at: target)
+        withAnimation(NookDesign.Motion.standard) { tabs.moveSpace(space.id, after: after) }
+    }
     @Environment(\.colorScheme) private var scheme
 
     /// The space's colour for the glow: its theme's first stop, else its accent.
@@ -101,15 +123,61 @@ private struct SpaceColumn: View {
                 }
             }
             Spacer(minLength: 0)
+            // Albor (28 Nov 2026): these were drawings; now they work. Move reorders the space
+            // (or drag its card onto another); ⋯ holds what you can do with it.
             HStack {
-                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
-                    .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                Menu {
+                    Button("Move Left") { move(by: -1) }.disabled(index == 0)
+                    Button("Move Right") { move(by: 1) }.disabled(index >= order.count - 1)
+                    Divider()
+                    Button("Move to Start") { move(to: 0) }.disabled(index == 0)
+                    Button("Move to End") { move(to: order.count - 1) }.disabled(index >= order.count - 1)
+                } label: {
+                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help("Move this space")
                 Spacer()
-                AlborIcon(.more)
+                Menu {
+                    Button("Open") { onOpen() }
+                    Button("Rename…") { draftName = space.name; renaming = true }
+                    Button("Edit Theme Colour…") { showThemeEditor = true }
+                    Button("Change Icon…") { draftIcon = space.icon; showIconPicker = true }
+                    Divider()
+                    Button("Delete Space…", role: .destructive) { confirmDelete = true }
+                        .disabled(order.count <= 1)
+                } label: {
+                    AlborIcon(.more)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help("More for this space")
+                .popover(isPresented: $showIconPicker) {
+                    SpaceIconPicker(icon: $draftIcon) {
+                        showIconPicker = false
+                        tabs.updateSpace(space.id, name: nil, icon: draftIcon, accentHex: nil)
+                    }
+                }
             }
             .foregroundStyle(.secondary)
             .padding(.horizontal, NookDesign.Spacing.xs)
-            .accessibilityHidden(true)
+            .alert("Rename Space", isPresented: $renaming) {
+                TextField("Name", text: $draftName)
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") {
+                    let name = draftName.trimmingCharacters(in: .whitespaces)
+                    if !name.isEmpty { tabs.updateSpace(space.id, name: name, icon: nil, accentHex: nil) }
+                }
+            }
+            .confirmationDialog("Delete “\(space.name)”?", isPresented: $confirmDelete) {
+                Button("Delete Space", role: .destructive) { tabs.deleteSpace(space.id) }
+            } message: {
+                Text("Its tabs, pinned tabs, favorites and folders close with it.")
+            }
         }
         .padding(NookDesign.Spacing.lg)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -133,6 +201,29 @@ private struct SpaceColumn: View {
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.page))
         .onTapGesture(perform: onOpen)
+        // Drag a space's card onto another to put it there.
+        .onDrag { NSItemProvider(object: "albor-space:\(space.id.uuidString)" as NSString) }
+        .onDrop(of: [.text], isTargeted: $dropTargeted) { providers in
+            guard let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                guard let text = object as? String, text.hasPrefix("albor-space:"),
+                      let dragged = UUID(uuidString: String(text.dropFirst(12))), dragged != space.id else { return }
+                DispatchQueue.main.async {
+                    let rest = order.filter { $0 != dragged }
+                    let at = rest.firstIndex(of: space.id) ?? 0
+                    let draggedWasBefore = (order.firstIndex(of: dragged) ?? 0) < (order.firstIndex(of: space.id) ?? 0)
+                    // Dropped on a space: take its place (after it when coming from its left).
+                    let after: UUID? = draggedWasBefore ? space.id : (at == 0 ? nil : rest[at - 1])
+                    withAnimation(NookDesign.Motion.standard) { tabs.moveSpace(dragged, after: after) }
+                }
+            }
+            return true
+        }
+        .overlay {
+            if dropTargeted {
+                NookDesign.Radius.shape(NookDesign.Radius.page).strokeBorder(Color.primary.opacity(0.35), lineWidth: 2)
+            }
+        }
         .onHoverTracking { isHovering = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)

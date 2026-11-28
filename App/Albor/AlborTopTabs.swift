@@ -44,8 +44,10 @@ enum AlborTopTabsMetrics {
     static let tabGap: CGFloat = 4
     static let tabMinWidth: CGFloat = 72
     static let tabMaxWidth: CGFloat = 200
-    static let favoritesHeight: CGFloat = 28
-    static let favoritesGap: CGFloat = 2
+    // Albor (28 Nov 2026): the chips' own 24, with the toolbar's 7 gap above and below, so bar,
+    // favorites and page are evenly spaced. The row is left out while there are no favorites.
+    static let favoritesHeight: CGFloat = 24
+    static let favoritesGap: CGFloat = AlborLayout.toolbarGap
 }
 
 struct AlborTopTabsBar: View {
@@ -61,6 +63,7 @@ struct AlborTopTabsBar: View {
         let open = spaceID.map { flatten(tabs.children(of: .tabs(spaceID: $0))) } ?? []
         HStack(spacing: 6) {
             navigation
+            AlborTopAddressField()
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: AlborTopTabsMetrics.tabGap) {
@@ -91,9 +94,24 @@ struct AlborTopTabsBar: View {
             .buttonStyle(NookIconButtonStyleAlbor())
             .help("Library")
             AlborNotesButton(color: .primary)
+            // Ask Albor: the address panel in Ask mode (answers open as a full page). Hidden for now.
+            if AlborFeatures.askAlbor {
+            Button {
+                commandPalette.openFromAddressField(nil)
+                commandPalette.alborAskMode = true
+            } label: {
+                Label { Text("Ask Albor") } icon: { AlborIcon(.sparkle) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(NookIconButtonStyleAlbor())
+            .help("Ask Albor")
+            }
             spaceMenu
         }
-        .padding(.leading, AlborTopTabsMetrics.leadingClearance)
+        // Room for the window buttons, which sit at the bar's left end, except while the library
+        // is out: then they are over the library and the bar starts at its own edge.
+        .padding(.leading, windowState.isSidebarMenuVisible ? 6 : AlborTopTabsMetrics.leadingClearance)
+        .animation(NookDesign.Motion.standard, value: windowState.isSidebarMenuVisible)
         .padding(.trailing, 6)
         .frame(height: AlborTopTabsMetrics.barHeight)
         .background {
@@ -203,12 +221,6 @@ private struct AlborTopTab: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        // The address panel grows from the chosen tab.
-        .background(GeometryReader { geo in
-            Color.clear.onChange(of: geo.frame(in: .global), initial: true) { _, frame in
-                if selected { AlborWindowUI.of(windowState.id).addressFrame = frame }
-            }
-        })
         .contextMenu {
             TabContextMenu(itemID: item.id, context: .sidebar)
                 .environment(windowState)
@@ -300,5 +312,49 @@ private struct AlborFavoriteChip: View {
                 .environment(windowState)
                 .environment(tabs)
         }
+    }
+}
+
+/// The address, always in the bar (the Search benchmark's "Always show the address bar"): the
+/// current site, or the prompt on a new tab; a click opens the address panel from it.
+private struct AlborTopAddressField: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(CommandPalette.self) private var commandPalette
+    @State private var hovering = false
+
+    static let minWidth: CGFloat = 180
+    static let idealWidth: CGFloat = 280
+
+    var body: some View {
+        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+        let blank = url == nil || AlborNewTab.isNewTab(url)
+        let host = url?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
+        let shape = NookDesign.Radius.shape(AlborTopTabsMetrics.tabRadius)
+        Button { commandPalette.openFromAddressField(blank ? nil : url) } label: {
+            HStack(spacing: 6) {
+                AlborIcon(blank ? .search : .lock, size: 13).foregroundStyle(.secondary)
+                Text(blank ? "Search or enter address" : (host ?? url?.absoluteString ?? ""))
+                    .font(.system(size: 12))
+                    .foregroundStyle(blank ? .tertiary : .primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(minWidth: Self.minWidth, idealWidth: Self.idealWidth, maxWidth: Self.idealWidth,
+                   minHeight: AlborTopTabsMetrics.tabHeight, maxHeight: AlborTopTabsMetrics.tabHeight)
+            .nookControlSurface(in: shape)
+            .overlay(shape.fill(hovering ? NookDesign.Surface.fill : .clear))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Search or enter address (⌘L)")
+        // The address panel grows from here.
+        .background(GeometryReader { geo in
+            Color.clear.onChange(of: geo.frame(in: .global), initial: true) { _, frame in
+                AlborWindowUI.of(windowState.id).addressFrame = frame
+            }
+        })
     }
 }

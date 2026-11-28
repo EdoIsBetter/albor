@@ -167,7 +167,9 @@ enum AIProviderError: LocalizedError {
         case .unsupportedFeature(let feature): return "\(feature) is not supported by this provider"
         case .insecureURL(let url): return "Custom provider URL must use HTTPS for non-local connections: \(url)"
         case .ollamaNotRunning(let url):
-            return "Ollama isn't running on this Mac (nothing answered at \(url)). Install it from ollama.com/download, open it, download a model (for example: ollama pull llama3.2), then try again. Or pick another provider in Settings › AI."
+            // Albor: users see Albor AI, never the engine's name.
+            _ = url
+            return "Albor AI's local model isn't running on this Mac. Choose Apple Intelligence in Settings › AI to use Albor AI on this Mac, then try again."
         }
     }
 }

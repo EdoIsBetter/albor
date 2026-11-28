@@ -367,6 +367,15 @@ class AIConfigService {
             changed = true
         }
         let usable = config.activeModelId != nil && activeProvider.map { !$0.providerType.requiresAPIKey || !$0.apiKey.isEmpty } == true
+        // Albor (28 Nov 2026): Albor AI runs on Apple's on-device model. A local-model setup from
+        // before moves to it once; a provider with its own key stays the person's choice.
+        let movedKey = "albor.ai.movedToOnDevice"
+        if usable, activeProviderType == .ollama, !UserDefaults.standard.bool(forKey: movedKey), AppleIntelligenceProvider.isAvailable {
+            UserDefaults.standard.set(true, forKey: movedKey)
+            config.activeProviderId = id
+            config.activeModelId = AppleIntelligenceProvider.modelId
+            changed = true
+        }
         if !usable, AppleIntelligenceProvider.isAvailable {
             config.activeProviderId = id
             config.activeModelId = AppleIntelligenceProvider.modelId

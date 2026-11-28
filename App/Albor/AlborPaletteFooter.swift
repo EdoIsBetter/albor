@@ -32,6 +32,7 @@ struct AlborPaletteFooter: View {
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.md) {
+            if AlborFeatures.askAlbor {
             Button {
                 withAnimation(NookDesign.Motion.quick) { askMode.toggle() }
             } label: {
@@ -57,6 +58,7 @@ struct AlborPaletteFooter: View {
             .buttonStyle(.plain)
             .onHover { askHover = $0 }
             .help("Ask Albor AI (answers in the side panel)")
+            }
 
             Spacer(minLength: 0)
 

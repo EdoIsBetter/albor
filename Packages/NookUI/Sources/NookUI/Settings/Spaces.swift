@@ -132,17 +132,17 @@ public struct SpacesSettingsView: View {
                 Circle()
                     .fill(space.accentColor)
                     .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
+                    .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))
             }
             .buttonStyle(.plain)
+            .help("Edit Theme Colour…")
             .popover(isPresented: Binding(
                 get: { showAccentPickerFor == space.id },
                 set: { if !$0 { showAccentPickerFor = nil } }
             )) {
-                SpaceAccentPicker(selectedHex: Binding(
-                    get: { space.accentHex },
-                    set: { tabs.updateSpace(space.id, name: nil, icon: nil, accentHex: $0) }
-                ))
-                .padding(NookDesign.Spacing.lg)
+                // Albor: the same theme editor as the space's pop-up everywhere else.
+                SpaceThemeEditor(space: space)
+                    .environment(tabs)
             }
 
             Button { showIconPickerFor = space.id } label: {

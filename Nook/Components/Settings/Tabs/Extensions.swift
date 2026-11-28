@@ -119,7 +119,7 @@ struct ExtensionsSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Its data in Nook, such as sign-ins and settings, is deleted.")
+            Text("Its data in Albor, such as sign-ins and settings, is deleted.")
         }
         .sheet(item: $consent) { pending in
             ExtensionPermissionView(

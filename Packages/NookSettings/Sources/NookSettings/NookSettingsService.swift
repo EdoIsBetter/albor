@@ -622,7 +622,7 @@ public final class NookSettingsService {
             allowNookURLsKey: false,
             externalLinksInMiniWindowKey: true,
             sidebarPositionKey: SidebarPosition.left.rawValue,
-            topBarAddressViewKey: false,
+            topBarAddressViewKey: true,  // Albor: toolbar card above the page
 
             geminiModelKey: GeminiModel.flash.rawValue,
             showAIAssistantKey: true,
@@ -638,7 +638,7 @@ public final class NookSettingsService {
             showLinkStatusBarKey: true,
             favoritePreviewsKey: true,
             archiveAfterKey: 12,
-            themeTranslucencyKey: false,
+            themeTranslucencyKey: true,   // Albor: the glass window background is on by default
             searchPageTextInHistoryKey: true,
             hideWebContentBorderKey: false,
             didFinishOnboardingKey: false,

@@ -55,6 +55,14 @@ public struct SpaceChromeBackground: View {
                         FilmGrain(opacity: resolved.grain * NookDesign.Surface.themeGrainOpacity, overlay: resolved.overlay, blend: .normal)
                     }
                 }
+        } else if translucent {
+            // Albor: liquid glass for plain spaces too (EBrowse): the space colour at 62% over the
+            // desktop, blurred by WindowServer.
+            NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
+                .opacity(0.62)
+                #if os(macOS)
+                .background { BehindWindowBlur(isDark: colorScheme == .dark) }
+                #endif
         } else {
             NookDesign.Surface.containerGradient(accent: accent, isActive: isActive)
         }

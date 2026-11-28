@@ -44,9 +44,17 @@ public struct ItemFavicon: View {
     }
 
     public var body: some View {
-        (session?.favicon ?? cached ?? Image(systemName: "globe"))
-            .resizable()
-            .scaledToFit()
+        Group {
+            // A new tab shows the Albor mark, not whatever blank-page icon WebKit reports.
+            if (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank") != true,
+               // A session's placeholder globe is not an icon: only a real one shows, else the
+               // brand fallback (initial tile or mark).
+               let image = (session?.hasFavicon == true ? session?.favicon : nil) ?? cached {
+                image.resizable().scaledToFit()
+            } else {
+                AlborFaviconFallback(url: session?.url ?? item.url)
+            }
+        }
             // Keyed on the session too: closing a pinned tab or favorite ends its page but keeps
             // the row, and the cached icon must be loaded then.
             .task(id: "\(item.url.flatMap(FaviconCache.key) ?? "")|\(session == nil)") {
@@ -55,5 +63,42 @@ public struct ItemFavicon: View {
                       let image = await FaviconCache.shared.cachedImage(for: host) else { return }
                 cached = Image(platformImage: image)
             }
+    }
+}
+
+/// Albor: what a tab shows before (or without) a favicon, in place of a grey globe. A new tab
+/// shows the Albor mark; a site shows its initial on a warm neutral tile, so rows stay telling
+/// apart at a glance.
+public struct AlborFaviconFallback: View {
+    let url: URL?
+    public init(url: URL?) { self.url = url }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            if url == nil || url?.absoluteString.hasPrefix("about:blank") == true {
+                Image("AlborMark")
+                    .resizable()
+                    .renderingMode(.template)
+                    .scaledToFit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: side, height: side)
+            } else {
+                let shape = RoundedRectangle(cornerRadius: side * 0.25, style: .continuous)
+                Text(initial)
+                    .font(.system(size: side * 0.62, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .frame(width: side, height: side)
+                    .background(shape.fill(Color.primary.opacity(0.08)))
+                    .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private var initial: String {
+        var host = url?.host() ?? url?.scheme ?? "?"
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        return host.first.map { String($0).uppercased() } ?? "?"
     }
 }

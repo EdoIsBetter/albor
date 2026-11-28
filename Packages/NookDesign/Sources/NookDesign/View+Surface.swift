@@ -42,11 +42,12 @@ public extension View {
         }
     }
 
-    /// A layer that floats over content: solid raised card, hairline edge, floating shadow.
-    func nookFloatingSurface<S: InsettableShape>(in shape: S) -> some View {
+    /// A layer that floats over content. Albor: glass (wireframe "Materials": anything temporary
+    /// above the window), regular for menus and small panels, thick for centred pop-ups.
+    func nookFloatingSurface<S: InsettableShape>(in shape: S, thick: Bool = false) -> some View {
         self.clipShape(shape)
-            .background(shape.fill(NookDesign.Surface.raised))
-            .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
+            .background(thick ? Material.thickMaterial : Material.regularMaterial, in: shape)
+            .overlay(shape.strokeBorder(NookDesign.Surface.glassEdge, lineWidth: NookDesign.Size.hairlineWidth))
             .nookElevation(.floating)
     }
 
@@ -66,8 +67,9 @@ public extension View {
 
     /// A sidebar chrome control or group: history, sidebar and AI toggles, bottom bar buttons,
     /// search fields, filter chips. `tint` marks the chosen one of a set.
+    /// Albor brand v2: a soft filled control in the space colour (see `AlborControlSurface`).
     func nookControlSurface<S: InsettableShape>(_ isOn: Bool = true, tint: Color? = nil, in shape: S) -> some View {
-        background(shape.fill(isOn ? (tint?.opacity(NookDesign.Surface.tintOpacity) ?? NookDesign.Surface.fill) : .clear))
+        modifier(AlborControlSurface(isOn: isOn, tint: tint, shape: shape))
     }
 }
 
@@ -108,4 +110,41 @@ public extension View {
             .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear))
             .contentShape(shape)
     }
+}
+
+extension EnvironmentValues {
+    /// Albor brand v2: the current space's colour, for soft controls and the main action.
+    /// Nil is a neutral space (the warm grey) or a private window.
+    @Entry public var alborSpaceTint: Color? = nil
+}
+
+/// A soft filled control: the space colour 9% / 12% over the warm surface, a 22% hairline.
+public struct AlborControlSurface<S: InsettableShape>: ViewModifier {
+    let isOn: Bool
+    let tint: Color?
+    let shape: S
+    @Environment(\.alborSpaceTint) private var spaceTint
+
+    public init(isOn: Bool = true, tint: Color? = nil, shape: S) {
+        self.isOn = isOn; self.tint = tint; self.shape = shape
+    }
+
+    public func body(content: Content) -> some View {
+        #if os(macOS)
+        let t = tint ?? spaceTint
+        content.background {
+            if isOn {
+                shape.fill(NookDesign.Surface.control(tint: t))
+                    .overlay(shape.strokeBorder(NookDesign.Surface.controlEdge(tint: t), lineWidth: NookDesign.Size.hairlineWidth))
+            }
+        }
+        #else
+        content.background(shape.fill(isOn ? NookDesign.Surface.fill : .clear))
+        #endif
+    }
+}
+
+extension EnvironmentValues {
+    /// Albor: the sidebar is the narrow strip of site icons (Settings: drag it narrow).
+    @Entry public var alborCompactSidebar = false
 }

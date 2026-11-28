@@ -16,6 +16,8 @@ struct SidebarResizeView: View {
     @State private var drag = SidebarDrag(startingWidth: 0)
     @State private var didHide = false
     @State private var sessionID = UUID().uuidString
+    /// Albor: the handle on the auto-hide card. It resizes the card and never hides the sidebar.
+    var floating = false
 
     private var indicatorColor: NSColor {
         if usesDefaultTheme {
@@ -31,7 +33,7 @@ struct SidebarResizeView: View {
             color: indicatorColor,
             onHover: { windowState.isSidebarResizeHovered = $0 },
             onStart: {
-                guard windowState.isSidebarVisible,
+                guard windowState.isSidebarVisible || floating,
                       DragLockManager.shared.startDrag(ownerID: sessionID) else { return false }
                 startingWidth = windowState.sidebarWidth
                 drag = SidebarDrag(startingWidth: startingWidth)
@@ -47,6 +49,12 @@ struct SidebarResizeView: View {
                     now: ProcessInfo.processInfo.systemUptime
                 )
                 if step.haptic { Haptics.alignment() }
+                if step.width == 0, floating {
+                    // Albor: dragged shut on the card: stop at the narrowest width instead.
+                    windowState.sidebarWidth = SidebarWidth.min
+                    windowState.sidebarContentWidth = max(SidebarWidth.min - 16, 0)
+                    return
+                }
                 if step.width == 0 {
                     // Dragged shut: keep the old width for the next time it opens. The handle goes
                     // away before mouseUp, so release the drag here.

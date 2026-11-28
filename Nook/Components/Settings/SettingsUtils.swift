@@ -7,12 +7,14 @@
 //
 import Foundation
 import SwiftUI
+import NookUI
 
 enum SettingsTabs: String, Hashable, CaseIterable {
     case general
     case appearance
     case ai
     case privacy
+    case passwords   // Albor: saved sign-ins (Search benchmark)
     case adBlocker
     case tweaks
     case links
@@ -27,6 +29,7 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         case .appearance: return "Appearance"
         case .ai: return "AI"
         case .privacy: return "Privacy"
+        case .passwords: return "Passwords"
         case .adBlocker: return "Ad Blocker"
         case .tweaks: return "Tweaks"
         case .links: return "Links"
@@ -43,6 +46,7 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         case .appearance: return "paintbrush"
         case .ai: return "sparkles"
         case .privacy: return "lock.shield"
+        case .passwords: return "key"
         case .adBlocker: return "shield.lefthalf.filled"
         case .tweaks: return "wand.and.stars"
         case .links: return "link"
@@ -53,6 +57,24 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         }
     }
 
+    /// Albor: the brand's line icon (AlborIcons, 16 grid, 1.5 stroke), drawn plain: no tiles.
+    var alborIcon: AlborIconName {
+        switch self {
+        case .general: return .gear
+        case .appearance: return .eye
+        case .ai: return .sparkle
+        case .privacy: return .shield
+        case .passwords: return .lock
+        case .adBlocker: return .adblock
+        case .tweaks: return .wand
+        case .links: return .link
+        case .spaces: return .spaces
+        case .shortcuts: return .key
+        case .extensions: return .ext
+        case .developer: return .code
+        }
+    }
+
     /// Extra search terms, so a pane is findable by what it holds rather than only its name.
     var searchKeywords: [String] {
         switch self {
@@ -60,6 +82,7 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         case .appearance: return ["theme", "dark", "light", "sidebar"]
         case .ai: return ["gemini", "openrouter", "ollama", "mcp"]
         case .privacy: return ["cookies", "cache", "tracking", "website data"]
+        case .passwords: return ["password", "sign in", "login", "keychain", "autofill", "touch id"]
         case .adBlocker: return ["ads", "filters", "blocking", "allowlist", "whitelist"]
         case .tweaks: return ["youtube", "shorts", "thumbnails", "sponsorblock", "facebook", "instagram", "reels", "download", "social media"]
         case .links: return ["air traffic control", "routing", "rules", "domains", "external", "mini window"]
@@ -83,6 +106,7 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         case .appearance: return .pink
         case .ai: return .purple
         case .privacy: return .blue
+        case .passwords: return .yellow
         case .adBlocker: return .green
         case .tweaks: return .orange
         case .links: return .mint
@@ -98,7 +122,7 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         [
             (nil, [.general, .appearance]),
             (nil, [.ai]),
-            (nil, [.privacy, .adBlocker, .links]),
+            (nil, [.privacy, .passwords, .adBlocker, .links]),
             (nil, [.spaces, .shortcuts, .extensions, .developer]),
             (nil, [.tweaks]),
         ]

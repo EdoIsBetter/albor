@@ -40,7 +40,7 @@ struct SettingsWindow: View {
         // A fixed sidebar beside the page, not a NavigationSplitView, whose sidebar is glass.
         HStack(spacing: 0) {
             SettingsSidebar(selection: selection, query: $query)
-            Divider()
+            Rectangle().fill(NookDesign.Surface.hairline).frame(width: NookDesign.Size.hairlineWidth)
             SettingsDetailPane(
                 tab: tab,
                 path: Binding(get: { paths[tab] ?? [] }, set: { paths[tab] = $0 }),
@@ -56,6 +56,9 @@ struct SettingsWindow: View {
             // Rebuilds the pane per tab so each opens scrolled to the top.
             .id(tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Albor: pages on the brand's warm surface instead of the system grey.
+            .scrollContentBackground(.hidden)
+            .background(NookDesign.Surface.raised)
         }
         .onChange(of: location) { old, _ in
             if restoring { restoring = false; return }
@@ -138,7 +141,11 @@ private struct UnifiedToolbarWindow: NSViewRepresentable {
             super.viewDidMoveToWindow()
             // SwiftUI installs the toolbar after the view lands, so wait one turn.
             guard let window else { return }
-            DispatchQueue.main.async { window.toolbarStyle = .unified }
+            DispatchQueue.main.async {
+                window.toolbarStyle = .unified
+                // Albor: the title bar over the page takes the page's warm surface (no seam).
+                window.backgroundColor = NookDesign.Surface.alborSurface
+            }
         }
     }
 }
@@ -181,9 +188,13 @@ private struct SettingsSidebar: View {
                 }
             }
             .scrollIndicators(.never)
+            // Albor: About at the foot of the list (wireframe "Settings pop-up"), the one gold here.
+            AlborSettingsAboutRow()
         }
         .padding(NookDesign.Spacing.sidebarInset)
         .frame(width: sidebarWidth)
+        .frame(maxHeight: .infinity)
+        .background(Color(nsColor: NookDesign.Surface.alborWin))
     }
 }
 
@@ -197,11 +208,11 @@ private struct SettingsSidebarRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: tab.icon)
-                    .imageScale(.small)
-                    .foregroundStyle(.white)
+                // Albor: the brand's line icon, plain (no coloured tiles); ink when chosen.
+                AlborIcon(tab.alborIcon, filled: isSelected)
+                    .environment(\.alborIconHover, isHovering)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
                     .frame(width: NookDesign.Size.settingsChip, height: NookDesign.Size.settingsChip)
-                    .background(NookDesign.Radius.shape(NookDesign.Radius.sm).fill(tab.iconColor.gradient))
                 Text(tab.name)
                     .font(NookDesign.Font.body)
                     .foregroundStyle(.primary)
@@ -261,6 +272,9 @@ private struct SettingsDetailPane: View {
             }
             .environment(\.showSettingsSubPane) { path.append($0) }
             .modifier(history)
+            // Albor: the title bar over the page on the same warm surface as the page.
+            .toolbarBackground(NookDesign.Surface.raised, for: .windowToolbar)
+            .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         }
     }
 
@@ -278,6 +292,8 @@ private struct SettingsDetailPane: View {
                 cookieManager: browserManager.cookieManager,
                 cacheManager: browserManager.cacheManager
             )
+        case .passwords:
+            AlborPasswordsSettingsView()
         case .adBlocker:
             SettingsAdBlockerTab()
         case .tweaks:
@@ -295,5 +311,34 @@ private struct SettingsDetailPane: View {
         case .developer:
             SettingsDeveloperTab()
         }
+    }
+}
+
+/// Albor: "About Albor", with the gold mark, at the bottom of the settings list.
+private struct AlborSettingsAboutRow: View {
+    @State private var isHovering = false
+
+    var body: some View {
+        Button { AlborAbout.show() } label: {
+            HStack(spacing: NookDesign.Spacing.md) {
+                Image("AlborMark")
+                    .resizable()
+                    .renderingMode(.template)
+                    .foregroundStyle(NookDesign.Surface.dawn)
+                    // The SVG box is 120/92 of the glyph: a 16 glyph, like the line icons.
+                    .frame(width: 16 * 120 / 92, height: 16 * 120 / 92)
+                    .frame(width: NookDesign.Size.settingsChip, height: NookDesign.Size.settingsChip)
+                Text("About Albor")
+                    .font(NookDesign.Font.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, NookDesign.Spacing.rowPadding)
+            .frame(height: NookDesign.Size.row)
+            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .background(isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        }
+        .buttonStyle(.plain)
+        .onHoverTracking { isHovering = $0 }
     }
 }

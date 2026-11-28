@@ -59,10 +59,19 @@ extension PlatformImage {
 }
 
 /// Hands a URL WebKit cannot load (mailto:, tel:, an app's own scheme) to the app registered for it.
-@MainActor func openWithSystem(_ url: URL) { NSWorkspace.shared.open(url) }
+@MainActor func openWithSystem(_ url: URL) {
+    // Albor: email links go to the chosen webmail, in a tab (Settings › General).
+    if let compose = AlborWebmail.composeURL(for: url) {
+        NotificationCenter.default.post(name: .alborOpenInNewTab, object: compose)
+        return
+    }
+    NSWorkspace.shared.open(url)
+}
 
 /// Whether any installed app handles `url`.
-@MainActor func canOpenWithSystem(_ url: URL) -> Bool { NSWorkspace.shared.urlForApplication(toOpen: url) != nil }
+@MainActor func canOpenWithSystem(_ url: URL) -> Bool {
+    AlborWebmail.composeURL(for: url) != nil || NSWorkspace.shared.urlForApplication(toOpen: url) != nil
+}
 
 /// Display name of the app that would open `url`.
 @MainActor func systemAppName(for url: URL) -> String? {

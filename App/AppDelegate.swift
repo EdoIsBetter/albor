@@ -60,6 +60,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // MARK: - Application Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        AlborDebugSnapshot.start()  // Albor: spacing checks, see App/Albor/AlborDebugSnapshot.swift
+        #endif
         setupURLEventHandling()
         setupMouseButtonHandling()
         setupSleepWakeHandling()

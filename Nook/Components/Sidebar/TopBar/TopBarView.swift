@@ -6,6 +6,7 @@
 //  Created by Reynold on 23/09/2025.
 //
 
+import NookSettings
 import AppKit
 import SwiftUI
 import WebKit
@@ -13,10 +14,23 @@ import NookDesign
 import NookWeb
 import NookUI
 
+// Albor: the toolbar is its own first-level card (docs/albor/spacing-plan.md §2).
+// Card 44, inset 4 → controls 36 (radius 16) → buttons 28 (radius 12). Concentric with R 20.
 enum TopBarMetrics {
+    // Albor: the thin bar (spacing plan §2b): padding stays 4, the controls shrink to 32.
     static let height: CGFloat = 40
-    static let horizontalPadding: CGFloat = 6
-    static let verticalPadding: CGFloat = 5
+    static let horizontalPadding: CGFloat = 4
+    static let verticalPadding: CGFloat = 4
+    static let barRadius: CGFloat = 18        // concentric: 14 + 4
+    static let control: CGFloat = 32          // nav well and address field height
+    static let controlRadius: CGFloat = 14    // 18 − 4
+    static let groupInset: CGFloat = 2        // nav well padding → buttons 28
+    static let buttonWidth: CGFloat = 32
+    static let buttonHeight: CGFloat = 28
+    static let buttonRadius: CGFloat = 12     // 14 − 2
+    static let fieldLeading: CGFloat = 10     // address text inset
+    static let fieldTrailing: CGFloat = 2     // buttons inside the field: 28 centred in 32
+    static let trailingMargin: CGFloat = 2    // last trailing button sits 6 from the bar's edge
 }
 
 struct TopBarView: View {
@@ -24,11 +38,15 @@ struct TopBarView: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
     @Environment(\.nookSettings) var nookSettings
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering: Bool = false
+    @AppStorage(AlborPrefs.Key.showNotesButton) private var showNotesButton = true
+    @AppStorage(AlborPrefs.Key.showChatButton) private var showChatButton = true
+    @AppStorage(AlborPrefs.Key.showSiteControlsButton) private var showSiteControlsButton = true
     @State private var previousTabId: UUID? = nil
 
     var body: some View {
-        let cornerRadius: CGFloat = nookSettings.hideWebContentBorder ? 0 : NookDesign.Radius.page
+        let cornerRadius: CGFloat = nookSettings.hideWebContentBorder ? 0 : TopBarMetrics.barRadius
 
         ZStack {
             // Main content
@@ -38,12 +56,18 @@ struct TopBarView: View {
 
                     urlBar
 
-                    Spacer()
+                    // Albor: tools on the bar (wireframe): notes, raised while open. Each can be
+                    // hidden in Settings › Appearance › Toolbar.
+                    if showNotesButton {
+                        AlborNotesButton(color: navButtonColor)
+                            .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its chip follows the bar
+                            .padding(.trailing, showsChat && showChatButton ? 0 : TopBarMetrics.trailingMargin)
+                    }
 
-                    if browserManager.nookSettings?.showAIAssistant ?? false
-                        && !windowState.isSidebarAIChatVisible
+                    if showsChat && showChatButton
                     {
                         ChatButton(navButtonColor: navButtonColor)
+                            .padding(.trailing, TopBarMetrics.trailingMargin)
                     }
 
                 }
@@ -58,26 +82,7 @@ struct TopBarView: View {
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
                 value: topBarBackgroundColor
             )
-            .clipShape(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: cornerRadius,
-                    bottomLeadingRadius: 0,
-                    bottomTrailingRadius: 0,
-                    topTrailingRadius: cornerRadius,
-                    style: .continuous
-                )
-            )
-            .overlay(alignment: .bottom) {
-                // 1px bottom border - lighter when dark, darker when light
-                Rectangle()
-                    .fill(bottomBorderColor)
-                    .frame(height: 1)
-                    .animation(
-                        shouldAnimateColorChange
-                            ? NookDesign.Motion.standard : nil,
-                        value: bottomBorderColor
-                    )
-            }
+            .clipShape(NookDesign.Radius.shape(cornerRadius))  // Albor: a whole card, no rule along the bottom
         }
         .background(
             GeometryReader { geometry in
@@ -102,10 +107,16 @@ struct TopBarView: View {
     }
 
     private var navigationControls: some View {
-        HStack(spacing: 4) {
-            Button("Go Back", systemImage: "chevron.backward", action: goBack)
+        HStack(spacing: 0) {
+            // Albor: the brand's line icons (brand system "Icons").
+            Button {
+                browserManager.toggleSidebar(for: windowState)
+            } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen) } }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(navButtonColor)
+
+            Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
                 .labelStyle(.iconOnly)
-                .buttonStyle(NookIconButtonStyle())
                 .foregroundStyle(navButtonColor)
                 .animation(
                     shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
@@ -120,13 +131,8 @@ struct TopBarView: View {
                     )
                 }
 
-            Button(
-                "Go Forward",
-                systemImage: "chevron.right",
-                action: goForward
-            )
+            Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
             .labelStyle(.iconOnly)
-            .buttonStyle(NookIconButtonStyle())
             .foregroundStyle(navButtonColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
@@ -149,16 +155,23 @@ struct TopBarView: View {
                 }
             } label: {
                 // No `.symbolEffect(.replace)` here: it held the main thread about 130 ms at each end of a load.
-                Image(systemName: session?.isLoading == true ? "xmark" : "arrow.clockwise")
+                AlborIcon(session?.isLoading == true ? .close : .reload)
+                    .id(session?.isLoading == true)
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(NookIconButtonStyle())
             .foregroundStyle(navButtonColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
                 value: navButtonColor
             )
         }
+        .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.buttonHeight, width: TopBarMetrics.buttonWidth, radius: TopBarMetrics.buttonRadius))
+        .padding(TopBarMetrics.groupInset)
+        .frame(height: TopBarMetrics.control)
+        // Albor brand v2: a soft filled control in the space colour.
+        .nookControlSurface(in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // The bar takes the page's colour, so the control follows that, not the system appearance.
+        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }
 
     private var urlBar: some View {
@@ -168,11 +181,16 @@ struct TopBarView: View {
                 // Two texts so a narrow bar cuts the path or title first and then the host's
                 // head: `accounts.google.com.x.evil.tld` must keep `evil.tld`.
                 HStack(spacing: 0) {
-                    Text(displayURL.host)
-                        .truncationMode(.head)
-                        .layoutPriority(1)
-                    Text(displayURL.rest)
-                        .truncationMode(.tail)
+                    if isOnNewTab {
+                        Text("Search or enter address")   // Albor: wireframe placeholder
+                            .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
+                    } else {
+                        Text(displayURL.host)
+                            .truncationMode(.head)
+                            .layoutPriority(1)
+                        Text(displayURL.rest)
+                            .truncationMode(.tail)
+                    }
                 }
                     .font(NookDesign.Font.body)
                     .foregroundStyle(urlBarTextColor)
@@ -181,11 +199,9 @@ struct TopBarView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        if let currentTab = browserManager.tabs.selectedSession(in: windowState) {
-                            commandPalette.openWithCurrentURL(currentTab.url)
-                        } else {
-                            commandPalette.open()
-                        }
+                        // Albor: the panel grows from the field (Dia-style); a new tab starts empty.
+                        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+                        commandPalette.openFromAddressField(AlborNewTab.isNewTab(url) ? nil : url)
                     }
 
                 // Pinned extension buttons + library button (not covered by tap gesture)
@@ -198,6 +214,7 @@ struct TopBarView: View {
                             .environmentObject(browserManager)
                     }
 
+                    if showSiteControlsButton {
                     ExtensionLibraryButton()
                         .environmentObject(browserManager)
                         .onAppear {
@@ -206,19 +223,30 @@ struct TopBarView: View {
                                 .map { $0.id }
                             browserManager.nookSettings?.migrateExtensionPinStateIfNeeded(installedExtensionIDs: installedIDs)
                         }
+                    }
                 }
             } else {
                 EmptyView()
             }
         }
+        // Albor: icons inside the field take the bar's colour (a white page made them vanish).
+        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
         .frame(maxWidth: .infinity)
-        .padding(6)
+        .padding(.leading, TopBarMetrics.fieldLeading)
+        .padding(.trailing, TopBarMetrics.fieldTrailing)
+        .frame(height: TopBarMetrics.control)
         .background(urlBarBackgroundColor)
         .animation(
             shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
             value: urlBarBackgroundColor
         )
-        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        .clipShape(NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // Albor: where the address panel grows from.
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { AlborWindowUI.of(windowState.id).addressFrame = geo.frame(in: .global) }
+                .onChange(of: geo.frame(in: .global)) { _, frame in AlborWindowUI.of(windowState.id).addressFrame = frame }
+        })
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
                 isHovering = hovering
@@ -256,6 +284,8 @@ struct TopBarView: View {
 
     // Top bar background color - matches top-right pixel of webview
     private var topBarBackgroundColor: Color {
+        // Albor: on a new tab the bar matches the new tab page, not the blank page under it.
+        if isOnNewTab { return Color(nsColor: NookDesign.Surface.alborSurface) }
         if let currentTab = browserManager.tabs.selectedSession(in: windowState),
             let topBarColor = currentTab.topBarBackgroundColor
         {
@@ -269,11 +299,30 @@ struct TopBarView: View {
         }
         // Fallback to system theme colors when no tab or color available
         // This ensures the top bar has a proper background even before page loads
-        return Color(nsColor: .windowBackgroundColor)
+        return Color(nsColor: NookDesign.Surface.alborWin)
+    }
+
+    private var isOnNewTab: Bool {
+        AlborNewTab.isNewTab(browserManager.tabs.selectedSession(in: windowState)?.url)
+    }
+
+    private var showsChat: Bool {
+        (browserManager.nookSettings?.showAIAssistant ?? false) && !windowState.isSidebarAIChatVisible
+    }
+
+    /// Albor: whether the bar is drawn dark (the page's colour), for the nav well.
+    private var toolbarIsDark: Bool {
+        if isOnNewTab { return colorScheme == .dark }
+        if let tab = browserManager.tabs.selectedSession(in: windowState) {
+            if let color = tab.topBarBackgroundColor { return color.isPerceivedDark }
+            if let color = tab.pageBackgroundColor { return color.isPerceivedDark }
+        }
+        return colorScheme == .dark
     }
 
     // Nav button color - light on dark backgrounds, dark on light backgrounds
     private var navButtonColor: Color {
+        if isOnNewTab { return .primary }
         if let currentTab = browserManager.tabs.selectedSession(in: windowState),
             let topBarColor = currentTab.topBarBackgroundColor
         {
@@ -292,64 +341,16 @@ struct TopBarView: View {
         return .primary
     }
 
-    // URL bar background color - slightly adjusted for visual distinction
+    // Albor: the field is the bar itself at rest; hovering lifts it a little lighter (a tint over
+    // the bar, never a new colour: the blank page under a new tab used to turn it white).
     private var urlBarBackgroundColor: Color {
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
-            let topBarColor = currentTab.topBarBackgroundColor
-        {
-            let baseColor = Color(nsColor: topBarColor)
-            if isHovering {
-                // Slightly lighter/darker on hover
-                return adjustColorBrightness(
-                    baseColor,
-                    factor: topBarColor.isPerceivedDark ? 1.15 : 0.95
-                )
-            } else {
-                // Slightly darker/lighter for subtle distinction from top bar
-                //                return adjustColorBrightness(baseColor, factor: topBarColor.isPerceivedDark ? 1.1 : 0.98)
-                return .clear
-            }
-        }
-        // Fallback to page background color
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
-            let pageColor = currentTab.pageBackgroundColor
-        {
-            let baseColor = Color(nsColor: pageColor)
-            if isHovering {
-                // Slightly lighter/darker on hover
-                return adjustColorBrightness(
-                    baseColor,
-                    factor: pageColor.isPerceivedDark ? 1.15 : 0.95
-                )
-            } else {
-                // Slightly darker/lighter for subtle distinction from top bar
-                return adjustColorBrightness(
-                    baseColor,
-                    factor: pageColor.isPerceivedDark ? 1.1 : 0.98
-                )
-            }
-        }
-        // Fallback to a surface token when no webview color available
-        return isHovering ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill
+        guard isHovering else { return .clear }
+        return toolbarIsDark ? Color.white.opacity(0.08) : Color.black.opacity(0.04)
     }
 
-    // Text color for URL bar - ensures proper contrast
+    // Text color for URL bar - ensures proper contrast with the bar it sits on.
     private var urlBarTextColor: Color {
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
-            let topBarColor = currentTab.topBarBackgroundColor
-        {
-            return topBarColor.isPerceivedDark
-                ? Color.white.opacity(0.55) : Color.black.opacity(0.8)
-        }
-        // Fallback to page background color
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
-            let pageColor = currentTab.pageBackgroundColor
-        {
-            return pageColor.isPerceivedDark
-                ? Color.white.opacity(0.55) : Color.black.opacity(0.8)
-        }
-        // Fallback to original text color logic
-        return .primary
+        toolbarIsDark ? Color.white.opacity(0.85) : Color.black.opacity(0.8)
     }
 
     // Bottom border color - lighter when dark, darker when light

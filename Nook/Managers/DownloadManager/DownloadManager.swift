@@ -6,6 +6,7 @@
 //  Created by Maciek Bagiński on 05/08/2025.
 //
 
+import NookSettings
 import AppKit
 import Foundation
 import QuickLook
@@ -532,7 +533,7 @@ public class DownloadManager: NSObject {
         origin: DownloadOrigin
     ) -> Download? {
         let name = Self.sanitizedFilename(suggestedFilename)
-        guard let downloadsDirectory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
+        guard let downloadsDirectory = AlborPrefs.downloadsFolder else { return nil }
         let destination = Self.uniqueDestination(for: name, in: downloadsDirectory)
         do {
             try data.write(to: destination, options: .withoutOverwriting)
@@ -696,6 +697,11 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
             }
         }
 
+        // Albor: Settings › Downloads › Ask where to save each file.
+        if AlborPrefs.askWhereToSave, !download.mediaOnly {
+            presentSavePanel(response: response, cleanName: cleanName, completion: completion)
+            return
+        }
         switch download.destinationPreference {
         case .automaticDownloadsFolder:
             resolveAutomaticDestination(response: response, cleanName: cleanName, completion: completion)
@@ -705,7 +711,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     }
 
     private func resolveAutomaticDestination(response: URLResponse, cleanName: String, completion: @escaping (DestinationDecision) -> Void) {
-        guard let downloadsDirectory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+        guard let downloadsDirectory = AlborPrefs.downloadsFolder else {
             presentSavePanel(response: response, cleanName: cleanName, completion: completion)
             return
         }
@@ -736,7 +742,7 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
         savePanel.allowedContentTypes = download.allowedContentTypes ?? [.data]
         savePanel.canCreateDirectories = true
         savePanel.isExtensionHidden = false
-        if let downloadsDirectory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first {
+        if let downloadsDirectory = AlborPrefs.downloadsFolder {
             savePanel.directoryURL = downloadsDirectory
         }
 

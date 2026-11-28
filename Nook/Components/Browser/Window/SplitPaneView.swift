@@ -20,7 +20,7 @@ final class SplitPaneView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            layer?.backgroundColor = NookDesign.Surface.alborWin.cgColor
         }
     }
 

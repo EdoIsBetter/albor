@@ -22,6 +22,7 @@ struct SpaceCreationSidebar: View {
 
     @State private var name = ""
     @State private var icon = ""
+    @State private var iconHover = false
     @State private var showIconPicker = false
     /// The space whose logins the new one shares; nil is a new profile.
     @State private var loginsFrom: UUID?
@@ -53,15 +54,16 @@ struct SpaceCreationSidebar: View {
 
             VStack(spacing: NookDesign.Spacing.sm) {
                 Button(action: create) {
-                    Text("Create Space")
+                    Text("Create space")
                         .font(NookDesign.Font.body)
                         .frame(maxWidth: .infinity)
-                        .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
+                        .frame(height: NookDesign.Size.panelRow)
                 }
-                .buttonStyle(CreateButtonStyle(fill: accent, darkText: accentRGB.luminance > 0.45))
+                // Albor brand v2: the main action in the space colour, muted, white text.
+                .buttonStyle(CreateButtonStyle(fill: NookDesign.Surface.primary(tint: accent), darkText: false))
                 .keyboardShortcut(.defaultAction)
 
-                Button("Cancel", action: cancel)
+                Button("Not now", action: cancel)
                     .buttonStyle(.plain)
                     .font(NookDesign.Font.body)
                     .foregroundStyle(.secondary)
@@ -85,12 +87,24 @@ struct SpaceCreationSidebar: View {
     private var header: some View {
         VStack(spacing: NookDesign.Spacing.md) {
             ZStack {
-                // Back cards in the theme's first and last color, a neutral card in front.
+                // Albor brand v2: back cards in the space colour, softened; the front card holds
+                // the gold Dawn mark (the screen's one brand moment).
                 let cards = [theme.points[0], .center, theme.points[theme.points.count - 1]]
                 ForEach(0..<3, id: \.self) { index in
-                    NookDesign.Radius.shape(NookDesign.Radius.md)
-                        .fill(Color(hex: SpaceTheme.swatchColor(cards[index]).hex))
-                        .overlay(NookDesign.Radius.shape(NookDesign.Radius.md).strokeBorder(NookDesign.Surface.hairline))
+                    let card = NookDesign.Radius.shape(16)
+                    Group {
+                        if index == 1 {
+                            card.fill(NookDesign.Surface.raised)
+                                .overlay {
+                                    Image("AlborMark").resizable().renderingMode(.template)
+                                        .foregroundStyle(NookDesign.Surface.dawn)
+                                        .frame(width: cardSize.width * 0.62, height: cardSize.width * 0.62)
+                                }
+                        } else {
+                            card.fill(Color(hex: SpaceTheme.swatchColor(cards[index]).hex).opacity(0.55))
+                        }
+                    }
+                    .overlay(card.strokeBorder(NookDesign.Surface.hairline))
                         .frame(width: cardSize.width, height: cardSize.height)
                         .rotationEffect(.degrees(Double(index - 1) * 12))
                         .offset(x: CGFloat(index - 1) * NookDesign.Spacing.xl, y: index == 1 ? -NookDesign.Spacing.xs : 0)
@@ -101,9 +115,11 @@ struct SpaceCreationSidebar: View {
             .frame(height: cardSize.height + NookDesign.Spacing.lg)
             .animation(NookDesign.Motion.standard, value: theme.points)
 
-            Text("Create a Space")
+            Text("Make a new space")
                 .font(NookDesign.Font.titleLarge)
-            Text("Organize your tabs into a new space")
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)   // one centred line, even in a narrow sidebar
+            Text("A place for one part of your life, with its own tabs and colour.")
                 .font(NookDesign.Font.bodyRegular)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -114,32 +130,46 @@ struct SpaceCreationSidebar: View {
 
     private var nameField: some View {
         HStack(spacing: NookDesign.Spacing.sm) {
+            // Albor: reads as a button: a 28 tile with an "add a face" icon until one is chosen
+            // (was a bare coloured dot nobody knew to click). Corner 8: the row's 14 less its 6 inset.
             Button { showIconPicker = true } label: {
-                SpaceIcon(icon)
-                    .foregroundStyle(icon.isEmpty ? Color(hex: SpaceTheme.accentColor(theme.points[0]).hex) : .secondary)
-                    .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
+                Group {
+                    if icon.isEmpty || SpaceIcon.isDot(icon) {
+                        AlborIcon(.smilePlus).environment(\.alborIconHover, iconHover)
+                    } else {
+                        SpaceIcon(icon).foregroundStyle(.primary)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
+                .background(NookDesign.Radius.shape(8).fill(iconHover ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill))
+                .contentShape(NookDesign.Radius.shape(8))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Space icon")
+            .onHover { iconHover = $0 }
+            .help("Choose an icon")
+            .accessibilityLabel("Choose an icon")
             .popover(isPresented: $showIconPicker) {
                 SpaceIconPicker(icon: $icon, onSelect: { showIconPicker = false })
             }
-            TextField("Space name…", text: $name)
+            TextField("Name it", text: $name)
                 .textFieldStyle(.plain)
                 .focused($nameFocused)
                 .onSubmit(create)
         }
         .font(NookDesign.Font.body)
-        .padding(.horizontal, NookDesign.Spacing.rowPadding)
-        .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .padding(.leading, 6)   // the tile sits 6 in, matching its 8 corner to the row's 14
+        .padding(.trailing, NookDesign.Spacing.rowPadding)
+        .frame(height: NookDesign.Size.panelRow)
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
     }
 
     private var profileRow: some View {
         HStack(spacing: NookDesign.Spacing.sm) {
-            Image(systemName: "person.2")
+            AlborIcon(.users)
                 .foregroundStyle(.secondary)
-            Text("Profile")
+            // Albor: the label steps aside when there is no room (the icon still names the row).
+            ViewThatFits(in: .horizontal) { Text("Profile").lineLimit(1).fixedSize(); Color.clear.frame(width: 0) }
             Spacer(minLength: 0)
             Menu {
                 ForEach(tabs.profiles) { profile in
@@ -156,8 +186,8 @@ struct SpaceCreationSidebar: View {
         }
         .font(NookDesign.Font.body)
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
-        .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .frame(height: NookDesign.Size.panelRow)
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
     }
 
     private var extensionOptions: [ExtensionSetOption] {
@@ -167,9 +197,10 @@ struct SpaceCreationSidebar: View {
 
     private var extensionsRow: some View {
         HStack(spacing: NookDesign.Spacing.sm) {
-            Image(systemName: "puzzlepiece.extension")
+            AlborIcon(.ext)
                 .foregroundStyle(.secondary)
-            Text("Extensions")
+            // Albor: the label steps aside when there is no room (the icon still names the row).
+            ViewThatFits(in: .horizontal) { Text("Extensions").lineLimit(1).fixedSize(); Color.clear.frame(width: 0) }
             Spacer(minLength: 0)
             Menu {
                 ForEach(extensionOptions) { option in
@@ -184,8 +215,8 @@ struct SpaceCreationSidebar: View {
         }
         .font(NookDesign.Font.body)
         .padding(.horizontal, NookDesign.Spacing.rowPadding)
-        .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .frame(height: NookDesign.Size.panelRow)
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
     }
 
     private var profileName: String {
@@ -198,9 +229,9 @@ struct SpaceCreationSidebar: View {
             showThemeEditor = true
         } label: {
             HStack(spacing: NookDesign.Spacing.sm) {
-                Image(systemName: "paintbrush.pointed")
+                AlborIcon(.palette)
                     .foregroundStyle(.secondary)
-                Text("Choose a Theme")
+                Text("Colour").lineLimit(1)   // Albor: short, one line
                 Spacer(minLength: 0)
                 Circle()
                     .fill(accent)
@@ -208,11 +239,11 @@ struct SpaceCreationSidebar: View {
             }
             .font(NookDesign.Font.body)
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
-            .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            .frame(height: NookDesign.Size.panelRow)
+            .contentShape(NookDesign.Radius.shape(NookDesign.Radius.control))
         }
         .buttonStyle(.plain)
-        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
         .popover(isPresented: $showThemeEditor, arrowEdge: .trailing) {
             SpaceThemePanel(theme: draftTheme)
         }
@@ -256,7 +287,7 @@ private struct CreateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(darkText ? Color.black : Color.white)
-            .background(fill.opacity(configuration.isPressed ? 0.85 : 1), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .background(fill.opacity(configuration.isPressed ? 0.85 : 1), in: NookDesign.Radius.shape(NookDesign.Radius.control))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(NookDesign.Motion.quick, value: configuration.isPressed)
     }

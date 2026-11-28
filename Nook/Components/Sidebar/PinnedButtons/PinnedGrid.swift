@@ -14,6 +14,7 @@ import NookWeb
 import NookUI
 
 struct PinnedGrid: View {
+    @Environment(\.alborCompactSidebar) private var compactSidebar
     let width: CGFloat
     let spaceID: UUID?
 
@@ -61,34 +62,33 @@ struct PinnedGrid: View {
                     manager: dragSession,
                     onDrop: { id, position in dropOnFavorites(id, spaceID: spaceID, index: position.index) }
                 ) {
-                    VStack(spacing: NookDesign.Spacing.md) {
-                        Image(systemName: "star.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-
-                        VStack(spacing: NookDesign.Spacing.xxs) {
-                            Text("Drag to add Favorites")
-                                .font(NookDesign.Font.label)
-                                .foregroundStyle(.secondary)
-
-                            Text("Favorites keep your most\nused sites and apps close")
-                                .font(NookDesign.Font.secondary)
-                                .foregroundStyle(.tertiary)
-                                .multilineTextAlignment(.center)
+                    // Albor: the empty grid itself, three ghost tiles where favorites will sit,
+                    // with one short line under them (was a 145 pt dashed card). While a tab is
+                    // dragged the tiles become drop wells (wireframe "drop well").
+                    VStack(spacing: NookDesign.Spacing.sm) {
+                        HStack(spacing: NookDesign.Spacing.favoriteGap) {
+                            ForEach(0..<(compactSidebar ? 1 : 3), id: \.self) { _ in
+                                let tile = NookDesign.Radius.shape(NookDesign.Radius.control)
+                                ZStack {
+                                    if isDragging {
+                                        AlborWell(shape: tile)
+                                    } else {
+                                        // Albor brand v2: soft tiles in the space colour.
+                                        Color.clear.nookControlSurface(in: tile)
+                                    }
+                                }
+                                .frame(height: NookDesign.Size.favoriteTile)
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        if !compactSidebar {
+                        Text(isDragging ? "Drop to add a favorite" : "Drag tabs here for favorites")
+                            .font(NookDesign.Font.caption)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, NookDesign.Spacing.xl)
-                    .padding(.horizontal, NookDesign.Spacing.lg)
-                    .background {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
-                            .strokeBorder(style: StrokeStyle(lineWidth: NookDesign.Size.hairlineWidth, dash: [NookDesign.Spacing.sm, NookDesign.Spacing.xs]))
-                            .foregroundStyle(isDragging ? NookDesign.Surface.dropBorderActive : NookDesign.Surface.dropBorderIdle)
-                    }
-                    .background {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
-                            .fill(isDragging ? NookDesign.Surface.fillPressed : Color.clear)
-                    }
                     .animation(NookDesign.Motion.quick, value: isDragging)
                 }
             } else {
@@ -184,7 +184,7 @@ private struct PinnedTile: View {
         func blend(_ base: NSColor, toward amount: Double) -> ThemeRGB? {
             var out: NSColor?
             scheme?.performAsCurrentDrawingAppearance {
-                out = base.blended(withFraction: amount, of: .windowBackgroundColor)?.usingColorSpace(.sRGB)
+                out = base.blended(withFraction: amount, of: NookDesign.Surface.alborWin)?.usingColorSpace(.sRGB)
             }
             guard let c = out else { return nil }
             return ThemeRGB(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
@@ -197,7 +197,9 @@ private struct PinnedTile: View {
             guard let chrome = blend(base, toward: 1 - opacity) else { return nil }
             return SpaceTheme.tileColors(chrome: chrome, dark: resolved.isDark)
         }
-        guard let chrome = blend(NSColor(space.accentColor), toward: isActive ? 0.55 : 0.8) else { return nil }
+        // Albor brand v2: the chrome is the accent at 16% / 22% over the window neutral (half inactive).
+        let tint = colorScheme == .dark ? 0.22 : 0.16
+        guard let chrome = blend(NSColor(space.accentColor), toward: 1 - (isActive ? tint : tint / 2)) else { return nil }
         return SpaceTheme.tileColors(chrome: chrome, dark: colorScheme == .dark)
     }
 

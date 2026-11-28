@@ -50,6 +50,7 @@ private struct PaletteKeyHint: View {
 struct CommandPaletteView: View {
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
+    @Environment(AIService.self) private var aiService
     @Environment(CommandPalette.self) private var commandPalette
     @EnvironmentObject var gradientColorManager: GradientColorManager
     @State private var searchManager = SearchManager()
@@ -163,7 +164,8 @@ struct CommandPaletteView: View {
     
     /// Active window width
     private var currentWindowWidth: CGFloat {
-        return NSApplication.shared.keyWindow?.frame.width ?? 0
+        // Albor: this palette's own window, not whichever window is key.
+        return windowState.window?.frame.width ?? NSApplication.shared.keyWindow?.frame.width ?? 0
     }
     
     /// Check if the command palette fits in the window
@@ -174,6 +176,7 @@ struct CommandPaletteView: View {
     
     /// Caclulate the correct command palette width
     private var effectiveCommandPaletteWidth: CGFloat {
+        if let anchor = alborAnchor { return anchor.width + Self.alborAnchorOutset * 2 }
         if isWindowTooNarrow {
             return max(200, currentWindowWidth - (commandPaletteHorizontalPadding * 2))
         } else {
@@ -181,12 +184,32 @@ struct CommandPaletteView: View {
         }
     }
 
+    /// Albor: the address field's frame when the palette was opened from it.
+    private var alborAnchor: CGRect? {
+        guard commandPalette.alborAnchored else { return nil }
+        let frame = AlborWindowUI.of(windowState.id).addressFrame
+        return frame.width > 0 ? frame : nil
+    }
+
+    /// The panel covers the field and the bar's 4pt padding round it, so it reads as the bar growing.
+    static let alborAnchorOutset: CGFloat = TopBarMetrics.horizontalPadding
+
+    /// From the centred layout to the field: the stack is centred in the window, 328 tall.
+    private var alborAnchorOffset: CGSize {
+        guard let anchor = alborAnchor, let size = windowState.window?.contentView?.bounds.size else { return .zero }
+        let width = effectiveCommandPaletteWidth
+        let left = anchor.minX - Self.alborAnchorOutset
+        let top = anchor.minY - TopBarMetrics.verticalPadding
+        return CGSize(width: left - (size.width - width) / 2, height: top - (size.height - 328) / 2)
+    }
+
     var body: some View {
         let isVisible = commandPalette.isVisible
         let textFieldColor: Color = text.isEmpty ? .secondary : .primary
 
         return ZStack {
-            Color.clear
+            // Albor: a light scrim, so the window behind softens (wireframe pop-ups).
+            Color.black.opacity(0.14)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .backgroundDraggable(onClick: {
@@ -223,7 +246,9 @@ struct CommandPaletteView: View {
 
                                 ZStack(alignment: .trailing) {
                                     TextField(
-                                        activeSiteSearch != nil
+                                        commandPalette.alborAskMode
+                                            ? "Ask Albor anything…"
+                                            : activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
                                             : "Search or enter URL...",
                                         text: $text
@@ -372,11 +397,14 @@ struct CommandPaletteView: View {
                                     }
                                 )
                             }
+
+                            // Albor: Dia's footer: Ask Albor AI (a toggle) and Go.
+                            AlborPaletteFooter(askMode: Bindable(commandPalette).alborAskMode, onGo: handleReturn)
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity)
                         .frame(width: effectiveCommandPaletteWidth)
-                        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xxl))
+                        .nookFloatingSurface(in: NookDesign.Radius.shape(alborAnchor != nil ? TopBarMetrics.barRadius : NookDesign.Radius.xxl), thick: true)  // Albor: thick glass
                         .animation(
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
@@ -392,6 +420,8 @@ struct CommandPaletteView: View {
                 }
                 Spacer()
             }
+            // Albor: opened from the address field, the panel sits on the field (Dia-style).
+            .offset(alborAnchorOffset)
 
         }
         .allowsHitTesting(isVisible)
@@ -538,6 +568,12 @@ struct CommandPaletteView: View {
     }
 
     private func handleReturn() {
+        if commandPalette.alborAskMode {
+            alborAsk(text)
+            return
+        }
+        // Albor: a command word alone goes there (Search's address bar commands).
+        if selectedSuggestionIndex < 0, alborCommand(text) { return }
         if let site = activeSiteSearch {
             let query: String
             if selectedSuggestionIndex >= 0 && selectedSuggestionIndex < visibleSuggestions.count {
@@ -689,9 +725,50 @@ struct CommandPaletteView: View {
         }
     }
 
+    /// Albor: "settings", "history", "downloads", "archive", "spaces", "notes" or "new tab" typed
+    /// alone opens that place instead of searching for the word. True when it did.
+    private func alborCommand(_ raw: String) -> Bool {
+        let word = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let library: [String: NookWeb.SidebarMenuTab] = ["history": .history, "downloads": .downloads, "archive": .archive,
+                                                 "spaces": .spaces, "library": .history]
+        if ["settings", "preferences", "prefs"].contains(word) {
+            commandPalette.close()
+            browserManager.openSettings(tab: .general)
+        } else if let tab = library[word] {
+            commandPalette.close()
+            windowState.sidebarMenuSelectedTab = tab
+            LibraryMotion.present(windowState)
+        } else if word == "notes" {
+            commandPalette.close()
+            withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).notesOpen = true }
+        } else if word == "new tab" || word == "newtab" {
+            commandPalette.close()
+            AlborNewTab.open(in: windowState, tabs: browserManager.tabs)
+        } else {
+            return false
+        }
+        text = ""
+        return true
+    }
+
+    /// Albor: sends the question to Albor AI in the side panel (Dia's Ask), or leaves it in the
+    /// chat field when no assistant is set up yet.
+    private func alborAsk(_ question: String) {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        commandPalette.close()
+        withAnimation(NookDesign.Motion.standard) { windowState.isSidebarAIChatVisible = true }
+        if aiService.hasApiKey {
+            Task { await aiService.sendMessage(question, windowState: windowState) }
+        } else {
+            windowState.agentDraft = question
+        }
+    }
+
     /// Globe once Return would navigate, which includes the case where only the inline
     /// completion makes it a URL.
     private var leadingIconName: String {
+        if commandPalette.alborAskMode { return "sparkle" }   // Albor: Ask mode
         guard activeSiteSearch == nil else { return "magnifyingglass" }
         return isLikelyURL(text) || autofillTarget != nil ? "globe" : "magnifyingglass"
     }

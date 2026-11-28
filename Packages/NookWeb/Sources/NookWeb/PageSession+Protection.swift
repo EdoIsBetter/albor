@@ -40,6 +40,11 @@ extension PageSession {
         )
         // A site with no Auto-Play choice keeps the configuration's rule, which limits nothing.
         if let policy = settings.autoplay(for: url.host).webKitPolicy { preferences.setAutoplayPolicy(policy) }
+        // Albor: Settings › Browsing › Videos wait for a click, for sites without their own choice.
+        else if AlborPrefs.videosWaitForClick,
+                url.host().map({ settings.sitePermissions[SitePermissionRecord.key(for: $0)]?.autoplay }) ?? nil == nil {
+            preferences.setAutoplayPolicy(SiteAutoplay.never.albor_webKitPolicy)
+        }
         // WebKit loads a blank page instead of its warning for loopback and private addresses.
         preferences.preferredHTTPSNavigationPolicy = settings.warnBeforeHTTP && !DevHosts.isDevHost(url)
             ? .userMediatedFallbackToHTTP
@@ -48,6 +53,9 @@ extension PageSession {
 }
 
 extension SiteAutoplay {
+    /// Albor: the same mapping, for the default above.
+    var albor_webKitPolicy: Int { webKitPolicy ?? 3 }
+
     /// `_WKWebsiteAutoplayPolicy`: 2 lets only silent media start, 3 lets none.
     fileprivate var webKitPolicy: Int? {
         switch self {

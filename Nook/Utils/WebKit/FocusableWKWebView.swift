@@ -3,6 +3,7 @@ import AppKit
 import NookWeb
 @preconcurrency import UserNotifications
 import WebKit
+import NookSettings
 import UniformTypeIdentifiers
 
 // Simple subclass to ensure clicking a webview focuses its tab in the app state
@@ -284,7 +285,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         savePanel.nameFieldStringValue = suggestedFilename
 
         // Set the default directory to Downloads
-        if let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first {
+        if let downloads = AlborPrefs.downloadsFolder {
             savePanel.directoryURL = downloads
         }
 
@@ -531,7 +532,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
     }
 
     private func saveTempFileToDownloads(_ tempURL: URL, suggestedName: String) {
-        guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+        guard let downloads = AlborPrefs.downloadsFolder else {
             return
         }
 

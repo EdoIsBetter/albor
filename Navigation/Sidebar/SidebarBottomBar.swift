@@ -20,6 +20,7 @@ struct SidebarBottomBar: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(CommandPalette.self) private var commandPalette
     @Binding var isMenuButtonHovered: Bool
+    @Environment(\.alborCompactSidebar) private var compactSidebar
     let onMenuTap: () -> Void
     let onNewSpaceTap: () -> Void
     let onMenuHover: (Bool) -> Void
@@ -29,7 +30,7 @@ struct SidebarBottomBar: View {
             let reserve = sideReserve
             ZStack {
                 // The space dots sit on the bar's center line whatever the side clusters hold.
-                if !windowState.isIncognito {
+                if !windowState.isIncognito && !compactSidebar {   // Albor: no room on the icon strip
                     SpacesList()
                         .frame(width: max(geo.size.width - 2 * reserve, 0))
                         .environmentObject(browserManager)
@@ -41,13 +42,8 @@ struct SidebarBottomBar: View {
                     menuButton
                         .zIndex(1)
 
-                    if nookSettings.showAIAssistant {
-                        Button("Toggle AI Assistant", systemImage: "sparkle") {
-                            browserManager.toggleAISidebar(for: windowState)
-                        }
-                        .nookSidebarIconButtons()
-                        .help("Toggle AI Assistant")
-                    }
+                    // Albor: the space bar holds library, dots and new space only (wireframe item 6);
+                    // the assistant has the Chat button on the toolbar.
 
                     Spacer(minLength: 0)
 
@@ -59,22 +55,24 @@ struct SidebarBottomBar: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(height: NookDesign.Size.bottomBar)
+        .frame(height: NookDesign.SidebarChrome.button)
+        // Albor: the space bar is a well (wireframe item 6): a 30pt capsule, buttons 1 in.
+        .padding(AlborSpaceBar.inset)
+        .background(AlborWell(shape: Capsule(style: .continuous)))
         .padding(.horizontal, NookDesign.Spacing.sidebarInset)
     }
 
     /// Room kept clear on each side of the dots: the wider cluster plus a gap.
     private var sideReserve: CGFloat {
         let button = NookDesign.SidebarChrome.button, gap = NookDesign.SidebarChrome.gap
-        let left = nookSettings.showAIAssistant ? 2 * button + gap : button
-        return left + gap
+        return button + gap
     }
 
     private var menuButton: some View {
         ZStack {
-            Button("Menu", systemImage: "archivebox") {
+            Button {
                 onMenuTap()
-            }
+            } label: { Label { Text("Library") } icon: { AlborIcon(.library, filled: windowState.isSidebarMenuVisible) } }   // Albor: brand icon
             // A finished download bounces the button its icon flew into.
             .symbolEffect(.bounce, value: browserManager.downloadManager.completedCount)
             .nookSidebarIconButtons()
@@ -88,10 +86,11 @@ struct SidebarBottomBar: View {
                 if isMenuButtonHovered {
                     Text("View Library")
                         .font(NookDesign.Font.label)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, NookDesign.Spacing.md)
                         .frame(height: NookDesign.Size.iconButton)
-                        .background(Color.black.opacity(0.85), in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                        // Albor: hints are glass (brand: temporary things float), a capsule.
+                        .nookFloatingSurface(in: Capsule(style: .continuous))
                         .fixedSize()
                         .offset(x: NookDesign.SidebarChrome.button + NookDesign.Spacing.xs)
                         .allowsHitTesting(false)
@@ -156,7 +155,7 @@ struct SidebarBottomBar: View {
                 commandPalette.open()
             }
         } label: {
-            Label("Actions", systemImage: "plus")
+            Label { Text("Actions") } icon: { AlborIcon(.plus) }   // Albor: brand icon
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()

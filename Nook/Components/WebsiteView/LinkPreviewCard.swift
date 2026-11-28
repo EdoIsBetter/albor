@@ -226,8 +226,8 @@ struct LinkPreviewCard: View {
             Text(host)
                 .foregroundStyle(Self.footerInk)
             Spacer()
-            Text("Nook")
-                .fontWeight(.bold)
+            Text("albor")   // Albor: the wordmark's face
+                .font(.custom("Comfortaa", size: 16).weight(.bold))
                 .foregroundStyle(Self.footerInk)
         }
         .font(NookDesign.Font.title.weight(.medium))

@@ -105,7 +105,7 @@ struct SpacesListItem: View {
             plainDot
         } else {
             SpaceIcon(space.icon)
-                .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                .foregroundStyle(isActive ? NookDesign.Surface.dawn : Color.secondary)   // Albor: dawn on the active space
         }
     }
 
@@ -113,7 +113,7 @@ struct SpacesListItem: View {
         let size = dotSize + (activeDotSize - dotSize) * selection
         return Circle()
             .fill(.tertiary)
-            .overlay(Circle().fill(space.accentColor).opacity(selection))
+            .overlay(Circle().fill(NookDesign.Surface.dawn).opacity(selection))   // Albor: dawn on the active space
             .frame(width: size, height: size)
             .animation(NookDesign.Motion.standard, value: isActive)
     }

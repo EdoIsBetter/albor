@@ -161,6 +161,13 @@ struct SidebarMenuHoverDownloadItem: View {
             }
 
             Spacer(minLength: 0)
+
+            // Albor: an x on hover takes the row off the list (a running download is cancelled).
+            // 24 round, its right edge on the row's 4pt inset, mirroring the tile on the left.
+            if isHovering {
+                AlborRemoveDownloadButton(download: download)
+                    .transition(.opacity)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, NookDesign.Spacing.xs)
@@ -178,5 +185,22 @@ struct SidebarMenuHoverDownloadItem: View {
         .onDrag {
             download.dragItemProvider()
         }
+    }
+}
+
+/// Removes a download from the list; the file stays where it is (Move to Trash is in the menu).
+struct AlborRemoveDownloadButton: View {
+    let download: Download
+
+    var body: some View {
+        Button {
+            withAnimation(NookDesign.Motion.standard) { DownloadManager.shared.removeDownload(download.id) }
+        } label: {
+            Label { Text(download.state == .downloading ? "Cancel Download" : "Remove from List") } icon: { AlborIcon(.close, size: 14) }
+        }
+        .labelStyle(.iconOnly)
+        .foregroundStyle(.secondary)
+        .buttonStyle(NookIconButtonStyle(size: 24, radius: 12))
+        .help(download.state == .downloading ? "Cancel download" : "Remove from list")
     }
 }

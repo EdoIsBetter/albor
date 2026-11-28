@@ -10,7 +10,11 @@
 import Foundation
 
 public enum SidebarWidth {
-    public static let hide: CGFloat = 82
+    /// Albor: below `compactBelow` the sidebar becomes a strip of site icons as wide as the window
+    /// buttons' tray (76); below `hide` it hides.
+    public static let hide: CGFloat = 40
+    public static let compact: CGFloat = 76
+    public static let compactBelow: CGFloat = 130
     public static let min: CGFloat = 164
     public static let max: CGFloat = 500
     public static let standard: CGFloat = 260   // four 55 pt wide favorite tiles: 8 + 8 + 4 * 55 + 3 * 8
@@ -20,6 +24,7 @@ public enum SidebarWidth {
     /// and `standard` when within `snap` of it.
     public static func resolve(proposed: CGFloat) -> CGFloat {
         if proposed < hide { return 0 }
+        if proposed < compactBelow { return compact }
         let clamped = Swift.min(Swift.max(proposed, min), max)
         return abs(clamped - standard) <= snap ? standard : clamped
     }
@@ -49,6 +54,7 @@ public struct SidebarDrag {
     /// `raw` is the unclamped width under the pointer; `velocity` is in width points per second.
     public mutating func update(raw: CGFloat, velocity: CGFloat, now: TimeInterval) -> Step {
         if raw < SidebarWidth.hide { snapped = false; return Step(width: 0, haptic: false) }
+        if raw < SidebarWidth.compactBelow { snapped = false; return Step(width: SidebarWidth.compact, haptic: false) }
         let free = Swift.min(Swift.max(raw, SidebarWidth.min), SidebarWidth.max)
         guard abs(raw - SidebarWidth.standard) <= SidebarWidth.snap else {
             snapped = false

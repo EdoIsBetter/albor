@@ -86,7 +86,7 @@ class DialogManager {
                             .scaledToFit()
                             .frame(width: 50, height: 50)
                             .nookElevation(.raised)
-                        Text("Quit Nook?")
+                        Text("Quit Albor?")
                             .font(NookDesign.Font.heading)
                             .foregroundStyle(AppColors.textPrimary)
                         Text("You may lose unsaved work in your tabs.")
@@ -175,7 +175,7 @@ struct DialogCard<Content: View>: View {
         content
             .padding(NookDesign.Spacing.xl)
             .frame(maxWidth: NookDesign.Size.dialogMaxWidth, alignment: .leading)
-            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl), thick: true)  // Albor: thick glass
     }
 }
 

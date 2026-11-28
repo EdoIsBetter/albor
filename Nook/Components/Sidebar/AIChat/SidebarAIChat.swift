@@ -140,7 +140,7 @@ struct SidebarAIChat: View {
     private var headerView: some View {
         HStack(spacing: 8) {
             if !aiService.messages.isEmpty {
-                Text("Ask Nook")
+                Text("Ask Albor")
                     .font(NookDesign.Font.title)
                     .foregroundStyle(.primary)
                     .transition(.blur.animation(NookDesign.Motion.standard))
@@ -341,7 +341,7 @@ struct SidebarAIChat: View {
                 .font(NookDesign.Font.display)
                 .foregroundStyle(webSearchEnabled && supportsWebSearch ? AnyShapeStyle(.green.opacity(0.6)) : AnyShapeStyle(.tertiary))
 
-            Text("Ask Nook")
+            Text("Ask Albor")
                 .font(NookDesign.Font.label)
                 .foregroundStyle(.primary)
 

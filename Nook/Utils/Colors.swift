@@ -1,5 +1,6 @@
 // Licensed under GPL-3.0. See LICENSE.
 import SwiftUI
+import NookDesign
 import Foundation
 #if canImport(AppKit)
 import AppKit
@@ -10,7 +11,7 @@ struct AppColors {
     static let textSecondary = Color(nsColor: .secondaryLabelColor)
     static let textTertiary = Color(nsColor: .tertiaryLabelColor)
 
-    static let background = Color(nsColor: .windowBackgroundColor)
+    static let background = Color(nsColor: NookDesign.Surface.alborWin)
     static let backgroundSecondary = Color(nsColor: .underPageBackgroundColor)
 
 }

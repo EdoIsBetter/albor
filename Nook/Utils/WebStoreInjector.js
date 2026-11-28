@@ -1,5 +1,5 @@
 // WebStoreInjector.js
-// Injects "Add to Nook" into Chrome Web Store, Edge Add-ons and Firefox Add-ons pages
+// Injects "Add to Albor" into Chrome Web Store, Edge Add-ons and Firefox Add-ons pages
 
 (function () {
   "use strict";
@@ -47,7 +47,7 @@
   function createNookButton(extensionId, store) {
     const button = document.createElement("button");
     button.className = "nook-install-button";
-    button.textContent = "Add to Nook";
+    button.textContent = "Add to Albor";
     button.style.cssText = `
             background-color: #0A57D0;
             color: white;
@@ -96,7 +96,7 @@
         });
       } else {
         button.disabled = false;
-        button.textContent = "Add to Nook";
+        button.textContent = "Add to Albor";
         button.style.opacity = "1";
         alert("Unable to install extension. Please try again.");
       }
@@ -194,7 +194,7 @@
     if (button) {
       if (event.detail?.success) {
         // Keep the blue look, just update text
-        button.textContent = "Added to Nook";
+        button.textContent = "Added to Albor";
         button.disabled = true;
         button.style.opacity = "1";
         button.style.cursor = "default";
@@ -204,7 +204,7 @@
         button.style.opacity = "0.7";
         setTimeout(() => {
           button.disabled = false;
-          button.textContent = "Add to Nook";
+          button.textContent = "Add to Albor";
           button.style.opacity = "1";
           button.style.cursor = "pointer";
         }, 2000);

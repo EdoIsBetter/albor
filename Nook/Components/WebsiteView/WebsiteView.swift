@@ -185,7 +185,7 @@ struct WebsiteView: View {
 
     private var webViewClipShape: AnyShape {
         // The top bar and the developer bar both sit flush on the page.
-        let hasTopBar = nookSettings.topBarAddressView || browserManager.showsDeveloperBar(in: windowState)
+        let hasTopBar = browserManager.showsDeveloperBar(in: windowState)  // Albor: toolbar is its own card
 
         if hasTopBar {
             return AnyShape(UnevenRoundedRectangle(
@@ -220,7 +220,7 @@ struct WebsiteView: View {
                             compositorVersion: windowState.compositorVersion,
                             selectedItemID: windowState.selectedItemID,
                             cornerRadius: cornerRadius,
-                            squareTopCorners: nookSettings.topBarAddressView || browserManager.showsDeveloperBar(in: windowState)
+                            squareTopCorners: browserManager.showsDeveloperBar(in: windowState)  // Albor
                         )
                         .coordinateSpace(name: dragCoordinateSpace)
                         // The page-frame shadow is drawn separately by WindowView, and the
@@ -230,7 +230,7 @@ struct WebsiteView: View {
                         // time during playback.
                         .background(
                             webViewClipShape
-                                .fill(shouldShowSplit ? Color.clear : Color(nsColor: .windowBackgroundColor))
+                                .fill(shouldShowSplit ? Color.clear : Color(nsColor: NookDesign.Surface.alborWin))
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // Critical: Use allowsHitTesting to prevent SwiftUI from intercepting mouse events
@@ -1038,7 +1038,7 @@ private class ContainerView: NSView {
 
     private func updateBackground() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = showsSplit ? NSColor.clear.cgColor : NSColor.windowBackgroundColor.cgColor
+            layer?.backgroundColor = showsSplit ? NSColor.clear.cgColor : NookDesign.Surface.alborWin.cgColor
         }
     }
 

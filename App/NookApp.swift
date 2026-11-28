@@ -256,6 +256,8 @@ struct NookApp: App {
         // URLs received during cold launch stay in AppDelegate's queue until this point.
         appDelegate.browserManager = browserManager
         appDelegate.drainPendingURLs()
+        // Albor: the system-wide address key and webmail links.
+        AlborGlobalShortcut.shared.start(browserManager)
     }
 }
 

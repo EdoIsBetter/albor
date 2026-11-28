@@ -22,12 +22,13 @@ public enum NookDesign {
     public enum Radius {
         public static let xs: CGFloat = 4      // favicon
         public static let sm: CGFloat = 6      // icon button, menu item, small chip
-        public static let md: CGFloat = 8      // tab row, nav button, URL bar
+        public static let md: CGFloat = 12     // Albor (was 8): rows, as the tab row: 20 card − 8 inset
+        public static let control: CGFloat = 14 // Albor brand v2: soft filled controls (fields, panel rows, tiles)
         public static let lg: CGFloat = 12     // essentials tile, card, settings group
         public static let xl: CGFloat = 16     // dialog, toast
         public static let xxl: CGFloat = 24    // command palette
         /// The website frame. Concentric with the macOS window corner (about 22) across the 8pt inset.
-        public static let page: CGFloat = 14
+        public static let page: CGFloat = 20  // Albor: first-level card radius R (toolbar, page, notes)
 
         public static func shape(_ radius: CGFloat) -> RoundedRectangle {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -49,7 +50,7 @@ public enum NookDesign {
         public static let sidebarInset: CGFloat = 8
         public static let favoriteGap: CGFloat = 8     // between favorite tiles
         public static let rowGap: CGFloat = 2
-        public static let sectionGap: CGFloat = 10
+        public static let sectionGap: CGFloat = 12  // Albor: tiles → title → tabs
         public static let rowPadding: CGFloat = 8
         #if os(iOS)
         // Depth 5 at 20 would eat 100 of a 390pt phone row.
@@ -57,7 +58,7 @@ public enum NookDesign {
         #else
         public static let folderIndent: CGFloat = 20
         #endif
-        public static let sidebarTop: CGFloat = 52     // the unified title band; the lights sit centred in it
+        public static let sidebarTop: CGFloat = 54     // Albor: 12 + 30 window-button tray + 12
         public static let trafficLights: CGFloat = 88  // leading space the traffic lights take in the title row
         public static let titleFade: CGFloat = 20      // trailing fade on long row titles
     }
@@ -66,7 +67,7 @@ public enum NookDesign {
 
     public enum Chrome {
         /// Window inset around web content (20px on Retina).
-        public static let pageInset: CGFloat = 10
+        public static let pageInset: CGFloat = 12  // Albor: window gap G
         public static let splitGap: CGFloat = pageInset
     }
 
@@ -79,7 +80,8 @@ public enum NookDesign {
         public static let row: CGFloat = 32
         #endif
         public static let iconButton: CGFloat = 28
-        public static let favoriteTile: CGFloat = 48   // a favorite tile's height; at the default sidebar width tiles are 55 pt wide
+        public static let panelRow: CGFloat = 40   // Albor brand v2: a row in a panel (Create a Space, settings pop-ups)
+        public static let favoriteTile: CGFloat = 44   // Albor (was 48): a favorite tile's height; at the default sidebar width tiles are 55 pt wide
         public static let favoriteBorder: CGFloat = 2  // the selected favorite's edge
         public static let favoriteGlowScale: CGFloat = 2   // pixels per point of the blurred favicon behind a tile
         public static let favoriteGlowBlur: CGFloat = 0.25 // its blur radius as a fraction of the tile
@@ -93,7 +95,7 @@ public enum NookDesign {
         // room for the field's own inset.
         public static let bottomBar: CGFloat = 50
         #else
-        public static let bottomBar: CGFloat = 40
+        public static let bottomBar: CGFloat = 28  // Albor: one 28pt footer button tall
         #endif
         public static let spaceIcon: CGFloat = 14      // switcher and header symbol
         public static let rowGlyph: CGFloat = 13       // inline glyphs in a row: audio, lock, chevron
@@ -137,7 +139,7 @@ public enum NookDesign {
         public static let defaultResizeLight = Color(.sRGB, red: 130 / 255, green: 149 / 255, blue: 247 / 255)
         public static let defaultResizeDark = Color(.sRGB, red: 145 / 255, green: 153 / 255, blue: 172 / 255)
         public static let icon: CGFloat = 15
-        public static let button: CGFloat = 30
+        public static let button: CGFloat = 28  // Albor (was 30)
         public static let gap: CGFloat = 2
         public static let trafficLightsInset: CGFloat = 84   // 12pt past the zoom button, as in Arc
         public static let footerSideReserve: CGFloat = 66
@@ -145,11 +147,14 @@ public enum NookDesign {
 
     /// Sidebar tab cards. Keep these separate from general chrome/control sizing.
     public enum Tab {
-        public static let height: CGFloat = 36
-        public static let verticalInset: CGFloat = 2
-        public static let stride: CGFloat = height + verticalInset * 2
+        /// Albor: Settings › Appearance › Roomier tabs (38 pt rows, 14 pt titles) instead of 32 / 13.
+        public static let roomierKey = "albor.roomierTabs"
+        public static var isRoomier: Bool { UserDefaults.standard.bool(forKey: roomierKey) }
+        public static var height: CGFloat { isRoomier ? 38 : 32 }  // Albor (was 36)
+        public static let verticalInset: CGFloat = 1  // Albor: rows 2 apart
+        public static var stride: CGFloat { height + verticalInset * 2 }
         public static let radius: CGFloat = 12
-        public static let font = NookDesign.Font.body   // tab title, as before the Arc work
+        public static var font: SwiftUI.Font { isRoomier ? .system(size: 14) : NookDesign.Font.body }   // tab title
         public static let pressScale: CGFloat = 0.985
         public static let dragScale: CGFloat = 1.025
         public static let dragOpacity: Double = 0.96
@@ -215,6 +220,8 @@ public enum NookDesign {
         public static let tintOpacity: Double = 0.18                       // accent-tinted control: chosen chip, own chat message
         public static let mediaScrim = Color.black.opacity(0.35)           // controls over video
         public static let hairline = Color.primary.opacity(0.08)
+        /// Albor: glass's edge, a touch stronger than a hairline so the blur reads as a pane.
+        public static let glassEdge = Color.primary.opacity(0.12)
         public static let unloadedOpacity: Double = 0.55
         /// A selected favorite tile's fill, as Arc draws it: white, halved in an inactive window.
         public static func favoriteSelectedFill(dark: Bool, dimmed: Bool) -> Color {
@@ -260,8 +267,28 @@ public enum NookDesign {
         public static let agentFrameWidth: CGFloat = 3        // frame around the Agent space's page
 
         #if os(macOS)
-        public static let windowBackground = Color(nsColor: .windowBackgroundColor)
-        public static let raised = Color(nsColor: .controlBackgroundColor) // floating cards, active tile
+        /// Albor: the brand's warm neutrals (albor-system "neutrals: warm (default)"): the window
+        /// is #F3EFE8 / #1B1916 and raised surfaces #FFFDF9 / #252220, in place of the system's
+        /// cool greys. Neutrals carry the UI; gold stays the one signature.
+        public static let alborWin = NSColor(name: "AlborWin") { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(srgbRed: 0x1B / 255, green: 0x19 / 255, blue: 0x16 / 255, alpha: 1)
+                : NSColor(srgbRed: 0xF3 / 255, green: 0xEF / 255, blue: 0xE8 / 255, alpha: 1)
+        }
+        public static let alborSurface = NSColor(name: "AlborSurface") { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(srgbRed: 0x25 / 255, green: 0x22 / 255, blue: 0x20 / 255, alpha: 1)
+                : NSColor(srgbRed: 0xFF / 255, green: 0xFD / 255, blue: 0xF9 / 255, alpha: 1)
+        }
+        public static let windowBackground = Color(nsColor: alborWin)
+        /// Albor: Sunrise gold, the brand's one warm signature (#EEB048; #F2B95A on dark). At most
+        /// one gold element per region: the focused field, the loading light, the active space.
+        public static let dawn = Color(nsColor: NSColor(name: "AlborDawn") { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(srgbRed: 0xF2 / 255, green: 0xB9 / 255, blue: 0x5A / 255, alpha: 1)
+                : NSColor(srgbRed: 0xEE / 255, green: 0xB0 / 255, blue: 0x48 / 255, alpha: 1)
+        })
+        public static let raised = Color(nsColor: alborSurface) // floating cards, active tile (warm)
         /// Link preview cards: near black in dark appearance and white in light, as Arc's are, so
         /// the photo and text pop instead of sitting on a gray card.
         public static let previewCard = Color(nsColor: NSColor(name: nil) { appearance in
@@ -281,31 +308,46 @@ public enum NookDesign {
         public static let previewCard = Color(uiColor: .systemBackground)
         #endif
 
-        /// Sidebar/window chrome fill: the space accent fading to the system window background.
-        /// The top stop is a tint, not the raw accent, so it reads as light/washed out for every
-        /// color. Inactive windows blend further toward that background, approximating the dimming
-        /// NSVisualEffectView.followsWindowActiveState used to give the old blur for free.
+        /// Albor brand v2: the window chrome, the space colour laid flat over the warm window
+        /// neutral (16% light, 22% dark). Inactive windows take half the tint, the dimming the old
+        /// behind-window blur gave for free. Kept as a gradient type so callers are unchanged.
         public static func containerGradient(accent: Color, isActive: Bool) -> LinearGradient {
-            let end = windowBackground
-            let topBlend = isActive ? 0.55 : 0.8
-            #if os(macOS)
-            // Blend per appearance: `blended` freezes `.windowBackgroundColor` to whatever
-            // appearance is current when the body runs, which flips the top light/dark.
-            let base = NSColor(accent)
-            let top = Color(nsColor: NSColor(name: nil) { appearance in
-                var color = base
-                appearance.performAsCurrentDrawingAppearance {
-                    color = base.blended(withFraction: topBlend, of: .windowBackgroundColor) ?? base
-                }
-                return color
-            })
-            #else
-            // ponytail: iOS not built yet; NSColor.blended(withFraction:of:) has no UIKit
-            // equivalent. Flat opacity tint stands in until an iOS window chrome exists.
-            let top = accent.opacity(1 - topBlend)
-            #endif
-            return LinearGradient(colors: [top, end], startPoint: .top, endPoint: .bottom)
+            let color = chrome(tint: accent, active: isActive)
+            return LinearGradient(colors: [color, color], startPoint: .top, endPoint: .bottom)
         }
+
+        #if os(macOS)
+        /// The space colour when there is none: a warm grey, so neutral spaces read as Albor.
+        public static let alborNeutralTint = NSColor(srgbRed: 0xA8 / 255, green: 0x9F / 255, blue: 0x93 / 255, alpha: 1)
+
+        /// `base` with `tint` mixed in, per appearance (light, dark).
+        static func mix(_ base: NSColor, _ tint: Color?, light: CGFloat, dark: CGFloat) -> Color {
+            let tintColor = tint.map { NSColor($0) } ?? alborNeutralTint
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                var out = base
+                appearance.performAsCurrentDrawingAppearance {
+                    let b = base.usingColorSpace(.sRGB) ?? base
+                    let t = tintColor.usingColorSpace(.sRGB) ?? tintColor
+                    out = b.blended(withFraction: isDark ? dark : light, of: t) ?? b
+                }
+                return out
+            })
+        }
+
+        /// Window chrome (sidebar, window background) for a space colour.
+        public static func chrome(tint: Color?, active: Bool = true) -> Color {
+            mix(alborWin, tint, light: active ? 0.16 : 0.08, dark: active ? 0.22 : 0.11)
+        }
+        /// A soft filled control (field, row, tile) on the warm surface.
+        public static func control(tint: Color?) -> Color { mix(alborSurface, tint, light: 0.09, dark: 0.12) }
+        /// The control's hairline: the space colour at 22%.
+        public static func controlEdge(tint: Color?) -> Color {
+            (tint ?? Color(nsColor: alborNeutralTint)).opacity(0.22)
+        }
+        /// The main action: the space colour, muted toward the window neutral.
+        public static func primary(tint: Color?) -> Color { mix(alborWin, tint, light: 0.72, dark: 0.62) }
+        #endif
     }
 
     // MARK: - Elevation

@@ -586,6 +586,8 @@ extension PlatformPageView: NSViewRepresentable {
 
         init(rootView: Content) {
             hostingView = HostingView(rootView: rootView)
+            // Albor: pages sit below the title band already; the title bar's safe area pushed them down.
+            hostingView.safeAreaRegions = []
             super.init(frame: .zero)
             wantsLayer = true
             hostingView.autoresizingMask = [.width, .height]

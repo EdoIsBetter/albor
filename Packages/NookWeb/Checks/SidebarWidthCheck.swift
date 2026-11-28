@@ -6,9 +6,10 @@ import Foundation
 @main
 struct SidebarWidthCheck {
     static func main() {
-        precondition(SidebarWidth.resolve(proposed: 80) == 0, "below 82 hides")
-        precondition(SidebarWidth.resolve(proposed: 82) == 164)
-        precondition(SidebarWidth.resolve(proposed: 100) == 164)
+        precondition(SidebarWidth.resolve(proposed: 30) == 0, "below 40 hides")
+        precondition(SidebarWidth.resolve(proposed: 80) == 76, "Albor: narrow is the icon strip")
+        precondition(SidebarWidth.resolve(proposed: 129) == 76)
+        precondition(SidebarWidth.resolve(proposed: 140) == 164)
         precondition(SidebarWidth.resolve(proposed: 600) == 500)
         precondition(SidebarWidth.resolve(proposed: 272) == 260, "snaps within 14 of the default")
         precondition(SidebarWidth.resolve(proposed: 274) == 260)

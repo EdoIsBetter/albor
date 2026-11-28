@@ -73,9 +73,9 @@ struct ExtensionChoiceList: View {
     static func subtitle(for choices: [ExtensionChoice]) -> String {
         let versions = choices.flatMap(\.versions)
         switch (versions.contains { !$0.isSafari }, versions.contains(where: \.isSafari)) {
-        case (true, true): return "Nook installs these from the Chrome Web Store and from apps on this Mac."
-        case (false, _): return "Nook installs these from apps on this Mac."
-        case (true, false): return "Nook installs these from the Chrome Web Store."
+        case (true, true): return "Albor installs these from the Chrome Web Store and from apps on this Mac."
+        case (false, _): return "Albor installs these from apps on this Mac."
+        case (true, false): return "Albor installs these from the Chrome Web Store."
         }
     }
 

@@ -271,7 +271,7 @@ public enum BoostBundle {
     public static func parse(_ data: Data) throws -> [Boost] {
         guard data.count <= maxBytes else { throw Failure(message: "The file is larger than 2 MB.") }
         guard let file = try? JSONDecoder().decode(File.self, from: data) else {
-            throw Failure(message: "This is not a Nook Boost file.")
+            throw Failure(message: "This is not an Albor Boost file.")
         }
         guard file.schema <= Boost.schemaVersion else {
             throw Failure(message: "This file was made by a newer version of Nook.")

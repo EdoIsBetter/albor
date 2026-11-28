@@ -36,11 +36,14 @@ struct SidebarMenuSpacesTab: View {
                     .frame(maxHeight: .infinity)
                 }
                 Button(action: onNewSpace) {
-                    Image(systemName: "plus")
-                        .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
-                        .foregroundStyle(.white)
+                    // Albor: a raised neutral circle like the cards it sits beside (gold read as
+                    // too loud next to the spaces' own colours).
+                    AlborIcon(.plus)
+                        .foregroundStyle(.primary)
                         .frame(width: addSize, height: addSize)
-                        .background(Color.black, in: Circle())
+                        .background(Color(nsColor: NookDesign.Surface.alborSurface), in: Circle())
+                        .overlay(Circle().strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
+                        .shadow(color: .black.opacity(0.18), radius: 4, y: 1)
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressScale())
@@ -69,6 +72,15 @@ private struct SpaceColumn: View {
 
     @State private var isHovering = false
     @State private var showThemeEditor = false
+    @Environment(\.colorScheme) private var scheme
+
+    /// The space's colour for the glow: its theme's first stop, else its accent.
+    private var glowColor: Color {
+        if let theme = space.theme, let first = theme.resolve(systemDark: scheme == .dark, dimmed: false).stops.first {
+            return Color(.sRGB, red: first.r, green: first.g, blue: first.b)
+        }
+        return space.accentColor
+    }
 
     var body: some View {
         let pinned = tabs.children(of: .pinned(spaceID: space.id))
@@ -91,30 +103,35 @@ private struct SpaceColumn: View {
             Spacer(minLength: 0)
             HStack {
                 Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                    .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
                 Spacer()
-                Image(systemName: "ellipsis")
+                AlborIcon(.more)
             }
-            .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, NookDesign.Spacing.xs)
             .accessibilityHidden(true)
         }
         .padding(NookDesign.Spacing.lg)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Albor: a flat warm card like the page card (r20); the space's colour only as morning
+        // light at the top (brand: tints only as glow, up to 35%). The current space is the one
+        // raised card, the rest sit flat.
         .background {
-            // Each column on its own space's color, darkened like Arc's so the library reads as one.
-            SpaceChromeBackground(theme: space.theme, accent: space.accentColor, isActive: true, blursBehind: false)
-                .overlay(Color.black.opacity(0.12))
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+            let shape = NookDesign.Radius.shape(NookDesign.Radius.page)
+            ZStack(alignment: .top) {
+                Color(nsColor: NookDesign.Surface.alborSurface)
+                LinearGradient(colors: [glowColor.opacity(scheme == .dark ? 0.35 : 0.28), glowColor.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 160)
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
+            .shadow(color: .black.opacity(isCurrent ? (scheme == .dark ? 0.45 : 0.16) : 0.05),
+                    radius: isCurrent ? 16 : 1, y: isCurrent ? 6 : 0.5)
         }
-        .overlay {
-            NookDesign.Radius.shape(NookDesign.Radius.lg)
-                .strokeBorder(isCurrent ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1.5)
-        }
-        .spaceThemeAppearance(space.theme)
         .scaleEffect(isHovering ? 1.005 : 1)
         .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
-        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        .contentShape(NookDesign.Radius.shape(NookDesign.Radius.page))
         .onTapGesture(perform: onOpen)
         .onHoverTracking { isHovering = $0 }
         .accessibilityElement(children: .contain)
@@ -132,7 +149,7 @@ private struct SpaceColumn: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             if let profile = tabs.profiles.first(where: { $0.spaceIDs.contains(space.id) }) {
-                Label(profile.name, systemImage: "person.crop.circle")
+                Text(profile.name)
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -152,9 +169,9 @@ private struct SpaceColumn: View {
     private func row(_ item: Item) -> some View {
         HStack(spacing: NookDesign.Spacing.md) {
             if isFolder(item) {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: NookDesign.Size.favicon - 2))
-                    .foregroundStyle(.primary)
+                Image("AlborIcons/folder")
+                    .renderingMode(.template)
+                    .foregroundStyle(AlborFolderColors.shared.color(for: item.id)?.color ?? .secondary)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
             } else {
                 ItemFavicon(item: item, session: tabs.session(for: item.id))

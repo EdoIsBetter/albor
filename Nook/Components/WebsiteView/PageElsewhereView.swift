@@ -17,7 +17,7 @@ struct PageElsewhereView: View {
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor)
+            Color(nsColor: NookDesign.Surface.alborWin)
             VStack(spacing: NookDesign.Spacing.md) {
                 Image(systemName: "macwindow.on.rectangle")
                     .font(NookDesign.Font.display)

@@ -6,6 +6,7 @@
 //  Created by Jonathan Caudill on 13/10/2025.
 //
 
+import NookSettings
 import Foundation
 import WebKit
 
@@ -61,13 +62,14 @@ class ZoomManager {
     }
 
     func resetZoom(for webView: WKWebView) {
-        applyZoom(1.0, to: webView)
+        applyZoom(AlborPrefs.defaultPageZoom, to: webView)   // Albor: Settings › Browsing › Page zoom
     }
 
     /// Applies the saved level for the page's site. Runs on every commit.
     func restoreZoom(for webView: WKWebView) {
         let levels = webView.configuration.websiteDataStore.isPersistent ? siteZoomLevels : privateZoomLevels
-        setPageZoom(webView.url?.host().flatMap { levels[$0] } ?? 1.0, on: webView)
+        // Albor: a site without its own level starts at the default zoom from Settings.
+        setPageZoom(webView.url?.host().flatMap { levels[$0] } ?? AlborPrefs.defaultPageZoom, on: webView)
     }
 
     /// Points the readout at the page being looked at.

@@ -100,21 +100,28 @@ struct NookCommands: Commands {
                     )
                 )
             }
+            // Albor: every space, its pins, folders and open tabs, as a bookmarks file.
+            Button("Export Spaces…") { AlborExportSpaces.run(browserManager.tabs) }
         }
 
         // Replace the standard Quit menu item to route through showQuitDialog(),
         // which respects the "warn before quitting" setting
         CommandGroup(replacing: .appTermination) {
-            Button("Quit Nook") {
+            Button("Quit Albor") {
                 browserManager.showQuitDialog()
             }
             .keyboardShortcut("q", modifiers: .command)
         }
 
+        // Albor: About opens Albor's own window (mark, wordmark, version, credit).
+        CommandGroup(replacing: .appInfo) {
+            Button("About Albor") { AlborAbout.show() }
+        }
+
         // App Menu Section (under Nook)
         CommandGroup(after: .appInfo) {
             Divider()
-            Button("Make Nook Default Browser") {
+            Button("Make Albor Default Browser") {
                 browserManager.setAsDefaultBrowser()
             }
 
@@ -149,7 +156,7 @@ struct NookCommands: Commands {
         // File Section
         CommandGroup(after: .newItem) {
             Button("New Tab") {
-                windowRegistry.activeWindow?.commandPalette?.open()
+                AlborNewTab.open(in: windowRegistry.activeWindow, tabs: browserManager.tabs)   // Albor: the new tab page
             }
             .modifier(dynamicShortcut(.newTab))
             Button(browserManager.pinToggleIsPin == false ? "Unpin Tab" : "Pin Tab") {

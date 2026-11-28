@@ -41,6 +41,7 @@ struct FolderContextMenu: View {
             Button(action: onRename) {
                 Label("Rename Folder", systemImage: "pencil")
             }
+            AlborFolderColorMenu(folder: itemID)   // Albor: colour-coded folders
             Button {
                 guard let windowState else { return }
                 tabs.open(url: TabsController.homeURL, in: windowState, placement: .newTab, parent: .folder(itemID: itemID))

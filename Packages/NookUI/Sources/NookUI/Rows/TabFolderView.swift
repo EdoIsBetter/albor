@@ -19,6 +19,7 @@ public struct TabFolderView: View {
     var isDropTarget: Bool = false
 
     @State private var isHovering: Bool = false
+    @Environment(\.alborCompactSidebar) private var compact
     @State private var draftName: String = ""
     @FocusState private var nameFieldFocused: Bool
 
@@ -46,15 +47,30 @@ public struct TabFolderView: View {
             }
         }) {
             HStack(spacing: NookDesign.Spacing.md) {
+              if compact {
+                // Albor: the icon strip shows the folder alone, centred; its name on hover.
+                Spacer(minLength: 0)
+                AlborIcon(.folder).environment(\.alborIconHover, isHovering)
+                    .foregroundStyle(AlborFolderColors.shared.color(for: item.id)?.color ?? tabs.space(spaceID)?.accentColor ?? .secondary)
+                Spacer(minLength: 0)
+              } else {
                 Image(systemName: "chevron.right")
                     .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .animation(NookDesign.Motion.standard, value: isOpen)
 
-                Image(systemName: liveSymbol ?? (isOpen ? "folder.fill" : "folder"))
-                    .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
-                    .foregroundStyle(tabs.space(spaceID)?.accentColor ?? .secondary)
+                // Albor: Lucide's folder, animated on hover (a live folder keeps its symbol).
+                Group {
+                    if let liveSymbol {
+                        Image(systemName: liveSymbol).font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
+                    } else {
+                        AlborIcon(.folder).environment(\.alborIconHover, isHovering)
+                    }
+                }
+                    // Albor: a folder's own colour when it has one, else the space's.
+                    .foregroundStyle(AlborFolderColors.shared.color(for: item.id)?.color
+                        ?? tabs.space(spaceID)?.accentColor ?? .secondary)
 
                 if isRenaming {
                     TextField("", text: $draftName)
@@ -100,9 +116,11 @@ public struct TabFolderView: View {
                     }
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton, radius: NookDesign.Radius.sm))
                 }
+              }
             }
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
+            .help(compact ? item.displayTitle : "")
             .frame(maxWidth: .infinity)
             .nookTabSurface(selected: isDropTarget, hovered: isHovering)
         }

@@ -18,6 +18,7 @@ import NookWeb
 import NookUI
 
 struct SpaceView: View {
+    @Environment(\.alborCompactSidebar) private var compactSidebar
     let spaceID: UUID
     let isActive: Bool
     @Binding var isSidebarHovered: Bool
@@ -64,14 +65,17 @@ struct SpaceView: View {
         let split = splitPair(in: rows)
 
         ScrollView(.vertical) {
-            VStack(spacing: NookDesign.Spacing.sectionGap) {
+            // Albor: cut so the separator's hairline sits a section gap from the last pinned row.
+            VStack(spacing: NookDesign.Spacing.sectionGap - AlborLayout.separatorLead - NookDesign.Tab.verticalInset) {
                 // An empty pinned section shows a drop slot only while a drag is on.
                 if !pinned.isEmpty {
                     sectionList(.pinned(spaceID: spaceID), rows: pinned, split: split, showsTail: false)
+                        .padding(.top, AlborLayout.separatorLead - NookDesign.Tab.verticalInset)
                         .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
                 }
 
-                VStack(spacing: NookDesign.Spacing.sectionGap) {
+                // Albor: New Tab is the list's first row, so rows keep their 2pt stride below it.
+                VStack(spacing: 0) {
                     separatorAndNewTab(regular: regular)
                     sectionList(.tabs(spaceID: spaceID), rows: regular, split: split, showsTail: true)
                 }
@@ -305,15 +309,19 @@ struct SpaceView: View {
 
     private var newTabButton: some View {
         Button {
-            commandPalette.open()
+            AlborNewTab.open(in: windowState, tabs: tabs)   // Albor: the new tab page
         } label: {
             HStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: "plus")
-                    .font(.system(size: NookDesign.Size.favicon, weight: .medium))
-                Text("New Tab")
-                    .font(NookDesign.Tab.font)
+                if compactSidebar { Spacer(minLength: 0) }   // Albor: the icon strip shows + alone
+                AlborIcon(.plus)   // Albor: animated on hover
+                    .environment(\.alborIconHover, isNewTabHovering)
+                    .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+                if !compactSidebar {
+                    Text("New Tab")
+                        .font(NookDesign.Tab.font)
+                }
                 Spacer(minLength: 0)
-                if isNewTabHovering {
+                if isNewTabHovering && !compactSidebar {
                     Text("⌘T")
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.tertiary)

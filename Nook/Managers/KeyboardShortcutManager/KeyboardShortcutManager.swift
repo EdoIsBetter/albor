@@ -543,7 +543,7 @@ class KeyboardShortcutManager {
 
             // Tab Management
             case .newTab:
-                self.windowRegistry?.activeWindow?.commandPalette?.open()
+                AlborNewTab.open(in: self.windowRegistry?.activeWindow, tabs: tabs)   // Albor: the new tab page
             case .closeTab:
                 if let window, !window.isCommandPaletteVisible {
                     // With no tab open (the empty space), Cmd+W closes the window.

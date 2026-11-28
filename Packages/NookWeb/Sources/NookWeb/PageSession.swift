@@ -251,7 +251,7 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var clickedRequestURLs: [URL] = []
     /// The page's main response said `Cache-Control: no-store`, so its text stays out of history.
     @ObservationIgnored var pageAskedNotToStore = false
-    @ObservationIgnored var hasFavicon: Bool = false
+    @ObservationIgnored public internal(set) var hasFavicon: Bool = false   // Albor: read by ItemFavicon
     @ObservationIgnored var faviconFetchInFlight: Bool = false
     @ObservationIgnored var faviconFetchAttempts: Int = 0
     static let maxFaviconRetries = 3

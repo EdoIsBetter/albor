@@ -34,9 +34,12 @@ struct SpacesSideBarView: View {
     @State private var showDownloadsMenu = false
     @State private var animateDownloadsMenu: Bool = false
     @State private var showThemeEditor = false
+    /// Albor: row metrics are read once per layout, so the sidebar is rebuilt when they change.
+    @AppStorage(NookDesign.Tab.roomierKey) private var roomierTabs = false
 
     var body: some View {
         sidebarContent
+            .id(roomierTabs)
             .contentShape(Rectangle())
             .onHoverTracking { state in
                 guard state != isSidebarHovered else { return }
@@ -73,12 +76,19 @@ struct SpacesSideBarView: View {
 
     // MARK: - Main Content
 
+    /// Albor: true inside the auto-hide card.
+    @Environment(\.alborFloatingSidebar) private var alborFloating
+    private var alborTop: CGFloat {
+        // In the card: tray 8 in, 30 tall, then the window gap → card y 50 (window y 62).
+        alborFloating ? AlborTray.clearance + AlborTray.height + NookDesign.Chrome.pageInset : NookDesign.Spacing.sidebarTop
+    }
+
     private var sidebarContent: some View {
         ZStack {
             // The library floats over the window (`LibraryOverlay`), so the sidebar keeps its content.
             if windowState.spaceDraftTheme != nil {
                 SpaceCreationSidebar()
-                    .padding(.top, nookSettings.sidebarPosition == .left ? NookDesign.Spacing.sidebarTop : NookDesign.Spacing.sidebarInset)
+                    .padding(.top, nookSettings.sidebarPosition == .left ? alborTop : NookDesign.Spacing.sidebarInset)
                     .transition(.opacity)
             } else {
                 mainSidebarContent
@@ -162,17 +172,12 @@ struct SpacesSideBarView: View {
             .environmentObject(browserManager)
             .environment(windowState)
         }
-        // Extra top padding when sidebar is on the left to avoid overlapping native traffic light buttons
-        .padding(.top, nookSettings.sidebarPosition == .left ? NookDesign.Spacing.sidebarTop : NookDesign.Spacing.sidebarInset)
-        .overlay(alignment: .topLeading) {
-            if nookSettings.sidebarPosition == .left {
-                titleRow
-                    .frame(height: NookDesign.Spacing.sidebarTop)
-                    .padding(.leading, NookDesign.SidebarChrome.trafficLightsInset)
-                    .padding(.trailing, NookDesign.Spacing.sidebarInset)
-            }
-        }
-        .padding(.bottom, NookDesign.Spacing.sidebarInset)
+        // Extra top padding when sidebar is on the left to avoid overlapping native traffic light buttons.
+        // Albor: in the floating card the first tiles sit 12 below the tray (card y 50).
+        .padding(.top, nookSettings.sidebarPosition == .left ? alborTop : NookDesign.Spacing.sidebarInset)
+        // Albor: the window buttons' tray is drawn at window level (WindowView); the sidebar
+        // toggle lives in the toolbar. Footer 12 from the window edge, 8 inside the floating card.
+        .padding(.bottom, alborFloating ? NookDesign.Spacing.sidebarInset : NookDesign.Chrome.pageInset)
         .background(
             GeometryReader { geo in
                 Color.clear
@@ -249,10 +254,13 @@ struct SpacesSideBarView: View {
         // The space dots follow the swipe, as Arc's do.
         .onPageSwipe { position in
             guard let position, let from = position.from.base as? UUID, let to = position.to.base as? UUID else {
+                AlborSwipeCenter.update(window: windowState.id, swipe: nil)   // Albor: live colour blend
                 withAnimation(NookDesign.Motion.pageSettle) { windowState.spaceSwipe = nil }
                 return
             }
-            windowState.spaceSwipe = SpaceSwipe(from: from, to: to, progress: position.progress)
+            let swipe = SpaceSwipe(from: from, to: to, progress: position.progress)
+            AlborSwipeCenter.update(window: windowState.id, swipe: swipe)   // Albor: live colour blend
+            windowState.spaceSwipe = swipe
         }
         .contentShape(Rectangle())
         // Pages are cached hosting views; a different set of spaces needs new pages.
@@ -409,7 +417,8 @@ struct SpacesSideBarView: View {
                 .environment(tabs)
                 .environment(windowState)
                 .padding(.horizontal, NookDesign.Spacing.sidebarInset)
-                .padding(.bottom, NookDesign.Spacing.sectionGap)
+                // Albor: the separator's hairline (or the first pinned row) lands a section gap below.
+                .padding(.bottom, NookDesign.Spacing.sectionGap - AlborLayout.separatorLead)
 
             SpaceView(
                 spaceID: space.id,

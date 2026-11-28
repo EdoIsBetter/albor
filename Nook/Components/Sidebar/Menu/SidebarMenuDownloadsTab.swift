@@ -237,6 +237,8 @@ struct DownloadItem: View {
                 .menuIndicator(.hidden)
                 .buttonStyle(NookIconButtonStyle())
                 .transition(.opacity)
+                AlborRemoveDownloadButton(download: download)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, NookDesign.Spacing.rowPadding)

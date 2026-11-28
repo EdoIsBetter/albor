@@ -17,10 +17,13 @@ public struct NookIconButtonStyle: ButtonStyle {
     @State private var isHovering = false
 
     let size: CGFloat
+    let width: CGFloat
     let radius: CGFloat
 
-    public init(size: CGFloat = NookDesign.Size.iconButton, radius: CGFloat = NookDesign.Radius.md) {
+    /// `width` defaults to `size` (square). Albor's toolbar group uses 32 × 28.
+    public init(size: CGFloat = NookDesign.Size.iconButton, width: CGFloat? = nil, radius: CGFloat = NookDesign.Radius.md) {
         self.size = size
+        self.width = width ?? size
         self.radius = radius
     }
 
@@ -28,11 +31,13 @@ public struct NookIconButtonStyle: ButtonStyle {
         ZStack {
             NookDesign.Radius.shape(radius)
                 .fill(fill(isPressed: configuration.isPressed))
-                .frame(width: size, height: size)
+                .frame(width: width, height: size)
             configuration.label
                 .foregroundStyle(.primary)
+                // Albor: animated icons play while the button is hovered.
+                .environment(\.alborIconHover, isHovering && isEnabled)
         }
-        .frame(width: size, height: size)
+        .frame(width: width, height: size)
         .opacity(isEnabled ? 1.0 : 0.3)
         .contentTransition(.symbolEffect(.replace.upUp.byLayer, options: .nonRepeating))
         .scaleEffect(configuration.isPressed && isEnabled ? 0.95 : 1.0)
@@ -54,7 +59,8 @@ public extension View {
     func nookSidebarIconButtons() -> some View {
         labelStyle(.iconOnly)
             .font(.system(size: NookDesign.SidebarChrome.icon, weight: .regular))
-            .buttonStyle(NookIconButtonStyle(size: NookDesign.SidebarChrome.button))
+            // Albor: round, concentric with the space bar's capsule well (28 in a 30 capsule).
+            .buttonStyle(NookIconButtonStyle(size: NookDesign.SidebarChrome.button, radius: NookDesign.SidebarChrome.button / 2))
             .foregroundStyle(.primary)
     }
 
@@ -78,6 +84,7 @@ public struct RectNavButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .environment(\.alborIconHover, isHovering)
             .foregroundStyle(.primary)
             .padding(.horizontal, horizontalPadding)
             .frame(height: height)

@@ -49,7 +49,7 @@ struct PrivacySettingsView: View {
             Section("Security") {
                 settingToggle(
                     "Warn before opening a site over HTTP",
-                    detail: "Nook always tries HTTPS first. Ask before opening a site that only works over HTTP.",
+                    detail: "Albor always tries HTTPS first. Ask before opening a site that only works over HTTP.",
                     isOn: $settings.warnBeforeHTTP
                 )
             }
@@ -429,3 +429,4 @@ struct PrivacySettingsView: View {
     PrivacySettingsView(cookieManager: CookieManager(), cacheManager: CacheManager())
         .environmentObject(BrowserManager(settings: NookSettingsService(), windowRegistry: WindowRegistry()))
 }
+

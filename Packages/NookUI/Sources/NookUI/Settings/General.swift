@@ -7,6 +7,10 @@
 //
 
 import SwiftUI
+#if os(macOS)
+import AppKit
+
+#endif
 import NookDesign
 import NookSettings
 import NookWeb
@@ -39,10 +43,16 @@ public struct SettingsGeneralTab: View {
             #if os(macOS)
             // Quitting and Sparkle updates are both macOS-only concepts.
             Section {
-                Toggle("Warn before quitting Nook", isOn: $settings.askBeforeQuit)
-                Toggle("Automatically update Nook", isOn: .constant(true))
+                Toggle("Warn before quitting Albor", isOn: $settings.askBeforeQuit)
+                Toggle("Automatically update Albor", isOn: .constant(true))
                     .disabled(true)
             }
+
+            // Albor: the Search benchmark's quick wins.
+            AlborBrowsingSettings()
+            AlborDownloadSettings()
+            AlborAnywhereSettings()
+            AlborSyncSettings()
 
             Section {
                 Toggle("Keep videos playing in the sidebar", isOn: $settings.autoPictureInPicture)
@@ -243,3 +253,153 @@ struct CustomSearchEngineEditor: View {
         .frame(width: NookDesign.Size.sheetSmallWidth)
     }
 }
+
+#if os(macOS)
+/// Albor: Browsing (videos, Backspace, page zoom).
+struct AlborBrowsingSettings: View {
+    @AppStorage(AlborPrefs.Key.videosWaitForClick) private var videosWait = false
+    @AppStorage(AlborPrefs.Key.backspaceGoesBack) private var backspace = false
+    @AppStorage(AlborPrefs.Key.defaultPageZoom) private var zoom = 1.0
+    @AppStorage(AlborPrefs.Key.videoKeys) private var videoKeys = true
+
+    var body: some View {
+        Section {
+            Toggle("Videos wait for a click", isOn: $videosWait)
+            Toggle("Backspace goes back", isOn: $backspace)
+            Toggle("Space and arrow keys control videos", isOn: $videoKeys)
+            Picker("Page zoom", selection: $zoom) {
+                ForEach(AlborPrefs.zoomSteps, id: \.self) { step in
+                    Text(step.formatted(.percent.precision(.fractionLength(0)))).tag(step)
+                }
+            }
+        } header: {
+            Text("Browsing")
+        } footer: {
+            Text("Videos don't start by themselves, even muted, unless a site's Auto-Play is set in Site Controls. ⌫ goes back a page and ⇧⌫ forward when you aren't typing. After a click on a video, Space plays or pauses it and ← → skip five seconds. Page zoom is where every site starts; ⌘+ and ⌘− are still kept per site. Backspace applies to pages opened after a change.")
+        }
+    }
+}
+
+/// Albor: Downloads (folder, ask each time).
+struct AlborDownloadSettings: View {
+    @AppStorage(AlborPrefs.Key.downloadsFolder) private var folder = ""
+    @AppStorage(AlborPrefs.Key.askWhereToSave) private var ask = false
+
+    var body: some View {
+        Section("Downloads") {
+            LabeledContent("Save to") {
+                HStack(spacing: NookDesign.Spacing.md) {
+                    Text(AlborPrefs.downloadsFolder?.lastPathComponent ?? "Downloads")
+                        .foregroundStyle(.secondary)
+                        .id(folder)
+                    Button("Change…", action: choose)
+                }
+            }
+            Toggle("Ask where to save each file", isOn: $ask)
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = AlborPrefs.downloadsFolder
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        folder = url.path
+    }
+}
+#endif
+
+#if os(macOS)
+/// Albor: a key from any app, email links, exporting spaces.
+struct AlborAnywhereSettings: View {
+    @AppStorage(AlborPrefs.Key.globalShortcut) private var shortcut = ""
+    @AppStorage(AlborPrefs.Key.webmail) private var webmail = ""
+
+    var body: some View {
+        Section {
+            Picker("Open the address field from any app", selection: $shortcut) {
+                Text("Off").tag("")
+                Text("⌥ Space").tag("optionSpace")
+                Text("⌃ Space").tag("controlSpace")
+                Text("⌥⌘ Space").tag("optionCommandSpace")
+            }
+            Picker("Email links open in", selection: $webmail) {
+                Text("Your Mac's mail app").tag("")
+                ForEach(AlborWebmail.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
+            LabeledContent("Export spaces") {
+                Button("Export…") { NotificationCenter.default.post(name: .alborExportSpaces, object: nil) }
+            }
+        } header: {
+            Text("Everywhere")
+        } footer: {
+            Text("The key brings Albor forward with the address field open, as Spotlight does. Email links open your webmail's new message in a tab, with the address and subject filled in. Export writes every space, its pins, folders and open tabs to a bookmarks file any browser imports.")
+        }
+    }
+}
+
+public extension Notification.Name {
+    /// Albor: Settings asks the app to export spaces.
+    static let alborExportSpaces = Notification.Name("AlborExportSpaces")
+}
+#endif
+
+#if os(macOS)
+/// Albor: sync Macs through a folder (spaces, favorites, pinned tabs, settings).
+struct AlborSyncSettings: View {
+    @AppStorage(AlborFolderSync.Key.enabled) private var enabled = false
+    @AppStorage(AlborFolderSync.Key.folder) private var folder = ""
+    private var sync: AlborFolderSync { .shared }
+
+    var body: some View {
+        Section {
+            Toggle("Sync through a folder", isOn: $enabled)
+                .onChange(of: enabled) { _, on in
+                    if on && folder.isEmpty { choose() }
+                    sync.syncNow()
+                }
+            if enabled {
+                LabeledContent("Folder") {
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Text(folder.isEmpty ? "None" : URL(fileURLWithPath: folder).lastPathComponent)
+                            .foregroundStyle(.secondary)
+                        Button("Choose…", action: choose)
+                    }
+                }
+                LabeledContent("Status") {
+                    if let problem = sync.problem {
+                        Text(problem).foregroundStyle(.red)
+                    } else if let last = sync.lastSync {
+                        Text("Synced \(last.formatted(.relative(presentation: .named))) · \(sync.otherMacs == 1 ? "1 other Mac" : "\(sync.otherMacs) other Macs")")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Not yet").foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Sync")
+        } footer: {
+            Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favorites, pinned tabs and Albor's settings stay alike; open tabs, passwords and this Mac's downloads folder stay on each Mac. The newest change wins.")
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Use This Folder"
+        panel.message = "Choose a folder every Mac can reach, such as one in iCloud Drive."
+        if panel.runModal() == .OK, let url = panel.url {
+            folder = url.path
+            sync.syncNow()
+        } else if folder.isEmpty {
+            enabled = false
+        }
+    }
+}
+#endif

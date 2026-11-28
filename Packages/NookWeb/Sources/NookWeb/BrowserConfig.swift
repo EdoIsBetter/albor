@@ -8,6 +8,7 @@
 
 import SwiftUI
 import WebKit
+import NookSettings
 import NookBlocker
 
 public class BrowserConfiguration {
@@ -100,6 +101,10 @@ public class BrowserConfiguration {
         for script in webViewConfiguration.userContentController.userScripts.nookOwned {
             controller.addUserScript(script)
         }
+        // Albor: the page scripts behind its settings (Backspace goes back, darken light pages),
+        // and saved passwords in sign-in forms.
+        AlborPageScripts.scripts().forEach(controller.addUserScript)
+        MainActor.assumeIsolated { AlborFormsBridge.install(on: controller) }
         // Apply content blocker rule lists if available
         contentRuleListApplicator?(controller)
         return controller

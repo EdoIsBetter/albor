@@ -1,0 +1,79 @@
+// Licensed under GPL-3.0. See LICENSE.
+//
+//  AlborPaletteFooter.swift
+//  Albor
+//
+//  The address panel's footer, as in Dia: Ask Albor AI on the left (a toggle: on, Return asks the
+//  assistant), Go on the right. Brand v2: Go is the main action, in the space colour (muted, white
+//  text); Ask is a soft control, raised when on. Gold stays for brand moments only.
+//
+
+import SwiftUI
+import NookDesign
+import NookUI
+
+enum AlborBrand {
+    /// Sunrise gold (#EEB048; #F2B95A on dark) and its ink (#2A1C05, 12.1:1 on gold).
+    static func gold(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0xF2 / 255, green: 0xB9 / 255, blue: 0x5A / 255)
+                        : Color(red: 0xEE / 255, green: 0xB0 / 255, blue: 0x48 / 255)
+    }
+    static let goldInk = Color(red: 0x2A / 255, green: 0x1C / 255, blue: 0x05 / 255)
+}
+
+struct AlborPaletteFooter: View {
+    @Binding var askMode: Bool
+    let onGo: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.alborSpaceTint) private var spaceTint
+    @State private var askHover = false
+
+    static let height: CGFloat = 30   // capsules; r15
+
+    var body: some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            Button {
+                withAnimation(NookDesign.Motion.quick) { askMode.toggle() }
+            } label: {
+                Label { Text("Ask Albor AI") } icon: {
+                    AlborIcon(.sparkle, size: 14, filled: askMode).environment(\.alborIconHover, askHover)
+                }
+                    .font(NookDesign.Font.body)
+                    .padding(.horizontal, NookDesign.Spacing.lg)
+                    .frame(height: Self.height)
+                    .background {
+                        let shape = Capsule(style: .continuous)
+                        if askMode {
+                            shape.fill(NookDesign.Surface.raised)
+                                .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
+                                .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                        } else {
+                            Color.clear.nookControlSurface(in: shape)
+                        }
+                    }
+                    .foregroundStyle(askMode ? .primary : .secondary)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .onHover { askHover = $0 }
+            .help("Ask Albor AI (answers in the side panel)")
+
+            Spacer(minLength: 0)
+
+            Button(action: onGo) {
+                HStack(spacing: NookDesign.Spacing.xs) {
+                    Text(askMode ? "Ask" : "Go").font(NookDesign.Font.label)
+                    Image(systemName: "return").font(.system(size: 11, weight: .semibold))
+                }
+                .padding(.horizontal, NookDesign.Spacing.lg)
+                .frame(height: Self.height)
+                .background(NookDesign.Surface.primary(tint: spaceTint), in: Capsule(style: .continuous))
+                .foregroundStyle(.white)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, NookDesign.Spacing.sm)
+        .padding(.top, NookDesign.Spacing.sm)
+    }
+}

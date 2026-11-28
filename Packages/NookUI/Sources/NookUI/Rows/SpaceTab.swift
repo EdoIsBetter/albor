@@ -6,6 +6,7 @@
 //  Created by Maciek Bagiński on 30/07/2025.
 //
 
+import NookSettings
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -16,6 +17,19 @@ import NookWeb
 
 /// One tab row in the sidebar outline.
 public struct SpaceTab: View {
+    @AppStorage(AlborPrefs.Key.highContrastTabTitles) private var highContrastTitles = false
+    @AppStorage(AlborPrefs.Key.addressOnCurrentTab) private var addressOnCurrent = false
+    @AppStorage(AlborPrefs.Key.tabNumbers) private var tabNumbers = true
+    @Environment(\.alborCompactSidebar) private var compact
+
+    /// The ⌘ number that selects this tab: 1–8 by position, 9 for the last.
+    private var shortcutNumber: Int? {
+        let order = tabs.displayOrder(in: windowState)
+        guard let index = order.firstIndex(of: item.id) else { return nil }
+        if index < 8 { return index + 1 }
+        return index == order.count - 1 ? 9 : nil
+    }
+    @Environment(\.colorScheme) private var colorScheme
     let item: Item
     var menuContext: TabMenuContext = .sidebar
     /// A tab with a trail of child tabs draws a chevron that collapses it, as a folder row does.
@@ -65,7 +79,11 @@ public struct SpaceTab: View {
     }
 
     public var body: some View {
-        let title = tabs.title(for: item)
+        // Albor: Settings › Tabs › Show the address on the current tab (its title under the pointer).
+        let isCurrent = tabs.selectedItemID(in: windowState) == item.id
+        let host = isCurrent && addressOnCurrent && !isHovering
+            ? tabs.currentURL(for: item)?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } : nil
+        let title = host ?? tabs.title(for: item)
         Button(action: {
             let current = tabs.selectedItemID(in: windowState)
             if clickHolds(.command) {
@@ -87,7 +105,9 @@ public struct SpaceTab: View {
             }
         }) {
             HStack(spacing: NookDesign.Spacing.md) {
-                if hasChildren { trailChevron }
+                if hasChildren && !compact { trailChevron }
+                // Albor: the icon strip shows the site icon alone, centred.
+                if compact { Spacer(minLength: 0) }
                 ItemFavicon(item: item, session: session)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
@@ -114,46 +134,63 @@ public struct SpaceTab: View {
                     .help(session.isAudioMuted ? "Unmute" : "Mute")
                 }
 
-                if isRenaming {
-                    TextField("", text: $draftName)
-                        .font(NookDesign.Tab.font)
-                        .foregroundStyle(.primary)
-                        .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
-                        .textFieldStyle(.plain)
-                        .onSubmit { commitRename() }
-                        .onEscapeKey { renameState.itemID = nil }
-                        .focused($isTextFieldFocused)
-                        .onAppear {
-                            if draftName.isEmpty { draftName = title }
-                            isTextFieldFocused = true
-                        }
+                if compact {
+                    Spacer(minLength: 0)
                 } else {
-                    // Hidden shrinkable copy sizes the row; the visible copy is laid out at
-                    // full width and faded, so long titles never widen the row.
-                    Text(title)
-                        .font(NookDesign.Tab.font)
-                        .lineLimit(1)
-                        .hidden()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(alignment: .leading) {
-                            label(title)
-                                .font(NookDesign.Tab.font)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .id(title)
-                                .transition(.blurReplace)
-                        }
-                        // Only a rename animates; a page changing its own title swaps without motion.
-                        .animation(NookDesign.Motion.spring, value: item.customTitle)
-                        // On hover the text ends before the close button.
-                        .nookTrailingFade(reserving: isHovering ? NookDesign.Size.row + (showsReset ? NookDesign.Size.rowButton : 0) : 0)
-                        .textSelection(.disabled)
-                        .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
+                    if isRenaming {
+                        TextField("", text: $draftName)
+                            .font(NookDesign.Tab.font)
+                            .foregroundStyle(.primary)
+                            .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
+                            .textFieldStyle(.plain)
+                            .onSubmit { commitRename() }
+                            .onEscapeKey { renameState.itemID = nil }
+                            .focused($isTextFieldFocused)
+                            .onAppear {
+                                if draftName.isEmpty { draftName = title }
+                                isTextFieldFocused = true
+                            }
+                    } else {
+                        // Hidden shrinkable copy sizes the row; the visible copy is laid out at
+                        // full width and faded, so long titles never widen the row.
+                        Text(title)
+                            .font(NookDesign.Tab.font)
+                            .lineLimit(1)
+                            .hidden()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .overlay(alignment: .leading) {
+                                label(title)
+                                    .font(NookDesign.Tab.font)
+                                    // Albor: Settings › Appearance › High contrast tab titles.
+                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : Color.primary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .id(title)
+                                    .transition(.blurReplace)
+                            }
+                            // Only a rename animates; a page changing its own title swaps without motion.
+                            .animation(NookDesign.Motion.spring, value: item.customTitle)
+                            // On hover the text ends before the close button.
+                            .nookTrailingFade(reserving: isHovering ? NookDesign.Size.row + (showsReset ? NookDesign.Size.rowButton : 0) : 0)
+                            .textSelection(.disabled)
+                            .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
+                    }
+                }
+            }
+            // Albor: ⌘1–⌘8 (and ⌘9, the last tab) shown while ⌘ is held (Settings › Tabs).
+            .overlay(alignment: .trailing) {
+                if tabNumbers, !compact, !isHovering, AlborCommandKey.shared.held, let number = shortcutNumber {
+                    Text("⌘\(number)")
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .frame(height: 18)
+                        .background(NookDesign.Surface.fill, in: Capsule())
+                        .transition(.opacity)
                 }
             }
             .overlay(alignment: .trailing) {
-                if isHovering {
+                if isHovering && !compact {
                     HStack(spacing: 0) {
                         // Resets a pinned tab whose page left its pinned URL; sits left of close and fades in with it.
                         if showsReset {
@@ -202,6 +239,7 @@ public struct SpaceTab: View {
                 }
             }
             .nookTabSurface(selected: isCurrentTab || isMultiSelected, hovered: isHovering)
+            .help(compact ? title : "")
             // Developer Mode on this tab's site, marked as Arc marks it.
             .overlay {
                 if nookSettings.isDeveloperSite(tabs.currentURL(for: item)?.host) {

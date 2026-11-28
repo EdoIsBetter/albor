@@ -39,7 +39,7 @@ struct LoadErrorView: View {
             }
             .padding(Self.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(NSColor.windowBackgroundColor))
+            .background(Color(nsColor: NookDesign.Surface.alborWin))
         }
     }
 
@@ -61,12 +61,12 @@ struct LoadErrorView: View {
         case .offline:
             return ("The lamp's gone out", "You're not connected to the internet.")
         case .hostNotFound:
-            return ("This shelf is empty", "Nook couldn't find \(host). Check the address for typos.")
+            return ("This shelf is empty", "Albor couldn't find \(host). Check the address for typos.")
         case .noAnswer:
             return ("Nobody's home", "\(host) isn't answering. The site may be down.")
         case .certificate:
             return ("The seal on this one is broken",
-                    "\(host)'s security certificate isn't valid, so Nook didn't open it. Someone could be pretending to be this site.")
+                    "\(host)'s security certificate isn't valid, so Albor didn't open it. Someone could be pretending to be this site.")
         case .other:
             return ("This page wandered off", error.message)
         }

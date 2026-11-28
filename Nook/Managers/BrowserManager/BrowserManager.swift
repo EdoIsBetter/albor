@@ -852,7 +852,9 @@ class BrowserManager: ObservableObject {
 
         if savedWidth > 0 {
             // A width saved under an older, smaller minimum would hide the history buttons.
-            savedSidebarWidth = min(min(max(savedWidth, SidebarWidth.min), SidebarWidth.max), SidebarWidth.max)
+            // Albor: the icon strip is kept as it was left.
+            savedSidebarWidth = savedWidth <= SidebarWidth.compact ? SidebarWidth.compact
+                : min(min(max(savedWidth, SidebarWidth.min), SidebarWidth.max), SidebarWidth.max)
             // Kept while hidden: showing the sidebar does not restore it, and the hover overlay uses it.
             sidebarWidth = savedSidebarWidth
         } else {
@@ -1077,7 +1079,7 @@ class BrowserManager: ObservableObject {
         }
 
         let windowState = BrowserWindowState()
-        let newWindow = makeBrowserNSWindow(title: "Nook")
+        let newWindow = makeBrowserNSWindow(title: "Albor")
 
         if let frame {
             newWindow.setFrame(frame, display: false)
@@ -1170,7 +1172,7 @@ class BrowserManager: ObservableObject {
         windowRegistry.register(windowState)
         tabs.open(url: TabsController.homeURL, in: windowState, placement: .newTab)
 
-        let newWindow = makeBrowserNSWindow(title: "Private - Nook")
+        let newWindow = makeBrowserNSWindow(title: "Private - Albor")
         let contentView = windowContent(ContentView(windowState: windowState), windowRegistry: windowRegistry, webViewCoordinator: webViewCoordinator)
         newWindow.contentView = NSHostingView(rootView: contentView)
         newWindow.center()

@@ -19,6 +19,7 @@ struct SpaceSwitcherTitle: View {
     @Environment(\.openSettings) private var openSettings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isHovering = false
+    @Environment(\.alborCompactSidebar) private var compact
 
     let spaceID: UUID
     let onNewSpace: () -> Void
@@ -41,35 +42,34 @@ struct SpaceSwitcherTitle: View {
                     tabs.pin(itemID, to: pinned)
                 }
             }) {
-                HStack(spacing: 0) {
-                    // As in Arc: the row folds the pinned section, the ellipsis holds the space menu.
-                    Button(action: { toggleCollapsed(space) }) {
-                        HStack(spacing: NookDesign.Spacing.md) {
-                            leadingIcon(space)
-                                .frame(width: NookDesign.Size.favicon)
-                            title(space)
+                // Albor (wireframe "space header"): logo tile, name, ⌄. The 20 tile is centred
+                // where a favicon is (x 16) and the name starts on the tab titles' line (x 32):
+                // 6 + 20 + 6. A click on the row still folds the pinned tabs, as in Arc; the ⌄
+                // takes its own clicks.
+                HStack(spacing: 6) {
+                    if compact { Spacer(minLength: 0) }
+                    leadingIcon(space)
+                        .frame(width: 20, height: 20)
+                        .background {
+                            if !(isHovering && hasPinned(space)) {
+                                NookDesign.Radius.shape(NookDesign.Radius.sm)
+                                    .fill(space.accentColor.opacity(0.28))
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if isHovering, windowState.privateTree == nil {
-                        Menu {
-                            menuContent(current: space)
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
-                                .contentShape(Rectangle())
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
+                    if compact {
+                        Spacer(minLength: 0)   // Albor: the icon strip keeps the logo tile alone
+                    } else {
+                        title(space)
+                        if windowState.privateTree == nil { spaceMenu(space) }
+                        Spacer(minLength: 0)
                     }
                 }
-                .padding(.horizontal, NookDesign.Spacing.rowPadding)
+                .contentShape(Rectangle())
+                .onTapGesture { toggleCollapsed(space) }
+                .padding(.leading, compact ? 0 : 6)
+                .padding(.trailing, compact ? 0 : NookDesign.Spacing.rowPadding)
+                .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+                .help(compact ? space.name : "")
                 // Same box and hover fill as a tab row.
                 .frame(height: NookDesign.Tab.height)
                 .nookTabSurface(selected: false, hovered: isHovering || isDropTarget)
@@ -77,6 +77,25 @@ struct SpaceSwitcherTitle: View {
                 .onHoverTracking { isHovering = $0 }
             }
         }
+    }
+
+    /// The space menu on a quiet ⌄ right after the name: always there, so switching, new space
+    /// and space settings are one click away (Nook hid them behind a hover-only ellipsis).
+    private func spaceMenu(_ space: SpaceRecord) -> some View {
+        Menu {
+            menuContent(current: space)
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(isHovering ? .secondary : .tertiary)
+                .frame(width: 16, height: 20)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Spaces")
     }
 
     private func hasPinned(_ space: SpaceRecord) -> Bool {
@@ -104,7 +123,7 @@ struct SpaceSwitcherTitle: View {
                 .fill(space.accentColor)
                 .frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
         } else {
-            SpaceIcon(space.icon).foregroundStyle(.secondary)
+            SpaceIcon(space.icon).foregroundStyle(.primary).font(.system(size: 11, weight: .semibold))
         }
     }
 

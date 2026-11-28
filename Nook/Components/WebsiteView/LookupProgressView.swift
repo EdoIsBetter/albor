@@ -56,7 +56,7 @@ struct LookupProgressView: View {
             .frame(maxWidth: Self.textWidth, alignment: .leading)
             .padding(Self.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(NSColor.windowBackgroundColor))
+            .background(Color(nsColor: NookDesign.Surface.alborWin))
             .animation(NookDesign.Motion.settle, value: stage)
         }
     }

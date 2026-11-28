@@ -1,0 +1,86 @@
+#!/bin/zsh
+# Albor release: build, DMG, Sparkle-signed update, GitHub release, appcast on GitHub Pages.
+#
+#   scripts/albor/release [version] [notes-file]
+#
+# version: e.g. 0.2.0 (default: bump the last number of the current version). The build number
+# (CFBundleVersion, what Sparkle compares) always goes up by one. Needs: a clean tree on branch
+# `albor`, the `origin` remote (EdoIsBetter/albor), `gh` signed in, and the Sparkle key in the
+# login keychain (made once with Sparkle's generate_keys; keep a backup with `generate_keys -x`).
+#
+# Signing: ad-hoc (no Apple Developer ID yet). First install: right-click > Open, or System
+# Settings > Privacy & Security > Open Anyway. Updates after that install normally.
+set -e
+root=${0:A:h:h:h}; cd "$root"
+repo=EdoIsBetter/albor
+pbx=Nook.xcodeproj/project.pbxproj
+sparkle=build/dd/SourcePackages/artifacts/sparkle/Sparkle/bin
+out=build/release
+
+[[ "$(git branch --show-current)" == albor ]] || { echo "Switch to the albor branch first."; exit 1 }
+[[ -z "$(git status --porcelain)" ]] || { echo "Commit or stash your changes first."; exit 1 }
+[[ -x $sparkle/sign_update ]] || { echo "Sparkle tools missing: run scripts/albor/run once to fetch packages."; exit 1 }
+
+current=$(grep -m1 -o 'MARKETING_VERSION = [0-9.]*' $pbx | awk '{print $3}')
+build=$(grep -m1 -o 'CURRENT_PROJECT_VERSION = [0-9]*' $pbx | awk '{print $3}')
+if [[ -n "$1" ]]; then version=$1; else version=${current%.*}.$(( ${current##*.} + 1 )); fi
+next=$(( build + 1 ))
+notes=${2:-}
+echo "Albor $current ($build) -> $version ($next)"
+
+sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = $version;/; s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $next;/" $pbx
+git commit -qam "release: Albor $version ($next)"
+
+echo "Building..."
+rm -rf $out; mkdir -p $out
+xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath build/release-dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build \
+  > $out/xcodebuild.log 2>&1 || { grep -E 'error:' $out/xcodebuild.log | sort -u | head -20; echo "BUILD FAILED"; exit 1 }
+app=build/release-dd/Build/Products/Release/Albor.app
+codesign --force --deep -s - "$app"
+
+echo "Making the DMG..."
+stage=$out/dmg; mkdir -p $stage
+cp -R "$app" $stage/
+ln -s /Applications $stage/Applications
+dmg=$out/Albor-$version.dmg
+hdiutil create -volname "Albor $version" -srcfolder $stage -ov -format UDZO "$dmg" >/dev/null
+cp "$dmg" $out/Albor.dmg   # a stable name, for the latest-download link
+
+sig=$($sparkle/sign_update "$dmg")   # sparkle:edSignature="..." length="..."
+echo "Signed update: $sig"
+
+echo "Publishing..."
+git tag "v$version"
+git push -q origin albor:main "v$version"
+args=(--title "Albor $version")
+if [[ -n "$notes" ]]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
+gh release create "v$version" "$dmg" $out/Albor.dmg --repo $repo "${args[@]}"
+
+# The feed: one <item> per release, newest first, on the gh-pages branch.
+pages=$out/pages
+git worktree remove --force $pages 2>/dev/null || true
+git fetch -q origin gh-pages
+git worktree add -q $pages origin/gh-pages
+url="https://github.com/$repo/releases/download/v$version/Albor-$version.dmg"
+python3 - "$pages/appcast.xml" "$version" "$next" "$url" "$sig" <<'PY'
+import sys, email.utils
+path, version, build, url, sig = sys.argv[1:]
+item = f"""    <item>
+      <title>Albor {version}</title>
+      <pubDate>{email.utils.formatdate(usegmt=True)}</pubDate>
+      <sparkle:version>{build}</sparkle:version>
+      <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/EdoIsBetter/albor/releases/tag/v{version}</sparkle:releaseNotesLink>
+      <enclosure url="{url}" type="application/octet-stream" {sig} />
+    </item>
+"""
+xml = open(path).read()
+marker = "<!-- items -->"
+xml = xml.replace(marker, marker + "\n" + item, 1)
+open(path, "w").write(xml)
+PY
+(cd $pages && git add appcast.xml && git commit -qm "appcast: Albor $version" && git push -q origin HEAD:gh-pages)
+git worktree remove --force $pages
+echo "Done: https://github.com/$repo/releases/tag/v$version"

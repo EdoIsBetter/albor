@@ -1,0 +1,56 @@
+# Albor: once a week, bring in Nook's latest stable code (nook-browser/Nook, branch main).
+# A clean merge becomes a pull request to review; a merge with conflicts becomes an issue that
+# lists the files to resolve by hand (git fetch upstream && git merge upstream/main).
+name: Albor - merge Nook updates
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # Mondays, 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  merge:
+    if: github.repository == 'EdoIsBetter/albor'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge nook-browser/Nook main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "albor-bot"
+          git config user.email "albor-bot@users.noreply.github.com"
+          git remote add upstream https://github.com/nook-browser/Nook.git
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with Nook."; exit 0
+          fi
+          branch="nook-merge/$(date -u +%Y-%m-%d)"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "This week's merge branch already exists."; exit 0
+          fi
+          git checkout -b "$branch"
+          if git merge --no-edit upstream/main; then
+            git push origin "$branch"
+            gh pr create --base main --head "$branch" \
+              --title "Merge Nook updates ($(date -u +%Y-%m-%d))" \
+              --body "Nook's latest main, merged cleanly. Build and try it before merging, then cut a release with scripts/albor/release."
+          else
+            files=$(git diff --name-only --diff-filter=U | sed 's/^/- /')
+            git merge --abort
+            gh issue create \
+              --title "Nook updates need a hand merge ($(date -u +%Y-%m-%d))" \
+              --body "Merging nook-browser/Nook main into Albor hit conflicts in:
+
+          $files
+
+          Locally: git fetch upstream && git merge upstream/main, resolve, build, then release."
+          fi

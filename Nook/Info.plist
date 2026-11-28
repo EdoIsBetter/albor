@@ -48,14 +48,18 @@
 	<string>Websites you allow can use your camera, for example for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Websites you allow can use your microphone, for example for calls.</string>
+	<key>SUFeedURL</key>
+	<string>https://edoisbetter.github.io/albor/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>YB9hoCCJV3FLAP5E3iYPVDxKoDTPWZce1lCMqThWoXE=</string>
 	<key>SUAllowsAutomaticUpdates</key>
-	<false/>
+	<true/>
 	<key>SUAutomaticallyInstall</key>
 	<false/>
 	<key>SUAutomaticallyUpdate</key>
-	<false/>
+	<true/>
 	<key>SUEnableAutomaticChecks</key>
-	<false/>
+	<true/>
 	<key>SUEnableDowngrade</key>
 	<false/>
 	<key>SUScheduledCheckInterval</key>

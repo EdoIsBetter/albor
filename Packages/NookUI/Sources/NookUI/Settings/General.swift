@@ -16,6 +16,7 @@ import NookSettings
 import NookWeb
 
 public struct SettingsGeneralTab: View {
+    @AppStorage("SUAutomaticallyUpdate") private var autoUpdate = true
     @Environment(TabsController.self) private var tabs
     @Environment(NookSettingsService.self) var nookSettings
     @State private var showingAddSite = false
@@ -44,8 +45,8 @@ public struct SettingsGeneralTab: View {
             // Quitting and Sparkle updates are both macOS-only concepts.
             Section {
                 Toggle("Warn before quitting Albor", isOn: $settings.askBeforeQuit)
-                Toggle("Automatically update Albor", isOn: .constant(true))
-                    .disabled(true)
+                // Albor: Sparkle reads this key: download and install updates on their own.
+                Toggle("Automatically update Albor", isOn: $autoUpdate)
             }
 
             // Albor: the Search benchmark's quick wins.

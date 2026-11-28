@@ -154,6 +154,8 @@ enum AIProviderError: LocalizedError {
     case networkError(Error)
     case unsupportedFeature(String)
     case insecureURL(String)
+    /// Albor: nothing answered at the local Ollama address.
+    case ollamaNotRunning(String)
 
     var errorDescription: String? {
         switch self {
@@ -164,6 +166,8 @@ enum AIProviderError: LocalizedError {
         case .networkError(let err): return "Network error: \(err.localizedDescription)"
         case .unsupportedFeature(let feature): return "\(feature) is not supported by this provider"
         case .insecureURL(let url): return "Custom provider URL must use HTTPS for non-local connections: \(url)"
+        case .ollamaNotRunning(let url):
+            return "Ollama isn't running on this Mac (nothing answered at \(url)). Install it from ollama.com/download, open it, download a model (for example: ollama pull llama3.2), then try again. Or pick another provider in Settings › AI."
         }
     }
 }

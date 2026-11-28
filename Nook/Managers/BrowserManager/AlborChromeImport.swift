@@ -33,16 +33,19 @@ struct ChromeBookmark {
 enum AlborChromeImport {
     static let root = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Google/Chrome")
+    /// Dia keeps its spaces as Chromium profiles, in the same formats as Chrome.
+    static let diaRoot = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Dia/User Data")
 
     static var isInstalled: Bool { FileManager.default.fileExists(atPath: root.path) }
 
     /// The profiles from Chrome's Local State, Default first; Default alone when that can't be read.
-    static func profiles() -> [ChromeProfile] {
+    static func profiles(root: URL = root) -> [ChromeProfile] {
         let fallback = [ChromeProfile(directory: "Default", name: "Default")]
         guard let data = try? Data(contentsOf: root.appendingPathComponent("Local State")),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let cache = (json["profile"] as? [String: Any])?["info_cache"] as? [String: Any], !cache.isEmpty
-        else { return isInstalled ? fallback : [] }
+        else { return FileManager.default.fileExists(atPath: root.path) ? fallback : [] }
         return cache.compactMap { key, value -> ChromeProfile? in
             guard FileManager.default.fileExists(atPath: root.appendingPathComponent(key).path) else { return nil }
             let name = (value as? [String: Any])?["name"] as? String ?? key
@@ -53,7 +56,7 @@ enum AlborChromeImport {
 
     // MARK: Bookmarks
 
-    static func bookmarks(_ profile: ChromeProfile) -> [ChromeBookmark] {
+    static func bookmarks(_ profile: ChromeProfile, root: URL = root) -> [ChromeBookmark] {
         let file = root.appendingPathComponent(profile.directory).appendingPathComponent("Bookmarks")
         guard let data = try? Data(contentsOf: file),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -83,7 +86,7 @@ enum AlborChromeImport {
     struct Visit { let url: String; let title: String; let date: Date }
 
     /// The most recently visited pages (up to `limit`), newest first.
-    static func history(_ profile: ChromeProfile, limit: Int = 5000) -> [Visit] {
+    static func history(_ profile: ChromeProfile, root: URL = root, limit: Int = 5000) -> [Visit] {
         let source = root.appendingPathComponent(profile.directory).appendingPathComponent("History")
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("albor-chrome-history-\(UUID().uuidString).sqlite")
         guard (try? FileManager.default.copyItem(at: source, to: copy)) != nil else { return [] }
@@ -188,12 +191,13 @@ enum AlborChromeImport {
 extension BrowserManager {
     /// Brings the chosen parts of a Chrome profile into the current (first) space. Returns a short
     /// summary for the done screen.
-    func importChromeData(profile: ChromeProfile, bookmarks: Bool, history: Bool, openTabs: [String]) async -> String {
+    func importChromeData(profile: ChromeProfile, bookmarks: Bool, history: Bool, openTabs: [String],
+                          root: URL = AlborChromeImport.root, into space: UUID? = nil) async -> String {
         var parts: [String] = []
-        guard let window = importWindow, let spaceID = importSpaceID(window) else { return "" }
+        guard let window = importWindow, let spaceID = space ?? importSpaceID(window) else { return "" }
 
         if bookmarks {
-            let all = AlborChromeImport.bookmarks(profile)
+            let all = AlborChromeImport.bookmarks(profile, root: root)
             // The bar's own links become favorites (12 at most, the rest in a folder); every folder
             // becomes a pinned folder, in Chrome's order.
             let barLinks = all.filter { $0.onBar && $0.folder == nil }
@@ -215,7 +219,7 @@ extension BrowserManager {
         }
 
         if history {
-            let visits = AlborChromeImport.history(profile)
+            let visits = AlborChromeImport.history(profile, root: root)
             let profileId = historyManager.currentProfileId
             historyManager.importVisits(visits.compactMap { visit in
                 guard let url = URL(string: visit.url) else { return nil }
@@ -229,5 +233,35 @@ extension BrowserManager {
             parts.append("\(openTabs.count) open tabs")
         }
         return parts.isEmpty ? "Nothing to bring over." : "Brought over " + ListFormatter.localizedString(byJoining: parts) + "."
+    }
+}
+
+
+extension BrowserManager {
+    /// Albor (28 Nov 2026): Dia's spaces are Chromium profiles. Each becomes an Albor space with
+    /// the same name, holding that profile's bookmarks; its history joins Albor's. The starter
+    /// space onboarding made goes, as with Arc.
+    func importDiaSpaces() async -> String {
+        let profiles = AlborChromeImport.profiles(root: AlborChromeImport.diaRoot)
+        guard !profiles.isEmpty else { return "Dia's data wasn't found on this Mac." }
+        let starters = nookSettings?.didFinishOnboarding == false
+            ? tabs.orderedSpaces.filter { space in
+                !space.isAgent && tabs.items(inSpace: space.id).allSatisfy {
+                    $0.parent == .tabs(spaceID: space.id) && $0.url?.host == TabsController.homeURL.host
+                }
+            }.map(\.id) : []
+        let accents = ["#E8955A", "#5A8DE8", "#5AB87A", "#C56BD6", "#E8C35A", "#5AC4C4", "#E86B6B"]
+        var last = tabs.orderedSpaces.last { !$0.isAgent }?.id
+        var made = 0
+        for (index, profile) in profiles.enumerated() {
+            guard let spaceID = tabs.createSpace(name: profile.name, icon: "", accentHex: accents[index % accents.count],
+                                                 after: last, profileName: profile.name) else { continue }
+            last = spaceID
+            made += 1
+            _ = await importChromeData(profile: profile, bookmarks: true, history: true, openTabs: [],
+                                       root: AlborChromeImport.diaRoot, into: spaceID)
+        }
+        if made > 0 { starters.forEach { tabs.deleteSpace($0) } }
+        return made == 1 ? "Brought over 1 space from Dia." : "Brought over \(made) spaces from Dia."
     }
 }

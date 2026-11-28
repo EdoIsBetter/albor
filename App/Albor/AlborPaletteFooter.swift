@@ -9,6 +9,7 @@
 //
 
 import SwiftUI
+import NookSettings
 import NookDesign
 import NookUI
 
@@ -24,6 +25,8 @@ enum AlborBrand {
 struct AlborPaletteFooter: View {
     @Binding var askMode: Bool
     let onGo: () -> Void
+    /// Albor: Ask with no agent connected opens the Ask page on its "Connect your agent" note.
+    var onNeedsAgent: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.alborSpaceTint) private var spaceTint
     @State private var askHover = false
@@ -34,6 +37,7 @@ struct AlborPaletteFooter: View {
         HStack(spacing: NookDesign.Spacing.md) {
             if AlborFeatures.askAlbor {
             Button {
+                if !askMode, !AlborAgent.isConnected, let onNeedsAgent { onNeedsAgent(); return }
                 withAnimation(NookDesign.Motion.quick) { askMode.toggle() }
             } label: {
                 Label { Text("Ask Albor AI") } icon: {
@@ -57,7 +61,7 @@ struct AlborPaletteFooter: View {
             }
             .buttonStyle(.plain)
             .onHover { askHover = $0 }
-            .help("Ask Albor AI (answers in the side panel)")
+            .help("Ask Albor: your agent searches the web and writes the answer as a page")
             }
 
             Spacer(minLength: 0)

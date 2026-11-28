@@ -173,7 +173,8 @@ struct OnboardingView: View {
             case .arc:
                 await browserManager.importArcData()
             case .dia:
-                await browserManager.importDiaData()
+                // Albor: Dia's profiles come over as spaces (its newer data layout).
+                _ = await browserManager.importDiaSpaces()
             default:
                 break
             }

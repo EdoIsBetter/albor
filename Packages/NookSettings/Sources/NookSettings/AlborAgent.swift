@@ -57,6 +57,40 @@ public enum AlborAgentKind: String, CaseIterable, Identifiable, Sendable {
 public enum AlborAgent {
     public static let kindKey = "albor.agent.kind"
     public static let modelKey = "albor.agent.model"
+    public static let modelsKey = "albor.agent.models"
+    /// The chat's choice: "auto" (Albor decides), "device" (Apple's model) or "agent".
+    public static let chatRouteKey = "albor.chat.route"
+
+    /// The models on the agent's account, as listed when it was connected.
+    public static var models: [String] { UserDefaults.standard.stringArray(forKey: modelsKey) ?? [] }
+
+    public static var chatRoute: String { UserDefaults.standard.string(forKey: chatRouteKey) ?? "auto" }
+
+    /// Picks the model the agent uses (from the chat or Settings).
+    public static func setModel(_ model: String) {
+        UserDefaults.standard.set(model, forKey: modelKey)
+        NotificationCenter.default.post(name: .alborAgentChanged, object: nil)
+    }
+
+    /// A model id as people say it: "claude-opus-5-5" is "Claude Opus 5.5", "gpt-6.1-sol" is
+    /// "GPT 6.1 Sol", "gemini-3-pro" is "Gemini 3 Pro". Date stamps are dropped.
+    public static func displayName(_ id: String) -> String {
+        var words: [String] = []
+        var number: [String] = []
+        func flush() { if !number.isEmpty { words.append(number.joined(separator: ".")); number = [] } }
+        for part in id.split(separator: "-").map(String.init) {
+            if part.count >= 6, part.allSatisfy(\.isNumber) { continue }   // a date stamp
+            if part.allSatisfy(\.isNumber) { number.append(part); continue }
+            flush()
+            switch part.lowercased() {
+            case "gpt": words.append("GPT")
+            case let p where p.first?.isNumber == true: words.append(p)
+            default: words.append(part.prefix(1).uppercased() + part.dropFirst())
+            }
+        }
+        flush()
+        return words.joined(separator: " ")
+    }
     private static let service = "Albor agent"
 
     public static var kind: AlborAgentKind? {
@@ -83,7 +117,8 @@ public enum AlborAgent {
         return key
     }
 
-    public static func connect(_ kind: AlborAgentKind, key: String, model: String) {
+    public static func connect(_ kind: AlborAgentKind, key: String, model: String, models: [String]? = nil) {
+        if let models { UserDefaults.standard.set(models, forKey: modelsKey) }
         let data = Data(key.utf8)
         let status = SecItemUpdate(base(kind) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
@@ -101,6 +136,7 @@ public enum AlborAgent {
         if let kind { SecItemDelete(base(kind) as CFDictionary) }
         UserDefaults.standard.removeObject(forKey: kindKey)
         UserDefaults.standard.removeObject(forKey: modelKey)
+        UserDefaults.standard.removeObject(forKey: modelsKey)
         NotificationCenter.default.post(name: .alborAgentChanged, object: nil)
     }
 

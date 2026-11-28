@@ -390,6 +390,13 @@ class AIConfigService {
 
     private func replaceUneditedSystemPrompt() {
         let hash = SHA256.hash(data: Data(config.generationConfig.systemPrompt.utf8)).map { String(format: "%02x", $0) }.joined()
+        // Albor: a saved prompt still naming the browser Nook now names it Albor.
+        if config.generationConfig.systemPrompt.contains("assistant in Nook") {
+            config.generationConfig.systemPrompt = config.generationConfig.systemPrompt
+                .replacingOccurrences(of: "You are the assistant in Nook,", with: "You are Albor AI, the assistant in Albor,")
+                .replacingOccurrences(of: "assistant in Nook", with: "assistant in Albor")
+            save()
+        }
         guard hash == Self.previousDefaultPromptHash else { return }
         config.generationConfig.systemPrompt = AIGenerationConfig.defaultSystemPrompt
         save()

@@ -26,9 +26,9 @@ enum AlborLayout {
 
 /// Albor features built but not shown yet.
 enum AlborFeatures {
-    /// Ask Albor: shown once the user's own agent is connected (it can search the web and do
-    /// bigger tasks); hidden while only Apple's on-device model is there.
-    static var askAlbor: Bool { AlborAgent.isConnected }
+    /// Ask Albor: always shown. It runs on the user's own agent; without one, it opens on a
+    /// "Connect your agent" note (AlborAskPage).
+    static let askAlbor = true
 }
 
 enum AlborSpaceBar {

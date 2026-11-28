@@ -68,7 +68,7 @@ struct AlborAboutView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .padding(.top, 10)
-            Text("Free and open source under GPL-3.0.\nBuilt on Nook, with thanks to its makers.")
+            Text("Free and open source under GPL-3.0.")
                 .font(.system(size: 12))
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)

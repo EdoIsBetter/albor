@@ -19,7 +19,7 @@ public struct AlborAgentConnect: View {
     @State private var key = ""
     @State private var checking = false
     @State private var error: String?
-    @State private var models: [String] = []
+    @State private var models: [String] = AlborAgent.models
     @State private var model = AlborAgent.model
     @State private var connected = AlborAgent.isConnected
     @Environment(\.alborSpaceTint) private var tint
@@ -122,12 +122,12 @@ public struct AlborAgentConnect: View {
                 Spacer()
                 if !models.isEmpty {
                     Picker("Model", selection: $model) {
-                        ForEach(models, id: \.self) { Text($0).tag($0) }
+                        ForEach(models, id: \.self) { Text(AlborAgent.displayName($0)).tag($0) }
                     }
                     .labelsHidden()
                     .fixedSize()
                     .onChange(of: model) { _, value in
-                        if let key = AlborAgent.key(for: kind) { AlborAgent.connect(kind, key: key, model: value) }
+                        AlborAgent.setModel(value)
                     }
                 } else {
                     Text(model).font(.system(size: 12, design: .monospaced)).foregroundStyle(.secondary)
@@ -164,7 +164,7 @@ public struct AlborAgentConnect: View {
                 guard !suggested.isEmpty else { error = "That key works, but no chat model is available on it."; return }
                 models = list
                 model = suggested
-                AlborAgent.connect(chosen, key: candidate, model: suggested)
+                AlborAgent.connect(chosen, key: candidate, model: suggested, models: list)
                 key = ""
             case let .failed(message):
                 error = message

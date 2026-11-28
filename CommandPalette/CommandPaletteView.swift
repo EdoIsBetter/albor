@@ -428,7 +428,10 @@ struct CommandPaletteView: View {
                             }
 
                             // Albor: Dia's footer: Ask Albor AI (a toggle) and Go.
-                            AlborPaletteFooter(askMode: Bindable(commandPalette).alborAskMode, onGo: handleReturn)
+                            AlborPaletteFooter(askMode: Bindable(commandPalette).alborAskMode, onGo: handleReturn, onNeedsAgent: {
+                                commandPalette.close()
+                                withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
+                            })
                                 .padding(.horizontal, isInline ? 8 : 0)
                         }
                         .padding(isInline ? EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))

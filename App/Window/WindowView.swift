@@ -615,7 +615,8 @@ struct WindowView: View {
 
                 WebsiteView()
                     // Albor: hidden under the new tab page, so its own fill can't fringe the card's edge.
-                    .opacity(showsNewTab ? 0 : 1)
+                    // Also under Settings: a white blank page showed at its rounded corners.
+                    .opacity(showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) ? 0 : 1)
                     .zIndex(2000)
                     // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
                     .overlay {

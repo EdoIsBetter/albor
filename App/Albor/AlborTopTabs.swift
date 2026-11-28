@@ -102,8 +102,12 @@ struct AlborTopTabsBar: View {
             // Ask Albor: the address panel in Ask mode (answers open as a full page). Hidden for now.
             if AlborFeatures.askAlbor {
             Button {
-                commandPalette.openFromAddressField(nil)
-                commandPalette.alborAskMode = true
+                if AlborAgent.isConnected {
+                    commandPalette.openFromAddressField(nil)
+                    commandPalette.alborAskMode = true
+                } else {
+                    withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
+                }
             } label: {
                 Label { Text("Ask Albor") } icon: { AlborIcon(.sparkle) }
             }

@@ -185,7 +185,7 @@ struct SidebarAIChat: View {
 
             HStack(spacing: 8) {
                 // Dynamic model selector
-                modelSelectorMenu
+                AlborChatModelMenu(openSettings: showSettings)
 
                 // Web search toggle
                 if let providerType = configService.activeProviderType,
@@ -201,7 +201,7 @@ struct SidebarAIChat: View {
                         .foregroundStyle(messageText.isEmpty ? HierarchicalShapeStyle.tertiary : .primary)
                 }
                 .buttonStyle(.plain)
-                .disabled(messageText.isEmpty || aiService.isLoading || !aiService.hasApiKey)
+                .disabled(messageText.isEmpty || aiService.isLoading || !(aiService.hasApiKey || AlborAgent.isConnected))
             }
         }
         .padding(.horizontal, 12)
@@ -487,7 +487,10 @@ struct SidebarAIChat: View {
         let text = messageText
         messageText = ""
         Task {
-            await aiService.sendMessage(text, windowState: windowState)
+            // Albor: the chat's model menu decides who answers (Auto lets Albor pick per message).
+            let route = AlborAgent.chatRoute
+            await aiService.sendMessage(text, windowState: windowState,
+                                        useAgent: route == "device" ? false : route == "agent" ? true : nil)
         }
     }
 
@@ -858,5 +861,67 @@ struct CitationView: View {
                 isHovered = hovering
             }
         }
+    }
+}
+
+
+/// Albor: who answers in the chat. Auto (quick things on this Mac, the web and bigger tasks to
+/// your agent), Albor AI on this Mac, or any model on your agent's account.
+private struct AlborChatModelMenu: View {
+    let openSettings: () -> Void
+    @AppStorage(AlborAgent.chatRouteKey) private var route = "auto"
+    @AppStorage(AlborAgent.modelKey) private var agentModel = ""
+    @State private var refresh = 0
+
+    private var connected: Bool { AlborAgent.isConnected }
+    private var agentName: String { AlborAgent.kind?.name ?? "Agent" }
+
+    private var label: String {
+        if !connected || route == "device" { return "Albor AI · on this Mac" }
+        if route == "agent" { return AlborAgent.displayName(agentModel) }
+        return "Auto"
+    }
+
+    var body: some View {
+        Menu {
+            if connected {
+                Button { route = "auto" } label: {
+                    check(route == "auto", "Auto: this Mac for quick things, \(agentName) for the web and tasks")
+                }
+            }
+            Button { route = "device" } label: {
+                check(!connected || route == "device", "Albor AI · on this Mac")
+            }
+            if connected {
+                Section(agentName) {
+                    ForEach(AlborAgent.models.isEmpty ? [agentModel] : AlborAgent.models, id: \.self) { id in
+                        Button {
+                            AlborAgent.setModel(id)
+                            route = "agent"
+                        } label: {
+                            check(route == "agent" && agentModel == id, AlborAgent.displayName(id))
+                        }
+                    }
+                }
+            } else {
+                Divider()
+                Button("Connect Claude, ChatGPT or Gemini…", action: openSettings)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: route == "agent" && connected ? "sparkles" : route == "auto" && connected ? "wand.and.stars" : "laptopcomputer")
+                Text(label).lineLimit(1)
+            }
+            .font(NookDesign.Font.caption)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .id(refresh)
+        .onReceive(NotificationCenter.default.publisher(for: .alborAgentChanged)) { _ in refresh += 1 }
+    }
+
+    @ViewBuilder
+    private func check(_ on: Bool, _ title: String) -> some View {
+        if on { Label(title, systemImage: "checkmark") } else { Text(title) }
     }
 }

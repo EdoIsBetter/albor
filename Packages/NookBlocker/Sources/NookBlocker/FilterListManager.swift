@@ -64,7 +64,7 @@ public final class FilterListManager {
     /// Lines taken out of every list at load (`FilterRemovals`). Fetched from the repo so one bad
     /// upstream rule can be dropped without an app update; the bundled copy stands in until then.
     nonisolated static let removals = FilterList(
-        name: "Nook Removals",
+        name: "Albor fixes",
         url: URL(string: "https://raw.githubusercontent.com/nook-browser/Nook/main/Packages/NookBlocker/Sources/NookBlocker/Resources/nook-filter-removals.list")!,
         filename: "nook-filter-removals.list", knownSizeRange: 0...100_000)
 

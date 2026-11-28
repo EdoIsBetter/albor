@@ -12,6 +12,7 @@ import NookDesign
 import NookUI
 
 struct SettingsAITab: View {
+    @AppStorage("albor.ai.showAdvanced") private var showAdvanced = false
     @Environment(\.nookSettings) var nookSettings
     @Environment(AIConfigService.self) var configService
     @Environment(MCPManager.self) var mcpManager
@@ -130,6 +131,7 @@ struct SettingsAITab: View {
             }
 
             // MARK: - Providers
+            if showAdvanced {
             Section("Providers") {
                 ForEach(configService.providers.filter { $0.providerType != .appleIntelligence || AppleIntelligenceProvider.isAvailable }) { provider in
                     providerRow(provider)
@@ -489,6 +491,13 @@ struct SettingsAITab: View {
                         Label("Add Server", systemImage: "plus.circle")
                     }
                 }
+            }
+            }
+            // Albor: one switch for the rest, so "Your agent" is the AI setup people see.
+            Section {
+                Toggle("Show advanced settings", isOn: $showAdvanced)
+            } footer: {
+                Text("Other providers (OpenRouter, a local model, any OpenAI-compatible service), models, the system prompt, browser tools and MCP servers.")
             }
         }
         .formStyle(.grouped)

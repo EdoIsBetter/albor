@@ -118,7 +118,10 @@ struct AlborAskPage: View {
             Text("Ask Albor searches the web and takes on bigger tasks with your own Claude, ChatGPT or Gemini. Connect one in Settings › AI. Your question is kept below.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-            Button("Open Settings › AI") { browserManager.openSettings(tab: .ai) }
+            Button("Connect your agent") {
+                withAnimation(NookDesign.Motion.standard) { ui.askOpen = false }
+                browserManager.openSettings(tab: .ai)
+            }
                 .buttonStyle(AlborPrimaryButtonStyle())
                 .fixedSize()
         }

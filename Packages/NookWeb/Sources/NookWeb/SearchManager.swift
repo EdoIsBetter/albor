@@ -31,6 +31,8 @@ public class SearchManager {
     private var historyRows: [SearchSuggestion] = []
     private var webRows: [SearchSuggestion] = []
     private var textRows: [SearchSuggestion] = []
+    /// Albor: past searches matching this keystroke, best first.
+    private var pastRows: [SearchSuggestion] = []
     private var searchGeneration = UUID()
     private weak var tabs: TabsController?
     private weak var window: BrowserWindowState?
@@ -56,10 +58,13 @@ public class SearchManager {
         public let id = UUID()
         public let text: String
         public let type: SuggestionType
+        /// Albor: a search the person ran before (AlborQueryMemory), drawn with a clock.
+        public let isPast: Bool
 
-        public init(text: String, type: SuggestionType) {
+        public init(text: String, type: SuggestionType, isPast: Bool = false) {
             self.text = text
             self.type = type
+            self.isPast = isPast
         }
         
         public enum SuggestionType {
@@ -113,6 +118,7 @@ public class SearchManager {
             historyRows = []
             textRows = []
             webRows = []
+            pastRows = []
             updateSuggestionsIfNeeded([])
             return
         }
@@ -121,13 +127,23 @@ public class SearchManager {
         autofillTask?.cancel()
         autofillTask = Task { [weak self] in
             guard let self, let historyManager = self.historyManager else { return }
-            let host = await historyManager.autofillHost(prefix: query.trimmingCharacters(in: .whitespacesAndNewlines))
+            let prefix = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Albor: history first (hosts visited twice or more in this space), then sites the
+            // person typed before (any space), then well-known sites, so "you" reaches
+            // youtube.com even before there is any history.
+            let host = await historyManager.autofillHost(prefix: prefix)
+                ?? AlborQueryMemory.shared.bestHost(prefix: prefix)
+                ?? AlborPopularSites.bestHost(prefix: prefix)
             guard !Task.isCancelled, self.searchGeneration == generation,
                   self.window?.spaceID == space else { return }
             self.autofillHost = host
         }
 
         let tabs = Array(searchTabs(for: query).prefix(3))
+        // Albor: a local lookup, so on this keystroke.
+        pastRows = AlborQueryMemory.shared.searches(matching: query, limit: 2).map {
+            SearchSuggestion(text: $0, type: .search, isPast: true)
+        }
         // Paint what is already known for this keystroke, carrying each leg's last rows. The
         // palette puts its own row for the typed text above these.
         compose(tabs: tabs)
@@ -187,7 +203,10 @@ public class SearchManager {
             if case .history(let entry) = row.type { return !shown.contains(Self.pageKey(entry.url)) }
             return false
         }
-        updateSuggestionsIfNeeded(Array((tabs + history + Array(text.prefix(3)) + webRows).prefix(5)))
+        // Albor: past searches above history, and the engine's rows minus any already shown as past.
+        let past = Set(pastRows.map { $0.text.lowercased() })
+        let web = webRows.filter { !past.contains($0.text.lowercased()) }
+        updateSuggestionsIfNeeded(Array((tabs + pastRows + history + Array(text.prefix(3)) + web).prefix(6)))
     }
 
     /// History rows found by words in the page's text, when that setting is on.
@@ -224,6 +243,7 @@ public class SearchManager {
         historyRows = []
         textRows = []
         webRows = []
+        pastRows = []
         updateSpaceContext()
         updateSuggestionsIfNeeded(searchTabs(for: "", limit: limit))
     }
@@ -320,14 +340,11 @@ public class SearchManager {
     }
     
     private func fetchWebSuggestions(for query: String) async -> [SearchSuggestion] {
-        // Every keystroke goes to the endpoint, so a private window sends none, and Google
-        // only hears from people who chose Google. Unknown window or settings: send nothing.
-        // ponytail: Google's endpoint only. Add per-engine endpoints if other engines want suggestions.
+        // Every keystroke goes to the endpoint, so a private window sends none, and each engine
+        // only hears from people who chose it. Unknown window or settings: send nothing.
         guard let window, !window.isIncognito,
-              tabs?.settings.searchEngineId == SearchProvider.google.rawValue else { return [] }
-        var components = URLComponents(string: "https://suggestqueries.google.com/complete/search")!
-        components.queryItems = [URLQueryItem(name: "client", value: "firefox"), URLQueryItem(name: "q", value: query)]
-        guard let url = components.url else { return [] }
+              let engine = tabs?.settings.searchEngineId,
+              let url = Self.suggestURL(engine: engine, query: query) else { return [] }
         do {
             let (data, _) = try await session.data(from: url)
             try Task.checkCancellation()
@@ -337,6 +354,35 @@ public class SearchManager {
                 SearchSuggestion(text: $0, type: isLikelyURL($0) ? .url : .search)
             }
         } catch { return [] }
+    }
+
+    /// The chosen engine's suggestion endpoint. All answer `[query, [suggestions], ...]`.
+    /// Engines without a public one (Bing retired its endpoint; Kagi needs a token; Perplexity,
+    /// Unduck and custom engines have none) get local rows only.
+    static func suggestURL(engine: String, query: String) -> URL? {
+        let base: String, items: [URLQueryItem]
+        switch SearchProvider(rawValue: engine) {
+        case .google:
+            base = "https://suggestqueries.google.com/complete/search"
+            items = [URLQueryItem(name: "client", value: "firefox"), URLQueryItem(name: "q", value: query)]
+        case .duckDuckGo:
+            base = "https://duckduckgo.com/ac/"
+            items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "type", value: "list")]
+        case .brave:
+            base = "https://search.brave.com/api/suggest"
+            items = [URLQueryItem(name: "q", value: query)]
+        case .ecosia:
+            base = "https://ac.ecosia.org/autocomplete"
+            items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "type", value: "list")]
+        case .yahoo:
+            base = "https://search.yahoo.com/sugg/os"
+            items = [URLQueryItem(name: "command", value: query), URLQueryItem(name: "output", value: "fxjson")]
+        default:
+            return nil
+        }
+        var components = URLComponents(string: base)
+        components?.queryItems = items
+        return components?.url
     }
 
     private func updateSuggestionsIfNeeded(_ newSuggestions: [SearchSuggestion]) {
@@ -383,6 +429,7 @@ public class SearchManager {
         historyRows = []
         textRows = []
         webRows = []
+        pastRows = []
         searchGeneration = UUID()
         if !suggestions.isEmpty {
             withAnimation(.easeInOut(duration: 0.2)) {

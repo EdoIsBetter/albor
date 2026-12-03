@@ -597,7 +597,7 @@ struct CommandPaletteView: View {
                 )
             case .search:
                 GenericSuggestionItem(
-                    icon: Image(systemName: "magnifyingglass"),
+                    icon: Image(systemName: suggestion.isPast ? "clock.arrow.circlepath" : "magnifyingglass"),
                     text: suggestion.text,
                     isSelected: isSelected
                 )
@@ -696,6 +696,7 @@ struct CommandPaletteView: View {
                     browserManager.tabs.open(url: url, in: windowState, placement: .newTab)
                 }
             }
+            alborRemember(suggestion)
         }
 
         text = ""
@@ -831,10 +832,35 @@ struct CommandPaletteView: View {
         return completionHost
     }
 
+    /// Albor: teaches AlborQueryMemory what was searched or typed. Not from a private window,
+    /// and not a site search (that query belongs to the site, not the engine).
+    private func alborRemember(_ suggestion: SearchManager.SearchSuggestion) {
+        guard !windowState.isIncognito, activeSiteSearch == nil else { return }
+        switch suggestion.type {
+        case .search:
+            AlborQueryMemory.shared.recordSearch(suggestion.text)
+        case .url:
+            if let url = URL(string: normalizeURL(suggestion.text, queryTemplate: SearchProvider.google.queryTemplate)) {
+                AlborQueryMemory.shared.recordHost(of: url)
+            }
+        default:
+            break
+        }
+    }
+
     /// Shift-Delete on a history row forgets that page and puts the typed text back.
     private func removeSelectedHistoryRow() -> Bool {
-        guard selectedSuggestionIndex >= 0, selectedSuggestionIndex < visibleSuggestions.count,
-              case .history(let entry) = visibleSuggestions[selectedSuggestionIndex].type else { return false }
+        guard selectedSuggestionIndex >= 0, selectedSuggestionIndex < visibleSuggestions.count else { return false }
+        // Albor: a past search row is forgotten the same way.
+        let row = visibleSuggestions[selectedSuggestionIndex]
+        if case .search = row.type, row.isPast {
+            AlborQueryMemory.shared.forgetSearch(row.text)
+            selectedSuggestionIndex = -1
+            text = userTypedText
+            searchManager.searchSuggestions(for: userTypedText)
+            return true
+        }
+        guard case .history(let entry) = row.type else { return false }
         browserManager.historyManager.deleteHistoryEntry(entry.id)
         selectedSuggestionIndex = -1
         text = userTypedText

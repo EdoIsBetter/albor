@@ -270,7 +270,14 @@ struct URLBarView: View {
     private var inlineSuggestions: [SearchManager.SearchSuggestion] {
         let typed = addressText.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty || addressText == prefilledAddress { return initialLocalSuggestions }
-        let primary = SearchManager.SearchSuggestion(text: typed, type: isLikelyURL(typed) ? .url : .search)
+        // Albor: the completed host when there is one ("you" -> youtube.com), as in the palette.
+        let primary: SearchManager.SearchSuggestion
+        if let host = searchManager.autofillHost, host.count > typed.count,
+           host.lowercased().hasPrefix(typed.lowercased()) {
+            primary = SearchManager.SearchSuggestion(text: host, type: .url)
+        } else {
+            primary = SearchManager.SearchSuggestion(text: typed, type: isLikelyURL(typed) ? .url : .search)
+        }
         let found = searchManager.suggestions.filter {
             $0.text.caseInsensitiveCompare(typed) != .orderedSame
         }
@@ -423,7 +430,7 @@ struct URLBarView: View {
     private func suggestionIcon(_ suggestion: SearchManager.SearchSuggestion) -> String {
         switch suggestion.type {
         case .history: return "clock"
-        case .search: return "magnifyingglass"
+        case .search: return suggestion.isPast ? "clock.arrow.circlepath" : "magnifyingglass"
         case .url, .tab: return "globe"
         }
     }
@@ -461,7 +468,8 @@ struct URLBarView: View {
         let suggestions = inlineSuggestions
         let selected = selectedSuggestion.flatMap { selection in suggestions.first { $0 == selection } }
         let typed = addressText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback = typed.isEmpty ? nil : SearchManager.SearchSuggestion(text: typed, type: isLikelyURL(typed) ? .url : .search)
+        // Albor: Return takes the top row, which carries the completed host when there is one.
+        let fallback = typed.isEmpty ? nil : (suggestions.first ?? SearchManager.SearchSuggestion(text: typed, type: isLikelyURL(typed) ? .url : .search))
         guard let suggestion = chosen ?? selected ?? fallback else { return }
         if splitItemID == nil, case .tab(let match) = suggestion.type {
             guard browserManager.tabs.item(match.itemID) != nil else { return }
@@ -478,6 +486,11 @@ struct URLBarView: View {
             url = URL(string: normalizeURL(suggestion.text, queryTemplate: template))
         }
         guard let url else { return }
+        // Albor: teach AlborQueryMemory, never from a private window.
+        if !windowState.isIncognito {
+            if case .search = suggestion.type { AlborQueryMemory.shared.recordSearch(suggestion.text) }
+            if case .url = suggestion.type { AlborQueryMemory.shared.recordHost(of: url) }
+        }
         cancelEditing()
         if let splitItemID {
             guard let split = windowState.split,

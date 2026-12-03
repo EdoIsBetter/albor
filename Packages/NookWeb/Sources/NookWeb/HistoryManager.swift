@@ -94,6 +94,8 @@ public final class HistoryManager {
     }
 
     private func clear(days: Int, profile: UUID?) {
+        // Albor: learned searches and typed sites go with the history they came from.
+        AlborQueryMemory.shared.clear(before: Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date())
         let pageText = pageText
         enqueue { store in
             await store.clear(days: days, profile: profile)

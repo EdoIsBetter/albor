@@ -138,14 +138,23 @@ public enum BoostTweaks {
       var cur=null, prevCursor=document.documentElement.style.cursor;
       document.documentElement.style.cursor='crosshair';
       function ok(el){return el&&el!==document.documentElement&&el!==document.body&&el!==box;}
+      // Albor (4 Dec 2026): a one-word id (dialog, content, player) is often reused by a site's
+      // other components, and only one may be on the page while zapping: YouTube names every popup
+      // #dialog, so a zap of one hid its cookie consent and left the page greyed out. Such an id is
+      // kept with its tag, and the selector climbs on until an ancestor names the component.
       function sel(el){
-        var parts=[];
+        function unique(s){return document.querySelectorAll(s).length===1;}
+        function plainWord(id){return /^[a-z]+$/i.test(id)&&!/[a-z][A-Z]/.test(id);}
+        var parts=[],needsContext=false,hasContext=false;
         while(el&&el.nodeType===1&&el!==document.documentElement){
-          if(el.id&&/^[A-Za-z][\\w-]*$/.test(el.id)&&document.querySelectorAll('#'+el.id).length===1){parts.unshift('#'+el.id);break;}
-          var p=el.tagName.toLowerCase(),par=el.parentElement;
-          if(par){var same=[].filter.call(par.children,function(c){return c.tagName===el.tagName;});if(same.length>1)p+=':nth-of-type('+(same.indexOf(el)+1)+')';}
+          var tag=el.tagName.toLowerCase(),id=/^[A-Za-z][\\w-]*$/.test(el.id)?el.id:'',p=tag,par=el.parentElement;
+          if(id&&!plainWord(id)&&unique('#'+id)){parts.unshift('#'+id);break;}
+          if(id){p=tag+'#'+id;}
+          else if(par){var same=[].filter.call(par.children,function(c){return c.tagName===el.tagName;});if(same.length>1)p+=':nth-of-type('+(same.indexOf(el)+1)+')';}
+          if(needsContext&&(id||tag.indexOf('-')>0))hasContext=true;
+          if(id&&!needsContext)needsContext=true;
           parts.unshift(p);el=par;
-          if(document.querySelectorAll(parts.join('>')).length===1)break;
+          if(unique(parts.join('>'))&&(!needsContext||hasContext))break;
         }
         return parts.join('>');
       }

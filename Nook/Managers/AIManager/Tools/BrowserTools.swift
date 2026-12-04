@@ -115,7 +115,7 @@ enum BrowserTools {
 
     static let getTabList = AIToolDefinition(
         name: "getTabList",
-        description: "Get a list of all open tabs with their titles and URLs",
+        description: "Get the tabs of the current space in sidebar order: index, title, URL, section (favorites, pinned or tabs) and folder. Call it before reorganizeTabs.",
         parameters: [
             "type": "object",
             "properties": [:] as [String: Any]
@@ -145,6 +145,63 @@ enum BrowserTools {
         ]
     )
 
+    // Albor: reorganising the current space's tabs. The person sees the whole plan and confirms
+    // it once; one Undo reverts it.
+    static let reorganizeTabs = AIToolDefinition(
+        name: "reorganizeTabs",
+        description: """
+            Reorganize the current space's tabs in one step, for requests like "organise my tabs by school subject" or \
+            "put my YouTube tabs in a Music folder". Call getTabList first and refer to tabs by its index. Favorites can't be changed. \
+            The person sees the whole plan and confirms it once; one Undo reverts it. Folders are listed top to bottom in the order given, \
+            with their tabs in the order given. Tabs you don't mention stay where they are.
+            """,
+        parameters: [
+            "type": "object",
+            "properties": [
+                "folders": [
+                    "type": "array",
+                    "description": "Folders to fill. An existing folder with the same name in that section is reused.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "name": ["type": "string", "description": "Folder name, short, Title Case"],
+                            "tabs": ["type": "array", "items": ["type": "integer"], "description": "Tab indexes from getTabList"],
+                            "section": ["type": "string", "enum": ["tabs", "pinned"], "description": "Where the folder goes; default tabs"],
+                        ],
+                        "required": ["name", "tabs"],
+                    ],
+                ],
+                "rename": [
+                    "type": "array",
+                    "description": "Shorter titles for tabs",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "tab": ["type": "integer"],
+                            "title": ["type": "string"],
+                        ],
+                        "required": ["tab", "title"],
+                    ],
+                ],
+                "pin": ["type": "array", "items": ["type": "integer"], "description": "Tabs to move to the pinned section, outside folders"],
+                "unpin": ["type": "array", "items": ["type": "integer"], "description": "Pinned tabs to move to the tabs section, outside folders"],
+                "close": ["type": "array", "items": ["type": "integer"], "description": "Tabs to close, such as duplicates. Only when the person asked for it."],
+            ],
+        ] as [String: Any]
+    )
+
+    /// Albor: the built-in Organize Tabs (folders, duplicates, short titles) on Apple's model.
+    static let organizeTabs = AIToolDefinition(
+        name: "organizeTabs",
+        description: "Tidy the current space's loose tabs into folders automatically, close duplicates and shorten titles. Pass how the person wants them grouped, if they said. The person confirms the plan once.",
+        parameters: [
+            "type": "object",
+            "properties": [
+                "groupBy": ["type": "string", "description": "How to group, in the person's words, e.g. \"by school subject\". Empty for the usual topics."]
+            ]
+        ]
+    )
+
     static let getSelectedText = AIToolDefinition(
         name: "getSelectedText",
         description: "Get the currently selected text on the page",
@@ -170,7 +227,7 @@ enum BrowserTools {
         navigateToURL, readPageContent, clickElement, fillField,
         getInteractiveElements,
         extractStructuredData, summarizePage, searchInPage,
-        getTabList, switchTab, createTab, getSelectedText,
+        getTabList, switchTab, createTab, reorganizeTabs, organizeTabs, getSelectedText,
         executeJavaScript
     ]
 

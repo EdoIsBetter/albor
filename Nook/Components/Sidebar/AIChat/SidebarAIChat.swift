@@ -20,6 +20,8 @@ struct ChatMessage: Identifiable, Equatable {
     let timestamp: Date
     var citations: [URLCitation] = []
     var usedWebSearch: Bool = false
+    /// Albor: the tab reorganisation this reply made, which it offers to undo (TabOrganizerManager.undoID).
+    var tabUndoID: UUID?
 
     enum Role {
         case user
@@ -603,6 +605,11 @@ struct MessageBubble: View {
                         .padding(.horizontal, 12)
                         .padding(.top, message.usedWebSearch ? 6 : 10)
                         .padding(.bottom, message.citations.isEmpty ? 10 : 6)
+
+                        // Albor: undo a tab reorganisation this reply made.
+                        AlborTabUndoButton(undoID: message.tabUndoID)
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 10)
 
                         if !message.citations.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {

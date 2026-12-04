@@ -143,7 +143,10 @@ struct AlborAskPage: View {
                     .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.control))
             }
         } else {
-            answer(message.content)
+            VStack(alignment: .leading, spacing: 8) {
+                answer(message.content)
+                AlborTabUndoButton(undoID: message.tabUndoID)
+            }
         }
     }
 

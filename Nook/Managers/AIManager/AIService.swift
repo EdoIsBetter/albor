@@ -149,6 +149,9 @@ class AIService {
 
         // Wire the current window state to the tool executor so browser tools know which window to act on
         browserToolExecutor?.windowState = windowState
+        // Albor: a tab reorganisation shows its whole plan once, and the reply offers Undo.
+        browserToolExecutor?.lastTabUndoID = nil
+        browserToolExecutor?.planConfirmationHandler = { lines in Self.confirmTabPlan(lines) }
 
         let userMessage = ChatMessage(role: .user, content: text, timestamp: Date())
         messages.append(userMessage)
@@ -289,6 +292,7 @@ class AIService {
             )
             assistantMessage.citations = response.citations
             assistantMessage.usedWebSearch = config.webSearchEnabled && !response.citations.isEmpty
+            assistantMessage.tabUndoID = browserToolExecutor?.lastTabUndoID
             messages.append(assistantMessage)
 
         } catch {
@@ -455,8 +459,10 @@ class AIService {
             isExecutingTools = false
         }
         // A target the person did not name may come from the page, so it always asks
+        // (Albor: organizeTabs shows its own plan for one OK, so it doesn't ask twice).
         var approved = false
-        if !AppleIntelligenceProvider.personNamed(name, arguments: arguments, in: request),
+        if name != BrowserTools.organizeTabs.name,
+           !AppleIntelligenceProvider.personNamed(name, arguments: arguments, in: request),
            configService.browserToolsConfig.executionMode != .disabled,
            configService.browserToolsConfig.enabledTools.contains(name),
            browserToolExecutor?.windowState?.isIncognito != true {
@@ -520,6 +526,27 @@ class AIService {
         default:
             return .deny
         }
+    }
+
+    /// Albor: the one confirmation for a tab reorganisation (owner's choice: show the plan, one
+    /// OK). Cancel comes first so Return, pressed while typing in the chat, never applies it.
+    static func confirmTabPlan(_ lines: [String]) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Reorganize your tabs?"
+        alert.informativeText = "Albor AI wants to make these changes. You can undo them from its reply."
+        let scrollView = NSTextView.scrollableTextView()
+        scrollView.frame = NSRect(origin: .zero, size: approvalArgsSize)
+        scrollView.borderType = .bezelBorder
+        if let textView = scrollView.documentView as? NSTextView {
+            textView.isEditable = false
+            textView.isSelectable = true
+            textView.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            textView.string = lines.map { "\u{2022} " + $0 }.joined(separator: "\n\n")
+        }
+        alert.accessoryView = scrollView
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Reorganize")
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     /// Formats tool arguments into a readable string for the approval dialog.

@@ -75,14 +75,17 @@ enum TabOrganizationModel {
     /// folders stay out of the grouping turns: offered there, they used up the folder budget and
     /// pulled unrelated tabs in.
     @available(macOS 26, *)
-    static func groups(for inputs: [TabInput], existingFolders: [ExistingFolder]) async throws -> [TabOrganizationPlan.Group] {
+    /// - Parameter guidance: Albor: how the person asked for the folders ("by school subject"),
+    ///   from Albor AI. Nil for the plain Organize Tabs command.
+    static func groups(for inputs: [TabInput], existingFolders: [ExistingFolder], guidance: String? = nil) async throws -> [TabOrganizationPlan.Group] {
         guard !inputs.isEmpty else { return [] }
+        let asked = guidance.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         let session = LanguageModelSession(model: model, instructions: """
             You organize browser tabs into folders by the specific task or topic the person is working on, never by website. \
             Two tabs from one site often belong to different topics. Judge by the page title. \
             People keep several tabs open that relate to nothing else, such as mail, calendars, news, music and video. \
             Those tabs stay out of every folder.
-            """)
+            """ + (asked.map { "\nThe person asked for the folders to be organized this way: \($0). Name and fill the folders by that." } ?? ""))
         let proposed = try await proposeFolders(for: inputs, session: session)
 
         var folders: [(name: String, about: String)] = []

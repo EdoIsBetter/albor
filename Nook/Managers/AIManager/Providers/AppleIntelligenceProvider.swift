@@ -44,7 +44,7 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
     /// tools would only overflow the context, and JavaScript stays with the larger models.
     private static let toolNames: Set<String> = [
         "navigateToURL", "clickElement", "fillField", "getInteractiveElements", "searchInPage",
-        "getSelectedText", "getTabList", "switchTab", "createTab",
+        "getSelectedText", "getTabList", "switchTab", "createTab", "organizeTabs",
     ]
 
     @available(macOS 26, *)

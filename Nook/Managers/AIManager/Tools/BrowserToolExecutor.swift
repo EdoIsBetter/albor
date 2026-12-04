@@ -37,6 +37,12 @@ class BrowserToolExecutor {
     /// Set by AIService to route through the standard approval UI.
     var confirmationHandler: ((_ toolName: String, _ args: [String: Any]) async -> Bool)?
 
+    /// Albor: shows the person a tab reorganisation, one line per change, and returns whether to
+    /// apply it. Set by AIService.
+    var planConfirmationHandler: ((_ lines: [String]) async -> Bool)?
+    /// Albor: the undo id of the last reorganisation applied, for the reply's Undo button.
+    var lastTabUndoID: UUID?
+
     // MARK: - Execute Tool Call
 
     func execute(_ toolCall: AIToolCall) async throws -> AIToolResult {
@@ -91,6 +97,10 @@ class BrowserToolExecutor {
             result = try executeSwitchTab(toolCall.arguments, browserManager: browserManager, windowState: windowState)
         case "createTab":
             result = try executeCreateTab(toolCall.arguments, browserManager: browserManager, windowState: windowState)
+        case "reorganizeTabs":
+            result = await executeReorganizeTabs(toolCall.arguments, browserManager: browserManager, windowState: windowState)
+        case "organizeTabs":
+            result = await executeOrganizeTabs(toolCall.arguments, browserManager: browserManager, windowState: windowState)
         case "getSelectedText":
             result = try await executeGetSelectedText(browserManager: browserManager, windowState: windowState)
         case "executeJavaScript":
@@ -501,12 +511,22 @@ class BrowserToolExecutor {
 
         var tabList: [[String: Any]] = []
         for (index, itemID) in order.enumerated() {
-            tabList.append([
+            var entry: [String: Any] = [
                 "index": index,
                 "title": tabTitle(itemID, in: controller),
                 "url": (controller.session(for: itemID)?.url ?? controller.item(itemID)?.url)?.absoluteString ?? "",
                 "isActive": itemID == (agentSpace != nil ? controller.agentItem : windowState.selectedItemID)
-            ])
+            ]
+            // Albor: where it sits, for reorganizeTabs.
+            switch controller.tree.section(of: itemID) {
+            case .favorites: entry["section"] = "favorites"
+            case .pinned: entry["section"] = "pinned"
+            default: entry["section"] = "tabs"
+            }
+            if case .folder(let folderID) = controller.item(itemID)?.parent {
+                entry["folder"] = controller.item(folderID)?.displayTitle ?? ""
+            }
+            tabList.append(entry)
         }
 
         let data = try? JSONSerialization.data(withJSONObject: tabList, options: .prettyPrinted)
@@ -570,5 +590,110 @@ class BrowserToolExecutor {
             return String(describing: result)
         }
         return "JavaScript executed (no return value)"
+    }
+
+    // MARK: - Albor: reorganising tabs
+
+    /// Integers from a JSON array, whichever number type the provider sent.
+    private func ints(_ value: Any?) -> [Int] {
+        (value as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue ?? ($0 as? String).flatMap { Int($0) } }
+    }
+
+    /// Applies a whole plan from the model, after the person confirms it once (plan, one OK).
+    /// Only the current space's pinned and tabs sections change; favourites stay as they are.
+    private func executeReorganizeTabs(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async -> String {
+        guard agentSpace == nil, let spaceID = windowState.spaceID else { return "Tabs can only be reorganized in a space the person is using." }
+        guard let confirm = planConfirmationHandler, let organizer = browserManager.tabOrganizerManager else {
+            return "Reorganizing needs the person's confirmation, which isn't available here."
+        }
+        let tabs = browserManager.tabs
+        let order = tabOrder(tabs, windowState)
+        var problems: [String] = []
+        /// The tab at `index`, if it may be moved.
+        func item(_ index: Int) -> UUID? {
+            guard order.indices.contains(index) else { problems.append("No tab \(index)."); return nil }
+            let id = order[index]
+            if case .favorites = tabs.tree.section(of: id) { problems.append("Tab \(index) is a favorite, which stays put."); return nil }
+            return id
+        }
+        let title: (UUID) -> String = { "\u{201C}" + self.tabTitle($0, in: tabs) + "\u{201D}" }
+
+        struct FolderStep { let name: String; let section: Parent; let tabs: [UUID] }
+        var folders: [FolderStep] = []
+        var claimed = Set<UUID>()
+        for raw in args["folders"] as? [[String: Any]] ?? [] {
+            let name = (raw["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { continue }
+            let section: Parent = (raw["section"] as? String) == "pinned" ? .pinned(spaceID: spaceID) : .tabs(spaceID: spaceID)
+            // A tab goes into one folder only: the first that names it.
+            let members = ints(raw["tabs"]).compactMap(item).filter { claimed.insert($0).inserted }
+            if !members.isEmpty { folders.append(FolderStep(name: String(name.prefix(40)), section: section, tabs: members)) }
+        }
+        let renames: [(UUID, String)] = (args["rename"] as? [[String: Any]] ?? []).compactMap { raw in
+            guard let index = (raw["tab"] as? NSNumber)?.intValue, let id = item(index),
+                  let text = (raw["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return (id, String(text.prefix(60)))
+        }
+        let pins = ints(args["pin"]).compactMap(item).filter { !claimed.contains($0) }
+        let unpins = ints(args["unpin"]).compactMap(item).filter { !claimed.contains($0) }
+        let closes = ints(args["close"]).compactMap(item)
+
+        var lines: [String] = []
+        for folder in folders {
+            let existing = tabs.children(of: folder.section).contains { $0.isFolder && $0.displayTitle.caseInsensitiveCompare(folder.name) == .orderedSame }
+            let place = folder.section == .pinned(spaceID: spaceID) ? " (pinned)" : ""
+            lines.append((existing ? "Into folder" : "New folder") + " \u{201C}\(folder.name)\u{201D}\(place): " + folder.tabs.map(title).joined(separator: ", "))
+        }
+        lines += renames.map { "Rename \(title($0.0)) to \u{201C}\($0.1)\u{201D}" }
+        if !pins.isEmpty { lines.append("Pin: " + pins.map(title).joined(separator: ", ")) }
+        if !unpins.isEmpty { lines.append("Unpin: " + unpins.map(title).joined(separator: ", ")) }
+        if !closes.isEmpty { lines.append("Close: " + closes.map(title).joined(separator: ", ")) }
+        guard !lines.isEmpty else {
+            return "Nothing to change." + (problems.isEmpty ? "" : " " + problems.joined(separator: " "))
+        }
+        guard await confirm(lines) else { return "The person cancelled the reorganisation; nothing changed." }
+
+        let before = tabs.tree
+        var lastFolder: [Parent: UUID] = [:]
+        for folder in folders {
+            let folderID: UUID
+            var lastTab: UUID?
+            if let existing = tabs.children(of: folder.section).first(where: {
+                $0.isFolder && $0.displayTitle.caseInsensitiveCompare(folder.name) == .orderedSame
+            }) {
+                folderID = existing.id
+                lastTab = tabs.children(of: .folder(itemID: existing.id)).last?.id
+            } else {
+                guard let created = tabs.createFolder(title: folder.name, in: folder.section, after: lastFolder[folder.section]) else { continue }
+                folderID = created
+                lastFolder[folder.section] = created
+            }
+            for id in folder.tabs where id != folderID {
+                tabs.move(id, to: .folder(itemID: folderID), after: lastTab)
+                lastTab = id
+            }
+        }
+        for (id, text) in renames { tabs.rename(id, text) }
+        for id in pins { tabs.move(id, to: .pinned(spaceID: spaceID), after: tabs.children(of: .pinned(spaceID: spaceID)).last?.id) }
+        for id in unpins { tabs.move(id, to: .tabs(spaceID: spaceID), after: tabs.children(of: .tabs(spaceID: spaceID)).last?.id) }
+        if !closes.isEmpty { tabs.close(closes, archive: false) }
+
+        lastTabUndoID = organizer.record(undo: TabOrganizationApplier.undoChange(from: before, to: tabs.tree))
+        return "Applied (the person can undo it from your reply):\n" + lines.map { "- " + $0 }.joined(separator: "\n")
+            + (problems.isEmpty ? "" : "\nSkipped: " + problems.joined(separator: " "))
+    }
+
+    /// The built-in Organize Tabs, grouped the way the person asked, after one confirmation.
+    private func executeOrganizeTabs(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async -> String {
+        guard agentSpace == nil, let spaceID = windowState.spaceID else { return "Tabs can only be organized in a space the person is using." }
+        guard let confirm = planConfirmationHandler, let organizer = browserManager.tabOrganizerManager else {
+            return "Organizing needs the person's confirmation, which isn't available here."
+        }
+        guard organizer.isAvailable else { return "Organize Tabs needs Apple Intelligence. Use reorganizeTabs instead." }
+        let before = organizer.undoID
+        let result = await organizer.organizeTabs(in: spaceID, using: browserManager.tabs,
+                                                  guidance: args["groupBy"] as? String, confirm: confirm)
+        if organizer.undoID != before { lastTabUndoID = organizer.undoID }
+        return result
     }
 }

@@ -20,7 +20,8 @@ struct BrowserToolsConfigCheck {
             "navigateToURL", "readPageContent", "clickElement", "getInteractiveElements", "extractStructuredData", "summarizePage",
             "searchInPage", "getTabList", "switchTab", "createTab", "getSelectedText", "executeJavaScript",
         ]
-        precondition(BrowserToolsConfig.allToolNames == Set(twelve + ["fillField"]))
+        let added = ["fillField", "reorganizeTabs", "organizeTabs"]
+        precondition(BrowserToolsConfig.allToolNames == Set(twelve + added))
         precondition(BrowserToolsConfig().enabledTools == BrowserToolsConfig.allToolNames)
 
         // saved before fillField existed, with one tool turned off
@@ -28,7 +29,7 @@ struct BrowserToolsConfigCheck {
         let old = try JSONSerialization.data(withJSONObject: ["executionMode": "auto", "enabledTools": enabled])
         var config = try JSONDecoder().decode(BrowserToolsConfig.self, from: old)
         precondition(config.executionMode == .auto)
-        precondition(config.enabledTools == Set(enabled + ["fillField"]), "a tool added since starts on; one turned off stays off")
+        precondition(config.enabledTools == Set(enabled + added), "a tool added since starts on; one turned off stays off")
 
         // turned off after that, saved and read back: it stays off
         config.enabledTools.remove("fillField")
@@ -38,6 +39,6 @@ struct BrowserToolsConfigCheck {
         // everything off stays off, apart from what is new
         let none = try JSONSerialization.data(withJSONObject: ["executionMode": "disabled", "enabledTools": [String]()])
         let off = try JSONDecoder().decode(BrowserToolsConfig.self, from: none)
-        precondition(off.enabledTools == ["fillField"])
+        precondition(off.enabledTools == Set(added))
     }
 }

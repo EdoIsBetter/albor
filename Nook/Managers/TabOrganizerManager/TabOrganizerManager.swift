@@ -41,6 +41,20 @@ final class TabOrganizerManager {
 
     /// The change that reverts the last organization, applied with `TabsController.apply(_:)`.
     private var undoChange: Change?
+    /// Albor: names the change `undoChange` holds, so the Albor AI reply that made it can offer
+    /// Undo only while it is still the latest.
+    private(set) var undoID: UUID?
+
+    /// Albor: keeps the change that reverts a reorganisation Albor AI applied. Returns its id.
+    @discardableResult
+    func record(undo change: Change) -> UUID? {
+        guard !change.isEmpty else { return nil }
+        undoChange = change
+        canUndo = true
+        let id = UUID()
+        undoID = id
+        return id
+    }
 
     // MARK: - Organize
 
@@ -50,30 +64,37 @@ final class TabOrganizerManager {
     /// 2. Finds duplicates by URL.
     /// 3. Asks the model for folders and short titles.
     /// 4. Applies the plan.
-    func organizeTabs(in spaceID: UUID, using tabs: TabsController) async {
-        guard #available(macOS 26, *), isAvailable else { return }
+    ///
+    /// Albor: `guidance` is how the person asked for it ("by school subject"), and `confirm` is
+    /// shown the plan first (Albor AI asks the person once); a nil `confirm` applies at once, as
+    /// the menu command does. Returns a summary of what changed, or why nothing did.
+    @discardableResult
+    func organizeTabs(in spaceID: UUID, using tabs: TabsController, guidance: String? = nil,
+                      confirm: ((_ lines: [String]) async -> Bool)? = nil) async -> String {
+        guard #available(macOS 26, *), isAvailable else { return "Organize Tabs needs Apple Intelligence." }
         guard !isOrganizing else {
             Self.log.warning("Organization already in progress, ignoring request")
-            return
+            return "An organization is already running."
         }
         error = nil
 
-        guard let space = tabs.space(spaceID) else { return }
+        guard let space = tabs.space(spaceID) else { return "No space to organize." }
         let section = tabs.children(of: .tabs(spaceID: spaceID))
         let loose = section.filter { !$0.isFolder }
 
         guard loose.count >= 3 else {
             error = "Need at least 3 unfiled tabs to organize (found \(loose.count))."
             Self.log.info("Too few tabs to organize: \(loose.count)")
-            return
+            return error ?? ""
         }
         guard loose.count <= Self.maxTabs else {
             error = "Too many tabs (\(loose.count)). Maximum is \(Self.maxTabs)."
             Self.log.info("Too many tabs to organize: \(loose.count)")
-            return
+            return error ?? ""
         }
 
         isOrganizing = true
+        defer { isOrganizing = false }
         Self.log.info("Starting tab organization for space '\(space.name)' with \(loose.count) tabs")
 
         do {
@@ -116,29 +137,41 @@ final class TabOrganizerManager {
                     return []
                 }
             }()
-            let groups = try await TabOrganizationModel.groups(for: kept, existingFolders: folders)
+            let groups = try await TabOrganizationModel.groups(for: kept, existingFolders: folders, guidance: guidance)
             let renames = await titled
             try Task.checkCancellation()
 
             let plan = TabOrganizationPlan(groups: groups, renames: renames, duplicates: duplicates)
             Self.log.info("Organization plan ready: \(plan.groups.count) groups, \(plan.renames.count) renames, \(plan.duplicates.count) duplicates")
 
+            let title: (Int) -> String = { index in inputs.first { $0.index == index }?.title ?? "tab \(index)" }
+            var lines = plan.groups.map { group in
+                (group.existingFolderID == nil ? "New folder" : "Into folder") + " \u{201C}\(group.name)\u{201D}: "
+                    + group.tabs.map(title).joined(separator: ", ")
+            }
+            lines += plan.renames.map { "Rename \u{201C}\(title($0.tab))\u{201D} to \u{201C}\($0.name)\u{201D}" }
+            if !plan.duplicates.isEmpty { lines.append("Close duplicates: " + plan.duplicates.map(title).joined(separator: ", ")) }
+            guard !lines.isEmpty else { return "Nothing to change: no folders fit these tabs." }
+            if let confirm, !(await confirm(lines)) { return "The person cancelled the reorganisation; nothing changed." }
+
             let undo = TabOrganizationApplier.apply(plan: plan, tabMapping: mapping, spaceID: spaceID, tabs: tabs)
 
             undoChange = undo.isEmpty ? nil : undo
             canUndo = undoChange != nil
+            undoID = undoChange == nil ? nil : UUID()
 
             Self.log.info("Organization applied")
+            return "Applied:\n" + lines.map { "- " + $0 }.joined(separator: "\n")
 
         } catch is CancellationError {
             // Cancellation is not an organization failure.
+            return "Cancelled."
         } catch {
             let message = error.localizedDescription
             self.error = message
             Self.log.error("Organization failed: \(message)")
+            return "Organization failed: \(message)"
         }
-
-        isOrganizing = false
     }
 
     // MARK: - Auto-Rename
@@ -191,6 +224,7 @@ final class TabOrganizerManager {
         tabs.apply(change)
         undoChange = nil
         canUndo = false
+        undoID = nil
         Self.log.info("Undo complete")
     }
 }

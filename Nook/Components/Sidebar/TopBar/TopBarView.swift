@@ -193,7 +193,8 @@ struct TopBarView: View {
         // Albor brand v2: a soft filled control in the space colour.
         // Albor: the soft fill without its outline: beside the window buttons the outline's edge
         // read as a stray line.
-        .background(NookDesign.Surface.control(tint: spaceTint), in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // Albor (owner, 4 Dec 2026): slightly see-through, so the space colour of the bar shows through.
+        .background(NookDesign.Surface.control(tint: spaceTint).opacity(0.7), in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
         // The bar takes the page's colour, so the control follows that, not the system appearance.
         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }

@@ -145,6 +145,10 @@ struct PinnedGrid: View {
             if needed <= width { break }
             cols -= 1
         }
+        // Albor (owner, 4 Dec 2026): balanced rows, so no tile sits alone. Keep the fewest rows that
+        // fit, then spread the tiles evenly across them: 5 → 3 + 2, 6 → 3 + 3, 7 → 4 + 3, 9 → 3 × 3.
+        let rows = Int((Double(itemCount) / Double(max(1, cols))).rounded(.up))
+        cols = Int((Double(itemCount) / Double(rows)).rounded(.up))
         return max(1, cols)
     }
 

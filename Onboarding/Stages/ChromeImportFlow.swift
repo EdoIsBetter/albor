@@ -28,6 +28,8 @@ struct ChromeImportFlow: View {
     @State private var history = true
     @State private var tabs = true
     @State private var passwordsSaved: Int?
+    /// Albor: macOS is keeping Albor out of Chrome's files (see AlborChromeImport.access).
+    @State private var blocked = false
     @State private var summary = ""
 
     var body: some View {
@@ -52,15 +54,37 @@ struct ChromeImportFlow: View {
             }
         }
         .frame(width: 420)
-        .onAppear {
-            profiles = AlborChromeImport.profiles()
-            chosen = Set(profiles.map(\.directory))
-        }
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        blocked = AlborChromeImport.access() == .blocked
+        profiles = blocked ? [] : AlborChromeImport.profiles()
+        chosen = Set(profiles.map(\.directory))
     }
 
     @ViewBuilder
     private var choosing: some View {
-        if profiles.isEmpty {
+        if blocked {
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Text("macOS is keeping Albor out of Chrome's data")
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    Text("In System Settings › Privacy & Security › Full Disk Access, turn on Albor. If it isn't listed, click + and choose Albor in Applications. Then quit and reopen Albor.")
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .background(.white.opacity(0.08), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                HStack(spacing: 12) {
+                    primary("Open Privacy & Security") { NSWorkspace.shared.open(AlborChromeImport.fullDiskAccessURL) }
+                    secondary("Try Again", action: load)
+                    secondary("Back", action: onBack)
+                }
+            }
+        } else if profiles.isEmpty {
             VStack(spacing: 16) {
                 Text("Chrome isn't on this Mac.").foregroundStyle(.white.opacity(0.8))
                 secondary("Back", action: onBack)

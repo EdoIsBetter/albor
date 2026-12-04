@@ -8,7 +8,7 @@
 # `albor`, the `origin` remote (EdoIsBetter/albor), `gh` signed in, and the Sparkle key in the
 # login keychain (made once with Sparkle's generate_keys; keep a backup with `generate_keys -x`).
 #
-# Signing: ad-hoc (no Apple Developer ID yet). First install: right-click > Open, or System
+# Signing: the self-made "Albor Release Signing" certificate (scripts/albor/sign), no Apple Developer ID. First install: right-click > Open, or System
 # Settings > Privacy & Security > Open Anyway. Updates after that install normally.
 set -e
 root=${0:A:h:h:h}; cd "$root"
@@ -37,7 +37,7 @@ xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Release -destinat
   -derivedDataPath build/release-dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build \
   > $out/xcodebuild.log 2>&1 || { grep -E 'error:' $out/xcodebuild.log | sort -u | head -20; echo "BUILD FAILED"; exit 1 }
 app=build/release-dd/Build/Products/Release/Albor.app
-codesign --force --deep -s - "$app"
+scripts/albor/sign "$app"   # stable certificate, so permissions survive updates
 
 echo "Making the DMG..."
 dmg=$out/Albor-$version.dmg

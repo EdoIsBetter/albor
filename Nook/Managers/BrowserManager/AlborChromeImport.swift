@@ -39,6 +39,26 @@ enum AlborChromeImport {
 
     static var isInstalled: Bool { FileManager.default.fileExists(atPath: root.path) }
 
+    /// Albor: whether macOS lets Albor read Chrome's files. Chrome's folder is protected; without
+    /// the "data from other apps" permission every read fails, which used to show one profile and
+    /// "Nothing to bring over" instead of saying why.
+    enum Access { case readable, blocked, missing }
+    static func access(root: URL = root) -> Access {
+        guard FileManager.default.fileExists(atPath: root.path) else { return .missing }
+        do {
+            _ = try Data(contentsOf: root.appendingPathComponent("Local State"))
+            return .readable
+        } catch let error as NSError {
+            let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            let denied = error.code == NSFileReadNoPermissionError
+                || (underlying?.domain == NSPOSIXErrorDomain && (underlying?.code == Int(EPERM) || underlying?.code == Int(EACCES)))
+            return denied ? .blocked : .readable
+        }
+    }
+
+    /// System Settings › Privacy & Security › Full Disk Access, which always covers Chrome's files.
+    static let fullDiskAccessURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
+
     /// The profiles from Chrome's Local State, Default first; Default alone when that can't be read.
     static func profiles(root: URL = root) -> [ChromeProfile] {
         let fallback = [ChromeProfile(directory: "Default", name: "Default")]

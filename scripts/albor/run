@@ -10,7 +10,7 @@ if [[ "$1" != "--no-build" ]]; then
     -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build > build/xcodebuild.log 2>&1 \
     || { grep -E 'error:' build/xcodebuild.log | sort -u | head -20; echo BUILD FAILED; exit 1 }
   echo BUILD SUCCEEDED
-  codesign --force --deep -s - "$app" >/dev/null 2>&1
+  scripts/albor/sign "$app" >/dev/null 2>&1
 fi
 pkill -f "$app/Contents/MacOS/Albor" 2>/dev/null && sleep 1 || true
 open --env ALBOR_SNAPSHOT_DIR="$root/build/snap" "$app"

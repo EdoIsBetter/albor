@@ -147,6 +147,20 @@ struct WindowView: View {
                         }
                     case "bookmark":   // as ⌘D: save the page and open the card
                         NotificationCenter.default.post(name: .alborBookmarkPage, object: windowState.id)
+                    case "chrome-probe":
+                        // What Albor can read in Chrome's folder (the Chrome import's inputs).
+                        let root = AlborChromeImport.root
+                        var lines: [String] = []
+                        for name in ["Local State", "Default/Bookmarks", "Default/History"] {
+                            let url = root.appendingPathComponent(name)
+                            do { let d = try Data(contentsOf: url); lines.append("\(name): read \(d.count) bytes") }
+                            catch { lines.append("\(name): \((error as NSError).domain) \((error as NSError).code) \(((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code ?? 0)") }
+                        }
+                        let profiles = AlborChromeImport.profiles()
+                        lines.append("profiles: " + profiles.map { "\($0.directory)=\($0.name)" }.joined(separator: ", "))
+                        for profile in profiles { lines.append("\(profile.directory) bookmarks: \(AlborChromeImport.bookmarks(profile).count)") }
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        try? lines.joined(separator: "\n").write(toFile: dir + "/chrome-probe.txt", atomically: true, encoding: .utf8)
                     case let word? where word.hasPrefix("pref:"):
                         // pref:key=value, set inside the app (an outside `defaults write` sends no change notice).
                         let pair = word.dropFirst(5).split(separator: "=", maxSplits: 1).map(String.init)

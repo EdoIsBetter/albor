@@ -1,0 +1,15 @@
+#!/bin/zsh
+# Signs an Albor .app with the "Albor Release Signing" certificate (login keychain), so macOS sees
+# every build as the same app and keeps its permissions (other apps' data, Keychain) across updates.
+# Falls back to ad-hoc when the certificate isn't on this Mac. Backup and restore:
+# ~/Documents/Albor signing/README.txt.
+# Usage: scripts/albor/sign APP
+app=$1
+[[ -d "$app" ]] || { echo "usage: sign APP"; exit 1 }
+id="Albor Release Signing"
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$id\""; then
+  codesign --force --deep --timestamp=none -s "$id" "$app"
+else
+  echo "warning: '$id' not found, signing ad-hoc (permissions won't carry across updates)" >&2
+  codesign --force --deep -s - "$app"
+fi

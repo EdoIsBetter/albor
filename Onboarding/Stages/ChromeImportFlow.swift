@@ -3,8 +3,9 @@
 //  ChromeImportFlow.swift
 //  Albor
 //
-//  Onboarding's Chrome step (28 Nov 2026): pick the profile, tick what comes over (bookmarks,
-//  history, open tabs), optionally add the passwords file Chrome exports, then import.
+//  Onboarding's Chrome step (28 Nov 2026): tick the profiles (all by default; with several, each
+//  becomes a space), tick what comes over (bookmarks, history, open tabs), optionally add the
+//  passwords file Chrome exports, then import.
 //
 
 import AppKit
@@ -21,7 +22,8 @@ struct ChromeImportFlow: View {
     private enum Phase { case choosing, importing, done }
     @State private var phase: Phase = .choosing
     @State private var profiles: [ChromeProfile] = []
-    @State private var profile: ChromeProfile?
+    /// Albor (owner, 4 Dec 2026): any number of profiles, all ticked to start.
+    @State private var chosen: Set<String> = []
     @State private var bookmarks = true
     @State private var history = true
     @State private var tabs = true
@@ -52,7 +54,7 @@ struct ChromeImportFlow: View {
         .frame(width: 420)
         .onAppear {
             profiles = AlborChromeImport.profiles()
-            profile = profiles.first
+            chosen = Set(profiles.map(\.directory))
         }
     }
 
@@ -66,17 +68,21 @@ struct ChromeImportFlow: View {
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 if profiles.count > 1 {
-                    HStack {
-                        Text("Profile").foregroundStyle(.white.opacity(0.7))
-                        Spacer()
-                        Picker("Profile", selection: $profile) {
-                            ForEach(profiles) { Text($0.name).tag(Optional($0)) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Profiles").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        Text("Each profile becomes a space of its own.")
+                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                        ForEach(profiles) { item in
+                            Toggle(item.name, isOn: Binding(
+                                get: { chosen.contains(item.directory) },
+                                set: { on in if on { chosen.insert(item.directory) } else { chosen.remove(item.directory) } }))
+                                .toggleStyle(.checkbox)
+                                .foregroundStyle(.white)
                         }
-                        .labelsHidden()
-                        .fixedSize()
                     }
+                    Divider().overlay(.white.opacity(0.12))
                 }
-                toggle("Bookmarks", "Favorites from your bookmarks bar, folders as pinned folders", $bookmarks)
+                toggle("Bookmarks", "Your bookmarks and their folders, as bookmarks", $bookmarks)
                 toggle("History", "So the address bar suggests the sites you visit", $history)
                 toggle("Open tabs", AlborChromeImport.isRunning
                        ? "Your Chrome windows' tabs (macOS asks once to let Albor see them)"
@@ -111,7 +117,7 @@ struct ChromeImportFlow: View {
 
             HStack(spacing: 12) {
                 primary("Import", action: start)
-                    .disabled(!(bookmarks || history || (tabs && AlborChromeImport.isRunning)))
+                    .disabled(chosen.isEmpty || !(bookmarks || history || (tabs && AlborChromeImport.isRunning)))
                 secondary("Back", action: onBack)
             }
         }
@@ -154,13 +160,14 @@ struct ChromeImportFlow: View {
     }
 
     private func start() {
-        guard let profile else { return }
+        let picked = profiles.filter { chosen.contains($0.directory) }   // in Chrome's order, Default first
+        guard !picked.isEmpty else { return }
         isLoading = true
         withAnimation(.easeInOut(duration: 0.25)) { phase = .importing }
         let wantTabs = tabs && AlborChromeImport.isRunning
         Task {
             let openTabs = wantTabs ? AlborChromeImport.openTabs() : []
-            var text = await browserManager.importChromeData(profile: profile, bookmarks: bookmarks, history: history, openTabs: openTabs)
+            var text = await browserManager.importChromeProfiles(picked, bookmarks: bookmarks, history: history, openTabs: openTabs)
             if let saved = passwordsSaved, saved > 0 { text += " \(saved) passwords are in your keychain." }
             summary = text
             isLoading = false

@@ -274,12 +274,12 @@ enum AlborDiaImport {
                 return Tab(title: f[0], url: f[1], pinned: f[2] == "true")
             }
             let directory = index < order.count ? order[index] : nil
-            return Space(name: name, directory: directory, colorHex: directory.flatMap(colorHex), tabs: tabs)
+            return Space(name: name, directory: directory, colorHex: directory.flatMap { colorHex(directory: $0) }, tabs: tabs)
         }
     }
 
-    private static func localState() -> [String: Any]? {
-        guard let data = try? Data(contentsOf: AlborChromeImport.diaRoot.appendingPathComponent("Local State")) else { return nil }
+    private static func localState(root: URL = AlborChromeImport.diaRoot) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent("Local State")) else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
@@ -288,15 +288,62 @@ enum AlborDiaImport {
         (localState()?["profile"] as? [String: Any])?["profiles_order"] as? [String] ?? []
     }
 
-    /// The space's colour: the profile's colour seed (a signed ARGB integer) as #RRGGBB.
-    static func colorHex(directory: String) -> String? {
-        let cache = (localState()?["profile"] as? [String: Any])?["info_cache"] as? [String: Any]
+    /// The space's colour: the profile's colour seed (a signed ARGB integer) as #RRGGBB. Chrome
+    /// keeps it the same way (pass its `root`).
+    static func colorHex(directory: String, root: URL = AlborChromeImport.diaRoot) -> String? {
+        let cache = (localState(root: root)?["profile"] as? [String: Any])?["info_cache"] as? [String: Any]
         guard let seed = (cache?[directory] as? [String: Any])?["profile_color_seed"] as? Int else { return nil }
         return String(format: "#%06X", UInt32(truncatingIfNeeded: seed) & 0xFFFFFF)
     }
 }
 
 extension BrowserManager {
+    /// Albor (owner, 4 Dec 2026): several Chrome profiles at once. One profile still goes into the
+    /// current space (`importChromeData`); with more, each becomes a space named after it (merged into
+    /// a same-named one, the onboarding starter space dropped), as the Dia import does. Open tabs, which
+    /// Chrome doesn't tie to a profile, go to the first chosen profile's space.
+    func importChromeProfiles(_ profiles: [ChromeProfile], bookmarks: Bool, history: Bool, openTabs: [String]) async -> String {
+        guard profiles.count > 1 else {
+            guard let only = profiles.first else { return "Nothing to bring over." }
+            return await importChromeData(profile: only, bookmarks: bookmarks, history: history, openTabs: openTabs)
+        }
+        let starters = nookSettings?.didFinishOnboarding == false
+            ? tabs.orderedSpaces.filter { space in
+                !space.isAgent && tabs.items(inSpace: space.id).allSatisfy {
+                    $0.parent == .tabs(spaceID: space.id) && $0.url?.host == TabsController.homeURL.host
+                }
+            }.map(\.id) : []
+        let fallbackAccents = ["#5A8DE8", "#E8955A", "#5AB87A", "#C56BD6", "#E8C35A", "#5AC4C4", "#E86B6B"]
+        var last = tabs.orderedSpaces.last { !$0.isAgent }?.id
+        var made = 0, merged = 0
+        var parts: [String] = []
+        for (index, profile) in profiles.enumerated() {
+            let spaceID: UUID
+            if let existing = tabs.orderedSpaces.first(where: {
+                !$0.isAgent && !starters.contains($0.id) && $0.name.caseInsensitiveCompare(profile.name) == .orderedSame
+            }) {
+                spaceID = existing.id
+                merged += 1
+            } else {
+                let color = AlborDiaImport.colorHex(directory: profile.directory, root: AlborChromeImport.root)
+                guard let created = tabs.createSpace(name: profile.name, icon: "",
+                                                     accentHex: color ?? fallbackAccents[index % fallbackAccents.count],
+                                                     after: last, profileName: profile.name) else { continue }
+                spaceID = created
+                last = created
+                made += 1
+            }
+            let text = await importChromeData(profile: profile, bookmarks: bookmarks, history: history,
+                                              openTabs: index == 0 ? openTabs : [], into: spaceID)
+            if !text.isEmpty, text != "Nothing to bring over." { parts.append("\(profile.name): " + text) }
+        }
+        if made > 0 || merged > 0 { starters.forEach { tabs.deleteSpace($0) } }
+        let head = [made > 0 ? (made == 1 ? "1 new space" : "\(made) new spaces") : nil,
+                    merged > 0 ? (merged == 1 ? "1 space merged" : "\(merged) spaces merged") : nil].compactMap { $0 }
+        return ([head.isEmpty ? nil : ListFormatter.localizedString(byJoining: head) + "."] + parts).compactMap { $0 }
+            .joined(separator: "\n")
+    }
+
     /// Brings Dia's spaces over: each space by name (merged into an Albor space of the same name),
     /// its pinned items as favourite tiles, its open tabs at the top of the space's list, its
     /// bookmarks (folders kept) and its history. Returns a summary for the user.

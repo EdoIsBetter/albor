@@ -54,6 +54,12 @@ struct WindowView: View {
         return true
     }
 
+    /// Whether the window buttons show when the library isn't moving them.
+    private var lightsAtRest: Bool {
+        topTabs || nookSettings.sidebarPosition == .right
+            || windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible
+    }
+
     private var pageIsCard: Bool {
         !nookSettings.hideWebContentBorder && (cardInFullScreen || !AlborWindowUI.of(windowState.id).fullScreen)
     }
@@ -72,8 +78,10 @@ struct WindowView: View {
             // In its own view, so a swipe re-renders the push and not this whole window.
             // The window buttons sit in the sidebar's header, so they come and go with it, and
             // with the library while it is out (the container knows how far that is).
-            // Albor: the window buttons always show (28 Nov 2026), at the toolbar's left end when the sidebar is closed.
-            LibraryPushContainer(lightsVisible: true) {
+            // Albor (4 Dec 2026): the window buttons live on the sidebar. With it hidden they hide
+            // too and come back with the hover card; with tabs across the top, or the sidebar on
+            // the right, they stay.
+            LibraryPushContainer(lightsVisible: lightsAtRest) {
                 SidebarWebViewStack()
             }
             .environmentObject(browserManager)
@@ -88,7 +96,7 @@ struct WindowView: View {
 
             // Albor: the window buttons' well, fixed at the window's corner over sidebar, card and toolbar.
             AlborWindowButtonTray(
-                visible: nookSettings.sidebarPosition == .left,
+                visible: nookSettings.sidebarPosition == .left && lightsAtRest,
                 inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible,
                 // On the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
                 onBar: !windowState.isSidebarMenuVisible
@@ -600,6 +608,8 @@ struct WindowView: View {
         let cornerRadius = pageIsCard ? NookDesign.Radius.page : 0
         let hasTopBar = nookSettings.topBarAddressView || topTabs
         let bordered = pageIsCard
+        // Albor (spacing plan §9): with the toolbar above a card page, the two are one card.
+        let cardMode = bordered && hasTopBar && !topTabs
 
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
@@ -624,7 +634,7 @@ struct WindowView: View {
                             .padding(.top, AlborTopTabsMetrics.favoritesGap)
                     }
                     Color.clear.frame(height: AlborLayout.toolbarGap)
-                } else if hasTopBar {
+                } else if hasTopBar && !cardMode {
                     TopBarView()
                         .environmentObject(browserManager)
                         .environment(windowState)
@@ -639,69 +649,22 @@ struct WindowView: View {
                     }
                 }
 
-                VStack(spacing: 0) {
-
-                // Developer Mode on this site: Arc's address and tools bar over the page.
-                if browserManager.showsDeveloperBar(in: windowState),
-                   let session = browserManager.tabs.selectedSession(in: windowState) {
-                    DeveloperBar(session: session)
-                        .environmentObject(browserManager)
-                        .environment(windowState)
-                        .clipShape(UnevenRoundedRectangle(
-                            topLeadingRadius: hasTopBar ? 0 : cornerRadius, bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 0, topTrailingRadius: hasTopBar ? 0 : cornerRadius, style: .continuous))
-                        .zIndex(2400)
+                if cardMode {
+                    // Albor (spacing plan §9): toolbar, bookmarks bar and page as one card.
+                    VStack(spacing: 0) {
+                        TopBarView(inCard: true, showsBookmarks: showsBookmarksBar(topTabs: false))
+                            .environmentObject(browserManager)
+                            .environment(windowState)
+                            .zIndex(2500)
+                        PageCard(cornerRadius: cornerRadius, hasTopBar: true, underToolbar: true)
+                    }
+                    .nookWebPageShadow(in: NookDesign.Radius.shape(cornerRadius), enabled: true)
+                } else {
+                    PageCard(cornerRadius: cornerRadius, hasTopBar: hasTopBar, underToolbar: false)
+                        // The loading indicator sits in the window's top inset, outside the frame
+                        // whose edges cast the shadow.
+                        .nookWebPageShadow(in: NookDesign.Radius.shape(cornerRadius), enabled: bordered)
                 }
-
-                WebsiteView()
-                    // Albor: hidden under the new tab page, so its own fill can't fringe the card's edge.
-                    // Also under Settings: a white blank page showed at its rounded corners.
-                    .opacity(showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) ? 0 : 1)
-                    .zIndex(2000)
-                    // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
-                    .overlay {
-                        if showsNewTab {
-                            AlborNewTabPage()
-                                .environmentObject(browserManager)
-                                .environment(windowState)
-                                .clipShape(NookDesign.Radius.shape(cornerRadius))
-                        }
-                    }
-                    // Albor: Settings, as a page in its own tab.
-                    .overlay {
-                        if AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) {
-                            AlborSettingsPage()
-                                .environmentObject(browserManager)
-                                .environmentObject(browserManager.gradientColorManager)
-                                .environment(windowState)
-                                .clipShape(NookDesign.Radius.shape(cornerRadius))
-                        }
-                    }
-                    // Albor: Ask Albor's full page, over whatever the card shows.
-                    .overlay {
-                        if AlborWindowUI.of(windowState.id).askOpen {
-                            AlborAskPage()
-                                .environmentObject(browserManager)
-                                .environment(windowState)
-                                .clipShape(NookDesign.Radius.shape(cornerRadius))
-                                .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                        }
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if windowState.isPortraitCaptureVisible,
-                           let session = browserManager.tabs.selectedSession(in: windowState) {
-                            PortraitCaptureView(session: session)
-                                .environmentObject(browserManager)
-                                .environment(windowState)
-                                .padding(NookDesign.Spacing.md)
-                                .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
-                                .zIndex(2600)
-                        }
-                    }
-                }
-                // The loading indicator sits in the window's top inset, outside the frame
-                // whose edges cast the shadow.
-                .nookWebPageShadow(in: NookDesign.Radius.shape(cornerRadius), enabled: bordered)
             }
 
             // No inset to sit in, so it floats over the page's top edge.
@@ -719,6 +682,77 @@ struct WindowView: View {
         }
         .padding(.bottom, bordered ? NookDesign.Chrome.pageInset : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The page itself: the developer bar, the web view and its overlays (new tab, Settings, Ask).
+    /// Under the toolbar in the one-card layout its top corners are square.
+    @ViewBuilder
+    private func PageCard(cornerRadius: CGFloat, hasTopBar: Bool, underToolbar: Bool) -> some View {
+        let pageShape = underToolbar
+            ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: cornerRadius,
+                                              bottomTrailingRadius: cornerRadius, topTrailingRadius: 0, style: .continuous))
+            : AnyShape(NookDesign.Radius.shape(cornerRadius))
+        VStack(spacing: 0) {
+
+        // Developer Mode on this site: Arc's address and tools bar over the page.
+        if browserManager.showsDeveloperBar(in: windowState),
+           let session = browserManager.tabs.selectedSession(in: windowState) {
+            DeveloperBar(session: session)
+                .environmentObject(browserManager)
+                .environment(windowState)
+                .clipShape(UnevenRoundedRectangle(
+                    topLeadingRadius: hasTopBar ? 0 : cornerRadius, bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0, topTrailingRadius: hasTopBar ? 0 : cornerRadius, style: .continuous))
+                .zIndex(2400)
+        }
+
+        WebsiteView()
+            // Albor: hidden under the new tab page, so its own fill can't fringe the card's edge.
+            // Also under Settings: a white blank page showed at its rounded corners.
+            .opacity(showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) ? 0 : 1)
+            .zIndex(2000)
+            // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
+            .overlay {
+                if showsNewTab {
+                    AlborNewTabPage()
+                        .environmentObject(browserManager)
+                        .environment(windowState)
+                        .clipShape(pageShape)
+                }
+            }
+            // Albor: Settings, as a page in its own tab.
+            .overlay {
+                if AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) {
+                    AlborSettingsPage()
+                        .environmentObject(browserManager)
+                        .environmentObject(browserManager.gradientColorManager)
+                        .environment(windowState)
+                        .clipShape(pageShape)
+                }
+            }
+            // Albor: Ask Albor's full page, over whatever the card shows.
+            .overlay {
+                if AlborWindowUI.of(windowState.id).askOpen {
+                    AlborAskPage()
+                        .environmentObject(browserManager)
+                        .environment(windowState)
+                        .clipShape(pageShape)
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if windowState.isPortraitCaptureVisible,
+                   let session = browserManager.tabs.selectedSession(in: windowState) {
+                    PortraitCaptureView(session: session)
+                        .environmentObject(browserManager)
+                        .environment(windowState)
+                        .padding(NookDesign.Spacing.md)
+                        .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
+                        .zIndex(2600)
+                }
+            }
+        }
+        .environment(\.alborPageUnderToolbar, underToolbar)
     }
 
     @ViewBuilder

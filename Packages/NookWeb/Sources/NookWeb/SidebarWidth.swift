@@ -17,7 +17,7 @@ public enum SidebarWidth {
     public static let compactBelow: CGFloat = 130
     public static let min: CGFloat = 164
     public static let max: CGFloat = 500
-    public static let standard: CGFloat = 260   // four 55 pt wide favorite tiles: 8 + 8 + 4 * 55 + 3 * 8
+    public static let standard: CGFloat = 224   // four 55 pt wide favorite tiles: 8 + 8 + 4 * 55 + 3 * 8
     public static let snap: CGFloat = 14
 
     /// The width a drag to `proposed` ends up at: 0 (hidden) below `hide`, clamped to `min...max`,

@@ -18,19 +18,19 @@ import NookUI
 // Card 44, inset 4 → controls 36 (radius 16) → buttons 28 (radius 12). Concentric with R 20.
 enum TopBarMetrics {
     // Albor: the thin bar (spacing plan §2b): padding stays 4, the controls shrink to 32.
-    static let height: CGFloat = 40
-    static let horizontalPadding: CGFloat = 4
-    static let verticalPadding: CGFloat = 4
-    static let barRadius: CGFloat = 18        // concentric: 14 + 4
+    static let height: CGFloat = 44           // Albor (plan §9): 32 controls 6 in from the card's corner
+    static let horizontalPadding: CGFloat = 6
+    static let verticalPadding: CGFloat = 6
+    static let barRadius: CGFloat = 20        // concentric: 14 + 6, the page card's radius
     static let control: CGFloat = 32          // nav well and address field height
-    static let controlRadius: CGFloat = 14    // 18 − 4
+    static let controlRadius: CGFloat = 14    // 20 − 6
     static let groupInset: CGFloat = 2        // nav well padding → buttons 28
     static let buttonWidth: CGFloat = 32
     static let buttonHeight: CGFloat = 28
     static let buttonRadius: CGFloat = 12     // 14 − 2
     static let fieldLeading: CGFloat = 10     // address text inset
     static let fieldTrailing: CGFloat = 2     // buttons inside the field: 28 centred in 32
-    static let trailingMargin: CGFloat = 2    // last trailing button sits 6 from the bar's edge
+    static let trailingMargin: CGFloat = 2    // a last 28 button sits 8 from the bar's edge, as from its top
 }
 
 struct TopBarView: View {
@@ -49,11 +49,16 @@ struct TopBarView: View {
     @AppStorage(AlborPrefs.Key.showChatButton) private var showChatButton = true
     @AppStorage(AlborPrefs.Key.showSiteControlsButton) private var showSiteControlsButton = true
     @State private var previousTabId: UUID? = nil
+    /// Albor (spacing plan §9): the top of the one card (toolbar, bookmarks bar, page). Only the
+    /// card's top corners are round, and the bookmarks bar sits under the bar on the same colour.
+    var inCard: Bool = false
+    var showsBookmarks: Bool = false
 
     var body: some View {
         let cornerRadius: CGFloat = nookSettings.hideWebContentBorder ? 0 : TopBarMetrics.barRadius
 
         ZStack {
+          VStack(spacing: 0) {
             // Main content
             ZStack {
                 HStack(spacing: 8) {
@@ -75,27 +80,45 @@ struct TopBarView: View {
 
                     if showsChat && showChatButton
                     {
+                        // Albor: a 32 control in the bar's corner, 6 from its top and right edges,
+                        // its radius concentric with the corner's (20 − 6).
                         ChatButton(navButtonColor: navButtonColor)
-                            .padding(.trailing, TopBarMetrics.trailingMargin)
+                            .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its fill follows the bar, as the nav well's does
                     }
 
                 }
 
             }
             .padding(.horizontal, TopBarMetrics.horizontalPadding)
-            // Albor: with the sidebar closed the window buttons sit at the bar's left end; the
-            // bar's own content starts 8 past their tray (12 + 76 + 8 = 96 from the window).
-            .padding(.leading, clearsWindowButtons ? AlborTray.barInset + AlborTray.width + 8 - TopBarMetrics.horizontalPadding : 0)
-            .animation(NookDesign.Motion.standard, value: clearsWindowButtons)
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
             .frame(height: TopBarMetrics.height)
+
+            if inCard && showsBookmarks {
+                AlborBookmarksBarView()
+                    // Albor: a 0.5 line between toolbar and bookmarks, 6 in from the card's edges
+                    // like the controls, so the two rows read as separate levels.
+                    .overlay(alignment: .top) {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.12))
+                            .frame(height: 0.5)
+                            .padding(.horizontal, TopBarMetrics.horizontalPadding)
+                            .allowsHitTesting(false)
+                    }
+                    .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its text follows the bar
+            }
+          }
             .background(topBarBackgroundColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
                 value: topBarBackgroundColor
             )
-            .clipShape(NookDesign.Radius.shape(cornerRadius))  // Albor: a whole card, no rule along the bottom
+            // Albor: a whole card, no rule along the bottom; in the one card only its top corners round.
+            .clipShape(inCard
+                ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: NookDesign.Radius.page, bottomLeadingRadius: 0,
+                                                  bottomTrailingRadius: 0, topTrailingRadius: NookDesign.Radius.page,
+                                                  style: .continuous))
+                : AnyShape(NookDesign.Radius.shape(cornerRadius)))
         }
         .background(
             GeometryReader { geometry in
@@ -339,10 +362,6 @@ struct TopBarView: View {
         return Color(nsColor: NookDesign.Surface.alborWin)
     }
 
-    /// The window buttons' tray is over this bar's left end: sidebar closed, library shut.
-    private var clearsWindowButtons: Bool {
-        nookSettings.sidebarPosition == .left && !windowState.isSidebarVisible && !windowState.isSidebarMenuVisible
-    }
 
     /// A page Albor draws itself: the new tab page or Settings (they share the bar's colours).
     private var isOnNewTab: Bool {
@@ -514,13 +533,14 @@ struct TopBarView: View {
 }
 
 struct ChatButton: View {
+    @Environment(\.alborSpaceTint) private var spaceTint
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @State private var isHovered: Bool = false
 
     var navButtonColor: Color
-    
-    
+    /// Albor: concentric with the bar's corner it sits in.
+    var radius: CGFloat = TopBarMetrics.controlRadius
 
 
     var body: some View {
@@ -533,15 +553,11 @@ struct ChatButton: View {
             }
             .font(NookDesign.Font.body)
             .foregroundStyle(navButtonColor)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(backgroundColor)
-            .clipShape(
-                NookDesign.Radius.shape(NookDesign.Radius.sm)
-            )
-            .contentShape(
-                NookDesign.Radius.shape(NookDesign.Radius.sm)
-            )
+            // Albor: the same height and fill as the nav well and address field beside it.
+            .padding(.horizontal, 10)
+            .frame(height: TopBarMetrics.control)
+            .background(backgroundColor, in: NookDesign.Radius.shape(radius))
+            .contentShape(NookDesign.Radius.shape(radius))
         }
         .buttonStyle(.plain)
         .onHoverTracking { state in
@@ -551,12 +567,7 @@ struct ChatButton: View {
     }
     
     private var backgroundColor: Color {
-        let isDark = browserManager.tabs.selectedSession(in: windowState)?.topBarBackgroundColor?.isPerceivedDark == true
-        if isHovered {
-            return isDark ? .white.opacity(0.15) : .black.opacity(0.1)
-        } else {
-            return isDark ? .white.opacity(0.1) : .black.opacity(0.05)
-        }
+        NookDesign.Surface.control(tint: spaceTint).opacity(isHovered ? 1 : 0.7)
     }
 
 }

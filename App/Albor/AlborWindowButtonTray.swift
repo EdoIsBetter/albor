@@ -21,21 +21,25 @@ import NookDesign
 import NookWeb
 
 enum AlborTray {
-    static let origin: CGFloat = NookDesign.Chrome.pageInset   // 12, the window gap
+    static let origin: CGFloat = 12   // the window gap before plan §9; the tray keeps it
     static let clearance: CGFloat = 8
     static let light: CGFloat = 14
     static let width: CGFloat = 76
     static let height: CGFloat = light + clearance * 2         // 30
     /// The tray's left edge: the window gap, plus the card inset while the auto-hide card is out.
     static func trayOrigin(inCard: Bool, onBar: Bool = false) -> CGFloat {
-        origin + (inCard ? clearance : onBar ? barInset : 0)   // 12, 20 in the card, 17 on the toolbar
+        // On the toolbar it measures from the bar's own edge (the window gap, 6 since plan §9), so
+        // its room on the left matches above and below: 6 + 7 = 13, and 8 clear of the nav well.
+        if onBar { return AlborLayout.toolbarTop + barInset }
+        // In the auto-hide card: 8 inside its corner. The card sits the window gap (6) from the edge.
+        return inCard ? NookDesign.Chrome.pageInset + clearance : origin   // 12, or 14 in the card
     }
-    /// On the toolbar the well keeps the same room on its left as above and below it (40 − 30) / 2.
+    /// On the toolbar the well keeps the same room on its left as above and below it (44 − 30) / 2 = 7.
     static let barInset: CGFloat = (TopBarMetrics.height - height) / 2
-    /// The tray's top: centred on the toolbar (12 + (40 − 30) / 2 = 17), or 8 inside the
+    /// The tray's top: centred on the toolbar (6 + (44 − 30) / 2 = 13), or 8 inside the
     /// auto-hide card's corner (20), concentric with it.
     static func trayTop(inCard: Bool) -> CGFloat {
-        inCard ? origin + clearance : AlborLayout.toolbarTop + (TopBarMetrics.height - height) / 2
+        inCard ? NookDesign.Chrome.pageInset + clearance : AlborLayout.toolbarTop + (TopBarMetrics.height - height) / 2
     }
     /// The close button's corner: 8 inside the tray.
     static func lightsOrigin(inCard: Bool, onBar: Bool = false) -> CGFloat { trayOrigin(inCard: inCard, onBar: onBar) + clearance }
@@ -62,7 +66,10 @@ struct AlborWindowButtonTray: View {
         AlborWell(shape: Capsule(style: .continuous))
             .allowsHitTesting(false)
             .overlay {
-                if fullScreen { AlborFullScreenLights(window: windowState.window) }
+                if fullScreen {
+                    AlborFullScreenLights(window: windowState.window)
+                        .frame(width: 23 * 2 + AlborTray.light, height: AlborTray.light)
+                }
             }
             .frame(width: AlborTray.width, height: AlborTray.height)
             .padding(.leading, AlborTray.trayOrigin(inCard: inCard, onBar: onBar))
@@ -202,39 +209,57 @@ final class AlborWindowButtonsView: NSView {
 }
 
 /// The window buttons, drawn, for full screen. Same size, spacing and colours as macOS 27's.
-struct AlborFullScreenLights: View {
+/// In full screen AppKit moves the window's own buttons into its hover band, so the tray hosts a
+/// second set of Apple's real buttons (`standardWindowButton(_:for:)`), drawn and animated by
+/// AppKit: close, minimise (disabled, as AppKit has it in full screen) and green to leave.
+struct AlborFullScreenLights: NSViewRepresentable {
     weak var window: NSWindow?
-    @State private var hovering = false
 
+    func makeNSView(context: Context) -> AlborLightsGroup { AlborLightsGroup() }
+    func updateNSView(_ view: AlborLightsGroup, context: Context) { view.window_ = window }
+}
+
+final class AlborLightsGroup: NSView {
     private static let stride: CGFloat = 23   // AppKit's distance between neighbouring buttons
+    weak var window_: NSWindow? { didSet { wire() } }
+    private var buttons: [NSButton] = []
+    private var hovering = false { didSet { buttons.forEach { $0.needsDisplay = true } } }
 
-    var body: some View {
-        HStack(spacing: Self.stride - AlborTray.light) {
-            light(Color(red: 1, green: 0.373, blue: 0.341), glyph: "xmark", enabled: true) { window?.performClose(nil) }
-            light(Color.primary.opacity(0.25), glyph: nil, enabled: false) {}
-            light(Color(red: 0.157, green: 0.784, blue: 0.251), glyph: "arrow.down.right.and.arrow.up.left", enabled: true) {
-                window?.toggleFullScreen(nil)
-            }
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        let mask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullScreen]
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = NSWindow.standardWindowButton(type, for: mask) else { continue }
+            addSubview(button)
+            buttons.append(button)
         }
-        .onHover { hovering = $0 }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: Self.stride * 2 + AlborTray.light, height: AlborTray.light)
     }
 
-    private func light(_ color: Color, glyph: String?, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-                .overlay {
-                    if hovering, let glyph {
-                        Image(systemName: glyph)
-                            .font(.system(size: 7.5, weight: .bold))
-                            .foregroundStyle(Color.black.opacity(0.55))
-                    }
-                }
-                .frame(width: AlborTray.light, height: AlborTray.light)
-                .contentShape(Circle())
+    override func layout() {
+        super.layout()
+        for (index, button) in buttons.enumerated() {
+            let size = button.frame.size
+            button.setFrameOrigin(NSPoint(x: CGFloat(index) * Self.stride + (AlborTray.light - size.width) / 2,
+                                          y: (bounds.height - size.height) / 2))
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
     }
+
+    private func wire() {
+        guard buttons.count == 3 else { return }
+        buttons[0].target = window_; buttons[0].action = #selector(NSWindow.performClose(_:))
+        buttons[1].isEnabled = false
+        buttons[2].target = window_; buttons[2].action = #selector(NSWindow.toggleFullScreen(_:))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
+    /// AppKit asks the buttons' superview this to decide whether to show their symbols.
+    @objc func _mouseInGroup(_ button: NSButton) -> Bool { hovering }
 }

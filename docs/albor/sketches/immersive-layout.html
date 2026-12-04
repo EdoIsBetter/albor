@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Albor: a more immersive page</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{background:#0F0E0C;color:#F4EFE8;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;padding:28px 32px 48px}
+  h1{font-size:20px;margin-bottom:4px} p.lead{color:#A89F93;margin-bottom:20px;max-width:960px}
+  .row{display:flex;gap:28px;flex-wrap:wrap}
+  .opt{width:560px} .opt h3{font-size:13px;margin:0 0 4px} .opt p{color:#A89F93;margin:0 0 10px;min-height:38px}
+  /* a 1440 x 900 window at 0.39 scale = 560 x 350 */
+  .win{width:560px;height:350px;border-radius:12px;background:#3B2626;position:relative;overflow:hidden;border:1px solid #2a2622}
+  .side{position:absolute;left:0;top:0;bottom:0;background:#3B2626}
+  .lights{position:absolute;left:10px;top:9px;display:flex;gap:5px}.lights i{width:6px;height:6px;border-radius:3px;background:#6b5a55}
+  .tiles{position:absolute;left:8px;top:28px;display:grid;gap:4px}
+  .tiles b{height:18px;border-radius:5px;background:#4c3a37}
+  .rows{position:absolute;left:8px;right:8px;top:74px}.rows div{height:9px;border-radius:3px;background:#4a3936;margin-bottom:7px}
+  .card{position:absolute;border-radius:9px;background:#1E1C1A;overflow:hidden}
+  .tb{height:16px;border-radius:7px;background:#2c2422}
+  .bm{height:11px}
+  .bmrow{display:flex;gap:6px;padding:0 6px;align-items:center;height:100%}.bmrow i{width:34px;height:5px;border-radius:2px;background:#5a4a46}
+  .page{position:absolute;border-radius:9px;background:linear-gradient(135deg,#C46A8E,#E59A62 60%,#7A3C6E)}
+  .pageinner{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(135deg,#C46A8E,#E59A62 60%,#7A3C6E)}
+  .tag{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:6px;font-size:11px}
+  ul{color:#A89F93;margin:10px 0 0 18px;padding:0} li{margin:2px 0}
+  b.gold{color:#F2B95A}
+</style></head><body>
+<h1>A more immersive page</h1>
+<p class="lead">Both drawn as a 1440 × 900 window at the same scale. The page area is the coloured part.</p>
+<div class="row">
+  <div class="opt"><h3>Albor today</h3><p>Three separate cards (toolbar, bookmarks bar, page) with gaps between them, 12 pt around everything, sidebar 260 pt.</p>
+    <div class="win">
+      <div class="side" style="width:101px"><div class="lights"><i></i><i></i><i></i></div>
+        <div class="tiles" style="grid-template-columns:repeat(4,1fr);width:85px"><b></b><b></b><b></b><b></b></div>
+        <div class="rows"><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+      <!-- toolbar card: top 12, h 40 -> 4.7 / 15.6 -->
+      <div class="card" style="left:106px;right:5px;top:5px;height:16px"></div>
+      <!-- bookmarks bar: gap 7 (2.7) then 28 (11) -->
+      <div style="position:absolute;left:106px;right:5px;top:23.5px;height:11px"><div class="bmrow"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <!-- page card: gap 7 then to bottom 12 -->
+      <div class="page" style="left:106px;right:5px;top:37px;bottom:5px"></div>
+      <div class="tag">page ≈ 1176 × 798</div>
+    </div></div>
+
+  <div class="opt"><h3>Proposed: one card, closer to the edges <b class="gold">recommended</b></h3><p>Toolbar and bookmarks bar become the top of the page card (one surface, like Dia), 6 pt around it, sidebar 224 pt.</p>
+    <div class="win">
+      <div class="side" style="width:87px"><div class="lights"><i></i><i></i><i></i></div>
+        <div class="tiles" style="grid-template-columns:repeat(3,1fr);width:71px"><b></b><b></b><b></b></div>
+        <div class="rows"><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+      <div class="card" style="left:89px;right:2.3px;top:2.3px;bottom:2.3px">
+        <div style="padding:2px 3px"><div class="tb"></div></div>
+        <div class="bm"><div class="bmrow"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="pageinner" style="top:31px"></div>
+      </div>
+      <div class="tag">page ≈ 1218 × 812, one surface</div>
+    </div></div>
+</div>
+<ul>
+  <li><b>One card:</b> no gaps or separate edges between toolbar, bookmarks bar and page; the toolbar takes the page's colour as it does today.</li>
+  <li><b>Thinner margin:</b> 12 → 6 pt around the card, so the page reaches closer to the window edges.</li>
+  <li><b>Narrower sidebar:</b> 260 → 224 pt by default (three favourites per row, which balanced rows already use); still resizable.</li>
+</ul>
+</body></html>

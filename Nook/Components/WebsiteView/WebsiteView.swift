@@ -173,6 +173,7 @@ struct WebsiteView: View {
     @Environment(BrowserWindowState.self) private var windowState
     @EnvironmentObject var splitManager: SplitViewManager
     @Environment(\.nookSettings) var nookSettings
+    @Environment(\.alborPageUnderToolbar) private var pageUnderToolbar
     @State private var hoveredLink: String?
     @State private var isCommandPressed: Bool = false
     @State private var isDropTargeted: Bool = false
@@ -220,7 +221,7 @@ struct WebsiteView: View {
                             compositorVersion: windowState.compositorVersion,
                             selectedItemID: windowState.selectedItemID,
                             cornerRadius: cornerRadius,
-                            squareTopCorners: browserManager.showsDeveloperBar(in: windowState)  // Albor
+                            squareTopCorners: browserManager.showsDeveloperBar(in: windowState) || pageUnderToolbar  // Albor
                         )
                         .coordinateSpace(name: dragCoordinateSpace)
                         // The page-frame shadow is drawn separately by WindowView, and the

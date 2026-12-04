@@ -317,3 +317,24 @@ See docs/albor/brand-v2.md. Chrome = space colour 16% / 22% over the window neut
 | New tab shortcuts | 44 tiles r14, 56 wide with caption, 10 apart, 18 under the field | layout only (no favorites in test space) |
 | Toolbar nav group | soft control r14 in the space colour | snapped (blue on School) |
 | Go button | space colour muted, white text | snapped (muted blue) |
+
+## §9 Immersive layout, option 1 "the space is the frame" (owner's pick, 4 Dec 2026)
+
+Sketch: docs/albor/sketches/immersive-character.html (option 1). Sidebar layout.
+
+| Element | Before | After |
+|---|---|---|
+| Window gap G (`NookDesign.Chrome.pageInset`): card top/right/bottom, sidebar sides | 12 | **6** |
+| Toolbar | its own card, r18 | the **top of the page card**: no own corners, full card width |
+| Toolbar → bookmarks bar → page | 7 / 7 gaps | **0**: one surface |
+| Page card | r20 (`Radius.page`) | **one card** holding toolbar (40) + bookmarks bar (28, when shown) + page; r20 outside, square inside |
+| Page top (with bookmarks bar) | 12 + 40 + 7 + 28 + 7 = 94 | 6 + 40 + 28 = **74** |
+| Default sidebar width (`SidebarWidth.standard`) | 260 | **224** (three favourite columns: 8 + 3 × 64 + 2 × 8 + 8) |
+| Window buttons tray | x 12 | **x 12 kept** (`AlborTray.origin` stays 12, clear of the window's rounded corner); y follows the toolbar centre (6 + 20 − 15 = 11) |
+| Frame colour (space without a theme) | space colour 16% / 22% | **28% / 34%**: deeper, so the frame carries the identity |
+
+Measure after building: card edges at 6 from the window, toolbar and page flush, page top 74.
+
+**Built and measured (4 Dec 2026):** card at 6 from the window top, right and bottom; toolbar 40 + bookmarks bar 28, page directly under them; nav well 4 from the card's left and top edges.
+**Albor AI button:** 32 high like the nav well and address field, `Surface.control(tint)` at 70% (100% on hover), 4 from the card's top and right edges, radius concentric with the corner (20 − 4 = 16 in the card, 18 − 4 = 14 otherwise).
+**Not changed yet:** the frame colour. A plain space's frame is the Settings › Appearance › Glass surface (Transparency and Grain sliders), not `Surface.chrome`.

@@ -67,7 +67,7 @@ public enum NookDesign {
 
     public enum Chrome {
         /// Window inset around web content (20px on Retina).
-        public static let pageInset: CGFloat = 12  // Albor: window gap G
+        public static let pageInset: CGFloat = 6  // Albor: window gap G (12 → 6 for the one-card layout, plan §9)
         public static let splitGap: CGFloat = pageInset
     }
 

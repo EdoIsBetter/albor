@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Albor: immersive, with character</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{background:#0F0E0C;color:#F4EFE8;font:13px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;padding:28px 32px 48px}
+  h1{font-size:20px;margin-bottom:4px} p.lead{color:#A89F93;margin-bottom:22px;max-width:980px}
+  .row{display:flex;gap:28px;flex-wrap:wrap}
+  .opt{width:560px} .opt h3{font-size:13px;margin:0 0 4px} .opt p{color:#A89F93;margin:0 0 10px;min-height:56px}
+  .win{width:560px;height:350px;border-radius:12px;position:relative;overflow:hidden;border:1px solid #2a2622}
+  .lights{position:absolute;left:10px;top:9px;display:flex;gap:5px;z-index:3}.lights i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.28)}
+  .tiles{position:absolute;left:8px;top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:71px}
+  .tiles b{height:18px;border-radius:5px;background:rgba(255,255,255,.08)} .tiles b.on{background:rgba(255,255,255,.18);box-shadow:0 0 0 1px #F2B95A inset}
+  .rows{position:absolute;left:8px;width:71px;top:74px}.rows div{height:9px;border-radius:3px;background:rgba(255,255,255,.08);margin-bottom:7px}
+  .dots{position:absolute;left:10px;bottom:9px;display:flex;gap:5px}.dots i{width:5px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}.dots i.on{background:#F2B95A}
+  .card{position:absolute;left:89px;right:2.3px;top:2.3px;bottom:2.3px;border-radius:9px;overflow:hidden}
+  .tb{position:absolute;left:3px;right:3px;top:2px;height:15px;border-radius:7px;display:flex;align-items:center;gap:5px;padding:0 6px}
+  .tb i{width:30px;height:5px;border-radius:2px;background:rgba(255,255,255,.35)} .tb i.url{width:120px}
+  .bm{position:absolute;left:0;right:0;top:19px;height:11px;display:flex;gap:6px;padding:0 7px;align-items:center}.bm i{width:30px;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
+  .page{position:absolute;left:0;right:0;bottom:0;top:31px;background:linear-gradient(135deg,#C46A8E,#E59A62 60%,#7A3C6E)}
+  .grain{position:absolute;inset:0;opacity:.18;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E")}
+  ul{color:#A89F93;margin:8px 0 0 18px;padding:0;font-size:12px} li{margin:2px 0}
+  .tag{display:inline-block;font-size:10px;color:#F2B95A;border:1px solid #6b5326;border-radius:6px;padding:0 5px;margin-left:6px;vertical-align:1px}
+</style></head><body>
+<h1>Immersive, with character</h1>
+<p class="lead">All three share the immersive base: one card (toolbar, bookmarks bar and page together), about 6 pt around it, a 224 pt sidebar. What changes is where Albor's identity lives. Drawn for a rose-coloured space, to show the space colour at work.</p>
+<div class="row">
+
+  <div class="opt"><h3>1 · The space is the frame <span class="tag">recommended</span></h3>
+    <p>The window around the page is your space's colour, deep and saturated, with Albor's paper grain. The page is a calm, sharp card on it. Switching spaces recolours the whole frame, so you always know where you are.</p>
+    <div class="win" style="background:linear-gradient(160deg,#7A2E4A,#4A1C2E)"><div class="grain"></div>
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tiles"><b></b><b></b><b class="on"></b><b></b><b></b></div><div class="rows"><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+      <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+      <div class="card" style="background:#1E1A1B;box-shadow:0 8px 24px rgba(0,0,0,.35)">
+        <div class="tb" style="background:rgba(122,46,74,.35)"><i></i><i class="url"></i></div>
+        <div class="bm"><i></i><i></i><i></i><i></i></div><div class="page"></div></div></div>
+    <ul><li>Character: colour + grain in the frame, the gold dot for the current space.</li><li>Immersion: thin frame, one card, nothing between toolbar and page.</li></ul></div>
+
+  <div class="opt"><h3>2 · Dawn edge</h3>
+    <p>Neutral warm frame like today, but the card gets a signature: a thin light along its top edge in the space colour that warms to gold while a page loads (Albor's "first light"), and a soft glow behind the card.</p>
+    <div class="win" style="background:#1B1916">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tiles"><b></b><b></b><b class="on"></b><b></b><b></b></div><div class="rows"><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+      <div class="dots"><i></i><i class="on"></i><i></i><i></i></div>
+      <div class="card" style="background:#24201E;box-shadow:0 0 40px rgba(196,106,142,.28),0 0 0 1px rgba(255,255,255,.06)">
+        <div style="position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#E59A62,#F2B95A,#E59A62,transparent)"></div>
+        <div class="tb" style="background:rgba(255,255,255,.06)"><i></i><i class="url"></i></div>
+        <div class="bm"><i></i><i></i><i></i><i></i></div><div class="page"></div></div></div>
+    <ul><li>Character: the dawn light, a brand moment you see every page load.</li><li>Immersion: calm frame; the page stays the brightest thing.</li></ul></div>
+
+  <div class="opt"><h3>3 · Paper chrome</h3>
+    <p>The sidebar and toolbar are Albor's cream paper (light) or warm charcoal paper (dark) with visible grain, like the icon; the page sits flush beside it. Tactile and unmistakably Albor, the most "object-like".</p>
+    <div class="win" style="background:#EDE6DA"><div class="grain" style="opacity:.35"></div>
+      <div class="lights"><i style="background:#c8bfb2"></i><i style="background:#c8bfb2"></i><i style="background:#c8bfb2"></i></div>
+      <div class="tiles"><b style="background:rgba(0,0,0,.06)"></b><b style="background:rgba(0,0,0,.06)"></b><b style="background:#fff;box-shadow:0 0 0 1px #E0A64A inset"></b><b style="background:rgba(0,0,0,.06)"></b><b style="background:rgba(0,0,0,.06)"></b></div>
+      <div class="rows"><div style="background:rgba(0,0,0,.07)"></div><div style="background:rgba(0,0,0,.07)"></div><div style="background:rgba(0,0,0,.07)"></div><div style="background:rgba(0,0,0,.07)"></div><div style="background:rgba(0,0,0,.07)"></div></div>
+      <div class="dots"><i style="background:rgba(0,0,0,.2)"></i><i class="on" style="background:#E0A64A"></i><i style="background:rgba(0,0,0,.2)"></i></div>
+      <div class="card" style="background:#F6F1E8;box-shadow:0 1px 2px rgba(0,0,0,.12)">
+        <div class="tb" style="background:rgba(0,0,0,.05)"><i style="background:rgba(0,0,0,.25)"></i><i class="url" style="background:rgba(0,0,0,.25)"></i></div>
+        <div class="bm"><i style="background:rgba(0,0,0,.2)"></i><i style="background:rgba(0,0,0,.2)"></i><i style="background:rgba(0,0,0,.2)"></i></div><div class="page"></div></div></div>
+    <ul><li>Character: material, the icon's paper made into the browser.</li><li>Immersion: flush page, but the chrome is more present than option 1.</li></ul></div>
+
+</div></body></html>

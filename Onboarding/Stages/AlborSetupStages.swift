@@ -274,3 +274,114 @@ struct AgentStage: View {
         }
     }
 }
+
+// MARK: - Your spaces (after an import)
+
+/// Albor (owner, 4 Dec 2026): when onboarding already has several spaces (a Dia or multi-profile
+/// Chrome import), step 2 lets people pick each one's icon and rename it, in place of "Make your
+/// first space". Spaces still on the plain dot get an icon guessed from their name to start with.
+/// Spacing: rows 44 tall (icon tile 44, r control; name field 44), 10 between, list ≤ 5 rows then scrolls.
+struct ImportedSpacesStage: View {
+    @EnvironmentObject var browserManager: BrowserManager
+    private var spaces: [SpaceRecord] { browserManager.tabs.orderedSpaces.filter { !$0.isAgent } }
+
+    var body: some View {
+        VStack(spacing: 20) {
+            VStack(spacing: 6) {
+                Text("Your spaces")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Pick an icon for each, and rename any you like.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(spaces) { space in ImportedSpaceRow(space: space) }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.never)
+            .frame(width: 420)
+            .frame(maxHeight: 44 * 5 + 10 * 4 + 4)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear(perform: suggestIcons)
+    }
+
+    /// Spaces still on the plain dot get a first guess from their name; anything picked stays.
+    private func suggestIcons() {
+        for space in spaces where SpaceIcon.isDot(space.icon) {
+            if let guess = Self.guess(for: space.name) {
+                browserManager.tabs.updateSpace(space.id, name: nil, icon: guess, accentHex: nil)
+            }
+        }
+    }
+
+    /// Words in a space's name → an SF Symbol. Nil leaves the dot.
+    static func guess(for name: String) -> String? {
+        let words = name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        let table: [([String], String)] = [
+            (["work", "office", "job", "business", "company", "team"], "briefcase.fill"),
+            (["school", "isa", "uni", "university", "college", "class", "study", "homework", "ib"], "graduationcap.fill"),
+            (["personal", "home", "me", "private", "family", "edo", "edoardo"], "house.fill"),
+            (["shop", "shopping", "shoes", "store", "buy"], "bag.fill"),
+            (["claude", "ai", "chatgpt", "gpt", "gemini"], "sparkles"),
+            (["dev", "code", "coding", "github", "programming"], "chevron.left.forwardslash.chevron.right"),
+            (["music", "spotify", "songs"], "music.note"),
+            (["game", "games", "gaming"], "gamecontroller.fill"),
+            (["travel", "trip", "holiday", "vacation"], "airplane"),
+            (["money", "finance", "bank", "budget"], "creditcard.fill"),
+            (["news", "read", "reading"], "newspaper.fill"),
+            (["design", "art", "edit", "video", "photo"], "paintpalette.fill"),
+            (["fitness", "gym", "sport", "sports", "health"], "figure.run"),
+            (["social", "friends", "chat"], "bubble.left.and.bubble.right.fill"),
+        ]
+        for (keys, symbol) in table where words.contains(where: keys.contains) { return symbol }
+        return nil
+    }
+}
+
+private struct ImportedSpaceRow: View {
+    @EnvironmentObject var browserManager: BrowserManager
+    let space: SpaceRecord
+    @State private var name = ""
+    @State private var showIcons = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { showIcons = true } label: {
+                SpaceIcon(space.icon)
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(space.accentColor.opacity(0.35), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "pencil.circle.fill").font(.system(size: 14))
+                            .foregroundStyle(.white, .black.opacity(0.5)).offset(x: 4, y: 4)
+                    }
+            }
+            .buttonStyle(.plain)
+            .help("Choose an icon")
+            .popover(isPresented: $showIcons, arrowEdge: .bottom) {
+                SpaceIconPicker(icon: Binding(
+                    get: { space.icon },
+                    set: { browserManager.tabs.updateSpace(space.id, name: nil, icon: $0, accentHex: nil) }
+                )) { showIcons = false }
+            }
+            TextField("Space name", text: $name)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(.white.opacity(0.10), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                .onChange(of: name) { _, value in
+                    let trimmed = value.trimmingCharacters(in: .whitespaces)
+                    if !trimmed.isEmpty, trimmed != space.name {
+                        browserManager.tabs.updateSpace(space.id, name: trimmed, icon: nil, accentHex: nil)
+                    }
+                }
+        }
+        .onAppear { name = space.name }
+    }
+}

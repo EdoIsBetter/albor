@@ -136,7 +136,9 @@ struct OnboardingView: View {
             switch currentStage {
             case 0: HelloStage()
             case 1: ImportStage(selectedBrowser: $selectedBrowser)
-            case 2: FirstSpaceStage(draft: $spaceDraft)
+            // Albor: after an import that brought several spaces, style those instead.
+            case 2:
+                if hasSeveralSpaces { ImportedSpacesStage() } else { FirstSpaceStage(draft: $spaceDraft) }
             case 3: LayoutAndSearchStage()
             case 4: AgentStage()
             case 5: ExtensionsStage(
@@ -150,10 +152,16 @@ struct OnboardingView: View {
         }
     }
 
+    /// Albor: more than one space already (an import brought them), so step 2 is "Your spaces".
+    private var hasSeveralSpaces: Bool {
+        browserManager.tabs.orderedSpaces.filter { !$0.isAgent }.count > 1
+    }
+
     private func advance() {
         guard currentStage < 7, !isFindingExtensions else { return }
         if currentStage == 2 {
-            spaceDraft.save(to: browserManager.tabs)
+            // The first-space draft would overwrite an imported space; "Your spaces" saves as you edit.
+            if !hasSeveralSpaces { spaceDraft.save(to: browserManager.tabs) }
             withAnimation(.easeInOut(duration: 0.25)) { currentStage = 3 }
             return
         }

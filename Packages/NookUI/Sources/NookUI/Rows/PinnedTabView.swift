@@ -85,7 +85,9 @@ public struct PinnedTabView<Icon: View>: View {
                 NookDesign.Radius.shape(NookDesign.Radius.lg)
                     .fill(backgroundColor)
                     .animation(NookDesign.Motion.hover(isHovered), value: isHovered)
-                if let glow, colors != nil {
+                // Albor (owner, 4 Dec 2026): only the open favourite carries its site's colour; the
+                // rest are plain grey tiles, as in Dia.
+                if let glow, colors != nil, isActive {
                     glowImage(glow)
                         .opacity(NookDesign.Surface.favoriteGlowOpacity(dark: colorScheme == .dark, hovered: isHovered, dimmed: isDimmed)
                                  * (glassy ? glassColorBoost : 1))
@@ -127,7 +129,8 @@ public struct PinnedTabView<Icon: View>: View {
                         .frame(minWidth: 16, minHeight: 16)
                         .background(Capsule().fill(Color(red: 0.93, green: 0.33, blue: 0.29)))
                         .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-                        .offset(x: 3, y: -3)
+                        // Albor: inside the corner. Above it, the sidebar's paging view cut it off.
+                        .padding(4)
                         .transition(.scale.combined(with: .opacity))
                         .accessibilityLabel("\(count) unread")
                 }
@@ -184,9 +187,8 @@ public struct PinnedTabView<Icon: View>: View {
     /// Unthemed and selected: clear, since `nookRowSelection` draws the raised surface.
     private var backgroundColor: Color {
         if glassy { return .clear }   // Albor: the glass is the fill
-        if let colors {
-            if isActive { return NookDesign.Surface.favoriteSelectedFill(dark: colorScheme == .dark, dimmed: isDimmed) }
-            return Color(isHovered ? colors.hoverFill : colors.fill)
+        if colors != nil, isActive {
+            return NookDesign.Surface.favoriteSelectedFill(dark: colorScheme == .dark, dimmed: isDimmed)
         }
         return isActive ? .clear : (isHovered ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
     }

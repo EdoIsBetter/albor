@@ -32,6 +32,9 @@ struct NookApp: App {
     @StateObject private var browserManager: BrowserManager
 
     init() {
+        // Albor: run from the disk image or Downloads, move to Applications first so updates work.
+        AlborAppMover.moveIfNeeded()
+
         // Nook owns tab presentation; AppKit must not merge browser windows into native tabs.
         NSWindow.allowsAutomaticWindowTabbing = false
 

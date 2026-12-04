@@ -75,6 +75,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // MARK: - Application Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AlborAppMover.reportFailureIfAny()
         #if DEBUG
         AlborDebugSnapshot.start()  // Albor: spacing checks, see App/Albor/AlborDebugSnapshot.swift
         #endif

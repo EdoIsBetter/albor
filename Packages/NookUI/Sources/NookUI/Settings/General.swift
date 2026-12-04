@@ -262,12 +262,14 @@ struct AlborBrowsingSettings: View {
     @AppStorage(AlborPrefs.Key.backspaceGoesBack) private var backspace = false
     @AppStorage(AlborPrefs.Key.defaultPageZoom) private var zoom = 1.0
     @AppStorage(AlborPrefs.Key.videoKeys) private var videoKeys = true
+    @AppStorage(AlborBookmarkStore.mergedKey) private var mergedBookmarks = false
 
     var body: some View {
         Section {
             Toggle("Videos wait for a click", isOn: $videosWait)
             Toggle("Backspace goes back", isOn: $backspace)
             Toggle("Space and arrow keys control videos", isOn: $videoKeys)
+            Toggle("Show every space's bookmarks together", isOn: $mergedBookmarks)
             Picker("Page zoom", selection: $zoom) {
                 ForEach(AlborPrefs.zoomSteps, id: \.self) { step in
                     Text(step.formatted(.percent.precision(.fractionLength(0)))).tag(step)
@@ -276,7 +278,7 @@ struct AlborBrowsingSettings: View {
         } header: {
             Text("Browsing")
         } footer: {
-            Text("Videos don't start by themselves, even muted, unless a site's Auto-Play is set in Site Controls. ⌫ goes back a page and ⇧⌫ forward when you aren't typing. After a click on a video, Space plays or pauses it and ← → skip five seconds. Page zoom is where every site starts; ⌘+ and ⌘− are still kept per site. Backspace applies to pages opened after a change.")
+            Text("Videos don't start by themselves, even muted, unless a site's Auto-Play is set in Site Controls. ⌫ goes back a page and ⇧⌫ forward when you aren't typing. After a click on a video, Space plays or pauses it and ← → skip five seconds. Page zoom is where every site starts; ⌘+ and ⌘− are still kept per site. Backspace applies to pages opened after a change. Bookmarks belong to their space; together, each space's are a folder of their own.")
         }
     }
 }

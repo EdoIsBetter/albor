@@ -90,7 +90,7 @@ public enum AlborPrefs {
         Key.glassStyle: "frosted",
         Key.glassClear: 0.4,
         Key.glassGrain: 0.0,
-        Key.liquidGlassTab: false,
+        Key.liquidGlassTab: true,   // the owner's pick (2026-12-03)
         Key.showBackButton: true,
         Key.showForwardButton: true,
         Key.showReloadButton: true,

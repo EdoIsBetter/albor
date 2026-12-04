@@ -1,0 +1,52 @@
+#!/bin/zsh
+# Builds Albor's installer DMG with its window laid out: the background (background.tiff, drawn
+# from background.html) with the first-open hint, Albor and Applications at the spots it expects.
+# Usage: scripts/albor/dmg/make-dmg APP VOLUME_NAME OUT.dmg
+# Finder lays the window out, so the first run asks to let this terminal control Finder.
+set -e
+here=${0:A:h}
+app=$1; vol=$2; out=$3
+[[ -d "$app" && -n "$vol" && -n "$out" ]] || { echo "usage: make-dmg APP VOLUME_NAME OUT.dmg"; exit 1 }
+
+tmp=$(mktemp -d)
+trap 'hdiutil detach -quiet "/Volumes/$vol" 2>/dev/null; rm -rf "$tmp"' EXIT
+stage=$tmp/stage
+mkdir -p $stage/.background
+cp -R "$app" $stage/
+ln -s /Applications $stage/Applications
+cp $here/background.tiff $stage/.background/background.tiff
+
+# A writable image to lay out, converted to a compressed one at the end.
+rw=$tmp/rw.dmg
+hdiutil detach -quiet "/Volumes/$vol" 2>/dev/null || true
+hdiutil create -volname "$vol" -srcfolder $stage -ov -format UDRW "$rw" >/dev/null
+hdiutil attach -readwrite -noverify -noautoopen "$rw" >/dev/null
+
+# Window: 660 × 420 content (+32 title bar on macOS 26+), icons 128 at (180, 190) and (480, 190), matching
+# background.html.
+osascript <<EOS >/dev/null
+tell application "Finder"
+  tell disk "$vol"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 860, 572}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 128
+    set text size of opts to 13
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "Albor.app" of container window to {180, 190}
+    set position of item "Applications" of container window to {480, 190}
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+EOS
+
+sync
+hdiutil detach -quiet "/Volumes/$vol"
+hdiutil convert "$rw" -format UDZO -ov -o "$out" >/dev/null
+echo "$out"

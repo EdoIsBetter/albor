@@ -14,6 +14,18 @@ import NookTweaks
 // MARK: - WKNavigationDelegate
 extension PageSession: WKNavigationDelegate {
 
+    // Albor: WebKit's private hook for the WebCrypto master key (AlborWebCryptoKey), so it never
+    // reaches for the Keychain item that asks for the Mac's password after every update.
+    @objc(_webCryptoMasterKeyForWebView:completionHandler:)
+    public func alborWebCryptoMasterKey(_ webView: WKWebView, completionHandler: @escaping (Data?) -> Void) {
+        completionHandler(AlborWebCryptoKey.masterKey())
+    }
+
+    @objc(_webCryptoMasterKeyForWebView:)
+    public func alborWebCryptoMasterKey(_ webView: WKWebView) -> Data? {
+        AlborWebCryptoKey.masterKey()
+    }
+
     // MARK: - Loading Start
     public func webView(
         _ webView: WKWebView,

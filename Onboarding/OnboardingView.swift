@@ -8,6 +8,7 @@
 
 import NookDesign
 import SwiftUI
+import AppKit
 import NookTabsCore
 import NookUI
 
@@ -63,9 +64,30 @@ struct OnboardingView: View {
         .environment(\.alborSpaceTint, spaceTint)
         .focusable()
         .focusEffectDisabled()
+        // Albor: First light, the full-screen intro, plays once as onboarding opens.
+        .onAppear {
+            // Albor: the onboarding view stays in the window (hidden) after onboarding, so check
+            // that onboarding is really showing, and that the intro has never played.
+            guard AlborIntro.shouldPlay, !nookSettings.didFinishOnboarding else { return }
+            AlborIntro.played = true
+            AlborIntro.seen = true
+            AlborIntro.isPlaying = true          // the welcome screen holds its mark for the hand-off
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) }) {
+                    AlborIntro.present(over: window)
+                } else {
+                    AlborIntro.isPlaying = false
+                    NotificationCenter.default.post(name: .alborIntroHandoff, object: nil)
+                }
+            }
+        }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .alborDebugCommand)) { note in
             guard let word = note.object as? String else { return }
+            if word == "intro-stills" { AlborIntro.renderStills([0.8, 1.6, 2.6, 3.6, 4.6, 6.5, 9.5, 12.6]) }
+            if word == "intro", let window = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) }) {
+                AlborIntro.present(over: window)
+            }
             if word == "ob-chrome" { selectedBrowser = .chrome; currentStage = 1; showChromeImportFlow = true }
             if word.hasPrefix("ob-stage:"), let n = Int(word.dropFirst(9)) { showChromeImportFlow = false; currentStage = n }
         }

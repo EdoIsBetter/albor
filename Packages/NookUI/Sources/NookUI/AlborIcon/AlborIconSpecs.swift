@@ -40,6 +40,7 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     case smilePlus
     case more
     case split
+    case bookmark
 
     public var spec: AlborIconSpec {
         switch self {
@@ -76,6 +77,7 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         case .smilePlus: Self.smilePlusSpec
         case .more: Self.moreSpec
         case .split: Self.splitSpec
+        case .bookmark: Self.bookmarkSpec
         }
     }
 
@@ -313,5 +315,10 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         AlborIconPart("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z", role: .solid),
         AlborIconPart("M12 3v18", anim: [.scaleY: .keys([1, 0.7, 1], duration: 0.5)], role: .hole),
     ], whole: [:])
+
+    // bookmark (lucide)
+    private static let bookmarkSpec = AlborIconSpec(parts: [
+        AlborIconPart("m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z", role: .solid),
+    ], whole: [.y: .keys([0, -2, 0], duration: 0.45)])
 
 }

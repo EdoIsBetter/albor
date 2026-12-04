@@ -38,12 +38,15 @@ struct WindowView: View {
     @AppStorage(AlborPrefs.Key.pageCardFullScreen) private var cardInFullScreen = true
     @AppStorage(AlborPrefs.Key.bookmarksBarAbovePage) private var bookmarksAbovePage = false
     @AppStorage(AlborPrefs.Key.bookmarksNewTabsOnly) private var bookmarksNewTabsOnly = false
+    @AppStorage(AlborBookmarksBar.hiddenKey) private var bookmarksBarHidden = false
 
     /// The favorites (bookmarks) bar: with tabs across the top its own switch, down the side the
     /// "above the page" one; only with favorites to show, and only on a new tab if asked.
+    /// Albor (bookmarks spec): the bar shows in both layouts once the space has bookmarks, unless
+    /// hidden (⇧⌘B or Settings).
     private func showsBookmarksBar(topTabs: Bool) -> Bool {
-        guard topTabs ? showFavoritesBar : bookmarksAbovePage,
-              let space = windowState.spaceID, !browserManager.tabs.favorites(of: space).isEmpty else { return false }
+        guard !bookmarksBarHidden, let space = windowState.spaceID,
+              !AlborBookmarkStore.shared.children(of: nil, in: space).isEmpty else { return false }
         if bookmarksNewTabsOnly {
             let url = browserManager.tabs.selectedSession(in: windowState)?.url
             return url == nil || AlborNewTab.isNewTab(url)
@@ -86,7 +89,10 @@ struct WindowView: View {
             // Albor: the window buttons' well, fixed at the window's corner over sidebar, card and toolbar.
             AlborWindowButtonTray(
                 visible: nookSettings.sidebarPosition == .left,
-                inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible
+                inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible,
+                // On the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
+                onBar: !windowState.isSidebarMenuVisible
+                    && (topTabs || (!windowState.isSidebarVisible && !hoverSidebarManager.isOverlayVisible))
             )
             #if DEBUG
             Color.clear
@@ -121,6 +127,7 @@ struct WindowView: View {
                         case "library-spaces": windowState.sidebarMenuSelectedTab = .spaces
                         case "library-archive": windowState.sidebarMenuSelectedTab = .archive
                         case "library-history": windowState.sidebarMenuSelectedTab = .history
+                        case "library-bookmarks": windowState.sidebarMenuSelectedTab = .bookmarks
                         case "library-close": LibraryMotion.close(windowState); return
                         default: break
                         }
@@ -138,6 +145,8 @@ struct WindowView: View {
                                 try? text.write(toFile: dir + "/probe.txt", atomically: true, encoding: .utf8)
                             }
                         }
+                    case "bookmark":   // as ⌘D: save the page and open the card
+                        NotificationCenter.default.post(name: .alborBookmarkPage, object: windowState.id)
                     case let word? where word.hasPrefix("pref:"):
                         // pref:key=value, set inside the app (an outside `defaults write` sends no change notice).
                         let pair = word.dropFirst(5).split(separator: "=", maxSplits: 1).map(String.init)
@@ -156,6 +165,23 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("palette-text:"):
                         windowState.commandPalette?.openFromAddressField(nil, prefill: String(word.dropFirst(13)))
                     case "ai-chat": browserManager.toggleAISidebar(for: windowState)
+                    case "intro": if let window = windowState.window { AlborIntro.present(over: window) }
+                    case "view-probe":
+                        // Thin views near the window buttons, to find stray lines.
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        var lines: [String] = []
+                        let windowHeight = windowState.window?.frame.height ?? 0
+                        func walk(_ v: NSView, _ depth: Int) {
+                            let f = v.convert(v.bounds, to: nil)
+                            let top = windowHeight - f.maxY
+                            if (f.width <= 3 || f.height <= 3), f.minX < 260, top < 80, !v.isHidden, v.alphaValue > 0 {
+                                lines.append("\(String(repeating: " ", count: depth))\(type(of: v)) x=\(Int(f.minX)) top=\(Int(top)) w=\(f.width) h=\(f.height)")
+                            }
+                            v.subviews.forEach { walk($0, depth + 1) }
+                        }
+                        if let root = windowState.window?.contentView?.superview { walk(root, 0) }
+                        try? lines.joined(separator: "\n").write(toFile: dir + "/view-probe.txt", atomically: true, encoding: .utf8)
+                    case "intro-stills": AlborIntro.renderStills([0.8, 1.6, 2.6, 3.6, 4.6, 6.5, 9.5, 12.6])
                     case "close-test-tabs":
                         // Closes tabs on the local test server (127.0.0.1) in this window's space.
                         if let space = windowState.spaceID {
@@ -578,7 +604,7 @@ struct WindowView: View {
                         .zIndex(2500)
                     // Only with favorites to show: an empty row of hint text was a gap that threw the spacing off.
                     if showsBookmarksBar(topTabs: true) {
-                        AlborFavoritesBar()
+                        AlborBookmarksBarView()
                             .environmentObject(browserManager)
                             .environment(windowState)
                             .padding(.top, AlborTopTabsMetrics.favoritesGap)
@@ -592,7 +618,7 @@ struct WindowView: View {
                         .zIndex(2500)
                     // Albor: Show the bookmarks bar above the page, with tabs down the side too.
                     if showsBookmarksBar(topTabs: false) {
-                        AlborFavoritesBar()
+                        AlborBookmarksBarView()
                             .environmentObject(browserManager)
                             .environment(windowState)
                             .padding(.bottom, AlborLayout.toolbarGap)

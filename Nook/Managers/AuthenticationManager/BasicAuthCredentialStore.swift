@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import NookSettings
 
 #if canImport(Security)
 import Security
@@ -38,7 +39,7 @@ final class BasicAuthCredentialStore {
     }
 
     func credential(for account: String) -> StoredCredential? {
-        guard !account.isEmpty else { return nil }
+        guard !account.isEmpty, !AlborKeychainGate.isHeld else { return nil }   // Albor: not over the intro
 
         #if canImport(Security)
         let query: [String: Any] = [

@@ -104,8 +104,13 @@ struct CommandPaletteView: View {
             }
         }
         // The Look It Up row stands under the typed row as the typed search again; `lookupRowIndex` marks it.
-        let others = rest.filter { $0.id != leadTab?.id }
-        let typed = lookupRowIndex == nil ? [primary] : [primary, primary]
+        // Albor Smart Search: under a Top Hit or a quick site search, the plain search for what
+        // was typed stays as the next row, as in Safari.
+        let plain = userTypedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let plainRow: [SearchManager.SearchSuggestion] = primary.label == nil ? [] :
+            [SearchManager.SearchSuggestion(text: plain, type: isLikelyURL(plain) ? .url : .search)]
+        let others = rest.filter { $0.id != leadTab?.id && !(primary.label != nil && $0.label == nil && $0.text.caseInsensitiveCompare(plain) == .orderedSame) }
+        let typed = (lookupRowIndex == nil ? [primary] : [primary, primary]) + plainRow
         return Array(((leadTab.map { [$0] } ?? []) + typed + others).prefix(5))
     }
 
@@ -117,6 +122,12 @@ struct CommandPaletteView: View {
             guard case .tab(let match) = $0.type else { return false }
             return typedStartsTab(userTypedText, title: match.title, url: match.url)
         }
+    }
+
+    /// Albor: how many rows sit above the captioned groups: a leading tab, the typed row, Look It
+    /// Up, and the plain search under a Top Hit or quick site search.
+    private var topRowCount: Int {
+        typedRowIndex + 1 + (lookupRowIndex == nil ? 0 : 1) + (primarySuggestion?.label == nil ? 0 : 1)
     }
 
     /// Where the row for what was typed sits: under a leading tab, else first.
@@ -154,7 +165,42 @@ struct CommandPaletteView: View {
         let typed = userTypedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return nil }
         if let host = completionHost { return SearchManager.SearchSuggestion(text: host, type: .url) }
+        // Albor Smart Search: "wiki cats" searches a site you've searched on before; otherwise a
+        // bookmark that starts with what was typed is the Top Hit.
+        if activeSiteSearch == nil, let quick = quickSiteSearch { return quick }
+        if activeSiteSearch == nil, let hit = topHit { return hit }
         return SearchManager.SearchSuggestion(text: typed, type: activeSiteSearch == nil && isLikelyURL(typed) ? .url : .search)
+    }
+
+    /// Albor: "wiki cats" → Search Wikipedia for "cats", from a site learned or set up in Settings.
+    private var quickSiteSearch: SearchManager.SearchSuggestion? {
+        let typed = userTypedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let space = typed.firstIndex(of: " ") else { return nil }
+        let word = String(typed[..<space]).lowercased()
+        let query = typed[space...].trimmingCharacters(in: .whitespaces)
+        guard word.count >= 2, !query.isEmpty, !isLikelyURL(typed) else { return nil }
+        if let site = AlborSiteSearchLearner.match(word), let url = site.url(for: query) {
+            return SearchManager.SearchSuggestion(text: url.absoluteString, type: .url,
+                                                  label: "Search \(site.name) for “\(query)”", icon: "magnifyingglass.circle.fill")
+        }
+        if let entry = nookSettings.siteSearchEntries.first(where: {
+            $0.name.lowercased().hasPrefix(word) || $0.domain.lowercased().hasPrefix(word)
+        }), let url = entry.searchURL(for: query) {
+            return SearchManager.SearchSuggestion(text: url.absoluteString, type: .url,
+                                                  label: "Search \(entry.name) for “\(query)”", icon: "magnifyingglass.circle.fill")
+        }
+        return nil
+    }
+
+    /// Albor: a bookmark whose name or site starts with what was typed (2+ letters), as Safari's Top Hit.
+    private var topHit: SearchManager.SearchSuggestion? {
+        let typed = userTypedText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard typed.count >= 2, leadTab == nil else { return nil }
+        return searchManager.suggestions.first { row in
+            guard row.isBookmark, let label = row.label?.lowercased() else { return false }
+            let host = URL(string: row.text)?.host?.lowercased().replacingOccurrences(of: "www.", with: "") ?? ""
+            return label.hasPrefix(typed) || label.split(separator: " ").contains { $0.hasPrefix(typed) } || host.hasPrefix(typed)
+        }
     }
 
     private static let shiftHoldDelay: Duration = .milliseconds(180)
@@ -419,6 +465,8 @@ struct CommandPaletteView: View {
                                     suggestions: visibleSuggestions,
                                     selectedIndex: highlightedIndex,
                                     lookupIndex: lookupRowIndex,
+                                    typedIndex: typedRowIndex,
+                                    topRows: topRowCount,
                                     hoveredIndex: $hoveredSuggestionIndex,
                                     onSelect: { index in
                                         selectRow(index)
@@ -530,16 +578,41 @@ struct CommandPaletteView: View {
         let selectedIndex: Int
         /// The row that is Look It Up for the typed text, when there is one.
         let lookupIndex: Int?
+        /// Albor: the row Return takes (the typed text, a Top Hit or a quick site search).
+        let typedIndex: Int
+        /// Albor: rows above the groups (a leading tab, the typed row, Look It Up, the plain search).
+        let topRows: Int
         @Binding var hoveredIndex: Int?
         let onSelect: (Int) -> Void
+
+        /// Albor Smart Search: the group a row belongs to, for its caption; nil for the top rows.
+        private func group(_ index: Int) -> String? {
+            guard index >= topRows else { return nil }
+            let row = suggestions[index]
+            switch row.type {
+            case .tab: return "Tabs"
+            case .history: return "Bookmarks & History"
+            case .url, .search:
+                return row.isBookmark || row.isPast ? "Bookmarks & History" : "Search Suggestions"
+            }
+        }
 
         var body: some View {
             LazyVStack(spacing: 5) {
                 ForEach(suggestions.indices, id: \.self) { index in
                     let suggestion = suggestions[index]
                     let isHovered = hoveredIndex == index
+                    if let title = group(index), index == 0 || group(index - 1) != title {
+                        Text(title)
+                            .font(NookDesign.Font.captionStrong)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 4)
+                    }
                     // Rows keep the text roles on a neutral fill, so the chosen row reads on any accent.
-                    row(for: suggestion, isSelected: false, isLookup: index == lookupIndex)
+                    row(for: suggestion, isSelected: false, isLookup: index == lookupIndex,
+                        isTopHit: index == typedIndex && suggestion.isBookmark)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 11)
                         .background(
@@ -573,8 +646,25 @@ struct CommandPaletteView: View {
         private func row(
             for suggestion: SearchManager.SearchSuggestion,
             isSelected: Bool,
-            isLookup: Bool
+            isLookup: Bool,
+            isTopHit: Bool = false
         ) -> some View {
+            if let label = suggestion.label {
+                // Albor Smart Search: a bookmark (star) or a quick site search, with its site.
+                HStack(spacing: 12) {
+                    Image(systemName: suggestion.icon ?? "link")
+                        .font(.system(size: 13))
+                        .foregroundStyle(suggestion.isBookmark ? NookDesign.Surface.dawn : Color.secondary)
+                        .frame(width: 24, height: 24)
+                    Text(label).font(NookDesign.Font.label).lineLimit(1)
+                    if let host = URL(string: suggestion.text)?.host {
+                        Text(host.replacingOccurrences(of: "www.", with: ""))
+                            .font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if isTopHit { PaletteKeyHint(label: "Top Hit", key: "⏎") }
+                }
+            } else {
             switch suggestion.type {
             case .search where isLookup:
                 HStack(spacing: NookDesign.Spacing.md) {
@@ -601,6 +691,7 @@ struct CommandPaletteView: View {
                     text: suggestion.text,
                     isSelected: isSelected
                 )
+            }
             }
         }
     }

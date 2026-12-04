@@ -227,6 +227,7 @@ public enum SidebarMenuTab: Hashable, Sendable {
     case downloads
     case spaces
     case archive
+    case bookmarks   // Albor
 }
 
 /// Toast information specific to a window

@@ -16,7 +16,7 @@ struct SpaceSwitcherTitle: View {
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var nookSettings
-    @Environment(\.openSettings) private var openSettings
+    @EnvironmentObject private var browserManager: BrowserManager
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isHovering = false
     @Environment(\.alborCompactSidebar) private var compact
@@ -158,8 +158,7 @@ struct SpaceSwitcherTitle: View {
         Divider()
         Button("New Space…", systemImage: "plus", action: onNewSpace)
         Button("Space Settings", systemImage: "gearshape") {
-            SettingsNavigation.shared.currentSettingsTab = .spaces
-            openSettings()
+            browserManager.openSettings(tab: .spaces)   // Albor: the Settings page, not the old panel
         }
     }
 }

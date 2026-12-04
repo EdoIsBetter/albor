@@ -108,6 +108,7 @@ public enum AlborAgent {
     // MARK: Keychain
 
     public static func key(for kind: AlborAgentKind) -> String? {
+        guard !AlborKeychainGate.isHeld else { return nil }   // Albor: not over the intro
         var query = base(kind)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne

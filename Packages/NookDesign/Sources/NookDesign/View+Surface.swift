@@ -114,7 +114,7 @@ public extension View {
 struct AlborTabSurface: ViewModifier {
     let selected: Bool
     let hovered: Bool
-    @AppStorage("albor.tabs.liquid") private var liquid = false
+    @AppStorage("albor.tabs.liquid") private var liquid = true
 
     func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)

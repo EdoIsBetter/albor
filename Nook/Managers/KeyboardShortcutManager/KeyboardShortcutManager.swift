@@ -18,12 +18,13 @@ class KeyboardShortcutManager {
     private let userDefaults = UserDefaults.standard
     private let shortcutsKey = "keyboard.shortcuts"
     private let shortcutsVersionKey = "keyboard.shortcuts.version"
-    private let currentVersion = 11 // Increment when adding new shortcuts; 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
+    private let currentVersion = 12 // Increment when adding new shortcuts; 12 (Albor) moved Pin/Unpin Tab to Cmd+Opt+D and added Bookmark Page (Cmd+D). Increment when adding new shortcuts; 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
 
     /// Defaults that changed key: a user still on the old key gets the new one.
     private let movedDefaults: [(action: ShortcutAction, from: KeyCombination, version: Int)] = [
         (.nextSpace, KeyCombination(key: "]", modifiers: [.command, .control]), 10),
         (.previousSpace, KeyCombination(key: "[", modifiers: [.command, .control]), 10),
+        (.togglePinTab, KeyCombination(key: "d", modifiers: [.command]), 12),   // Albor: ⌘D is Bookmark Page
     ]
 
     /// Hash-based storage for O(1) lookup: ["cmd+t": KeyboardShortcut]
@@ -647,6 +648,11 @@ class KeyboardShortcutManager {
                 NotificationCenter.default.post(name: .organizeTabsRequested, object: nil)
             case .togglePinTab:
                 browserManager.togglePinCurrentTab()
+            case .bookmarkPage:
+                // Albor: the address field's star opens its card (AlborBookmarkStar).
+                if let id = browserManager.windowRegistry?.activeWindow?.id {
+                    NotificationCenter.default.post(name: .alborBookmarkPage, object: id)
+                }
             case .stopLoading:
                 browserManager.stopLoadingCurrentPage()
             }

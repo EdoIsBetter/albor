@@ -26,7 +26,7 @@ final class AIKeychainStorage: @unchecked Sendable {
     private init() {}
 
     func apiKey(for providerId: String) -> String? {
-        guard !providerId.isEmpty else { return nil }
+        guard !providerId.isEmpty, !AlborKeychainGate.isHeld else { return nil }   // Albor: not over the intro
 
         lock.lock()
         defer { lock.unlock() }

@@ -40,11 +40,10 @@ app=build/release-dd/Build/Products/Release/Albor.app
 codesign --force --deep -s - "$app"
 
 echo "Making the DMG..."
-stage=$out/dmg; mkdir -p $stage
-cp -R "$app" $stage/
-ln -s /Applications $stage/Applications
 dmg=$out/Albor-$version.dmg
-hdiutil create -volname "Albor $version" -srcfolder $stage -ov -format UDZO "$dmg" >/dev/null
+# Albor: the window shows how to install, and how to allow Albor the first time (macOS blocks it
+# once, since builds aren't signed with a Developer ID). See scripts/albor/dmg/.
+scripts/albor/dmg/make-dmg "$app" "Albor $version" "$dmg" >/dev/null
 cp "$dmg" $out/Albor.dmg   # a stable name, for the latest-download link
 
 sig=$($sparkle/sign_update "$dmg")   # sparkle:edSignature="..." length="..."

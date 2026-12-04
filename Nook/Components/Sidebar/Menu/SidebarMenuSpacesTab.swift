@@ -23,6 +23,10 @@ struct SidebarMenuSpacesTab: View {
 
     private let columnWidth: CGFloat = 300
     private let addSize: CGFloat = 32
+    /// Albor: how far the columns fade at an edge with more beyond it (the page's own padding).
+    private let edgeFade: CGFloat = NookDesign.Spacing.lg * 3
+    @State private var moreBefore = false
+    @State private var moreAfter = false
 
     var body: some View {
         // Arc's layout: each space as a full-height column of its own sidebar, side by side,
@@ -52,6 +56,29 @@ struct SidebarMenuSpacesTab: View {
                 .accessibilityLabel("New Space")
             }
             .padding(NookDesign.Spacing.lg)
+        }
+        // Albor: a column cut by the library's edge fades out instead, hinting there is more.
+        .onScrollGeometryChange(for: [Bool].self) { geo in
+            [geo.contentOffset.x > 1,
+             geo.contentOffset.x + geo.containerSize.width < geo.contentSize.width - 1]
+        } action: { _, edges in
+            withAnimation(NookDesign.Motion.quick) {
+                moreBefore = edges[0]
+                moreAfter = edges[1]
+            }
+        }
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: edgeFade)
+                    .opacity(moreBefore ? 1 : 0)
+                    .background(moreBefore ? Color.clear : Color.black)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: edgeFade)
+                    .opacity(moreAfter ? 1 : 0)
+                    .background(moreAfter ? Color.clear : Color.black)
+            }
         }
     }
 }

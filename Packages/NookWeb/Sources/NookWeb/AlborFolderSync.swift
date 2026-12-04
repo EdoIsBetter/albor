@@ -95,6 +95,8 @@ public final class AlborFolderSync {
         var deviceName: String
         var tree: AlborSyncSnapshot
         var settings: [String: Setting]
+        /// Albor bookmarks, tombstones included. Optional, so files from before them still read.
+        var bookmarks: [AlborBookmark]?
         struct Setting: Codable { var value: Data; var changedAt: Date }
     }
 
@@ -106,7 +108,8 @@ public final class AlborFolderSync {
             tree: tabs.tree.alborSyncSnapshot(),
             settings: Self.currentSettings().reduce(into: [:]) { out, pair in
                 out[pair.key] = .init(value: pair.value, changedAt: times[pair.key] ?? .distantPast)
-            })
+            },
+            bookmarks: AlborBookmarkStore.shared.syncRecords())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -128,6 +131,7 @@ public final class AlborFolderSync {
             lastRead[url.lastPathComponent] = modified
             merge(file.tree, into: tabs)
             merge(file.settings)
+            if let marks = file.bookmarks { AlborBookmarkStore.shared.merge(marks) }
         }
         return files.count
     }

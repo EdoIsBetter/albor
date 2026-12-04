@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import NookSettings
 import Security
 
 public struct AlborLogin: Identifiable, Hashable, Sendable {
@@ -37,6 +38,7 @@ public enum AlborPasswordStore {
 
     /// Every saved login (no passwords), newest first.
     public static func all() -> [AlborLogin] {
+        guard !AlborKeychainGate.isHeld else { return [] }   // Albor: not over the intro
         var q = base()
         q[kSecMatchLimit as String] = kSecMatchLimitAll
         q[kSecReturnAttributes as String] = true
@@ -58,6 +60,7 @@ public enum AlborPasswordStore {
     }
 
     public static func password(for login: AlborLogin) -> String? {
+        guard !AlborKeychainGate.isHeld else { return nil }   // Albor: not over the intro
         var q = base(host: login.host, account: login.account)
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         q[kSecReturnData as String] = true

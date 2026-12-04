@@ -244,8 +244,13 @@ public enum NookDesign {
         public static let favoriteDimmedBorderOpacity: Double = 0.2
         public static let dropBorderIdle = Color.secondary.opacity(0.3)    // dashed empty-state drop target
         public static let dropBorderActive = Color.primary.opacity(0.4)    // dashed drop target while dragging
-        /// Destructive action fill. Kept at the value the dialog buttons shipped with.
-        public static let danger = Color(hex: "#F60000")
+        /// Albor status colours (brand v2): warm-tuned to sit with the warm neutrals. Use them for
+        /// meaning only (saved, check this, failed), never decoration, and never as the space colour.
+        public static let good = Color(hex: "#4E9A6B")      // sage: done, safe, connected
+        public static let caution = Color(hex: "#D9822B")   // amber, kept clear of Dawn gold #EEB048
+        public static let bad = Color(hex: "#C9473C")       // brick: failed, destructive
+        /// Destructive action fill: the brand's `bad`.
+        public static let danger = bad
         public static let scrim = Color.black.opacity(0.4)                 // modal dimming behind a dialog
         public static let privateTint = Color(red: 0.36, green: 0.22, blue: 0.62).opacity(0.38) // private window chrome
         /// The neutral accent a private window's chrome uses in place of a space's. Keep in step
@@ -356,6 +361,8 @@ public enum NookDesign {
         }
         /// The main action: the space colour, muted toward the window neutral.
         public static func primary(tint: Color?) -> Color { mix(alborWin, tint, light: 0.72, dark: 0.62) }
+        /// A status colour as a button fill: muted toward the window neutral, as `primary` is.
+        public static func status(_ color: Color) -> Color { mix(alborWin, color, light: 0.82, dark: 0.72) }
         #endif
     }
 

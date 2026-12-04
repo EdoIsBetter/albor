@@ -37,18 +37,80 @@ struct AlborMark: View {
 }
 
 /// First run: the mark as morning light, the wordmark, one line. (Replaces Nook's hello.)
+/// While the intro plays it holds its mark and words back and tells the intro where its mark is;
+/// at the hand-off the mark is simply there (the intro's mark lands exactly on it) and the
+/// wordmark and the line quietly fade into place.
 struct AlborHello: View {
+    @State private var waiting = AlborIntro.isPlaying || !AlborIntro.played
+    @State private var risen = !(AlborIntro.isPlaying || !AlborIntro.played)
+
     var body: some View {
         VStack(spacing: 0) {
             AlborMark(glyph: 96)
-            AlborWordmark(size: 40)
-                .foregroundStyle(.white)
-                .padding(.top, 8)
-            Text("A calm, open-source browser.")
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(.white.opacity(0.7))
-                .padding(.top, 12)
+                .background {
+                    GeometryReader { geometry in
+                        AlborHelloMarkProbe(size: geometry.size)
+                    }
+                }
+                .opacity(waiting ? 0 : 1)
+            strip(delay: 0) {
+                AlborWordmark(size: 40)
+                    .foregroundStyle(.white)
+            }
+            .padding(.top, 8)
+            strip(delay: 0.12) {
+                Text("A calm, open-source browser.")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .padding(.top, 12)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .alborIntroWillPlay)) { _ in
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { waiting = true; risen = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .alborIntroHandoff)) { _ in
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { waiting = false }
+            withAnimation(.easeInOut(duration: 0.85)) { risen = true }
+        }
+        .onAppear {
+            // No intro coming (it already played, or there's no film): show everything now.
+            if !AlborIntro.isPlaying && AlborIntro.played { waiting = false; risen = true }
+        }
+    }
+
+    /// The welcome copy fades in after the sun has settled, without moving.
+    private func strip<Content: View>(delay: Double, @ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .opacity(risen ? 1 : 0)
+            .animation(.easeInOut(duration: 0.85).delay(delay), value: risen)
+    }
+}
+
+/// Report the actual screen rectangle; SwiftUI global coordinates can include safe-area offsets.
+private struct AlborHelloMarkProbe: NSViewRepresentable {
+    let size: CGSize
+    func makeNSView(context: Context) -> AlborHelloMarkProbeView { AlborHelloMarkProbeView() }
+    func updateNSView(_ view: AlborHelloMarkProbeView, context: Context) {
+        view.logicalSize = size
+        DispatchQueue.main.async { view.report() }
+    }
+}
+
+private final class AlborHelloMarkProbeView: NSView {
+    var logicalSize: CGSize = .zero
+    override func layout() { super.layout(); report() }
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); report() }
+    override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); report() }
+    func report() {
+        guard let window, bounds.width > 0, bounds.height > 0 else { return }
+        let pixelFrame = window.convertToScreen(convert(bounds, to: nil))
+        let size = logicalSize.width > 0 && logicalSize.height > 0 ? logicalSize : bounds.size
+        AlborIntro.helloMarkScreenFrame = CGRect(x: pixelFrame.midX - size.width / 2,
+            y: pixelFrame.midY - size.height / 2, width: size.width, height: size.height)
     }
 }
 

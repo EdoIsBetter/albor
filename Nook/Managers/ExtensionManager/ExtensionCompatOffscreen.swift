@@ -8,10 +8,23 @@
 //
 
 import Foundation
+import NookWeb
 import WebKit
 
 @MainActor
 final class ExtensionCompatOffscreen: NSObject, ExtensionCompatAPI, WKNavigationDelegate, WKUIDelegate {
+
+    // Albor: WebKit's private hook for the WebCrypto master key (AlborWebCryptoKey), so it never
+    // reaches for the Keychain item that asks for the Mac's password after every update.
+    @objc(_webCryptoMasterKeyForWebView:completionHandler:)
+    func alborWebCryptoMasterKey(_ webView: WKWebView, completionHandler: @escaping (Data?) -> Void) {
+        completionHandler(AlborWebCryptoKey.masterKey())
+    }
+
+    @objc(_webCryptoMasterKeyForWebView:)
+    func alborWebCryptoMasterKey(_ webView: WKWebView) -> Data? {
+        AlborWebCryptoKey.masterKey()
+    }
     let name = "offscreen"
     let permission: String? = "offscreen"
 

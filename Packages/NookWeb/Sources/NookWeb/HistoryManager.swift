@@ -55,6 +55,7 @@ public final class HistoryManager {
 
     public func addVisit(url: URL, title: String, timestamp: Date = Date(), tabId: UUID?, profileId: UUID? = nil, isEphemeral: Bool = false) {
         guard !isEphemeral else { return }
+        AlborSiteSearchLearner.observe(url)   // Albor: quick website search learns from results pages
         importVisits([HistoryVisit(url: url, title: title, timestamp: timestamp, tabId: tabId, profileId: profileId ?? currentProfileId)])
     }
 
@@ -96,6 +97,7 @@ public final class HistoryManager {
     private func clear(days: Int, profile: UUID?) {
         // Albor: learned searches and typed sites go with the history they came from.
         AlborQueryMemory.shared.clear(before: Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date())
+        if days == 0 { AlborSiteSearchLearner.forgetAll() }
         let pageText = pageText
         enqueue { store in
             await store.clear(days: days, profile: profile)

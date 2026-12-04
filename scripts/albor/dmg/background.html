@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* The DMG window's background, 660 × 420 pt. Finder draws the two icons (128 pt) on top at
+   (180, 190) and (480, 190), their labels just under them; everything else is here. */
+*{box-sizing:border-box;margin:0}
+html,body{width:660px;height:420px;overflow:hidden}
+body{background:#F3EFE8;font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;color:#1F1B16;position:relative}
+.title{position:absolute;top:34px;left:0;right:0;text-align:center;font-size:17px;font-weight:600}
+.arrow{position:absolute;left:262px;top:172px;width:136px;height:36px}
+.first{position:absolute;left:40px;right:40px;bottom:28px;border-radius:16px;background:#FFFDF9;box-shadow:0 0 0 .5px rgba(31,27,22,.12);padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.num{flex:none;width:22px;height:22px;border-radius:11px;background:#EEB048;font-weight:700;font-size:12px;display:grid;place-items:center}
+.first b{font-weight:600}
+.first p{color:rgba(31,27,22,.65)}
+</style></head><body>
+<div class="title">Drag Albor to Applications</div>
+<svg class="arrow" viewBox="0 0 136 36" fill="none" stroke="#C9BFB2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18h118"/><path d="M110 6l14 12-14 12"/></svg>
+<div class="first"><span class="num">!</span><div><b>First time opening Albor?</b><p>macOS blocks it once. Click Done, then open System Settings › Privacy &amp; Security and click <b>Open Anyway</b>.</p></div></div>
+</body></html>

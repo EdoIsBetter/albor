@@ -203,8 +203,9 @@ struct LibraryPanel: View {
 /// fingers. It tracks as the space pager does, in its own event loop, so it sees every event of the
 /// swipe through to the end; it also ends when the window or app loses focus, or goes quiet. Only scroll events reach it (clicks
 /// pass straight through), and only a sideways swipe is kept: the rest go to the view beneath.
-/// shortcut: a sideways swipe over Spaces columns that overflow closes rather than scrolls them;
-/// give the columns their own surface if many spaces become common.
+/// Albor: over something that scrolls sideways (the Spaces columns), the swipe scrolls it while it
+/// can still go that way; only a swipe that starts with nowhere left to scroll moves the library.
+/// A mouse wheel over it scrolls it sideways.
 struct LibrarySwipeSurface: NSViewRepresentable {
     let width: CGFloat
     let onRight: Bool
@@ -242,7 +243,15 @@ final class LibrarySwipeSurfaceView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard event.hasPreciseScrollingDeltas else { return forward(event) }
+        guard event.hasPreciseScrollingDeltas else {
+            // A mouse wheel turns vertically: over sideways content, scroll it sideways.
+            if event.scrollingDeltaX == 0, event.scrollingDeltaY != 0,
+               let scroller = Self.sidewaysScroller(from: viewBeneath(event)) {
+                Self.scroll(scroller, by: -event.scrollingDeltaY * Self.wheelLine)
+                return
+            }
+            return forward(event)
+        }
         if event.momentumPhase != [] {
             if !keptLast { forward(event) }
             return
@@ -258,7 +267,12 @@ final class LibrarySwipeSurfaceView: NSView {
             travel.width += event.scrollingDeltaX
             travel.height += event.scrollingDeltaY
             // A little hysteresis, then commit to an axis, as Apple's gestures do.
-            if abs(travel.width) > NookDesign.Motion.swipeAxisLock, abs(travel.width) > abs(travel.height) {
+            if abs(travel.width) > NookDesign.Motion.swipeAxisLock, abs(travel.width) > abs(travel.height),
+               let scroller = Self.sidewaysScroller(from: beneath), Self.canScroll(scroller, deltaX: travel.width) {
+                // Albor: scroll first. The content takes this swipe and its momentum.
+                claimed = false
+                forward(event)
+            } else if abs(travel.width) > NookDesign.Motion.swipeAxisLock, abs(travel.width) > abs(travel.height) {
                 claimed = true
                 keptLast = true
                 track(from: event)
@@ -328,6 +342,38 @@ final class LibrarySwipeSurfaceView: NSView {
         if !interrupted, let a = samples.first, let b = samples.last, b.time > a.time { velocity = (b.distance - a.distance) / CGFloat(b.time - a.time) }
         claimed = nil
         onEnd(distance, velocity)
+    }
+
+    /// Points a mouse wheel's line moves sideways content.
+    private static let wheelLine: CGFloat = 16
+
+    /// The nearest enclosing scroll view whose content is wider than it.
+    private static func sidewaysScroller(from view: NSView?) -> NSScrollView? {
+        var current = view
+        while let candidate = current {
+            if let scroll = candidate as? NSScrollView, let document = scroll.documentView,
+               document.frame.width > scroll.contentView.bounds.width + 0.5 {
+                return scroll
+            }
+            current = candidate.superview
+        }
+        return nil
+    }
+
+    /// Whether `scroll` can still move the way a swipe of `deltaX` would move it (the scroll view
+    /// subtracts the delta from its origin, whatever the natural-scrolling setting).
+    private static func canScroll(_ scroll: NSScrollView, deltaX: CGFloat) -> Bool {
+        let x = scroll.contentView.bounds.origin.x
+        let maxX = (scroll.documentView?.frame.width ?? 0) - scroll.contentView.bounds.width
+        return deltaX < 0 ? x < maxX - 0.5 : x > 0.5
+    }
+
+    private static func scroll(_ scroll: NSScrollView, by dx: CGFloat) {
+        let maxX = max((scroll.documentView?.frame.width ?? 0) - scroll.contentView.bounds.width, 0)
+        var origin = scroll.contentView.bounds.origin
+        origin.x = min(max(origin.x + dx, 0), maxX)
+        scroll.contentView.scroll(to: origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     private func forward(_ event: NSEvent) {

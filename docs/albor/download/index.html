@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albor</title>
+<style>
+:root{--bg:#F3EFE8;--card:#FFFDF9;--ink:#1F1B16;--ink2:rgba(31,27,22,.6);--ink3:rgba(31,27,22,.4);--gold:#EEB048;--line:rgba(31,27,22,.1);--well:rgba(31,27,22,.05);--blue:#0A84FF}
+@media (prefers-color-scheme:dark){:root{--bg:#1B1916;--card:#262320;--ink:rgba(255,248,238,.93);--ink2:rgba(255,248,238,.6);--ink3:rgba(255,248,238,.38);--gold:#F2B95A;--line:rgba(255,248,238,.1);--well:rgba(255,248,238,.05)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+main{max-width:600px;margin:0 auto;padding:72px 20px 80px}
+h1{font-size:34px;margin:16px 0 6px;letter-spacing:-.01em}
+h2{font-size:20px;margin:40px 0 4px}
+p{color:var(--ink2);margin:0 0 16px}
+a{color:inherit}
+a.dl{display:inline-block;margin:12px 0 8px;padding:12px 22px;border-radius:14px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
+.note{font-size:14px;color:var(--ink3)}
+svg.mark{width:56px;height:56px;color:var(--gold)}
+/* steps */
+ol.steps{list-style:none;margin:16px 0 0;padding:0;counter-reset:s}
+ol.steps>li{counter-increment:s;background:var(--card);border-radius:20px;box-shadow:0 0 0 .5px var(--line);padding:18px;margin:0 0 12px;display:grid;grid-template-columns:28px 1fr;gap:4px 12px}
+ol.steps>li::before{content:counter(s);width:28px;height:28px;border-radius:14px;background:var(--gold);color:#1F1B16;font-weight:700;font-size:14px;display:grid;place-items:center}
+.t{font-weight:600;align-self:center}
+.d{grid-column:2;color:var(--ink2);font-size:15px}
+.pic{grid-column:1/-1;margin-top:12px;border-radius:14px;background:var(--well);padding:18px;display:flex;justify-content:center;align-items:center;gap:18px;min-height:132px}
+a.btn{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:14px}
+/* drawn macOS bits, simplified */
+.app{width:56px;height:56px;border-radius:13px;background:#FCF8EF;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.app svg{width:40px;height:40px;color:#EEB048}
+.folder{width:62px;height:48px;margin-top:8px;border-radius:7px;background:linear-gradient(#6CB8F2,#3E95DD);position:relative}
+.folder::before{content:"";position:absolute;left:4px;top:-6px;width:24px;height:10px;border-radius:4px 4px 0 0;background:#5AA9EA}
+.cap{font-size:12px;color:var(--ink2);text-align:center;margin-top:6px}
+.arrow{font-size:26px;color:var(--ink3)}
+.alert{width:250px;border-radius:14px;background:#ECECEC;color:#1d1d1f;padding:14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12px}
+@media (prefers-color-scheme:dark){.alert{background:#2B2B2D;color:#f5f5f7}}
+.alert b{display:block;font-size:13px;margin:6px 0 4px}
+.alert .bt{display:flex;gap:8px;margin-top:10px}
+.alert .bt span{flex:1;border-radius:7px;padding:5px 0;background:rgba(0,0,0,.08);font-size:12px}
+@media (prefers-color-scheme:dark){.alert .bt span{background:rgba(255,255,255,.12)}}
+.alert .bt span.hl{outline:2px solid var(--gold);outline-offset:1px}
+.pane{width:100%;max-width:440px;border-radius:12px;background:#F5F5F7;color:#1d1d1f;padding:12px 14px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){.pane{background:#2B2B2D;color:#f5f5f7;box-shadow:0 0 0 .5px rgba(255,255,255,.08)}}
+.pane .h{font-weight:600;font-size:13px;margin-bottom:8px}
+.pane .row{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.04);border-radius:8px;padding:10px}
+@media (prefers-color-scheme:dark){.pane .row{background:rgba(255,255,255,.06)}}
+.pane .row span:first-child{flex:1}
+.pane .ob{border-radius:6px;padding:4px 10px;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2);white-space:nowrap;outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-color-scheme:dark){.pane .ob{background:#5a5a5e;box-shadow:none}}
+</style></head><body><main>
+<svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M60 22.3c-25.4 0-46 20.6-46 46 0 9.2 2.7 17.8 7.4 25 1.6 2.4 4.9 3 7.2 1.2 8.7-6.7 19.5-10.6 31.4-10.6s22.7 3.9 31.4 10.6c2.3 1.8 5.6 1.2 7.2-1.2 4.7-7.2 7.4-15.8 7.4-25 0-25.4-20.6-46-46-46Zm0 26c-11.3 0-20.6 7.9-22.9 18.5h45.8C80.6 56.2 71.3 48.3 60 48.3Z"/></svg>
+<h1>Albor</h1>
+<p>A calm, open-source browser for Mac. Free, GPL-3.0, built on Nook.</p>
+<a class="dl" href="https://github.com/EdoIsBetter/albor/releases/latest/download/Albor.dmg">Download for Mac</a>
+<p class="note">Needs an Apple silicon Mac with macOS 15.5 or later.</p>
+
+<h2>Installing</h2>
+<p>Albor is free and open source, so it isn't signed with a paid Apple certificate. macOS asks you to allow it once. It takes about a minute.</p>
+<ol class="steps">
+  <li><span class="t">Drag Albor to Applications</span>
+    <span class="d">Open the downloaded file, then drag Albor onto the Applications folder.</span>
+    <div class="pic"><div><div class="app"><svg viewBox="0 0 120 120"><path fill="currentColor" fill-rule="evenodd" d="M60 22.3c-25.4 0-46 20.6-46 46 0 9.2 2.7 17.8 7.4 25 1.6 2.4 4.9 3 7.2 1.2 8.7-6.7 19.5-10.6 31.4-10.6s22.7 3.9 31.4 10.6c2.3 1.8 5.6 1.2 7.2-1.2 4.7-7.2 7.4-15.8 7.4-25 0-25.4-20.6-46-46-46Zm0 26c-11.3 0-20.6 7.9-22.9 18.5h45.8C80.6 56.2 71.3 48.3 60 48.3Z"/></svg></div><div class="cap">Albor</div></div>
+      <span class="arrow">→</span><div><div class="folder"></div><div class="cap">Applications</div></div></div></li>
+  <li><span class="t">Open Albor, then click Done</span>
+    <span class="d">macOS says it can't check Albor and won't open it yet. That's expected: click <b>Done</b>.</span>
+    <div class="pic"><div class="alert"><div class="app" style="margin:0 auto;width:40px;height:40px;border-radius:9px"><svg viewBox="0 0 120 120" style="width:28px;height:28px"><path fill="currentColor" fill-rule="evenodd" d="M60 22.3c-25.4 0-46 20.6-46 46 0 9.2 2.7 17.8 7.4 25 1.6 2.4 4.9 3 7.2 1.2 8.7-6.7 19.5-10.6 31.4-10.6s22.7 3.9 31.4 10.6c2.3 1.8 5.6 1.2 7.2-1.2 4.7-7.2 7.4-15.8 7.4-25 0-25.4-20.6-46-46-46Zm0 26c-11.3 0-20.6 7.9-22.9 18.5h45.8C80.6 56.2 71.3 48.3 60 48.3Z"/></svg></div>
+      <b>“Albor” Not Opened</b>Apple could not verify “Albor” is free of malware…<div class="bt"><span class="hl">Done</span><span>Move to Trash</span></div></div></div></li>
+  <li><span class="t">Allow it in Privacy &amp; Security</span>
+    <span class="d">In System Settings › Privacy &amp; Security, scroll down to Security and click <b>Open Anyway</b> next to Albor.</span>
+    <div class="pic"><div class="pane"><div class="h">Security</div><div class="row"><span>“Albor” was blocked to protect your Mac.</span><span class="ob">Open Anyway</span></div></div></div>
+    <span class="d"><a class="btn" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a></span></li>
+  <li><span class="t">Confirm with Open</span>
+    <span class="d">macOS asks once more: click <b>Open</b> and use Touch ID or your password. Done. You won't see this again, and Albor updates itself from now on.</span></li>
+</ol>
+<p class="note" style="margin-top:24px"><a href="https://github.com/EdoIsBetter/albor">Source code</a></p>
+</main></body></html>

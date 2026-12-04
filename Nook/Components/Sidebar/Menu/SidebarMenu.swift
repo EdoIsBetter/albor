@@ -43,6 +43,8 @@ struct SidebarMenu: View {
                     SidebarMenuSpacesTab(onOpenSpace: openSpace, onNewSpace: newSpace).padding(.top, -6)
                 case .archive:
                     SidebarMenuArchiveTab(onRestore: close).padding(.horizontal, AlborLibraryMetrics.listInset)
+                case .bookmarks:
+                    SidebarMenuBookmarksTab(onOpen: close).padding(.horizontal, AlborLibraryMetrics.listInset)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -86,26 +88,35 @@ enum AlborLibraryMetrics {
     static let well: CGFloat = 36
     static let wellRadius: CGFloat = 16
     static let wellInset: CGFloat = 2
-    static let maxWellWidth: CGFloat = 520
+    /// The width the well has in the narrowest library (417 − 12 × 2), kept in wider ones (Spaces is
+    /// 840), so the open section never stretches.
+    static let maxWellWidth: CGFloat = 393
     /// The lists pad their search 8 in; 4 more puts it on the well's edges (12 from the panel).
     static let listInset: CGFloat = 4
+    /// Option A: a section shown as its icon alone, 40 × 32 (r14 in the r16 well, 2 in).
+    static let iconSegment: CGFloat = 40
+    /// Between segments: the same 2 as the well's inset, for an even rhythm.
+    static let segmentGap: CGFloat = 2
 }
 
 /// The library's sections in one well (brand: a fixed group of 2+ controls), the chosen one raised.
 private struct AlborLibrarySegments: View {
     @Environment(BrowserWindowState.self) private var windowState
+    /// The raised pill glides from section to section (owner's pick, sketch library-nav-2 option A).
+    @Namespace private var pill
 
     private var sections: [(NookWeb.SidebarMenuTab, String, AlborIconName)] {
-        var all: [(NookWeb.SidebarMenuTab, String, AlborIconName)] = [(.history, "History", .clock)]
+        var all: [(NookWeb.SidebarMenuTab, String, AlborIconName)] = [(.bookmarks, "Bookmarks", .bookmark), (.history, "History", .clock)]
         if !windowState.isIncognito { all.append((.archive, "Archive", .archive)) }
         all += [(.spaces, "Spaces", .spaces), (.downloads, "Downloads", .download)]
         return all
     }
 
     var body: some View {
-        AlborEvenPaddingStack {
+        // Icon sections at a fixed 40; the open one takes the rest of the well, its name centred.
+        HStack(spacing: AlborLibraryMetrics.segmentGap) {
             ForEach(sections, id: \.0) { tab, title, icon in
-                AlborLibrarySegment(tab: tab, title: title, icon: icon)
+                AlborLibrarySegment(tab: tab, title: title, icon: icon, pill: pill)
             }
         }
         .padding(AlborLibraryMetrics.wellInset)
@@ -119,6 +130,7 @@ private struct AlborLibrarySegment: View {
     let tab: NookWeb.SidebarMenuTab
     let title: String
     let icon: AlborIconName
+    let pill: Namespace.ID
     @State private var isHovering = false
 
     private var isActive: Bool { windowState.sidebarMenuSelectedTab == tab }
@@ -128,10 +140,11 @@ private struct AlborLibrarySegment: View {
         Button {
             withAnimation(NookDesign.Motion.standard) { windowState.sidebarMenuSelectedTab = tab }
         } label: {
-            // Labels drop to icons only when the panel is too narrow for them.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { glyph; Text(title).lineLimit(1).fixedSize() }
+            // Albor (option A): only the open section shows its name; the rest are icons, named
+            // on hover. Five sections never squeeze, and the open one's pill is the widest.
+            HStack(spacing: 6) {
                 glyph
+                if isActive { Text(title).lineLimit(1).fixedSize().transition(.opacity) }
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(isActive ? .primary : .secondary)
@@ -141,13 +154,15 @@ private struct AlborLibrarySegment: View {
         .buttonStyle(.plain)
         // The fill is the slot's, outside the button, so the chosen one reaches its slot's edges
         // (2 from the well all round at the ends).
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(width: isActive ? nil : AlborLibraryMetrics.iconSegment)
+        .frame(maxWidth: isActive ? .infinity : nil, maxHeight: .infinity)
         .background {
             if isActive {
                 // Active is shown by raising, never by colour.
                 shape.fill(NookDesign.Surface.raised)
                     .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
                     .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                    .matchedGeometryEffect(id: "pill", in: pill)
             } else if isHovering {
                 shape.fill(NookDesign.Surface.fill)
             }
@@ -162,25 +177,3 @@ private struct AlborLibrarySegment: View {
     }
 }
 
-/// Lays segments out so every label has the same space either side: each is its own width plus
-/// an equal share of what is left (equal widths left "History" floating and "Downloads" tight).
-/// Short of room, segments get less than their labels and fall back to icons.
-private struct AlborEvenPaddingStack: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-        return CGSize(width: proposal.width ?? ideal.reduce(0) { $0 + $1.width },
-                      height: proposal.height ?? (ideal.map(\.height).max() ?? 0))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard !subviews.isEmpty else { return }
-        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
-        let extra = (bounds.width - ideal.reduce(0, +)) / CGFloat(subviews.count)
-        var x = bounds.minX
-        for (view, width) in zip(subviews, ideal) {
-            let w = extra >= 0 ? width + extra : bounds.width / CGFloat(subviews.count)
-            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height))
-            x += w
-        }
-    }
-}

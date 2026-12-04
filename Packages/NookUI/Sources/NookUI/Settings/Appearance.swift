@@ -57,7 +57,7 @@ public struct AlborAppearancePage: View {
     @AppStorage("albor.tabLayout") private var tabLayout = "sidebar"
     @AppStorage(K.shortTabBar) private var shortBar = false
     @AppStorage(K.addressWidth) private var addressWidth = 260.0
-    @AppStorage(K.liquidGlassTab) private var liquidTab = false
+    @AppStorage(K.liquidGlassTab) private var liquidTab = true
     @AppStorage(NookDesign.Tab.roomierKey) private var roomier = false
     @AppStorage(K.tabsShowLetter) private var showLetter = false
     @AppStorage(K.highContrastTabTitles) private var contrast = false
@@ -68,6 +68,7 @@ public struct AlborAppearancePage: View {
     @AppStorage("albor.favoritesBar") private var favoritesBar = true
     @AppStorage(K.bookmarksBarAbovePage) private var bookmarksAbovePage = false
     @AppStorage(K.bookmarksIconsOnly) private var bookmarksIconsOnly = false
+    @AppStorage("albor.bookmarks.barHidden") private var bookmarksBarHidden = false
     @AppStorage(K.bookmarksNewTabsOnly) private var bookmarksNewTabsOnly = false
     // Buttons
     @AppStorage(K.showSidebarButton) private var sidebarButton = true
@@ -176,7 +177,7 @@ public struct AlborAppearancePage: View {
                     }
                 }
                 AlborToggleRow("Liquid Glass tab", icon: "drop.halffull",
-                               detail: "The tab you're on under a pane of Liquid Glass that answers the pointer",
+                               detail: "The tab or pinned tile you're on under a pane of Liquid Glass that answers the pointer",
                                info: "On macOS 26 and later.", isOn: $liquidTab)
                 if !top {
                     AlborToggleRow("Roomier tabs", icon: "textformat.size.larger",
@@ -196,14 +197,10 @@ public struct AlborAppearancePage: View {
             AlborSettingsGroup("Pins and bookmarks", icon: "pin") {
                 AlborToggleRow("Show counts on pins", icon: "app.badge",
                                detail: "A pinned page's unread count, from its title, as a badge on its icon", isOn: $pinCounts)
-                if top {
-                    AlborToggleRow("Show the bookmarks bar", icon: "bookmark",
-                                   detail: "Your favorites in a row under the tabs", isOn: $favoritesBar)
-                } else {
-                    AlborToggleRow("Show the bookmarks bar above the page", icon: "bookmark",
-                                   detail: "Your favorites in a row above the page, as well as at the top of the sidebar",
-                                   isOn: $bookmarksAbovePage)
-                }
+                // Albor (bookmarks spec): one switch for both layouts, the same as ⇧⌘B.
+                AlborToggleRow("Show the bookmarks bar", icon: "bookmark",
+                               detail: "Your bookmarks in a row under the toolbar, once this space has some (⇧⌘B)",
+                               isOn: Binding(get: { !bookmarksBarHidden }, set: { bookmarksBarHidden = !$0 }))
                 AlborToggleRow("Icons only on the bookmarks bar", icon: "square.grid.3x1.below.line.grid.1x2",
                                detail: "Each bookmark as its site's icon, its name on hover", isOn: $bookmarksIconsOnly)
                 AlborToggleRow("Bookmarks bar only on new tabs", icon: "plus.square.on.square",

@@ -34,6 +34,7 @@ enum TopBarMetrics {
 }
 
 struct TopBarView: View {
+    @Environment(\.alborSpaceTint) private var spaceTint
     @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
     @AppStorage(AlborPrefs.Key.showBackButton) private var showBackButton = true
     @AppStorage(AlborPrefs.Key.showForwardButton) private var showForwardButton = true
@@ -60,6 +61,10 @@ struct TopBarView: View {
 
                     urlBar
 
+                    // Albor: the update notice, first of the tools on the right.
+                    AlborUpdateChip(height: TopBarMetrics.buttonHeight)
+                        .padding(.trailing, !(showNotesButton || (showsChat && showChatButton)) ? TopBarMetrics.trailingMargin : 0)
+
                     // Albor: tools on the bar (wireframe): notes, raised while open. Each can be
                     // hidden in Settings › Appearance › Toolbar.
                     if showNotesButton {
@@ -80,7 +85,7 @@ struct TopBarView: View {
             .padding(.horizontal, TopBarMetrics.horizontalPadding)
             // Albor: with the sidebar closed the window buttons sit at the bar's left end; the
             // bar's own content starts 8 past their tray (12 + 76 + 8 = 96 from the window).
-            .padding(.leading, clearsWindowButtons ? AlborTray.width + 8 - TopBarMetrics.horizontalPadding : 0)
+            .padding(.leading, clearsWindowButtons ? AlborTray.barInset + AlborTray.width + 8 - TopBarMetrics.horizontalPadding : 0)
             .animation(NookDesign.Motion.standard, value: clearsWindowButtons)
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
@@ -186,7 +191,9 @@ struct TopBarView: View {
         .padding(TopBarMetrics.groupInset)
         .frame(height: TopBarMetrics.control)
         // Albor brand v2: a soft filled control in the space colour.
-        .nookControlSurface(in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // Albor: the soft fill without its outline: beside the window buttons the outline's edge
+        // read as a stray line.
+        .background(NookDesign.Surface.control(tint: spaceTint), in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
         // The bar takes the page's colour, so the control follows that, not the system appearance.
         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }
@@ -222,6 +229,9 @@ struct TopBarView: View {
                         let url = browserManager.tabs.selectedSession(in: windowState)?.url
                         commandPalette.openFromAddressField(AlborNewTab.isNewTab(url) ? nil : url)
                     }
+
+                // Albor: the bookmark star (⌘D), first of the field's buttons.
+                if !isOnSettings && !isOnNewTab { AlborBookmarkStar(size: TopBarMetrics.buttonHeight) }
 
                 // Pinned extension buttons + library button (not covered by tap gesture)
                 if let extensionManager = browserManager.extensionManager(for: windowState) {

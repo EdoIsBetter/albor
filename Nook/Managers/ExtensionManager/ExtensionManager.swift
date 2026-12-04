@@ -138,7 +138,17 @@ final class ExtensionManager: NSObject, ObservableObject,
         if isExtensionSupportAvailable {
             setupExtensionController()
             setupCompatBridge()
-            loadInstalledExtensions()
+            if AlborIntro.willPlay {
+                // Albor: background pages read WebKit's keychain item, and a password prompt
+                // mustn't land on the intro. Load them once it has handed over to onboarding.
+                var token: NSObjectProtocol?
+                token = NotificationCenter.default.addObserver(forName: .alborIntroHandoff, object: nil, queue: .main) { [weak self] _ in
+                    if let token { NotificationCenter.default.removeObserver(token) }
+                    MainActor.assumeIsolated { self?.loadInstalledExtensions() }
+                }
+            } else {
+                loadInstalledExtensions()
+            }
             registerInternalNativePortHandlers()
             observers.append(NotificationCenter.default.addObserver(
                 forName: NSApplication.didBecomeActiveNotification,

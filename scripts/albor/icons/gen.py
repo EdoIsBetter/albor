@@ -159,6 +159,8 @@ ICONS = {
         P(circle(19, 12, 1), anim={"y": ".keys([0, -1.5, 0], duration: 0.4, delay: 0.16)"})]),
     "split": ("columns-2 (lucide)", {}, [
         P(rect(3, 3, 18, 18, 2)), P("M12 3v18", anim={"scaleY": ".keys([1, 0.7, 1], duration: 0.5)"})]),
+    "bookmark": ("bookmark (lucide)", {"y": ".keys([0, -2, 0], duration: 0.45)"}, [
+        P("m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")]),
 }
 
 # The filled (selected) look: which parts go solid and which are cut out as holes.
@@ -183,6 +185,7 @@ ROLES = {
     "ext": {0: "solid", 1: "solid"},
     "importFile": {0: "solid", 1: "hole", 2: "hole"},
     "split": {0: "solid", 1: "hole"},
+    "bookmark": {0: "solid"},
     "users": {0: "solid", 1: "solid", 2: "solid", 3: "solid"},
     "palette": {0: "solid", 1: "hole", 2: "hole", 3: "hole", 4: "hole"},
 }

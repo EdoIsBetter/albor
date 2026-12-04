@@ -428,6 +428,7 @@ struct URLBarView: View {
     }
 
     private func suggestionIcon(_ suggestion: SearchManager.SearchSuggestion) -> String {
+        if let icon = suggestion.icon { return icon }   // Albor: bookmark star, site search
         switch suggestion.type {
         case .history: return "clock"
         case .search: return suggestion.isPast ? "clock.arrow.circlepath" : "magnifyingglass"
@@ -438,7 +439,7 @@ struct URLBarView: View {
     private func suggestionTitle(_ suggestion: SearchManager.SearchSuggestion) -> String {
         if case .history(let entry) = suggestion.type { return entry.displayTitle }
         if case .tab(let match) = suggestion.type { return match.title }
-        return suggestion.text
+        return suggestion.label ?? suggestion.text   // Albor: a bookmark's name, a quick site search
     }
 
     private func beginEditing(_ address: String) {

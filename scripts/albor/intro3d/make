@@ -1,0 +1,35 @@
+#!/bin/zsh
+# Builds the intro film end to end and puts it in the app:
+#   scripts/albor/intro3d/make [--preview]       (needs Blender in ~/Applications or /Applications)
+#
+# 1. draws the paper layers (gen_layers.py)        -> $WORK/layers
+# 2. renders the dark and light films (build.py)   -> $WORK/frames-{dark,light}
+# 3. mixes the soundtrack (sound.py)               -> $WORK/intro.wav
+# 4. encodes HEVC+alpha films + AAC sound          -> App/Albor/AlborIntro{,-light}.mov, AlborIntro.m4a
+#
+# Stock sounds: the Mixkit clips (1177, 2604, 2664, 2671) decoded to 48 kHz WAVs in $CLIPS.
+set -e
+here=${0:A:h}; root=${here:h:h:h}
+B=~/Applications/Blender.app/Contents/MacOS/Blender
+[[ -x $B ]] || B=/Applications/Blender.app/Contents/MacOS/Blender
+PY=$(ls ${B:h:h}/Resources/*/python/bin/python3.* | head -1)
+WORK=${WORK:-$root/build/intro3d}
+CLIPS=${CLIPS:-$WORK/clips}
+if [[ "$1" == "--preview" ]]; then RES=960x600; SAMPLES=16; SCALE=0.5; else RES=1920x1200; SAMPLES=64; SCALE=1.0; fi
+mkdir -p $WORK
+
+$B --background --factory-startup --python $here/gen_layers.py -- --scale $SCALE --out $WORK/layers
+for mode in dark light; do
+  rm -rf $WORK/frames-$mode
+  $B --background --factory-startup --python $here/build.py -- --mode $mode --layers $WORK/layers \
+     --out $WORK/frames-$mode/ --res $RES --samples $SAMPLES
+done
+$PY $here/sound.py --clips $CLIPS --out $WORK/intro.wav
+
+# HEVC with alpha: the film has no backdrop; the app shows the desktop, blurred, behind it.
+enc() { ffmpeg -v error -y -framerate 30 -i $1/f_%04d.png -c:v hevc_videotoolbox -alpha_quality 0.9 -q:v 62 \
+          -tag:v hvc1 -pix_fmt bgra -movflags +faststart -an $2 }
+enc $WORK/frames-dark $root/App/Albor/AlborIntro.mov
+enc $WORK/frames-light $root/App/Albor/AlborIntro-light.mov
+ffmpeg -v error -y -i $WORK/intro.wav -c:a aac -b:a 192k $root/App/Albor/AlborIntro.m4a
+ls -la $root/App/Albor/AlborIntro*.mov $root/App/Albor/AlborIntro.m4a

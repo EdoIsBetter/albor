@@ -72,6 +72,13 @@ public struct PinnedTabView<Icon: View>: View {
         self.action = action
     }
 
+    /// Albor: Settings › Appearance › Liquid Glass tab also puts the open pinned tile under glass.
+    @AppStorage("albor.tabs.liquid") private var liquid = true
+    private var glassy: Bool {
+        if #available(macOS 26, iOS 26, *) { return liquid && isActive }
+        return false
+    }
+
     public var body: some View {
         Button(action: action) {
             ZStack {
@@ -80,22 +87,12 @@ public struct PinnedTabView<Icon: View>: View {
                     .animation(NookDesign.Motion.hover(isHovered), value: isHovered)
                 if let glow, colors != nil {
                     glowImage(glow)
-                        .opacity(NookDesign.Surface.favoriteGlowOpacity(dark: colorScheme == .dark, hovered: isHovered, dimmed: isDimmed))
+                        .opacity(NookDesign.Surface.favoriteGlowOpacity(dark: colorScheme == .dark, hovered: isHovered, dimmed: isDimmed)
+                                 * (glassy ? glassColorBoost : 1))
                         .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
                         .allowsHitTesting(false)
                 }
-                if isActive, let colors {
-                    if let glow, !isDimmed {
-                        glowImage(glow)
-                            .mask(NookDesign.Radius.shape(NookDesign.Radius.lg)
-                                .strokeBorder(Color.black, lineWidth: NookDesign.Size.favoriteBorder))
-                            .allowsHitTesting(false)
-                    } else {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
-                            .strokeBorder(Color(colors.selectedBorder).opacity(isDimmed ? NookDesign.Surface.favoriteDimmedBorderOpacity : 1),
-                                          lineWidth: NookDesign.Size.favoriteBorder)
-                    }
-                }
+                if isActive, !glassy { edgeRing }
 
                 tabIcon
                     .frame(height: NookDesign.Size.essentialsFavicon)
@@ -119,7 +116,8 @@ public struct PinnedTabView<Icon: View>: View {
             .frame(height: NookDesign.Size.favoriteTile)
             .frame(minWidth: NookDesign.Size.favoriteTile)
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
-            .modifier(TileSelection(isActive: isActive, themed: colors != nil))
+            .modifier(TileSelection(isActive: isActive && !glassy, themed: colors != nil))
+            .modifier(AlborTileGlass(on: glassy))
             .overlay(alignment: .topTrailing) {
                 if showCounts, let count = Self.unreadCount(in: tabName) {
                     Text(count > 99 ? "99+" : "\(count)")
@@ -148,6 +146,27 @@ public struct PinnedTabView<Icon: View>: View {
         }
     }
 
+    /// The open tile's ring in the site's colour: its favicon blurred into the border, or the
+    /// theme's border colour without one.
+    @ViewBuilder private var edgeRing: some View {
+        if let colors {
+            if let glow, !isDimmed {
+                glowImage(glow)
+                    .mask(NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        .strokeBorder(Color.black, lineWidth: NookDesign.Size.favoriteBorder))
+                    .allowsHitTesting(false)
+            } else {
+                NookDesign.Radius.shape(NookDesign.Radius.lg)
+                    .strokeBorder(Color(colors.selectedBorder).opacity(isDimmed ? NookDesign.Surface.favoriteDimmedBorderOpacity : 1),
+                                  lineWidth: NookDesign.Size.favoriteBorder)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// Albor: the site's colour a little stronger under the glass (owner's call, 2026-12-03).
+    private let glassColorBoost: Double = 1.4
+
     private var wantsGlow: Bool { colors != nil && !reduceTransparency }
 
     private func glowImage(_ image: CGImage) -> some View {
@@ -164,11 +183,26 @@ public struct PinnedTabView<Icon: View>: View {
     //MARK: - Colors
     /// Unthemed and selected: clear, since `nookRowSelection` draws the raised surface.
     private var backgroundColor: Color {
+        if glassy { return .clear }   // Albor: the glass is the fill
         if let colors {
             if isActive { return NookDesign.Surface.favoriteSelectedFill(dark: colorScheme == .dark, dimmed: isDimmed) }
             return Color(isHovered ? colors.hoverFill : colors.fill)
         }
         return isActive ? .clear : (isHovered ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
+    }
+}
+
+/// Albor: the same interactive Liquid Glass pane the tab rows use (AlborTabSurface).
+private struct AlborTileGlass: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        let shape = NookDesign.Radius.shape(NookDesign.Radius.lg)
+        if on, #available(macOS 26, iOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content
+        }
     }
 }
 

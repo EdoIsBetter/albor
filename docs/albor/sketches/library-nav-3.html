@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Albor Library: lower-effort directions</title>
+<style>
+  :root { --win:#1B1916; --well:#141210; --sel:#2E2A27; --field:#221F1C; --text:#F4EFE8; --dim:#A89F93; --faint:#6E665D; --edge:rgba(255,255,255,.08); --gold:#F2B95A; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 36px 60px; background:#0F0E0C; color:var(--text); font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; } p.lead { color:var(--dim); margin:0 0 8px; max-width:980px; }
+  ul.why { color:var(--dim); margin:0 0 22px; padding-left:18px; max-width:980px; } ul.why b { color:var(--text); font-weight:600; }
+  .row { display:flex; gap:26px; flex-wrap:wrap; }
+  .opt { width:417px; } .opt h3 { margin:0 0 2px; font-size:13px; } .opt p { margin:0 0 6px; color:var(--dim); }
+  .opt .load { font-size:11px; color:var(--faint); margin-bottom:10px; min-height:30px; } .load b { color:var(--gold); font-weight:600; }
+  .panel { width:417px; height:420px; background:var(--win); border-radius:14px; padding:12px; position:relative; border:1px solid #2a2622; overflow:hidden; }
+  .head { height:30px; display:flex; align-items:center; gap:8px; }
+  .tray { width:76px; height:30px; border-radius:15px; background:var(--well); display:flex; align-items:center; gap:9px; padding:0 8px; }
+  .tray i { width:14px; height:14px; border-radius:7px; background:#4a443e; display:block; }
+  .back { color:var(--dim); margin-left:6px; } .title { font-weight:600; }
+  .search { margin-top:12px; height:36px; border-radius:14px; background:var(--field); display:flex; align-items:center; padding:0 12px; color:var(--dim); gap:8px; }
+  .search .q { color:var(--text); }
+  .grp { margin:12px 4px 4px; font-size:11px; font-weight:600; color:var(--dim); display:flex; align-items:center; gap:6px; }
+  .grp span { margin-left:auto; font-weight:400; color:var(--faint); }
+  .item { height:36px; display:flex; align-items:center; gap:10px; padding:0 8px; border-radius:10px; }
+  .item.hi { background:var(--sel); }
+  .item b { width:16px; height:16px; border-radius:4px; flex:none; } .item small { color:var(--dim); display:block; font-size:11px; line-height:1.2; }
+  .item .t { line-height:1.2; } .item .meta { margin-left:auto; color:var(--faint); font-size:11px; white-space:nowrap; }
+  .kind { font-size:10px; color:var(--dim); border:1px solid #3a352f; border-radius:5px; padding:0 4px; margin-left:6px; }
+  .well { margin-top:12px; height:36px; border-radius:16px; background:var(--well); padding:2px; display:flex; gap:2px; }
+  .seg { flex:1; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:6px; color:var(--dim); font-size:12px; font-weight:500; }
+  .seg.on { background:var(--sel); color:var(--text); }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .card { background:#221F1C; border:.5px solid var(--edge); border-radius:14px; padding:10px; height:104px; }
+  .card h4 { margin:0 0 6px; font-size:12px; display:flex; gap:6px; align-items:center; } .card h4 span { margin-left:auto; color:var(--faint); font-weight:400; }
+  .card div { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.55; }
+  .card.wide { grid-column:span 2; height:72px; }
+  .chips { display:flex; gap:6px; margin-top:8px; } .chip { height:24px; padding:0 9px; border-radius:12px; background:var(--field); border:.5px solid var(--edge); font-size:11px; color:var(--dim); display:flex; align-items:center; }
+  .chip.on { background:var(--sel); color:var(--text); }
+  .banner { margin-top:10px; border-radius:12px; padding:9px 10px; background:color-mix(in srgb,var(--gold) 12%,#221F1C); border:.5px solid color-mix(in srgb,var(--gold) 30%,transparent); display:flex; gap:8px; align-items:center; font-size:12px; }
+  .banner small { color:var(--dim); display:block; font-size:11px; }
+  .day { margin:10px 4px 2px; font-size:11px; color:var(--faint); }
+  .tag { display:inline-block; font-size:10px; color:var(--gold); border:1px solid #6b5326; border-radius:6px; padding:0 5px; margin-left:6px; vertical-align:1px; }
+</style></head><body>
+<h1>Library: lower-effort directions</h1>
+<p class="lead">Option A (built as the baseline) still asks you to choose one of five sections before you can look. These directions try to remove that choice, or make it obvious.</p>
+<ul class="why">
+  <li><b>Don't make people know where a thing lives.</b> "That page I closed yesterday" could be in History, Archive or Downloads. Search and lists that span all of them save a guess.</li>
+  <li><b>Fewer, clearer choices.</b> Grouped by what people want (things I saved vs things I did recently), not by how the data is stored.</li>
+  <li><b>Show, don't make people recall.</b> A preview of the latest items beats an icon you have to decode.</li>
+</ul>
+<div class="row">
+
+<div class="opt"><h3>E · One search, everything <span class="tag">lowest effort</span></h3>
+<p>No sections up front. One search covers bookmarks, history, closed tabs and downloads, with results grouped by kind. Empty, it shows what you most likely want right now. Small chips narrow it down if you do know where to look.</p>
+<div class="load">Choices before seeing anything: <b>0</b>. Finds a thing without knowing which section holds it.</div>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="search">⌕ <span class="q">pasta</span></div>
+<div class="chips"><span class="chip on">All</span><span class="chip">Bookmarks</span><span class="chip">History</span><span class="chip">Closed</span><span class="chip">Downloads</span></div>
+<div class="grp">🔖 Bookmarks <span>2</span></div>
+<div class="item hi"><b style="background:#D9534F"></b><div class="t">Pasta alla Norma<small>Recipes · nytimes.com</small></div></div>
+<div class="grp">🕘 History <span>14</span></div>
+<div class="item"><b style="background:#E8A33D"></b><div class="t">Fresh pasta guide<small>seriouseats.com</small></div><span class="meta">Yesterday</span></div>
+<div class="grp">🗄 Closed tabs <span>1</span></div>
+<div class="item"><b style="background:#5A8DE8"></b><div class="t">Pasta shapes chart<small>Closed in ISA</small></div><span class="meta">Mon</span></div>
+<div class="grp">⤓ Downloads <span>1</span></div>
+<div class="item"><span>📄</span><div class="t">pasta-dough.pdf<small>412 KB</small></div><span class="meta">Today</span></div></div></div>
+
+<div class="opt"><h3>F · Two piles: Saved and Recent</h3>
+<p>Five sections become two, grouped by intent. <b>Saved</b> holds your bookmarks. <b>Recent</b> is one timeline of pages you visited, tabs you closed and files you downloaded, each marked by kind. Spaces move to the space switcher, where they belong.</p>
+<div class="load">Choices: <b>2</b> instead of 5, and the two are easy to tell apart: "kept" or "happened".</div>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="well"><div class="seg">🔖 Saved</div><div class="seg on">🕘 Recent</div></div>
+<div class="search">⌕ Search Recent</div>
+<div class="day">Today</div>
+<div class="item"><span>📄</span><div class="t">pasta-dough.pdf<span class="kind">download</span><small>412 KB · Downloads</small></div><span class="meta">14:02</span></div>
+<div class="item"><b style="background:#4285F4"></b><div class="t">Google Calendar<small>calendar.google.com</small></div><span class="meta">13:40</span></div>
+<div class="item"><b style="background:#5A8DE8"></b><div class="t">Pasta shapes chart<span class="kind">closed</span><small>ISA · click to reopen</small></div><span class="meta">11:15</span></div>
+<div class="day">Yesterday</div>
+<div class="item"><b style="background:#E8A33D"></b><div class="t">Fresh pasta guide<small>seriouseats.com</small></div><span class="meta">21:08</span></div>
+<div class="item"><b style="background:#FF0000"></b><div class="t">YouTube<small>youtube.com</small></div><span class="meta">19:30</span></div></div></div>
+
+<div class="opt"><h3>G · Home with previews</h3>
+<p>The Library opens on a home page: one card per section, each showing its latest items. You recognise what you want, then click the card (or an item directly) to dive in, with back to return. Like iOS Settings or the Files app.</p>
+<div class="load">Choices: 5, but each shows what's inside, so nothing has to be remembered. One extra click for full lists.</div>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="search">⌕ Search the Library</div>
+<div class="cards">
+<div class="card"><h4>🔖 Bookmarks <span>171</span></h4><div>Pasta alla Norma</div><div>Google Calendar</div><div>📁 Recipes</div></div>
+<div class="card"><h4>🕘 History <span>Today</span></h4><div>Google Calendar</div><div>Gmail · Inbox</div><div>Fresh pasta guide</div></div>
+<div class="card"><h4>🗄 Closed tabs <span>3</span></h4><div>Pasta shapes chart</div><div>Toddle · Class flow</div><div>1Password generator</div></div>
+<div class="card"><h4>⤓ Downloads <span>1 new</span></h4><div>pasta-dough.pdf</div><div>essay-final.docx</div><div>photo-0412.jpg</div></div>
+<div class="card wide"><h4>❐ Spaces <span>5</span></h4><div>Work · ISA · PRCS · shoes · Claude</div></div></div></div></div>
+
+<div class="opt"><h3>H · Opens where you need it</h3>
+<p>Keep a simple well (option A), but the Library opens on the section you most likely want right now: Downloads just after a download, Closed tabs right after you close some, otherwise where you last were. A line at the top says why, so it never feels random.</p>
+<div class="load">Choices: often <b>0</b>, because it's already on the right section. The rest of the time it's option A.</div>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="well"><div class="seg">🔖</div><div class="seg">🕘</div><div class="seg">🗄</div><div class="seg">❐</div><div class="seg on" style="flex:2.4">⤓ Downloads</div></div>
+<div class="banner">⤓<div>pasta-dough.pdf finished downloading<small>Opened on Downloads because of it</small></div></div>
+<div class="search">⌕ Search Downloads</div>
+<div class="item hi"><span>📄</span><div class="t">pasta-dough.pdf<small>412 KB · just now</small></div><span class="meta">Show in Finder</span></div>
+<div class="item"><span>📝</span><div class="t">essay-final.docx<small>88 KB · Yesterday</small></div></div>
+<div class="item"><span>🖼</span><div class="t">photo-0412.jpg<small>2.1 MB · Mon</small></div></div></div></div>
+
+</div></body></html>

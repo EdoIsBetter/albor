@@ -373,6 +373,29 @@ struct NookCommands: Commands {
                 }
             }
 
+            // Albor: bookmarks (docs/albor/bookmarks-spec.md).
+            CommandMenu("Bookmarks") {
+                Button("Bookmark This Page…") {
+                    if let id = windowRegistry.activeWindow?.id {
+                        NotificationCenter.default.post(name: .alborBookmarkPage, object: id)
+                    }
+                }
+                .modifier(dynamicShortcut(.bookmarkPage))
+                Button("Show Bookmarks") {
+                    if let window = windowRegistry.activeWindow {
+                        window.sidebarMenuSelectedTab = .bookmarks
+                        LibraryMotion.present(window)
+                    }
+                }
+                Button(AlborBookmarksBar.isHidden ? "Show Bookmarks Bar" : "Hide Bookmarks Bar") {
+                    AlborBookmarksBar.isHidden.toggle()
+                }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+                if let window = windowRegistry.activeWindow {
+                    AlborBookmarkMenuItems(window: window, tabs: browserManager.tabs)
+                }
+            }
+
             CommandMenu("Privacy") {
                 Menu("Clear Cookies") {
                     Button("Clear Cookies for Current Site") {

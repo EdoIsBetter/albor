@@ -27,14 +27,18 @@ enum AlborTray {
     static let width: CGFloat = 76
     static let height: CGFloat = light + clearance * 2         // 30
     /// The tray's left edge: the window gap, plus the card inset while the auto-hide card is out.
-    static func trayOrigin(inCard: Bool) -> CGFloat { origin + (inCard ? clearance : 0) }   // 12 or 20
+    static func trayOrigin(inCard: Bool, onBar: Bool = false) -> CGFloat {
+        origin + (inCard ? clearance : onBar ? barInset : 0)   // 12, 20 in the card, 17 on the toolbar
+    }
+    /// On the toolbar the well keeps the same room on its left as above and below it (40 − 30) / 2.
+    static let barInset: CGFloat = (TopBarMetrics.height - height) / 2
     /// The tray's top: centred on the toolbar (12 + (40 − 30) / 2 = 17), or 8 inside the
     /// auto-hide card's corner (20), concentric with it.
     static func trayTop(inCard: Bool) -> CGFloat {
         inCard ? origin + clearance : AlborLayout.toolbarTop + (TopBarMetrics.height - height) / 2
     }
     /// The close button's corner: 8 inside the tray.
-    static func lightsOrigin(inCard: Bool) -> CGFloat { trayOrigin(inCard: inCard) + clearance }   // 20 or 28
+    static func lightsOrigin(inCard: Bool, onBar: Bool = false) -> CGFloat { trayOrigin(inCard: inCard, onBar: onBar) + clearance }
     static func lightsTop(inCard: Bool) -> CGFloat { trayTop(inCard: inCard) + clearance }       // 25 or 28
 }
 
@@ -48,6 +52,8 @@ struct AlborWindowButtonTray: View {
     let visible: Bool
     /// The auto-hide card is out: the tray and lights sit inside it.
     let inCard: Bool
+    /// Albor: the well sits on the toolbar (sidebar closed, or tabs across the top).
+    var onBar = false
     @State private var fullScreen = false
 
     @Environment(BrowserWindowState.self) private var windowState
@@ -59,11 +65,11 @@ struct AlborWindowButtonTray: View {
                 if fullScreen { AlborFullScreenLights(window: windowState.window) }
             }
             .frame(width: AlborTray.width, height: AlborTray.height)
-            .padding(.leading, AlborTray.trayOrigin(inCard: inCard))
+            .padding(.leading, AlborTray.trayOrigin(inCard: inCard, onBar: onBar))
             .padding(.top, AlborTray.trayTop(inCard: inCard))
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible && fullScreen)
-            .background(AlborWindowButtons(lightsOrigin: AlborTray.lightsOrigin(inCard: inCard), lightsTop: AlborTray.lightsTop(inCard: inCard),
+            .background(AlborWindowButtons(lightsOrigin: AlborTray.lightsOrigin(inCard: inCard, onBar: onBar), lightsTop: AlborTray.lightsTop(inCard: inCard),
                                            windowID: windowState.id, fullScreen: $fullScreen))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -101,6 +107,11 @@ final class AlborWindowButtonsView: NSView {
     }
     private var observers: [any NSObjectProtocol] = []
     private var applying = false
+    /// A frame change that arrived while `apply` was moving the buttons. It used to be dropped,
+    /// which left a button AppKit reset at that moment where AppKit put it (the green one
+    /// jumping up when the library opened).
+    private var missedChange = false
+    private var retries = 0
 
     private static let types: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
@@ -111,7 +122,10 @@ final class AlborWindowButtonsView: NSView {
         guard let window else { return }
         let center = NotificationCenter.default
         let reapply: (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated { self?.apply() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.applying { self.missedChange = true } else { self.apply() }
+            }
         }
         for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
                      NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
@@ -129,6 +143,11 @@ final class AlborWindowButtonsView: NSView {
             guard let button = window.standardWindowButton(type) else { continue }
             button.postsFrameChangedNotifications = true
             observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: button, queue: nil, using: reapply))
+        }
+        // The buttons' container can move without the buttons' own frames changing: watch it too.
+        for container in Set(Self.types.compactMap { window.standardWindowButton($0)?.superview }) {
+            container.postsFrameChangedNotifications = true
+            observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: container, queue: nil, using: reapply))
         }
         onFullScreen(window.styleMask.contains(.fullScreen))
         apply()
@@ -155,7 +174,18 @@ final class AlborWindowButtonsView: NSView {
             stride = (last - first) / 2
         }
         applying = true
-        defer { applying = false }
+        missedChange = false
+        defer {
+            applying = false
+            // Something moved a button while these were being placed: look again next turn of
+            // the run loop. Bounded, so two layouts fighting can never spin.
+            if missedChange, retries < 4 {
+                retries += 1
+                DispatchQueue.main.async { [weak self] in self?.apply() }
+            } else {
+                retries = 0
+            }
+        }
         // Each button separately: AppKit lays them out one by one, so any of them can be reset alone.
         for (index, button) in buttons.enumerated() {
             guard let parent = button.superview else { continue }

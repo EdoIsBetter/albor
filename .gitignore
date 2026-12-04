@@ -149,3 +149,8 @@ build-ios/
 CLAUDE.md
 Nook/Managers/ExtensionManager/CLAUDE.md
 ASSESSMENT.md
+
+# Albor: intro working files (renders, layer stills); the app bundles only App/Albor/AlborIntro.*
+docs/albor/sketches/intro-3d/
+docs/albor/sketches/intro-layers/
+docs/albor/sketches/intro-stills/

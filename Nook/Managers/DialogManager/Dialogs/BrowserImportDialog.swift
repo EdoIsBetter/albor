@@ -25,13 +25,14 @@ struct BrowserImportDialog: DialogPresentable {
         DialogHeader(
             icon: "square.and.arrow.down.on.square",
             title: "Import your essentials",
-            subtitle: "We can import your spaces, tabs and folders from Arc."
+            subtitle: "Bring your spaces and tabs over from Arc or Dia."
         )
     }
 
     @ViewBuilder
     func dialogContent() -> some View {
-        Text("Brings over spaces, tabs, folders, favorites, extensions, Air Traffic Control rules and the last 30 days of archived tabs. Passwords and history stay in Arc.")
+        // Albor: Dia too (read from a running Dia through its AppleScript).
+        Text("Arc: spaces, tabs, folders, favorites, extensions, Air Traffic Control rules and the last 30 days of archived tabs.\nDia: spaces with their names and colours, favorites, open tabs, bookmarks and history. Keep Dia open while it runs.")
             .font(NookDesign.Font.body)
             .foregroundStyle(.secondary)
     }
@@ -46,6 +47,11 @@ struct BrowserImportDialog: DialogPresentable {
                     action: onCancel
                 ),
                 DialogButton(
+                    text: "Import from Dia",
+                    variant: .secondary,
+                    action: handleDia
+                ),
+                DialogButton(
                     text: "Import from Arc",
                     variant: .primary,
                     keyboardShortcut: .return,
@@ -53,6 +59,19 @@ struct BrowserImportDialog: DialogPresentable {
                 )
             ]
         )
+    }
+
+    /// Albor: Dia's spaces, favourites, open tabs and history (AlborDiaImport).
+    private func handleDia() {
+        let manager = browserManager
+        onCancel()
+        Task {
+            let summary = await manager.importDiaSpaces()
+            let alert = NSAlert()
+            alert.messageText = "Import from Dia"
+            alert.informativeText = summary
+            alert.runModal()
+        }
     }
 
     private func handleCreate() {

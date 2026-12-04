@@ -198,24 +198,11 @@ extension BrowserManager {
 
         if bookmarks {
             let all = AlborChromeImport.bookmarks(profile, root: root)
-            // The bar's own links become favorites (12 at most, the rest in a folder); every folder
-            // becomes a pinned folder, in Chrome's order.
-            let barLinks = all.filter { $0.onBar && $0.folder == nil }
-            importTabs(barLinks.prefix(12).map(\.url), into: .favorites(spaceID: spaceID), window: window)
-            var groups: [(String, [ChromeBookmark])] = []
-            if barLinks.count > 12 { groups.append(("Bookmarks bar", Array(barLinks.dropFirst(12)))) }
-            var order: [String] = []
-            var byFolder: [String: [ChromeBookmark]] = [:]
-            for mark in all where mark.folder != nil {
-                if byFolder[mark.folder!] == nil { order.append(mark.folder!) }
-                byFolder[mark.folder!, default: []].append(mark)
-            }
-            groups += order.map { ($0, byFolder[$0]!) }
-            for (name, marks) in groups.reversed() {
-                guard let folderID = tabs.createFolder(title: name, in: .pinned(spaceID: spaceID), after: nil) else { continue }
-                importTabs(marks.map(\.url), into: .folder(itemID: folderID), window: window)
-            }
-            if !all.isEmpty { parts.append("\(all.count) bookmarks") }
+            // Albor (bookmarks spec): bookmarks stay bookmarks, folders kept; the bar's own links
+            // at the top level, so they show on the bookmarks bar.
+            let added = importBookmarks(all, into: spaceID)
+            if added > 0 { parts.append("\(added) bookmarks") }
+
         }
 
         if history {
@@ -237,31 +224,183 @@ extension BrowserManager {
 }
 
 
+/// Albor (3 Dec 2026): Dia, read through its own AppleScript dictionary. Its tabs database is
+/// encrypted with a key other apps can't read, but a running Dia answers for every space
+/// ("profile", a space of tabs): its name and its tabs, favourites first. Colours and history
+/// come from the profile folders, matched by position (Local State's profiles_order).
+enum AlborDiaImport {
+    struct Tab { let title: String; let url: String; let pinned: Bool }
+    struct Space { let name: String; let directory: String?; let colorHex: String?; let tabs: [Tab] }
+
+    static var isInstalled: Bool { FileManager.default.fileExists(atPath: AlborChromeImport.diaRoot.path) }
+
+    /// Every space in Dia's front window, in Dia's order. Nil when Dia couldn't be asked (not
+    /// running with a window, or Automation permission refused).
+    static func spaces() -> [Space]? {
+        // Fields split by US (31), tabs by RS (30), a space's name from its tabs by GS (29), spaces
+        // ended by FS (28): none of them appear in titles or URLs.
+        let source = """
+            set us to (ASCII character 31)
+            set rs to (ASCII character 30)
+            set gs to (ASCII character 29)
+            set fs to (ASCII character 28)
+            set out to ""
+            tell application "Dia"
+                if (count of windows) = 0 then return "NOWINDOW"
+                repeat with p in profiles of window 1
+                    set out to out & (name of p) & gs
+                    repeat with t in tabs of p
+                        set u to URL of t
+                        if u is missing value then set u to ""
+                        set out to out & (title of t) & us & u & us & ((isPinned of t) as text) & rs
+                    end repeat
+                    set out to out & fs
+                end repeat
+            end tell
+            return out
+            """
+        var error: NSDictionary?
+        guard let result = NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue,
+              error == nil, result != "NOWINDOW" else { return nil }
+        let order = profileOrder()
+        let blocks = result.components(separatedBy: "\u{1C}").filter { !$0.isEmpty }
+        return blocks.enumerated().map { index, block in
+            let parts = block.components(separatedBy: "\u{1D}")
+            let name = parts.first ?? "Space"
+            let rows = (parts.count > 1 ? parts[1] : "").components(separatedBy: "\u{1E}").filter { !$0.isEmpty }
+            let tabs = rows.compactMap { row -> Tab? in
+                let f = row.components(separatedBy: "\u{1F}")
+                guard f.count >= 3, f[1].hasPrefix("http") else { return nil }
+                return Tab(title: f[0], url: f[1], pinned: f[2] == "true")
+            }
+            let directory = index < order.count ? order[index] : nil
+            return Space(name: name, directory: directory, colorHex: directory.flatMap(colorHex), tabs: tabs)
+        }
+    }
+
+    private static func localState() -> [String: Any]? {
+        guard let data = try? Data(contentsOf: AlborChromeImport.diaRoot.appendingPathComponent("Local State")) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    /// Profile folders in Dia's own order ("Default", "Profile 5", ...).
+    static func profileOrder() -> [String] {
+        (localState()?["profile"] as? [String: Any])?["profiles_order"] as? [String] ?? []
+    }
+
+    /// The space's colour: the profile's colour seed (a signed ARGB integer) as #RRGGBB.
+    static func colorHex(directory: String) -> String? {
+        let cache = (localState()?["profile"] as? [String: Any])?["info_cache"] as? [String: Any]
+        guard let seed = (cache?[directory] as? [String: Any])?["profile_color_seed"] as? Int else { return nil }
+        return String(format: "#%06X", UInt32(truncatingIfNeeded: seed) & 0xFFFFFF)
+    }
+}
+
 extension BrowserManager {
-    /// Albor (28 Nov 2026): Dia's spaces are Chromium profiles. Each becomes an Albor space with
-    /// the same name, holding that profile's bookmarks; its history joins Albor's. The starter
-    /// space onboarding made goes, as with Arc.
+    /// Brings Dia's spaces over: each space by name (merged into an Albor space of the same name),
+    /// its pinned items as favourite tiles, its open tabs at the top of the space's list, its
+    /// bookmarks (folders kept) and its history. Returns a summary for the user.
     func importDiaSpaces() async -> String {
-        let profiles = AlborChromeImport.profiles(root: AlborChromeImport.diaRoot)
-        guard !profiles.isEmpty else { return "Dia's data wasn't found on this Mac." }
+        guard let window = importWindow else { return "Open a window first." }
+        guard let spaces = AlborDiaImport.spaces() else {
+            return AlborDiaImport.isInstalled
+                ? "Open Dia with a window, then try again. The first time, allow Albor to control Dia."
+                : "Dia wasn't found on this Mac."
+        }
         let starters = nookSettings?.didFinishOnboarding == false
             ? tabs.orderedSpaces.filter { space in
                 !space.isAgent && tabs.items(inSpace: space.id).allSatisfy {
                     $0.parent == .tabs(spaceID: space.id) && $0.url?.host == TabsController.homeURL.host
                 }
             }.map(\.id) : []
-        let accents = ["#E8955A", "#5A8DE8", "#5AB87A", "#C56BD6", "#E8C35A", "#5AC4C4", "#E86B6B"]
+        let fallbackAccents = ["#E8955A", "#5A8DE8", "#5AB87A", "#C56BD6", "#E8C35A", "#5AC4C4", "#E86B6B"]
         var last = tabs.orderedSpaces.last { !$0.isAgent }?.id
-        var made = 0
-        for (index, profile) in profiles.enumerated() {
-            guard let spaceID = tabs.createSpace(name: profile.name, icon: "", accentHex: accents[index % accents.count],
-                                                 after: last, profileName: profile.name) else { continue }
-            last = spaceID
-            made += 1
-            _ = await importChromeData(profile: profile, bookmarks: true, history: true, openTabs: [],
-                                       root: AlborChromeImport.diaRoot, into: spaceID)
+        var made = 0, merged = 0, favourites = 0, open = 0, pages = 0, marks = 0
+        for (index, dia) in spaces.enumerated() {
+            let spaceID: UUID
+            if let existing = tabs.orderedSpaces.first(where: {
+                !$0.isAgent && !starters.contains($0.id)
+                    && $0.name.caseInsensitiveCompare(dia.name) == .orderedSame
+            }) {
+                spaceID = existing.id
+                merged += 1
+            } else {
+                guard let created = tabs.createSpace(name: dia.name, icon: "",
+                                                     accentHex: dia.colorHex ?? fallbackAccents[index % fallbackAccents.count],
+                                                     after: last, profileName: dia.name) else { continue }
+                spaceID = created
+                last = created
+                made += 1
+            }
+            // Skip pages the space already has, so importing twice doesn't double them.
+            let have = Set(tabs.items(inSpace: spaceID).compactMap { $0.url.map(Self.diaPageKey) }
+                           + tabs.favorites(of: spaceID).compactMap { $0.url.map(Self.diaPageKey) })
+            let fresh = dia.tabs.filter { URL(string: $0.url).map { !have.contains(Self.diaPageKey($0)) } ?? false }
+            let pinned = fresh.filter(\.pinned).map(\.url)
+            let others = fresh.filter { !$0.pinned }.map(\.url)
+            importTabs(pinned, into: .favorites(spaceID: spaceID), window: window)
+            importTabs(others, into: .tabs(spaceID: spaceID), window: window)
+            favourites += pinned.count
+            open += others.count
+            if let directory = dia.directory {
+                marks += importBookmarks(AlborChromeImport.bookmarks(ChromeProfile(directory: directory, name: dia.name),
+                                                                     root: AlborChromeImport.diaRoot), into: spaceID)
+                let visits = AlborChromeImport.history(ChromeProfile(directory: directory, name: dia.name), root: AlborChromeImport.diaRoot)
+                let profileId = historyManager.currentProfileId
+                historyManager.importVisits(visits.compactMap { visit in
+                    guard let url = URL(string: visit.url) else { return nil }
+                    return HistoryVisit(url: url, title: visit.title, timestamp: visit.date, tabId: nil, profileId: profileId)
+                })
+                pages += visits.count
+            }
         }
-        if made > 0 { starters.forEach { tabs.deleteSpace($0) } }
-        return made == 1 ? "Brought over 1 space from Dia." : "Brought over \(made) spaces from Dia."
+        if made > 0 || merged > 0 { starters.forEach { tabs.deleteSpace($0) } }
+        var parts: [String] = []
+        if made > 0 { parts.append(made == 1 ? "1 new space" : "\(made) new spaces") }
+        if merged > 0 { parts.append(merged == 1 ? "1 space merged" : "\(merged) spaces merged") }
+        if favourites > 0 { parts.append("\(favourites) favourites") }
+        if open > 0 { parts.append("\(open) open tabs") }
+        if marks > 0 { parts.append("\(marks) bookmarks") }
+        if pages > 0 { parts.append("\(pages) pages of history") }
+        return parts.isEmpty ? "Nothing new to bring over from Dia."
+            : "Brought over " + ListFormatter.localizedString(byJoining: parts) + "."
+    }
+
+    /// Chrome-format bookmarks into Albor's bookmarks for a space, folder paths ("A › B") rebuilt,
+    /// pages the space already has skipped. Returns how many were added.
+    @discardableResult
+    func importBookmarks(_ marks: [ChromeBookmark], into spaceID: UUID) -> Int {
+        let store = AlborBookmarkStore.shared
+        var have = Set(store.links(in: spaceID).compactMap { $0.url.map(AlborBookmarkStore.pageKey) })
+        var folders: [String: UUID] = [:]
+        func folder(for path: String?) -> UUID? {
+            guard let path, !path.isEmpty else { return nil }
+            if let id = folders[path] { return id }
+            let names = path.components(separatedBy: " › ")
+            let parent = folder(for: names.dropLast().joined(separator: " › "))
+            let name = names.last ?? path
+            let id = store.children(of: parent, in: spaceID).first { $0.isFolder && $0.title == name }?.id
+                ?? store.addFolder(title: name, in: spaceID, folder: parent).id
+            folders[path] = id
+            return id
+        }
+        var added = 0
+        for mark in marks {
+            guard let url = URL(string: mark.url) else { continue }
+            let key = AlborBookmarkStore.pageKey(url)
+            guard !have.contains(key) else { continue }
+            store.addLink(title: mark.title, url: url, in: spaceID, folder: folder(for: mark.folder))
+            have.insert(key)
+            added += 1
+        }
+        return added
+    }
+
+    /// One key for a page however its URL was written: no scheme, `www.` or trailing slash.
+    fileprivate static func diaPageKey(_ url: URL) -> String {
+        var key = (url.host ?? "") + url.path + (url.query.map { "?" + $0 } ?? "")
+        if key.hasPrefix("www.") { key.removeFirst(4) }
+        if key.hasSuffix("/") { key.removeLast() }
+        return key.lowercased()
     }
 }

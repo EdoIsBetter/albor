@@ -12,7 +12,8 @@ Inspired by Nook's Create a Space screen, kept warm and human. Supersedes the ma
 | Gold | Focus, active tab, rare main action, brand | Brand moments only: the Dawn mark, the loading light. |
 | Illustration | Only the new tab page | Stacked cards in the space colour holding the Dawn mark, for empty states and first-run screens. |
 | Icons | Albor line icons | Lucide + lucide-animated hover animations, filled when selected. |
+| Status | Only Nook's harsh danger red #F60000 | Warm-tuned set for meaning only: good sage #4E9A6B, caution amber #D9822B (kept clear of Dawn gold), bad brick #C9473C (also `danger`). As fills, `status(_:)` mutes them like the main action. Never decoration, never a space colour. |
 | Kept | | Warm neutrals, paper grain on brand surfaces, the Dawn mark, Comfortaa for the wordmark only, SF Pro elsewhere, wording that sounds like a person. |
 
-Tokens (NookDesign.Surface): `chrome(tint:active:)`, `control(tint:)`, `controlEdge(tint:)`, `primary(tint:)`;
+Tokens (NookDesign.Surface): `chrome(tint:active:)`, `control(tint:)`, `controlEdge(tint:)`, `primary(tint:)`, `good`/`caution`/`bad`, `status(_:)`;
 the space colour reaches views through the `alborSpaceTint` environment value (nil = warm grey #A89F93).

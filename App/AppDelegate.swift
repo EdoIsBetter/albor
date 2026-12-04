@@ -57,6 +57,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     }()
 
+    /// Albor: the updater was created lazily, on the first "Check for Updates", so automatic
+    /// checks never ran. Start it at launch; while the first-run intro plays, wait for its hand-off,
+    /// so nothing Sparkle starts (and no security prompt macOS shows for it) lands on the intro.
+    private func startUpdaterWhenReady() {
+        guard AlborIntro.shouldPlay else {
+            DispatchQueue.main.async { _ = self.updaterController }
+            return
+        }
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: .alborIntroHandoff, object: nil, queue: .main) { [weak self] _ in
+            if let token { NotificationCenter.default.removeObserver(token) }
+            _ = self?.updaterController
+        }
+    }
+
     // MARK: - Application Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -66,6 +81,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         setupURLEventHandling()
         setupMouseButtonHandling()
         setupSleepWakeHandling()
+        startUpdaterWhenReady()
         let didFinishOnboarding = userDefaults.bool(forKey: "settings.didFinishOnboarding")
 
         if let window = NSApplication.shared.windows.first {

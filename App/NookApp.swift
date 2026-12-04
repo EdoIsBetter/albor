@@ -35,6 +35,18 @@ struct NookApp: App {
         // Nook owns tab presentation; AppKit must not merge browser windows into native tabs.
         NSWindow.allowsAutomaticWindowTabbing = false
 
+        // Albor: no Keychain password prompt over the first-run intro (owner, 2026-12-04). Reads
+        // wait until it hands over to onboarding; 40 s at most, in case the hand-off never comes.
+        if AlborIntro.shouldPlay {
+            AlborKeychainGate.isHeld = true
+            var token: NSObjectProtocol?
+            token = NotificationCenter.default.addObserver(forName: .alborIntroHandoff, object: nil, queue: .main) { _ in
+                if let token { NotificationCenter.default.removeObserver(token) }
+                AlborKeychainGate.isHeld = false
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 40) { AlborKeychainGate.isHeld = false }
+        }
+
         let settings = NookSettingsService()
         _settingsManager = State(initialValue: settings)
         let registry = WindowRegistry()
@@ -95,25 +107,8 @@ struct NookApp: App {
         }
 
 
-        // macOS 26 style sidebar settings window
-        Settings {
-            SettingsWindow()
-                .environmentObject(browserManager)
-                .environment(browserManager.tabs)
-                .environmentObject(browserManager.gradientColorManager)
-                .environment(\.nookSettings, settingsManager)
-                .environment(settingsManager)
-                .environment(\.tabActions, browserManager)
-                .environment(\.contentBlocker, browserManager.contentBlockerManager)
-                .environment(\.siteRouting, browserManager.siteRoutingManager)
-                .environment(keyboardShortcutManager)
-                .environment(aiConfigService)
-                .environment(mcpManager)
-                .environment(tabOrganizerManager)
-        }
-        // contentMinSize lets the window grow past the content's ideal size,
-        // which .contentSize pinned it to.
-        .windowResizability(.contentMinSize)
+        // Albor: no Settings scene. Settings is a tab (AlborSettingsPage via BrowserManager.openSettings);
+        // the scene added a second "Settings…" menu item that opened the old panel.
     }
 
     // MARK: - Application Lifecycle Setup

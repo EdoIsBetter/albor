@@ -134,12 +134,7 @@ struct SpacesSideBarView: View {
                 downloadsMenuOverlay
             }
 
-            // Update notification
-            SidebarUpdateNotification(downloadsMenuVisible: showDownloadsMenu)
-                .environmentObject(browserManager)
-                .environment(windowState)
-                .padding(.horizontal, NookDesign.Spacing.sidebarInset)
-                .padding(.bottom, NookDesign.Spacing.sidebarInset)
+            // Albor: the update notice lives on the toolbar now (AlborUpdateChip).
 
             SidebarWhatsNewCard()
                 .environmentObject(browserManager)

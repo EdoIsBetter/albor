@@ -38,7 +38,7 @@ enum AlborTabLayout: String, CaseIterable {
 enum AlborTopTabsMetrics {
     static let barHeight: CGFloat = 40
     static let barRadius: CGFloat = 18
-    static let leadingClearance: CGFloat = AlborTray.width + 8   // inside the bar, past the tray
+    static let leadingClearance: CGFloat = AlborTray.barInset + AlborTray.width + 8   // inside the bar, past the tray
     static let tabHeight: CGFloat = 28
     static let tabRadius: CGFloat = 12
     static let tabGap: CGFloat = 4
@@ -86,6 +86,8 @@ struct AlborTopTabsBar: View {
                     withAnimation(NookDesign.Motion.standard) { reader.scrollTo(id, anchor: .center) }
                 }
             }
+            // Albor: the update notice, before the bar's tools.
+            AlborUpdateChip(height: AlborTopTabsMetrics.tabHeight)
             Button { AlborNewTab.open(in: windowState, tabs: tabs) } label: {
                 Label { Text("New Tab") } icon: { AlborIcon(.plus) }
             }
@@ -362,7 +364,8 @@ private struct AlborTopAddressField: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, blank ? 10 : 28)   // Albor: room for the bookmark star
             .frame(minWidth: min(Self.minWidth, width), idealWidth: width, maxWidth: width,
                    minHeight: AlborTopTabsMetrics.tabHeight, maxHeight: AlborTopTabsMetrics.tabHeight)
             .nookControlSurface(in: shape)
@@ -372,6 +375,10 @@ private struct AlborTopAddressField: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help("Search or enter address (⌘L)")
+        // Albor: the bookmark star (⌘D), 2 in from the field's end.
+        .overlay(alignment: .trailing) {
+            if !blank { AlborBookmarkStar(size: AlborTopTabsMetrics.tabHeight - 4).padding(.trailing, 2) }
+        }
         // The address panel grows from here.
         .background(GeometryReader { geo in
             Color.clear.onChange(of: geo.frame(in: .global), initial: true) { _, frame in

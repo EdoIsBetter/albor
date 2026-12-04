@@ -1,0 +1,63 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Albor Library navigation: options</title>
+<style>
+  :root { --win:#1B1916; --surf:#252220; --tint:#8E8378; --well:#141210; --sel:#2E2A27; --text:#F4EFE8; --dim:#A89F93; --edge:rgba(255,255,255,.08); }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 36px 60px; background:#0F0E0C; color:var(--text); font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; } p.lead { color:var(--dim); margin:0 0 22px; max-width:900px; }
+  .row { display:flex; gap:26px; flex-wrap:wrap; }
+  .opt { width:417px; } .opt h3 { margin:0 0 2px; font-size:13px; } .opt p { margin:0 0 10px; color:var(--dim); min-height:54px; }
+  /* the Library panel at its narrowest (417 pt) */
+  .panel { width:417px; height:330px; background:var(--win); border-radius:14px; padding:12px; position:relative; border:1px solid #2a2622; }
+  .head { height:30px; display:flex; align-items:center; gap:8px; }
+  .tray { width:76px; height:30px; border-radius:15px; background:var(--well); display:flex; align-items:center; gap:9px; padding:0 8px; }
+  .tray i { width:14px; height:14px; border-radius:7px; background:#4a443e; display:block; }
+  .back { color:var(--dim); margin-left:6px; } .title { font-weight:600; }
+  .well { margin-top:12px; height:36px; border-radius:16px; background:var(--well); padding:2px; display:flex; gap:2px; }
+  .seg { flex:1; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:6px; color:var(--dim); font-size:12px; font-weight:500; }
+  .seg.on { background:var(--sel); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.4); }
+  .seg.grow { flex:2.4; }
+  .search { margin-top:8px; height:36px; border-radius:14px; background:#221F1C; display:flex; align-items:center; padding:0 12px; color:var(--dim); }
+  .list { margin-top:8px; } .item { height:40px; display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:10px; }
+  .item b { width:16px; height:16px; border-radius:4px; display:block; } .item small { color:var(--dim); display:block; font-size:11px; }
+  .ico { font-size:13px; width:16px; text-align:center; }
+  .menu { position:absolute; left:150px; top:46px; width:200px; background:rgba(44,40,37,.97); border:.5px solid rgba(255,255,255,.12); border-radius:12px; padding:5px; box-shadow:0 14px 34px rgba(0,0,0,.5); }
+  .menu div { height:28px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:7px; } .menu .on { background:#3A6FB0; }
+  .menu kbd { margin-left:auto; color:var(--dim); font:11px -apple-system; }
+  .hbtn { margin-left:auto; display:flex; gap:2px; } .hbtn span { width:28px; height:28px; border-radius:12px; display:grid; place-items:center; color:var(--dim); }
+  .hbtn span.on { background:var(--sel); color:var(--text); }
+  .chips { margin-top:12px; display:flex; gap:6px; overflow:hidden; }
+  .chip { height:30px; padding:0 12px; border-radius:15px; background:#221F1C; border:.5px solid var(--edge); display:flex; align-items:center; gap:6px; color:var(--dim); white-space:nowrap; font-size:12px; }
+  .chip.on { background:var(--sel); color:var(--text); border-color:rgba(255,255,255,.14); }
+  .fade { position:absolute; right:12px; top:84px; width:40px; height:30px; background:linear-gradient(90deg,transparent,var(--win)); }
+  .tag { display:inline-block; font-size:10px; color:#F2B95A; border:1px solid #6b5326; border-radius:6px; padding:0 5px; margin-left:6px; vertical-align:1px; }
+</style></head><body>
+<h1>Library navigation: four options</h1>
+<p class="lead">At the Library's narrowest (417 pt), with five sections: Bookmarks, History, Archive, Spaces, Downloads. Today's well squeezes five labels into one row. Each option is shown on the Bookmarks section.</p>
+<div class="row">
+
+<div class="opt"><h3>A · Icons, the open one named <span class="tag">recommended</span></h3><p>The same well, but only the open section shows its name. The others are icons with their name on hover. It never squishes, and the motion is the selected pill growing, like iOS.</p>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="well"><div class="seg on grow"><span class="ico">🔖</span>Bookmarks</div><div class="seg"><span class="ico">🕘</span></div><div class="seg"><span class="ico">🗄</span></div><div class="seg"><span class="ico">❐</span></div><div class="seg"><span class="ico">⤓</span></div></div>
+<div class="search">⌕&nbsp; Search Bookmarks</div>
+<div class="list"><div class="item"><b style="background:#4285F4"></b><div>Google Calendar<small>calendar.google.com</small></div></div><div class="item"><span class="ico">📁</span><div>Recipes<small>12 bookmarks</small></div></div></div></div></div>
+
+<div class="opt"><h3>B · Title menu</h3><p>No well: the header reads "Bookmarks ⌄" and opens a menu of sections, with ⌘1–5 to jump. The list gets the most room, but sections are one click further away.</p>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Bookmarks ⌄</span></div>
+<div class="search" style="margin-top:12px">⌕&nbsp; Search Bookmarks</div>
+<div class="list"><div class="item"><b style="background:#4285F4"></b><div>Google Calendar<small>calendar.google.com</small></div></div><div class="item"><span class="ico">📁</span><div>Recipes<small>12 bookmarks</small></div></div></div>
+<div class="menu"><div class="on">🔖 Bookmarks<kbd>⌘1</kbd></div><div>🕘 History<kbd>⌘2</kbd></div><div>🗄 Archive<kbd>⌘3</kbd></div><div>❐ Spaces<kbd>⌘4</kbd></div><div>⤓ Downloads<kbd>⌘5</kbd></div></div></div></div>
+
+<div class="opt"><h3>C · Icons in the header</h3><p>Five small icon buttons on the right of the header row, beside "Library" (Safari's sidebar style). No second row at all, but the icons need hover names.</p>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Bookmarks</span>
+<div class="hbtn"><span class="on">🔖</span><span>🕘</span><span>🗄</span><span>❐</span><span>⤓</span></div></div>
+<div class="search" style="margin-top:12px">⌕&nbsp; Search Bookmarks</div>
+<div class="list"><div class="item"><b style="background:#4285F4"></b><div>Google Calendar<small>calendar.google.com</small></div></div><div class="item"><span class="ico">📁</span><div>Recipes<small>12 bookmarks</small></div></div></div></div></div>
+
+<div class="opt"><h3>D · Scrolling chips</h3><p>Labelled pills in a row that scrolls sideways, fading at the edge. Every section keeps its name, but some sit off-screen at narrow widths.</p>
+<div class="panel"><div class="head"><div class="tray"><i></i><i></i><i></i></div><span class="back">‹</span><span class="title">Library</span></div>
+<div class="chips"><span class="chip on">🔖 Bookmarks</span><span class="chip">🕘 History</span><span class="chip">🗄 Archive</span><span class="chip">❐ Spaces</span><span class="chip">⤓ Downloads</span></div><div class="fade"></div>
+<div class="search">⌕&nbsp; Search Bookmarks</div>
+<div class="list"><div class="item"><b style="background:#4285F4"></b><div>Google Calendar<small>calendar.google.com</small></div></div></div></div></div>
+
+</div></body></html>

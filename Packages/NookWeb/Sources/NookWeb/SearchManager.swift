@@ -33,6 +33,8 @@ public class SearchManager {
     private var textRows: [SearchSuggestion] = []
     /// Albor: past searches matching this keystroke, best first.
     private var pastRows: [SearchSuggestion] = []
+    /// Albor: bookmarks matching this keystroke (this space's, or all when merged).
+    private var bookmarkRows: [SearchSuggestion] = []
     private var searchGeneration = UUID()
     private weak var tabs: TabsController?
     private weak var window: BrowserWindowState?
@@ -60,11 +62,19 @@ public class SearchManager {
         public let type: SuggestionType
         /// Albor: a search the person ran before (AlborQueryMemory), drawn with a clock.
         public let isPast: Bool
+        /// Albor: what the row shows instead of `text` (a bookmark's name, "Search Wikipedia for …"),
+        /// with its SF Symbol. `text` stays what Return opens.
+        public let label: String?
+        public let icon: String?
+        /// Albor: a bookmark row (Smart Search ranks these above history).
+        public var isBookmark: Bool { icon == "star.fill" }
 
-        public init(text: String, type: SuggestionType, isPast: Bool = false) {
+        public init(text: String, type: SuggestionType, isPast: Bool = false, label: String? = nil, icon: String? = nil) {
             self.text = text
             self.type = type
             self.isPast = isPast
+            self.label = label
+            self.icon = icon
         }
         
         public enum SuggestionType {
@@ -119,6 +129,7 @@ public class SearchManager {
             textRows = []
             webRows = []
             pastRows = []
+            bookmarkRows = []
             updateSuggestionsIfNeeded([])
             return
         }
@@ -143,6 +154,9 @@ public class SearchManager {
         // Albor: a local lookup, so on this keystroke.
         pastRows = AlborQueryMemory.shared.searches(matching: query, limit: 2).map {
             SearchSuggestion(text: $0, type: .search, isPast: true)
+        }
+        bookmarkRows = AlborBookmarkStore.shared.search(query, in: space, limit: 3).compactMap { mark in
+            mark.url.map { SearchSuggestion(text: $0.absoluteString, type: .url, label: mark.title, icon: "star.fill") }
         }
         // Paint what is already known for this keystroke, carrying each leg's last rows. The
         // palette puts its own row for the typed text above these.
@@ -190,8 +204,15 @@ public class SearchManager {
             if case .tab(let match) = row.type { return Self.pageKey(match.url) }
             return nil
         })
+        // Albor Smart Search: bookmarks first in Bookmarks & History; a page shown as a bookmark
+        // isn't repeated as history.
+        let marked = Set(bookmarkRows.compactMap { URL(string: $0.text).map(Self.pageKey) })
+        let bookmarks = bookmarkRows.filter { row in URL(string: row.text).map { !open.contains(Self.pageKey($0)) } ?? false }
         let history = Array(historyRows.filter { row in
-            if case .history(let entry) = row.type { return !open.contains(Self.pageKey(entry.url)) }
+            if case .history(let entry) = row.type {
+                let key = Self.pageKey(entry.url)
+                return !open.contains(key) && !marked.contains(key)
+            }
             return true
         }.prefix(3))
         // Page text matches come after, minus any page already shown above.
@@ -206,7 +227,7 @@ public class SearchManager {
         // Albor: past searches above history, and the engine's rows minus any already shown as past.
         let past = Set(pastRows.map { $0.text.lowercased() })
         let web = webRows.filter { !past.contains($0.text.lowercased()) }
-        updateSuggestionsIfNeeded(Array((tabs + pastRows + history + Array(text.prefix(3)) + web).prefix(6)))
+        updateSuggestionsIfNeeded(Array((tabs + bookmarks + pastRows + history + Array(text.prefix(3)) + web).prefix(7)))
     }
 
     /// History rows found by words in the page's text, when that setting is on.
@@ -244,6 +265,7 @@ public class SearchManager {
         textRows = []
         webRows = []
         pastRows = []
+        bookmarkRows = []
         updateSpaceContext()
         updateSuggestionsIfNeeded(searchTabs(for: "", limit: limit))
     }
@@ -430,6 +452,7 @@ public class SearchManager {
         textRows = []
         webRows = []
         pastRows = []
+        bookmarkRows = []
         searchGeneration = UUID()
         if !suggestions.isEmpty {
             withAnimation(.easeInOut(duration: 0.2)) {

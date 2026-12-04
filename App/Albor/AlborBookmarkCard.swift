@@ -1,0 +1,444 @@
+// Licensed under GPL-3.0. See LICENSE.
+//
+//  AlborBookmarkCard.swift
+//  Albor
+//
+//  The address field's star and the ⌘D card (docs/albor/bookmarks-spec.md, card A "classic"):
+//  ⌘D or a click on an empty star saves the page to the space's bookmarks and opens the card;
+//  on a saved page (gold star) it opens the card to rename, refile or remove it.
+//
+//  Spacing: the star is a button inside the field, 28 pt (24 in the top-tabs field), r12/r10,
+//  as the field's other buttons. Card: 300 wide, 14 padding, 32 pt controls (r14), 28 pt buttons
+//  (r12), 8 between controls, 12 above the buttons.
+//
+
+import AppKit
+import NookDesign
+import NookSettings
+import NookUI
+import NookWeb
+import SwiftUI
+
+extension Notification.Name {
+    /// ⌘D in a window: the object is that window's id.
+    static let alborBookmarkPage = Notification.Name("AlborBookmarkPage")
+}
+
+struct AlborBookmarkStar: View {
+    var size: CGFloat = 28
+
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @State private var cardFor: UUID?
+    @State private var hovering = false
+
+    private var store: AlborBookmarkStore { .shared }
+
+    private var page: (url: URL, title: String)? {
+        guard let session = browserManager.tabs.selectedSession(in: windowState) else { return nil }
+        let url = session.url
+        guard url.scheme == "http" || url.scheme == "https" else { return nil }
+        return (url, session.title)
+    }
+
+    private var saved: AlborBookmark? {
+        guard let page else { return nil }
+        return store.bookmark(for: page.url, in: windowState.spaceID)
+    }
+
+    var body: some View {
+        if page != nil {
+            let isSaved = saved != nil
+            Button(action: toggleCard) {
+                Image(systemName: isSaved ? "star.fill" : "star")
+                    .font(.system(size: size > 26 ? 13 : 12, weight: .medium))
+                    .foregroundStyle(isSaved ? NookDesign.Surface.dawn : Color.secondary)
+                    .frame(width: size, height: size)
+                    .background(NookDesign.Radius.shape(size / 2 - 2).fill(hovering ? NookDesign.Surface.fill : .clear))
+                    .contentShape(NookDesign.Radius.shape(size / 2 - 2))
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .help(isSaved ? "Edit bookmark (⌘D)" : "Bookmark this page (⌘D)")
+            .popover(isPresented: Binding(get: { cardFor != nil }, set: { if !$0 { cardFor = nil } }),
+                     arrowEdge: .bottom) {
+                if let id = cardFor, let space = windowState.spaceID {
+                    AlborBookmarkCard(bookmarkID: id, spaceID: space) { cardFor = nil }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .alborBookmarkPage)) { note in
+                guard note.object as? UUID == windowState.id else { return }
+                toggleCard()
+            }
+        }
+    }
+
+    /// Saves the page if it isn't saved yet, then shows the card; a second press closes it.
+    private func toggleCard() {
+        if cardFor != nil { cardFor = nil; return }
+        guard let page, let space = windowState.spaceID else { return }
+        let mark = saved ?? store.addLink(title: page.title, url: page.url, in: space)
+        cardFor = mark.id
+    }
+}
+
+/// Card A: name, folder, Remove / Done.
+struct AlborBookmarkCard: View {
+    let bookmarkID: UUID
+    let spaceID: UUID
+    let onClose: () -> Void
+
+    @Environment(\.alborSpaceTint) private var spaceTint
+    @State private var name = ""
+    @State private var newFolderName = ""
+    @State private var makingFolder = false
+    @FocusState private var nameFocused: Bool
+
+    private var store: AlborBookmarkStore { .shared }
+    private var mark: AlborBookmark? { store.records[bookmarkID] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "star.fill").foregroundStyle(NookDesign.Surface.dawn)
+                Text("Bookmark saved").font(.system(size: 13, weight: .semibold))
+            }
+            .padding(.bottom, 12)
+
+            label("Name")
+            TextField("Name", text: $name)
+                .textFieldStyle(.plain)
+                .focused($nameFocused)
+                .onSubmit(done)
+                .modifier(CardControl())
+
+            label("Folder").padding(.top, 8)
+            if makingFolder {
+                HStack(spacing: 8) {
+                    TextField("New folder", text: $newFolderName)
+                        .textFieldStyle(.plain)
+                        .onSubmit(makeFolder)
+                        .modifier(CardControl())
+                    Button("Add", action: makeFolder).buttonStyle(CardButton(primary: false))
+                }
+            } else {
+                Menu {
+                    Button("Bookmarks") { store.move(bookmarkID, to: nil, in: spaceID) }
+                    ForEach(folders(), id: \.id) { folder in
+                        Button(String(repeating: "    ", count: folder.depth) + folder.title) {
+                            store.move(bookmarkID, to: folder.id, in: spaceID)
+                        }
+                    }
+                    Divider()
+                    Button("New Folder…") { makingFolder = true }
+                } label: {
+                    HStack {
+                        Image(systemName: "folder")
+                        Text(folderTitle).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
+                    .modifier(CardControl())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Remove") {
+                    store.delete(bookmarkID)
+                    onClose()
+                }
+                .buttonStyle(CardButton(primary: false))
+                Button("Done", action: done)
+                    .buttonStyle(CardButton(primary: true, tint: spaceTint))
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 12)
+        }
+        .padding(14)
+        .frame(width: 300)
+        .onAppear {
+            name = mark?.title ?? ""
+            nameFocused = true
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(.secondary).padding(.bottom, 4)
+    }
+
+    private var folderTitle: String {
+        guard let parent = mark?.parentID, let folder = store.records[parent], !folder.deleted else { return "Bookmarks" }
+        return folder.title
+    }
+
+    /// The space's folders, depth first, for the menu.
+    private func folders() -> [(id: UUID, title: String, depth: Int)] {
+        var out: [(UUID, String, Int)] = []
+        func walk(_ parent: UUID?, _ depth: Int) {
+            for child in store.children(of: parent, in: spaceID) where child.isFolder {
+                out.append((child.id, child.title, depth))
+                walk(child.id, depth + 1)
+            }
+        }
+        walk(nil, 0)
+        return out.map { (id: $0.0, title: $0.1, depth: $0.2) }
+    }
+
+    private func makeFolder() {
+        let title = newFolderName.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { makingFolder = false; return }
+        let folder = store.addFolder(title: title, in: spaceID, folder: mark?.parentID)
+        store.move(bookmarkID, to: folder.id, in: spaceID)
+        newFolderName = ""
+        makingFolder = false
+    }
+
+    private func done() {
+        let title = name.trimmingCharacters(in: .whitespaces)
+        if !title.isEmpty, title != mark?.title { store.rename(bookmarkID, to: title) }
+        onClose()
+    }
+}
+
+/// A 32 pt soft control (r14), as Albor's fields.
+private struct CardControl: ViewModifier {
+    @Environment(\.alborSpaceTint) private var spaceTint
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 13))
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .nookControlSurface(in: NookDesign.Radius.shape(14))
+    }
+}
+
+/// A 28 pt button (r12): soft, or the main action in the space colour.
+private struct CardButton: ButtonStyle {
+    let primary: Bool
+    var tint: Color? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = NookDesign.Radius.shape(12)
+        configuration.label
+            .font(.system(size: 13, weight: primary ? .semibold : .regular))
+            .foregroundStyle(primary ? Color.white : Color.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background {
+                if primary { shape.fill(NookDesign.Surface.primary(tint: tint)) }
+            }
+            .nookControlSurface(!primary, in: shape)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(shape)
+    }
+}
+
+// MARK: - Bookmarks menu
+
+/// The menu bar's list: the space's bookmarks (every space's, one submenu each, when merged),
+/// folders as submenus. Picking one opens it in a new tab.
+struct AlborBookmarkMenuItems: View {
+    let window: BrowserWindowState
+    let tabs: TabsController
+
+    private var store: AlborBookmarkStore { .shared }
+
+    var body: some View {
+        let spaces = tabs.orderedSpaces.filter { !$0.isAgent }
+        if AlborBookmarkStore.isMerged {
+            if !spaces.isEmpty { Divider() }
+            ForEach(spaces) { space in
+                Menu(space.name) { items(nil, in: space.id) }
+            }
+        } else if let space = window.spaceID, !store.children(of: nil, in: space).isEmpty {
+            Divider()
+            items(nil, in: space)
+        }
+    }
+
+    private func items(_ parent: UUID?, in space: UUID) -> AnyView {
+        AnyView(ForEach(store.children(of: parent, in: space)) { mark in
+            if mark.isFolder {
+                Menu(mark.title) { items(mark.id, in: space) }
+            } else if let url = mark.url {
+                Button(mark.title) { tabs.open(url: url, in: window, placement: .newTab) }
+            }
+        })
+    }
+}
+
+// MARK: - Bookmarks bar visibility
+
+/// Settings › Appearance and ⇧⌘B: the bar shows once the space has bookmarks, unless hidden.
+enum AlborBookmarksBar {
+    static let hiddenKey = "albor.bookmarks.barHidden"
+    static var isHidden: Bool {
+        get { UserDefaults.standard.bool(forKey: hiddenKey) }
+        set { UserDefaults.standard.set(newValue, forKey: hiddenKey) }
+    }
+}
+
+// MARK: - Bookmarks bar
+
+/// The bookmarks bar (spec option 1): each bookmark as its site icon and name, folders as menus,
+/// what doesn't fit under ». 28 pt tall, 24 pt items (r10, concentric in the bar's 2 pt inset).
+/// A click opens in this tab, ⌘-click in a new one.
+struct AlborBookmarksBarView: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    /// Settings › Appearance › Icons only on the bookmarks bar.
+    @AppStorage(AlborPrefs.Key.bookmarksIconsOnly) private var iconsOnly = false
+
+    static let height: CGFloat = 28
+    static let item: CGFloat = 24
+    static let gap: CGFloat = 2
+    static let overflowWidth: CGFloat = 28
+
+    var body: some View {
+        let marks = windowState.spaceID.map { AlborBookmarkStore.shared.children(of: nil, in: $0) } ?? []
+        GeometryReader { geo in
+            let split = fit(marks, in: geo.size.width)
+            HStack(spacing: Self.gap) {
+                ForEach(split.shown) { mark in AlborBookmarkChip(mark: mark, iconsOnly: iconsOnly) }
+                Spacer(minLength: 0)
+                if !split.hidden.isEmpty {
+                    Menu {
+                        ForEach(split.hidden) { mark in AlborBookmarkMenuEntry(mark: mark) }
+                    } label: {
+                        Text("»").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                            .frame(width: Self.overflowWidth, height: Self.item)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More bookmarks")
+                }
+            }
+            .padding(.horizontal, Self.gap)
+            .frame(height: Self.height)
+        }
+        .frame(height: Self.height)
+    }
+
+    /// The bookmarks that fit in `width`, in order; the rest go under ».
+    private func fit(_ marks: [AlborBookmark], in width: CGFloat) -> (shown: [AlborBookmark], hidden: [AlborBookmark]) {
+        let room = width - Self.gap * 2
+        var used: CGFloat = 0
+        for (index, mark) in marks.enumerated() {
+            let w = AlborBookmarkChip.width(for: mark, iconsOnly: iconsOnly) + (index > 0 ? Self.gap : 0)
+            let reserve = index < marks.count - 1 ? Self.overflowWidth + Self.gap : 0
+            if used + w + reserve > room { return (Array(marks[..<index]), Array(marks[index...])) }
+            used += w
+        }
+        return (marks, [])
+    }
+}
+
+private struct AlborBookmarkChip: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    let mark: AlborBookmark
+    let iconsOnly: Bool
+    @State private var hovering = false
+
+    static let titleFont = NSFont.systemFont(ofSize: 11)
+    static let maxTitle: CGFloat = 140
+
+    /// Padding 8 each side, 14 pt icon, 5 to the title (capped at 140), a chevron for folders.
+    static func width(for mark: AlborBookmark, iconsOnly: Bool) -> CGFloat {
+        let text = (mark.title as NSString).size(withAttributes: [.font: titleFont]).width
+        let title = iconsOnly && !mark.isFolder ? 0 : 5 + min(ceil(text), maxTitle)
+        return 8 + 14 + title + (mark.isFolder ? 13 : 0) + 8
+    }
+
+    var body: some View {
+        let shape = NookDesign.Radius.shape(10)
+        Group {
+            if mark.isFolder {
+                Menu {
+                    ForEach(AlborBookmarkStore.shared.children(of: mark.id, in: mark.spaceID)) { child in
+                        AlborBookmarkMenuEntry(mark: child)
+                    }
+                } label: { label }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+            } else {
+                Button(action: open) { label }
+            }
+        }
+        .buttonStyle(.plain)
+        .background(hovering ? NookDesign.Surface.fill : .clear, in: shape)
+        .contentShape(shape)
+        .onHover { hovering = $0 }
+        .help(mark.url?.absoluteString ?? mark.title)
+        .contextMenu {
+            if let url = mark.url {
+                Button("Open in New Tab") { browserManager.tabs.open(url: url, in: windowState, placement: .newTab) }
+                Button("Copy Link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                }
+            }
+            Button("Rename…") {
+                if let name = AlborBookmarkPrompt.ask(title: "Rename", value: mark.title) {
+                    AlborBookmarkStore.shared.rename(mark.id, to: name)
+                }
+            }
+            Divider()
+            Button(mark.isFolder ? "Delete Folder" : "Delete", role: .destructive) { AlborBookmarkStore.shared.delete(mark.id) }
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: 5) {
+            if mark.isFolder {
+                Image(systemName: "folder").font(.system(size: 11)).frame(width: 14, height: 14)
+            } else if let url = mark.url {
+                HistoryFavicon(url: url).frame(width: 14, height: 14)
+            }
+            if !(iconsOnly && !mark.isFolder) {
+                Text(mark.title).font(.system(size: 11)).lineLimit(1).frame(maxWidth: Self.maxTitle, alignment: .leading)
+            }
+            if mark.isFolder {
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).frame(width: 8)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .frame(height: AlborBookmarksBarView.item)
+        .fixedSize()
+    }
+
+    private func open() {
+        guard let url = mark.url else { return }
+        let newTab = NSEvent.modifierFlags.contains(.command)
+            || browserManager.tabs.controllableSession(in: windowState) == nil
+        browserManager.tabs.open(url: url, in: windowState, placement: newTab ? .newTab : .replaceCurrent)
+    }
+}
+
+/// A bookmark inside a menu (a folder's, or the bar's overflow): links open in this tab.
+private struct AlborBookmarkMenuEntry: View {
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    let mark: AlborBookmark
+
+    var body: some View {
+        if mark.isFolder {
+            Menu(mark.title) {
+                ForEach(AlborBookmarkStore.shared.children(of: mark.id, in: mark.spaceID)) { child in
+                    AlborBookmarkMenuEntry(mark: child)
+                }
+            }
+        } else if let url = mark.url {
+            Button(mark.title) {
+                let placement: TabsController.Placement = browserManager.tabs.controllableSession(in: windowState) == nil ? .newTab : .replaceCurrent
+                browserManager.tabs.open(url: url, in: windowState, placement: placement)
+            }
+        }
+    }
+}

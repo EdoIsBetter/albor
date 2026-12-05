@@ -70,11 +70,14 @@ enum AlborPageFullScreen {
             if entry.webView === webView { return }
             exit(window: window, tellPage: true, restoreWindow: false)
         }
-        let cover = NSView(frame: content.bounds)
+        // In the window's frame view, above the SwiftUI content view: a view added inside the
+        // hosting view sits under SwiftUI's own drawing, so the chrome showed over the page.
+        let host = content.superview ?? content
+        let cover = NSView(frame: host === content ? content.bounds : content.frame)
         cover.wantsLayer = true
         cover.layer?.backgroundColor = NSColor.black.cgColor
         cover.autoresizingMask = [.width, .height]
-        content.addSubview(cover, positioned: .above, relativeTo: nil)
+        host.addSubview(cover, positioned: .above, relativeTo: host === content ? nil : content)
         webView.removeFromSuperview()
         webView.frame = cover.bounds
         webView.autoresizingMask = [.width, .height]

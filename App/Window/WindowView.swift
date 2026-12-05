@@ -14,6 +14,7 @@ import NookTabsCore
 import NookWeb
 import NookUI
 import NookSettings
+import WebKit
 
 /// Main window view that orchestrates the browser UI layout
 struct WindowView: View {
@@ -176,7 +177,10 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("js:"):
                         if let session = tabs.selectedSession(in: windowState),
                            let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
-                            web.evaluateJavaScript(String(word.dropFirst(3)))
+                            web.evaluateJavaScript(String(word.dropFirst(3))) { result, error in
+                                let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                                try? "\(result ?? error ?? "nil")".write(toFile: dir + "/js-result.txt", atomically: true, encoding: .utf8)
+                            }
                         }
                     case "pw-save": AlborFormsState.shared.save()
                     case "pw-fill":
@@ -203,6 +207,40 @@ struct WindowView: View {
                         }
                         if let root = windowState.window?.contentView?.superview { walk(root, 0) }
                         try? lines.joined(separator: "\n").write(toFile: dir + "/view-probe.txt", atomically: true, encoding: .utf8)
+                    case "page-fs":
+                        if let session = tabs.selectedSession(in: windowState),
+                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
+                            AlborPageFullScreen.enter(web)
+                        }
+                    case let word? where word.hasPrefix("click:") || word == "key-esc":
+                        // A real AppKit click at page point x,y (CSS px) in the selected tab, or Esc,
+                        // sent through the window so the page gets a user gesture.
+                        guard let window = windowState.window,
+                              let web = window.firstResponder as? WKWebView ?? tabs.selectedSession(in: windowState).flatMap({ browserManager.webViewCoordinator?.getWebView(for: $0.itemID, in: windowState.id) })
+                        else { break }
+                        let now = ProcessInfo.processInfo.systemUptime
+                        if word == "key-esc" {
+                            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: now, windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { window.sendEvent(e) }
+                            }
+                            break
+                        }
+                        let xy = word.dropFirst(6).split(separator: ",").compactMap { Double($0) }
+                        guard xy.count == 2 else { break }
+                        let point = web.convert(NSPoint(x: xy[0], y: xy[1]), to: nil)
+                        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                            if let e = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: now, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) { window.sendEvent(e) }
+                        }
+                    case "fs-probe":
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        var lines: [String] = ["styleMask fullScreen=\(windowState.window?.styleMask.contains(.fullScreen) ?? false)"]
+                        func walk(_ v: NSView, _ depth: Int) {
+                            guard depth < 4 || v is WKWebView || v.subviews.contains(where: { $0 is WKWebView }) else { return }
+                            lines.append("\(String(repeating: " ", count: depth))\(type(of: v)) \(NSStringFromRect(v.frame)) hidden=\(v.isHidden) a=\(v.alphaValue) layer=\(v.layer.map { "\($0.zPosition)" } ?? "-")")
+                            v.subviews.forEach { walk($0, depth + 1) }
+                        }
+                        if let root = windowState.window?.contentView?.superview { walk(root, 0) }
+                        try? lines.joined(separator: "\n").write(toFile: dir + "/fs-probe.txt", atomically: true, encoding: .utf8)
                     case "intro-stills": AlborIntro.renderStills([0.8, 1.6, 2.6, 3.6, 4.6, 6.5, 9.5, 12.6])
                     case "close-test-tabs":
                         // Closes tabs on the local test server (127.0.0.1) in this window's space.

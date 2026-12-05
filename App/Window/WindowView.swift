@@ -61,6 +61,12 @@ struct WindowView: View {
             || windowState.isSidebarVisible || hoverSidebarManager.isOverlayVisible
     }
 
+    /// The window buttons' well sits on the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
+    private var trayOnBar: Bool {
+        !windowState.isSidebarMenuVisible
+            && (topTabs || (!windowState.isSidebarVisible && !hoverSidebarManager.isOverlayVisible))
+    }
+
     private var pageIsCard: Bool {
         !nookSettings.hideWebContentBorder && (cardInFullScreen || !AlborWindowUI.of(windowState.id).fullScreen)
     }
@@ -100,9 +106,10 @@ struct WindowView: View {
                 visible: nookSettings.sidebarPosition == .left && lightsAtRest,
                 inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible,
                 // On the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
-                onBar: !windowState.isSidebarMenuVisible
-                    && (topTabs || (!windowState.isSidebarVisible && !hoverSidebarManager.isOverlayVisible))
+                onBar: trayOnBar
             )
+            // Over the sidebar, card or library it takes the space theme's forced light or dark, as they do.
+            .spaceThemeAppearance(trayOnBar ? nil : spaceTheme)
             #if DEBUG
             Color.clear
                 .allowsHitTesting(false)
@@ -292,6 +299,43 @@ struct WindowView: View {
                               + "\n" + lines.joined(separator: "\n")).write(toFile: dir + "/tabs.txt", atomically: true, encoding: .utf8)
                     case "new-space": windowState.spaceDraftTheme = .randomPreset()
                     case "new-space-close": windowState.spaceDraftTheme = nil
+                    case let word? where word.hasPrefix("appearance:"):
+                        // appearance:<system|light|dark>, as picking it in Settings does.
+                        if let mode = AppearanceMode(rawValue: String(word.dropFirst(11))) { nookSettings.appearanceMode = mode }
+                    case let word? where word.hasPrefix("space-mode:"):
+                        // space-mode:<auto|light|dark|restore>: saves the current space's theme with that mode
+                        // (Debug data only); restore puts back the theme it had before the first change.
+                        if let spaceID = windowState.spaceID, let current = tabs.space(spaceID)?.theme {
+                            let word = String(word.dropFirst(11))
+                            if word == "restore" {
+                                if let original = AlborDebugSpaceMode.original[spaceID] { tabs.setTheme(original, forSpace: spaceID) }
+                                AlborDebugSpaceMode.original[spaceID] = nil
+                            } else if let mode = SpaceTheme.Mode(rawValue: word) {
+                                if AlborDebugSpaceMode.original[spaceID] == nil { AlborDebugSpaceMode.original[spaceID] = current }
+                                var theme = current
+                                theme.mode = mode
+                                tabs.setTheme(theme, forSpace: spaceID)
+                            }
+                        }
+                    case "appearance-probe":
+                        // Every view under the window buttons, with the appearance it was given and the one it uses.
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        let window = windowState.window
+                        let name: (NSAppearance?) -> String = { $0?.name.rawValue.replacingOccurrences(of: "NSAppearanceName", with: "") ?? "-" }
+                        var lines = ["app=\(name(NSApp.appearance)) appEff=\(name(NSApp.effectiveAppearance)) window=\(name(window?.appearance)) windowEff=\(name(window?.effectiveAppearance))"]
+                        let windowHeight = window?.frame.height ?? 0
+                        func walk(_ v: NSView, _ depth: Int) {
+                            let f = v.convert(v.bounds, to: nil)
+                            let top = windowHeight - f.maxY
+                            if f.minX < 120, top < 60, !v.isHidden {
+                                var extra = ""
+                                if let e = v as? NSVisualEffectView { extra = " material=\(e.material.rawValue) blending=\(e.blendingMode.rawValue)" }
+                                lines.append("\(String(repeating: " ", count: depth))\(type(of: v)) x=\(Int(f.minX)) top=\(Int(top)) w=\(Int(f.width)) h=\(Int(f.height)) set=\(name(v.appearance)) eff=\(name(v.effectiveAppearance))\(extra)")
+                            }
+                            v.subviews.forEach { walk($0, depth + 1) }
+                        }
+                        if let root = window?.contentView?.superview { walk(root, 0) }
+                        try? lines.joined(separator: "\n").write(toFile: dir + "/appearance-probe.txt", atomically: true, encoding: .utf8)
                     case let word? where word.hasPrefix("texture:"):
                         // texture:<grain|sand|denim|tweed>, at full grain, as a draft on the current space.
                         if let overlay = SpaceTheme.Overlay(rawValue: String(word.dropFirst(8))) {
@@ -645,6 +689,8 @@ struct WindowView: View {
     @ViewBuilder
     private func SpacesSidebar() -> some View {
         if windowState.isSidebarVisible && !topTabs {
+                // It sits on the space's chrome, so it takes the theme's forced light or dark, as the sidebar does.
+                .spaceThemeAppearance(spaceTheme)
             SpacesSideBarView()
                 .environment(\.nookBaseColorScheme, systemColorScheme)
                 // Albor: icons only when the sidebar is the narrow strip.
@@ -929,3 +975,10 @@ final class TrafficLightsView: NSView {
         }
     }
 }
+
+#if DEBUG
+/// The themes `space-mode:` replaced, so `space-mode:restore` can put them back.
+@MainActor enum AlborDebugSpaceMode {
+    static var original: [UUID: SpaceTheme] = [:]
+}
+#endif

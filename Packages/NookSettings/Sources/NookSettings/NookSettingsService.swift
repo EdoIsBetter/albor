@@ -651,7 +651,7 @@ public final class NookSettingsService {
             linkPreviewsKey: false,
             lookupEnabledKey: true,
             sponsorBlockEnabledKey: false,
-            autoPictureInPictureKey: false,
+            autoPictureInPictureKey: true,  // Albor: on by default (owner, 5 Dec 2026)
             nestTabsFromLinksKey: true,
         ])
 

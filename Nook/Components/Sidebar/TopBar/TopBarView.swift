@@ -156,6 +156,7 @@ struct TopBarView: View {
 
             if showBackButton {
             Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
+                .help("Go back")
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
                 .animation(
@@ -174,6 +175,7 @@ struct TopBarView: View {
 
             if showForwardButton {
             Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
+                .help("Go forward")
             .labelStyle(.iconOnly)
             .foregroundStyle(navButtonColor)
             .animation(
@@ -203,6 +205,7 @@ struct TopBarView: View {
                     .id(session?.isLoading == true)
             }
             .labelStyle(.iconOnly)
+            .help(session?.isLoading == true ? "Stop loading" : "Reload this page")
             .foregroundStyle(navButtonColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,

@@ -192,6 +192,7 @@ struct NookApp: App {
             tabOrganizerManager.autoRename(itemIDs, using: tabs)
         }
         DevMCPServer.shared.configure(browserManager: browserManager, enabled: settingsManager.developerModeEnabled && settingsManager.browserControlServerEnabled)
+        AlborPageFullScreen.install()
         browserManager.tabs.setDeveloperMode(settingsManager.developerModeEnabled)
         browserManager.installDevPickHandler()
         browserManager.installAgentPageHost()

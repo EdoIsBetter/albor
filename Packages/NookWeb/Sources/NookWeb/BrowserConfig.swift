@@ -42,8 +42,9 @@ public class BrowserConfiguration {
         // "mediaDevicesEnabled" stays unset: it crashes WebContent (sandbox-denied AudioComponentRegistrar).
         // Pages still get mic and camera from the Info.plist usage strings and device entitlements.
 
-        // CRITICAL: Enable HTML5 Fullscreen API
-        config.preferences.isElementFullscreenEnabled = true
+        // Albor (owner, 5 Dec 2026): WebKit's element full screen opens a window of its own in a
+        // new Space. AlborFullScreenBridge answers the Fullscreen API inside Albor's window instead.
+        config.preferences.isElementFullscreenEnabled = false
 
         // Enable background media playback
         config.allowsAirPlayForMediaPlayback = true
@@ -104,7 +105,10 @@ public class BrowserConfiguration {
         // Albor: the page scripts behind its settings (Backspace goes back, darken light pages),
         // and saved passwords in sign-in forms.
         AlborPageScripts.scripts().forEach(controller.addUserScript)
-        MainActor.assumeIsolated { AlborFormsBridge.install(on: controller) }
+        MainActor.assumeIsolated {
+            AlborFormsBridge.install(on: controller)
+            AlborFullScreenBridge.install(on: controller)
+        }
         // Apply content blocker rule lists if available
         contentRuleListApplicator?(controller)
         return controller

@@ -42,6 +42,7 @@ struct ZoomPopupView: View {
             }
             .buttonStyle(PlainButtonStyle())
             .disabled(zoomManager.isAtMinimumZoom)
+            .help("Zoom out")
 
             // Current zoom percentage (clickable for reset)
             Button(action: {
@@ -63,6 +64,7 @@ struct ZoomPopupView: View {
                     )
             }
             .buttonStyle(PlainButtonStyle())
+            .help("Reset zoom")
 
             // Zoom in button
             Button(action: {
@@ -84,6 +86,7 @@ struct ZoomPopupView: View {
             }
             .buttonStyle(PlainButtonStyle())
             .disabled(zoomManager.isAtMaximumZoom)
+            .help("Zoom in")
         }
         .padding(12)
         .frame(maxWidth: 160)

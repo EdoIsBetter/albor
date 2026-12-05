@@ -84,6 +84,7 @@ struct FindBarView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(findManager.searchText.isEmpty)
+                            .help("Previous match")
                             .onHoverTracking { hovering in
                                 withAnimation(NookDesign.Motion.hover(hovering)) {
                                     isUpButtonHovered = hovering
@@ -101,6 +102,7 @@ struct FindBarView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(findManager.searchText.isEmpty)
+                            .help("Next match")
                             .onHoverTracking { hovering in
                                 withAnimation(NookDesign.Motion.hover(hovering)) {
                                     isDownButtonHovered = hovering
@@ -122,6 +124,7 @@ struct FindBarView: View {
                                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
                         }
                         .buttonStyle(.plain)
+                        .help("Close")
                         .onHoverTracking { hovering in
                             withAnimation(NookDesign.Motion.hover(hovering)) {
                                 isCloseButtonHovered = hovering

@@ -121,14 +121,17 @@ struct PeekOverlayView: View {
             Button(action: { peek.dismissPeek() }) {
                 Image(systemName: "xmark")
             }
+            .help("Close")
             // Disabled while the window is already split.
             Button(action: { peek.moveToSplitView() }) {
                 Image(systemName: "square.split.2x1")
             }
+            .help("Open in split view")
             .disabled(!peek.canEnterSplitView)
             Button(action: { peek.moveToNewTab() }) {
                 Image(systemName: "plus.square.on.square")
             }
+            .help("Open in a new tab")
         }
         .nookIconButtons()
         .padding(NookDesign.Spacing.xxs)

@@ -107,6 +107,11 @@ extension BrowserManager {
     /// An Escape the page left alone (`EscapeKey`). Closes the innermost thing the window shows:
     /// a page's own full screen, then Peek, then the find bar. The window itself stays as it is.
     func escapePressed(in nsWindow: NSWindow) {
+        // Albor: a page full screen in the window leaves it first.
+        if let held = AlborPageFullScreen.webView(in: nsWindow) {
+            AlborPageFullScreen.exit(held, tellPage: true)
+            return
+        }
         guard let state = windowRegistry?.windows.values.first(where: { $0.window === nsWindow }) else { return }
         let peek = peekManager.windowId == state.id ? peekManager.page : nil
         let shown = [peek, tabs.selectedSession(in: state)]

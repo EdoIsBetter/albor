@@ -7,6 +7,16 @@
     <language>en</language>
     <!-- items -->
     <item>
+      <title>Albor 0.4.13</title>
+      <pubDate>Sat, 05 Dec 2026 20:03:20 GMT</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>0.4.13</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.5</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/EdoIsBetter/albor/releases/tag/v0.4.13</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/EdoIsBetter/albor/releases/download/v0.4.13/Albor-0.4.13.dmg" type="application/octet-stream" sparkle:edSignature="mDI9Ye5qIpXZLijRndXt5IhYgPh+vhFZetycWeTnlFpDwrvSeD8QyuhQf3jHyAMuEMQ1X/CA+eoxwOle/s79Bw==" length="52802398" />
+    </item>
+
+    <item>
       <title>Albor 0.4.12</title>
       <pubDate>Sat, 05 Dec 2026 15:29:01 GMT</pubDate>
       <sparkle:version>18</sparkle:version>

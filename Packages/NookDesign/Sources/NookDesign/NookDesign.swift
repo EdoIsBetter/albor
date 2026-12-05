@@ -361,6 +361,18 @@ public enum NookDesign {
         }
         /// The main action: the space colour, muted toward the window neutral.
         public static func primary(tint: Color?) -> Color { mix(alborWin, tint, light: 0.72, dark: 0.62) }
+        /// Albor: the main action's fill (owner, 5 Dec 2026). `accent` is the space's action colour,
+        /// already deep in light mode (SpaceTheme.alborActionColor), so light uses it as it is and
+        /// dark mutes it toward the window as `primary` does. Nil is the deep warm grey.
+        public static func action(accent: Color?) -> Color {
+            mix(alborWin, accent ?? Color(nsColor: alborActionNeutral), light: 1, dark: 0.62)
+        }
+        /// The warm grey as a main action: OKLCH 0.55 in light (white text 4.9:1), the plain tint in dark.
+        static let alborActionNeutral = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? alborNeutralTint
+                : NSColor(srgbRed: 0x79 / 255, green: 0x70 / 255, blue: 0x65 / 255, alpha: 1)
+        }
         /// A status colour as a button fill: muted toward the window neutral, as `primary` is.
         public static func status(_ color: Color) -> Color { mix(alborWin, color, light: 0.82, dark: 0.72) }
         #endif

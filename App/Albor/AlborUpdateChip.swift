@@ -25,6 +25,7 @@ struct AlborUpdateChip: View {
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(\.nookSettings) private var settingsManager
     @Environment(\.alborSpaceTint) private var spaceTint
+    @Environment(\.alborSpaceAccent) private var spaceAccent
     @State private var isVisible: Bool = false
     @State private var isExpanded: Bool = false
     @State private var gradientPhase: Double = 0.0
@@ -125,7 +126,7 @@ struct AlborUpdateChip: View {
     private var stripeStart: CGFloat { -2 + CGFloat(gradientPhase) * step }
 
     private var stripes: Gradient {
-        let base = NookDesign.Surface.primary(tint: spaceTint)
+        let base = NookDesign.Surface.action(accent: spaceAccent)
         let light = base.mix(with: .white, by: 0.18)   // soft: a gentle sheen, not white
         var stops: [Gradient.Stop] = []
         for i in 0..<pairs {

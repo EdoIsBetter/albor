@@ -413,6 +413,7 @@ struct WindowView: View {
         }
         // Albor brand v2: the space's colour, for soft controls and the main action everywhere below.
         .environment(\.alborSpaceTint, alborSpaceTint)
+        .environment(\.alborSpaceAccent, alborSpaceAccent)
 
         .overlayPreferenceValue(DownloadsButtonAnchorKey.self) { anchor in
             DownloadFlightOverlay(target: anchor)
@@ -614,6 +615,13 @@ struct WindowView: View {
         return SpaceGradient.accent(hex: space.accentHex).primaryColor
     }
 
+    /// The current space's main-action colour: its theme's first colour, else its accent, deepened
+    /// in light mode (`SpaceTheme.alborActionColor`); nil for a private window (the deep warm grey).
+    private var alborSpaceAccent: Color? {
+        guard !windowState.isIncognito, let id = windowState.spaceID, let space = tabs.space(id) else { return nil }
+        return space.alborKeyPoint(draft: windowState.spaceDraftTheme).map { .alborAction($0) }
+    }
+
     @ViewBuilder
     private func WindowBackground() -> some View {
         let isActive = windowRegistry.activeWindowId == windowState.id
@@ -681,6 +689,8 @@ struct WindowView: View {
             AlborNotesPanel()
                 .environmentObject(browserManager)
                 .environment(windowState)
+                // It sits on the space's chrome, so it takes the theme's forced light or dark, as the sidebar does.
+                .spaceThemeAppearance(spaceTheme)
                 .padding(.leading, AlborNotesMetrics.gap)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
         }
@@ -689,8 +699,6 @@ struct WindowView: View {
     @ViewBuilder
     private func SpacesSidebar() -> some View {
         if windowState.isSidebarVisible && !topTabs {
-                // It sits on the space's chrome, so it takes the theme's forced light or dark, as the sidebar does.
-                .spaceThemeAppearance(spaceTheme)
             SpacesSideBarView()
                 .environment(\.nookBaseColorScheme, systemColorScheme)
                 // Albor: icons only when the sidebar is the narrow strip.

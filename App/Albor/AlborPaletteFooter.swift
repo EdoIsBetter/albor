@@ -29,6 +29,7 @@ struct AlborPaletteFooter: View {
     var onNeedsAgent: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.alborSpaceTint) private var spaceTint
+    @Environment(\.alborSpaceAccent) private var spaceAccent
     @State private var askHover = false
 
     static let height: CGFloat = 30   // capsules; r15
@@ -73,7 +74,7 @@ struct AlborPaletteFooter: View {
                 }
                 .padding(.horizontal, NookDesign.Spacing.lg)
                 .frame(height: Self.height)
-                .background(NookDesign.Surface.primary(tint: spaceTint), in: Capsule(style: .continuous))
+                .background(NookDesign.Surface.action(accent: spaceAccent), in: Capsule(style: .continuous))
                 .foregroundStyle(.white)
                 .contentShape(Capsule())
             }

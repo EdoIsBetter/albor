@@ -89,6 +89,7 @@ struct AlborBookmarkCard: View {
     let onClose: () -> Void
 
     @Environment(\.alborSpaceTint) private var spaceTint
+    @Environment(\.alborSpaceAccent) private var spaceAccent
     @State private var name = ""
     @State private var newFolderName = ""
     @State private var makingFolder = false
@@ -152,7 +153,7 @@ struct AlborBookmarkCard: View {
                 }
                 .buttonStyle(CardButton(primary: false))
                 Button("Done", action: done)
-                    .buttonStyle(CardButton(primary: true, tint: spaceTint))
+                    .buttonStyle(CardButton(primary: true, tint: spaceAccent))
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 12)
@@ -228,7 +229,7 @@ private struct CardButton: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background {
-                if primary { shape.fill(NookDesign.Surface.primary(tint: tint)) }
+                if primary { shape.fill(NookDesign.Surface.action(accent: tint)) }
             }
             .nookControlSurface(!primary, in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)

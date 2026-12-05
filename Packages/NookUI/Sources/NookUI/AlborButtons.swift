@@ -17,7 +17,7 @@ public enum AlborButtonMetrics {
 
 /// The one main action on a surface.
 public struct AlborPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.alborSpaceTint) private var tint
+    @Environment(\.alborSpaceAccent) private var tint
     @Environment(\.isEnabled) private var isEnabled
     public init() {}
 
@@ -29,7 +29,7 @@ public struct AlborPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, AlborButtonMetrics.horizontalPadding)
             .frame(height: AlborButtonMetrics.height)
             .frame(maxWidth: .infinity)
-            .background(NookDesign.Surface.primary(tint: tint).opacity(configuration.isPressed ? 0.85 : 1), in: shape)
+            .background(NookDesign.Surface.action(accent: tint).opacity(configuration.isPressed ? 0.85 : 1), in: shape)
             .contentShape(shape)
             .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)

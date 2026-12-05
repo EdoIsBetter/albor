@@ -136,6 +136,10 @@ extension EnvironmentValues {
     /// Albor brand v2: the current space's colour, for soft controls and the main action.
     /// Nil is a neutral space (the warm grey) or a private window.
     @Entry public var alborSpaceTint: Color? = nil
+    /// Albor: the current space's main-action colour (its accent, deepened in light mode), for
+    /// `Surface.action(accent:)`. The tint above is the chrome colour, which is pale in light mode
+    /// and left white labels unreadable. Nil is a private window (the deep warm grey).
+    @Entry public var alborSpaceAccent: Color? = nil
 }
 
 /// A soft filled control: the space colour 9% / 12% over the warm surface, a 22% hairline.

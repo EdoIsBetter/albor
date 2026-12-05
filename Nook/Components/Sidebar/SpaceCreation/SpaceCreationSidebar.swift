@@ -60,7 +60,7 @@ struct SpaceCreationSidebar: View {
                         .frame(height: NookDesign.Size.panelRow)
                 }
                 // Albor brand v2: the main action in the space colour, muted, white text.
-                .buttonStyle(CreateButtonStyle(fill: NookDesign.Surface.primary(tint: accent), darkText: false))
+                .buttonStyle(CreateButtonStyle(fill: NookDesign.Surface.action(accent: .alborAction(theme.points[0])), darkText: false))
                 .keyboardShortcut(.defaultAction)
 
                 Button("Not now", action: cancel)

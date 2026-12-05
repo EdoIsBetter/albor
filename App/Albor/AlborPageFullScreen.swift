@@ -8,19 +8,22 @@
 //  it follows are in docs/albor/motion.md.
 //
 //  How it moves:
-//  - The page lays itself out for the full screen first, unseen, in a clipping view at the spot
-//    (about 0.15 s; the blur starts at the click meanwhile). Then the real full-screen page grows
-//    from the spot, scaled by that view's bounds (shared-element / FLIP), so its controls are their
-//    true size all the way and nothing swaps when it lands.
-//  - The system blur fades in over the live window, lighter than its full strength (owner, 5 Dec
-//    2026), then the window takes the screen behind it through AppKit's custom full-screen hooks.
-//    No picture of the window or page is taken going in: WebKit needs about 450 ms for one.
+//  - At the click a quick picture of the page is taken (one pixel per point, about 0.1 s). It
+//    stands in the tab while the page itself lays itself out for the full screen, unseen, in a
+//    clipping view at the spot (0.2–0.4 s), with the player's part of it dimmed a little in the spot.
+//    Then the real full-screen page grows from the spot, scaled by that view's bounds (shared
+//    element / FLIP), so its controls are their true size all the way and nothing swaps when it
+//    lands. Nothing behind the player goes blank or grey (owner, 5 Dec 2026).
+//  - The window takes the screen meanwhile through AppKit's custom full-screen hooks, in the pause
+//    before the growth, so its heavy redraw never lands in the motion.
 //  - The player's corners follow how far it has grown: round most of the way, square only as it
 //    reaches the edges (owner, 5 Dec 2026: "shift to sharp", not cut). Going back, they round early.
 //  - Every value is a spring, kept in screen points, so a new target (the window going full screen
 //    mid-motion) keeps the speed it has. In: quick with a small overshoot. Out: quicker and calmer.
-//  - Going back, a still of the full-screen page shrinks into the spot while the page returns to its
-//    tab under the blur; it moves to where the element really is, then the blur clears.
+//  - Going back, the live player shrinks into the spot over the page's picture. There the video's
+//    own current frame stands in for it while the page goes back to its tab unseen; once the page
+//    has really resized and drawn there, the picture and the frame give way to it, the frame moving
+//    to where the element really is.
 //  The compositor leaves a held view alone (WebsiteView.updateCompositor).
 //
 
@@ -46,12 +49,15 @@ enum AlborPageFullScreen {
     fileprivate static let enterSpring = SpringStyle(response: 0.42, damping: 0.86)
     /// Going back: quicker and calmer, since the person is done.
     fileprivate static let exitSpring = SpringStyle(response: 0.34, damping: 0.95)
-    /// The blur coming in over the chrome: gradual, no overshoot.
+    /// The clock the window waits on before it takes the screen (it was the blur's, which the
+    /// owner removed): gradual, no overshoot.
     fileprivate static let blurSpring = SpringStyle(response: 0.26, damping: 1)
     /// The still picture's crossfade to the sharp page.
     private static let crossfade: TimeInterval = 0.16
-    /// The blur leaving at the end, slower than a crossfade so it reads as clearing.
+    /// The page's picture and the player's frame giving way to the live page at the end.
     private static let blurOut: TimeInterval = 0.26
+    /// The player dimming in its spot before the page leaves it.
+    private static let dimIn: TimeInterval = 0.07
     /// The backdrop's corners at the start: the window's own.
     private static let windowCornerRadius: CGFloat = 16
     private static let toastSeconds: TimeInterval = 3
@@ -73,6 +79,18 @@ enum AlborPageFullScreen {
         var motion: Motion?
         var proxy: FullScreenDelegateProxy?
         var exitQueued = false
+        /// Going back: a still of the full-screen page, taken while the live page shrinks.
+        var still: NSImage?
+        var stillDone = false
+        var whenStill: (@MainActor () -> Void)?
+        /// The live page has started to show again on the way back.
+        var clearing = false
+        /// A picture of the page taken at the click, with where the page sat in the cover then as
+        /// distances from the cover's edges. It stands under the player while the
+        /// page itself is away, going in and coming back. Nil when there was none that matched.
+        var picture: NSImage?
+        var pictureInsets = NSEdgeInsetsZero
+        var pictureView: NSView?
         init(webView: WKWebView, window: NSWindow, cover: NSView, backdrop: BackdropView, clip: ClipView,
              tookWindowFullScreen: Bool, windowFrame: NSRect, spot: NSRect, spotRadius: CGFloat) {
             self.webView = webView; self.window = window; self.cover = cover; self.backdrop = backdrop
@@ -97,7 +115,9 @@ enum AlborPageFullScreen {
         observers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
                 guard let window = note.object as? NSWindow, let entry = entries[ObjectIdentifier(window)] else { return }
-                if let proxy = entry.proxy { proxy.startIfNeeded(entering: false) } else { finish(entry, tellPage: true) }
+                // AppKit's own notice after our exit has the window back: nothing to do.
+                if let proxy = entry.proxy { proxy.startIfNeeded(entering: false) }
+                else if entry.phase != .leaving { finish(entry, tellPage: true) }
             }
         })
         // Should AppKit skip the custom animation, the motion still gets its new targets.
@@ -131,6 +151,70 @@ enum AlborPageFullScreen {
         var frame = screen.frame
         frame.size.height -= screen.safeAreaInsets.top
         return frame
+    }
+
+    // MARK: The page's picture
+
+    /// A picture of the page at one pixel per point: about 70 ms while the page is idle (5 Dec
+    /// 2026), against 450 ms at full resolution. Taken at the click, before the window moves (a
+    /// full-screen video makes it slow). `then` gets nil if it takes over `atMost`.
+    private static func takePicture(of webView: WKWebView, atMost: TimeInterval, _ then: @escaping @MainActor (NSImage?) -> Void) {
+        var done = false
+        let go: @MainActor (NSImage?) -> Void = { image in if !done { done = true; then(image) } }
+        let config = WKSnapshotConfiguration()
+        config.rect = webView.bounds
+        config.afterScreenUpdates = false
+        config.snapshotWidth = NSNumber(value: Double(webView.bounds.width))
+        webView.takeSnapshot(with: config) { image, _ in MainActor.assumeIsolated { go(image) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + atMost) { go(nil) }
+    }
+
+    /// The largest video's current frame in the page's top frame, as the page shows it right now,
+    /// at most 1600 px wide. Nil for no video, one in an iframe, or a protected one (DRM), or
+    /// after 0.25 s.
+    private static func videoFrame(of webView: WKWebView, _ then: @escaping @MainActor (NSImage?) -> Void) {
+        var done = false
+        let go: @MainActor (NSImage?) -> Void = { image in if !done { done = true; then(image) } }
+        let script = "let best = null, area = 0;"
+            + "for (const v of document.querySelectorAll('video')) { const r = v.getBoundingClientRect();"
+            + " if (v.videoWidth && r.width * r.height > area) { area = r.width * r.height; best = v; } }"
+            + "if (!best) return '';"
+            + "const k = Math.min(1, 1600 / best.videoWidth), c = document.createElement('canvas');"
+            + "c.width = Math.round(best.videoWidth * k); c.height = Math.round(best.videoHeight * k);"
+            + "try { c.getContext('2d').drawImage(best, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9); }"
+            + "catch (e) { return ''; }"
+        webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .defaultClient) { result in
+            MainActor.assumeIsolated {
+                guard let url = (try? result.get()) as? String, let comma = url.firstIndex(of: ","),
+                      let data = Data(base64Encoded: String(url[url.index(after: comma)...])),
+                      let image = NSImage(data: data) else { go(nil); return }
+                go(image)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { go(nil) }
+    }
+
+    /// Puts the page's picture (taken at the click) where the page sat (or sits again when the
+    /// window is back), under the player: the page itself is away meanwhile (owner, 5 Dec 2026: no
+    /// blank page). It keeps its distances to the cover's edges as the window changes size,
+    /// as the page itself does, so no blank band opens beside it.
+    private static func showPicture(_ entry: Entry) {
+        guard let image = entry.picture, entry.pictureView == nil else { return }
+        let view = layerView(color: .clear)
+        view.layer?.contents = image
+        view.layer?.contentsGravity = .resize
+        let b = entry.cover.bounds, i = entry.pictureInsets
+        view.frame = NSRect(x: i.left, y: i.bottom, width: max(1, b.width - i.left - i.right), height: max(1, b.height - i.top - i.bottom))
+        view.autoresizingMask = [.width, .height]
+        entry.cover.addSubview(view, positioned: .below, relativeTo: entry.backdrop)
+        entry.pictureView = view
+    }
+
+    private static func hidePicture(_ entry: Entry, fading: TimeInterval? = nil) {
+        guard let view = entry.pictureView else { return }
+        entry.pictureView = nil
+        if let fading { fade(view, to: 0, duration: fading) { view.removeFromSuperview() } }
+        else { view.removeFromSuperview() }
     }
 
     // MARK: Entering
@@ -171,23 +255,16 @@ enum AlborPageFullScreen {
         cover.wantsLayer = true
         let full = take ? (fullScreenFrame(for: window)?.size ?? cover.bounds.size) : cover.bounds.size
 
-        // The blur over the live window (no picture of it: one takes WebKit about 450 ms).
+        // The backdrop (now invisible: the window's shape in the motion); the page's picture goes
+        // under it once taken.
         let backdrop = BackdropView()
         let clip = ClipView()
         cover.addSubview(backdrop)
         cover.addSubview(clip)
         host.addSubview(cover)
 
-        // The page moves into the clip at its full-screen size, unseen, and lays itself out.
-        webView.removeFromSuperview()
-        webView.autoresizingMask = []
-        webView.alphaValue = 0
-        webView.frame = NSRect(origin: .zero, size: full)
-        clip.addSubview(webView)
+        clip.isHidden = true
         let aspect = inPage.width / max(inPage.height, 1)
-        // The element as it fills the screen; the clip widens to the rest as it grows.
-        clip.show(aspectFit(aspect, in: webView.bounds))
-        window.makeFirstResponder(webView)
 
         let entry = Entry(webView: webView, window: window, cover: cover, backdrop: backdrop, clip: clip,
                           tookWindowFullScreen: take, windowFrame: window.frame, spot: spot, spotRadius: spotRadius)
@@ -201,40 +278,122 @@ enum AlborPageFullScreen {
         // The corners square off over the last part of the whole way, to the screen's edges.
         motion.corners = .init(fromWidth: spot.width, toWidth: (screen ?? window.frame).width,
                                fromRadius: spotRadius, toRadius: 0, roundsLate: true)
-        // The blur answers the click at once; the player waits in its spot, black, while the page
+        // The clock starts at the click; the player waits in its spot, dimmed, while the page
         // lays itself out for the full screen.
         motion.set(blur: 1)
         motion.start()
         fsLog("enter spot=\(spot) inPage=\(inPage) take=\(take) win=\(window.frame) full=\(full)")
 
-        webView.evaluateJavaScript(AlborFullScreenBridge.goScript, in: nil, in: .page) { _ in }
-        let laidOut = CACurrentMediaTime()
-        whenPainted(webView, frames: 2) {
-            Timing.note("enter: page laid out full screen", since: laidOut)
-            guard entries[key] === entry, entry.phase == .entering else { return }
+        // The player grows once the page has laid itself out and the window has taken the screen.
+        // The window does that in the pause, before anything moves, so its one heavy redraw (up to
+        // 130 ms of the main thread) never lands in the motion.
+        var laidOut = false, grown = !take, growing = false
+        let startGrowing = {
+            guard laidOut, grown, !growing, entries[key] === entry, entry.phase == .entering else { return }
+            growing = true
             fade(webView, to: 1, duration: 0.1)
-            motion.set(clip: window.frame, radius: 0)
-            if take, let screen {
-                // The window asks for full screen now; it takes the screen frame once the blur
-                // covers the chrome, and the window's picture and the page carry on to the edges.
-                let proxy = FullScreenDelegateProxy(window: window)
-                entry.proxy = proxy
-                var started = false, covered = false
-                let grow = {
-                    guard started, covered else { return }
-                    fsLog("grow to screen \(screen)")
-                    window.setFrame(screen, display: true)
-                    motion.set(backdropFrame: screen, radius: 0)
-                    motion.set(clip: screen, radius: 0)
-                    motion.layout()
-                }
-                proxy.onStart = { started = true; grow() }
-                motion.whenBackdropCovers { covered = true; grow() }
-                window.toggleFullScreen(nil)
-            }
+            motion.set(clip: screen ?? window.frame, radius: 0)
             motion.whenSettled { land(entry) }
             motion.start()
         }
+        if take, let screen {
+            let proxy = FullScreenDelegateProxy(window: window)
+            entry.proxy = proxy
+            var started = false, covered = false
+            let takeScreen = {
+                guard started, covered, !grown else { return }
+                fsLog("grow to screen \(screen)")
+                let began = CACurrentMediaTime()
+                window.setFrame(screen, display: true)
+                Timing.note("enter: window takes the screen", since: began)
+                motion.set(backdropFrame: screen, radius: 0)
+                motion.layout()
+                grown = true
+                startGrowing()
+            }
+            proxy.onStart = { started = true; takeScreen() }
+            motion.whenBackdropCovers { covered = true; takeScreen() }
+            // The window only resizes once the clock has run, after the page's picture is in.
+            window.toggleFullScreen(nil)
+        }
+
+        let moveIn = {
+            guard entries[key] === entry, entry.phase == .entering, webView.superview != nil else { return }
+            // The page moves into the clip at its full-screen size, unseen, and lays itself out.
+            webView.removeFromSuperview()
+            webView.autoresizingMask = []
+            webView.alphaValue = 0
+            webView.frame = NSRect(origin: .zero, size: full)
+            clip.addSubview(webView)
+            // The element as it fills the screen; the clip widens to the rest as it grows.
+            clip.show(aspectFit(aspect, in: webView.bounds))
+            clip.isHidden = false
+            window.makeFirstResponder(webView)
+            webView.evaluateJavaScript(AlborFullScreenBridge.goScript, in: nil, in: .page) { _ in }
+            let began = CACurrentMediaTime()
+            whenPainted(webView, frames: 2) {
+                Timing.note("enter: page laid out full screen", since: began)
+                laidOut = true
+                startGrowing()
+            }
+        }
+        let visible = aspectFit(aspect, in: NSRect(origin: .zero, size: full))
+        let pageFrame = cover.convert(webView.bounds, from: webView), pageSize = webView.bounds.size
+        let asked = CACurrentMediaTime()
+        // The page's picture comes in about 0.1 s, before the window resizes
+        // (WebKit is slow to take one while it does). Then the page leaves its tab, the picture
+        // standing in for it.
+        takePicture(of: webView, atMost: 0.2) { image in
+            Timing.note("enter: page picture (\(image == nil ? "none" : "taken"))", since: asked)
+            guard entries[key] === entry, entry.phase == .entering else { return }
+            if let image {
+                entry.picture = image
+                let b = cover.bounds
+                entry.pictureInsets = NSEdgeInsets(top: b.maxY - pageFrame.maxY, left: pageFrame.minX,
+                                                   bottom: pageFrame.minY, right: b.maxX - pageFrame.maxX)
+                showPicture(entry)
+            }
+            showPlayer(image)
+        }
+        func showPlayer(_ pagePicture: NSImage?) {
+        if let pagePicture, let player = crop(pagePicture, to: inPage, of: pageSize) {
+            // The player keeps its picture from the click in the spot, dimmed a little, until the
+            // live page fades in over it as it starts to grow.
+            let still = layerView(color: .black)
+            still.layer?.contents = player
+            still.layer?.contentsGravity = .resizeAspect
+            still.frame = visible
+            let shade = layerView(color: .black)
+            shade.alphaValue = 0
+            shade.frame = still.bounds
+            shade.autoresizingMask = [.width, .height]
+            still.addSubview(shade)
+            clip.addSubview(still)
+            clip.show(visible)
+            clip.isHidden = false
+            fade(shade, to: 0.25, duration: dimIn)
+            moveIn()
+        } else {
+            // No picture: the player dims to black in its spot first, so the moment the page
+            // leaves reads as intended rather than a flash.
+            let dimmer = layerView(color: .black)
+            dimmer.alphaValue = 0
+            dimmer.frame = cover.convert(window.convertFromScreen(spot), from: nil)
+            dimmer.layer?.cornerRadius = spotRadius
+            cover.addSubview(dimmer)
+            fade(dimmer, to: 1, duration: dimIn) {
+                dimmer.removeFromSuperview()
+                moveIn()
+            }
+        }
+        }
+    }
+
+    /// The player's part of the page's picture (`rect` in the web view's top-left points).
+    private static func crop(_ image: NSImage, to rect: NSRect, of size: NSSize) -> CGImage? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), size.width > 0, size.height > 0 else { return nil }
+        let sx = CGFloat(cg.width) / size.width, sy = CGFloat(cg.height) / size.height
+        return cg.cropping(to: CGRect(x: rect.minX * sx, y: rect.minY * sy, width: rect.width * sx, height: rect.height * sy).integral)
     }
 
     /// Grown: the clip now shows the page at its own size, so the page simply moves out of it.
@@ -250,6 +409,8 @@ enum AlborPageFullScreen {
         webView.alphaValue = 1
         entry.cover.addSubview(webView, positioned: .above, relativeTo: entry.backdrop)
         entry.clip.isHidden = true
+        entry.clip.subviews.forEach { $0.removeFromSuperview() }
+        hidePicture(entry)
         window.makeFirstResponder(webView)
         entry.phase = .shown
         Timing.report()
@@ -258,10 +419,11 @@ enum AlborPageFullScreen {
 
     // MARK: Leaving
 
-    /// The page left full screen (exitFullscreen, Esc) or the app is ending it: a still of the
-    /// full-screen page shrinks into the spot while the page goes back to its tab under the blur.
+    /// The page left full screen (exitFullscreen, Esc) or the app is ending it: the live page
+    /// shrinks into the spot at once. A still of it is taken meanwhile; it stands in at the spot
+    /// while the page goes back to its tab unseen.
     static func exit(_ webView: WKWebView) {
-        guard let entry = entries.values.first(where: { $0.webView === webView }) else { return }
+        guard let entry = entries.values.first(where: { $0.webView === webView }), let window = entry.window else { return }
         fsLog("exit phase=\(entry.phase)")
         switch entry.phase {
         case .entering: entry.exitQueued = true; return
@@ -270,32 +432,20 @@ enum AlborPageFullScreen {
         }
         entry.phase = .leaving
         entry.cover.subviews.filter { $0 is NSHostingView<FullScreenExitToast> }.forEach { $0.removeFromSuperview() }
-        let config = WKSnapshotConfiguration()
-        config.rect = webView.bounds
-        config.afterScreenUpdates = false
-        let asked = CACurrentMediaTime()
-        webView.takeSnapshot(with: config) { image, _ in
-            MainActor.assumeIsolated {
-                Timing.note("exit: page still", since: asked)
-                shrink(entry, still: image)
-            }
-        }
-    }
-
-    private static func shrink(_ entry: Entry, still image: NSImage?) {
-        guard let window = entry.window, let webView = entry.webView, entries[ObjectIdentifier(window)] === entry else { return }
-        // The still fills the clip, which covers the screen: nothing on screen changes.
+        // The page's picture from the click stands where the page goes back to, under the player.
+        showPicture(entry)
+        // The live page goes into the clip, which covers the screen: nothing on screen changes.
         let full = webView.bounds
-        let still = layerView(color: .black)
-        still.layer?.contents = image
-        still.layer?.contentsGravity = .resize
-        still.frame = NSRect(origin: .zero, size: full.size)
+        webView.removeFromSuperview()
+        webView.autoresizingMask = []
+        webView.frame = NSRect(origin: .zero, size: full.size)
         entry.clip.subviews.forEach { $0.removeFromSuperview() }
-        entry.clip.addSubview(still)
+        entry.clip.addSubview(webView)
+        entry.clip.alphaValue = 1
         entry.clip.isHidden = false
         let aspect = entry.spot.width / max(entry.spot.height, 1)
-        entry.clip.show(aspectFit(aspect, in: still.frame))
-
+        entry.clip.show(aspectFit(aspect, in: webView.bounds))
+        window.makeFirstResponder(webView)
         let motion = Motion(entry: entry, style: exitSpring)
         entry.motion?.stop()
         entry.motion = motion
@@ -303,19 +453,13 @@ enum AlborPageFullScreen {
         motion.set(backdropFrame: screenFrame, radius: 0, blur: 1, immediately: true)
         motion.set(clip: screenFrame, radius: 0, immediately: true)
         motion.layout()
-
-        // The page goes back to its tab now, unseen, and lays itself out there while the still moves.
-        let take = entry.tookWindowFullScreen && window.styleMask.contains(.fullScreen)
-        webView.alphaValue = 0
-        handBack(webView)
-        webView.evaluateJavaScript(AlborFullScreenBridge.exitScript, in: nil, in: .page) { _ in }
-
         motion.set(clip: entry.spot, radius: entry.spotRadius)
         // The corners round early on the way back.
         motion.corners = .init(fromWidth: screenFrame.width, toWidth: entry.spot.width,
                                fromRadius: 0, toRadius: entry.spotRadius, roundsLate: false)
         motion.start()
-        if take {
+        // The live page shrinks at once, and the window goes back with it.
+        if entry.tookWindowFullScreen, window.styleMask.contains(.fullScreen) {
             let proxy = FullScreenDelegateProxy(window: window)
             entry.proxy = proxy
             proxy.onStart = { motion.set(backdropFrame: entry.windowFrame, radius: windowCornerRadius) }
@@ -324,63 +468,91 @@ enum AlborPageFullScreen {
         motion.whenSettled { landBack(entry) }
     }
 
-    /// Back in the spot: the window returns to its frame, the page shows in its tab, and if the
-    /// element now sits a little elsewhere the still moves there before the blur clears.
+    /// In the spot: the still stands in for the page, which goes back to its tab unseen; if the
+    /// element now sits a little elsewhere the still moves there as the page shows.
     private static func landBack(_ entry: Entry) {
         fsLog("landed leaving")
         guard let window = entry.window, let webView = entry.webView else { finish(entry, tellPage: false); return }
         if entry.tookWindowFullScreen, window.frame != entry.windowFrame {
-            window.setFrame(entry.windowFrame, display: true)
+            window.setFrame(entry.windowFrame, display: false)
         }
         entry.motion?.layout()
         entry.motion?.stop()
         window.contentView?.isHidden = false
         entry.proxy?.restore()
         entry.proxy = nil
-        // The compositor may not have placed the page while the window was moving.
-        if !(webView.superview.map { $0.isDescendant(of: window.contentView ?? $0) } ?? false) { handBack(webView) }
-        let settled = CACurrentMediaTime()
-        whenPainted(webView, frames: 2) {
-            Timing.note("exit: page laid out in tab", since: settled)
-            webView.evaluateJavaScript(AlborFullScreenBridge.spotScript, in: nil, in: .page) { outcome in
-                MainActor.assumeIsolated {
-                    let result = try? outcome.get()
-                    guard entries[ObjectIdentifier(window)] === entry else { return }
-                    let parts = ((result as? String) ?? "").split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) }
-                    let current = window.convertToScreen(entry.cover.convert(entry.clip.frame, to: nil))
-                    guard parts.count == 5, webView.window === window else { reveal(entry); return }
-                    let zoom = webView.pageZoom * webView.magnification
-                    let inPage = NSRect(x: parts[0] * zoom, y: parts[1] * zoom, width: parts[2] * zoom, height: parts[3] * zoom)
-                    let real = window.convertToScreen(webView.convert(inPage, to: nil))
-                    fsLog("spot then=\(entry.spot) now=\(real)")
-                    let off = max(abs(real.minX - current.minX), abs(real.minY - current.minY),
-                                  abs(real.width - current.width), abs(real.height - current.height))
-                    guard off > 1, real.width > 8, real.height > 8 else { reveal(entry); return }
-                    // A short move to where it really is, keeping the still's look.
-                    let motion = Motion(entry: entry, style: exitSpring)
-                    entry.motion = motion
-                    let screenFrame = window.convertToScreen(entry.cover.convert(entry.cover.bounds, to: nil))
-                    motion.set(backdropFrame: screenFrame, radius: 0, blur: 1, immediately: true)
-                    motion.set(clip: current, radius: entry.clip.layer?.cornerRadius ?? 0, immediately: true)
-                    motion.set(clip: real, radius: parts[4] * zoom)
-                    motion.start()
-                    motion.whenSettled { reveal(entry) }
+        let waited = CACurrentMediaTime()
+        let handOver = {
+            Timing.note("exit: wait for the still after landing", since: waited)
+            guard entries[ObjectIdentifier(window)] === entry else { return }
+            let still = layerView(color: .black)
+            // The frame fills the player's part of the clip, letterboxed in black as the video is
+            // (or black for a moment if none could be copied: never an older frame).
+            let aspect = entry.spot.width / max(entry.spot.height, 1)
+            still.frame = aspectFit(aspect, in: webView.bounds)
+            still.layer?.contents = entry.still
+            still.layer?.contentsGravity = .resizeAspect
+            entry.clip.addSubview(still)
+            webView.alphaValue = 0
+            let fullWidth = Double(webView.bounds.width / max(webView.pageZoom * webView.magnification, 0.01))
+            handBack(webView)
+            webView.evaluateJavaScript(AlborFullScreenBridge.exitScript, in: nil, in: .page) { _ in }
+            let settled = CACurrentMediaTime()
+            // The page stays hidden until it has really resized to its tab and drawn there: until
+            // then WebKit shows its full-screen tiles stretched. The page's picture covers the wait.
+            whenResized(webView, from: fullWidth, atMost: 0.6) {
+                Timing.note("exit: page laid out in tab", since: settled)
+                webView.evaluateJavaScript(AlborFullScreenBridge.spotScript, in: nil, in: .page) { outcome in
+                    MainActor.assumeIsolated {
+                        guard entries[ObjectIdentifier(window)] === entry else { return }
+                        let parts = ((try? outcome.get()) as? String ?? "").split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) }
+                        guard parts.count == 5, webView.window === window else { reveal(entry, at: nil, radius: nil); return }
+                        let zoom = webView.pageZoom * webView.magnification
+                        let inPage = NSRect(x: parts[0] * zoom, y: parts[1] * zoom, width: parts[2] * zoom, height: parts[3] * zoom)
+                        let real = window.convertToScreen(webView.convert(inPage, to: nil))
+                        fsLog("spot then=\(entry.spot) now=\(real)")
+                        guard real.width > 8, real.height > 8 else { reveal(entry, at: nil, radius: nil); return }
+                        reveal(entry, at: real, radius: parts[4] * zoom)
+                    }
                 }
             }
         }
+        // The still is the video's own current frame, copied in the page: tens of ms, and the very
+        // frame on screen. WebKit's picture of a full-screen video takes about 0.9 s, so the video
+        // jumped back when it stood in. The live player waits in the spot meanwhile.
+        let asked = CACurrentMediaTime()
+        videoFrame(of: webView) { image in
+            Timing.note("exit: video frame (\(image == nil ? "none" : "taken"))", since: asked)
+            entry.still = image
+            entry.stillDone = true
+            handOver()
+        }
     }
 
-    /// The page shows in its tab under the blur; the blur clears and the still of the player fades.
-    private static func reveal(_ entry: Entry) {
-        guard let window = entry.window, let webView = entry.webView else { finish(entry, tellPage: false); return }
-        webView.alphaValue = 1
-        let motion = Motion(entry: entry, style: blurSpring)
+    /// The page shows again in its tab, its picture giving way; the still stays on the player.
+    private static func clearBlur(_ entry: Entry) {
+        guard !entry.clearing, let window = entry.window else { return }
+        entry.clearing = true
+        let motion = Motion(entry: entry, style: exitSpring)
         entry.motion = motion
         let screenFrame = window.convertToScreen(entry.cover.convert(entry.cover.bounds, to: nil))
         let clipFrame = window.convertToScreen(entry.cover.convert(entry.clip.frame, to: nil))
         motion.set(backdropFrame: screenFrame, radius: 0, blur: 1, immediately: true)
         motion.set(clip: clipFrame, radius: entry.clip.layer?.cornerRadius ?? 0, immediately: true)
         motion.set(blur: 0)
+        motion.start()
+        // The live page is back under it: the picture gives way.
+        hidePicture(entry, fading: blurOut)
+    }
+
+    /// The page has settled in its tab: the still of the player moves to where the element really
+    /// is (if it moved) and fades.
+    private static func reveal(_ entry: Entry, at real: NSRect?, radius: CGFloat?) {
+        guard entry.window != nil, let webView = entry.webView else { finish(entry, tellPage: false); return }
+        webView.alphaValue = 1
+        clearBlur(entry)
+        guard let motion = entry.motion else { finish(entry, tellPage: false); return }
+        if let real, let radius { motion.set(clip: real, radius: radius) }
         motion.start()
         fade(entry.clip, to: 0, duration: blurOut)
         motion.whenSettled {
@@ -432,13 +604,25 @@ enum AlborPageFullScreen {
     }
 
     /// A few animation frames after the page's last change, so what shows is what it painted.
-    private static func whenPainted(_ webView: WKWebView, frames: Int, _ then: @escaping @MainActor () -> Void) {
+    private static func whenPainted(_ webView: WKWebView, frames: Int, atMost: TimeInterval = 0.35, _ then: @escaping @MainActor () -> Void) {
         var done = false
         let go = { if !done { done = true; then() } }
         let wait = String(repeating: "await new Promise(r => requestAnimationFrame(r));", count: frames)
         webView.callAsyncJavaScript(wait, arguments: [:], in: nil, in: .defaultClient) { _ in MainActor.assumeIsolated { go() } }
         // A page in the background may never paint: don't wait on it for long.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { go() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + atMost) { go() }
+    }
+
+    /// Once the page's viewport is no longer `from` CSS px wide and it has drawn three frames at
+    /// its new size (the page's own resize handlers run in the first). At most `atMost` seconds.
+    private static func whenResized(_ webView: WKWebView, from width: Double, atMost: TimeInterval, _ then: @escaping @MainActor () -> Void) {
+        var done = false
+        let go = { if !done { done = true; then() } }
+        let wait = "const frame = () => new Promise(r => requestAnimationFrame(r));"
+            + "for (let i = 0; i < 40 && Math.abs(innerWidth - from) < 2; i++) await frame();"
+            + "await frame(); await frame(); await frame();"
+        webView.callAsyncJavaScript(wait, arguments: ["from": width], in: nil, in: .defaultClient) { _ in MainActor.assumeIsolated { go() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + atMost) { go() }
     }
 
     private static func fade(_ view: NSView, to alpha: CGFloat, duration: TimeInterval = crossfade, then: (@MainActor () -> Void)? = nil) {
@@ -545,18 +729,23 @@ enum AlborPageFullScreen {
             MainActor.assumeIsolated {
                 let now = link.timestamp
                 let dt = last == 0 ? 1.0 / 120 : min(now - last, 1.0 / 30)
-                if last != 0 { gaps.append((now - last) * 1000) }
+                if last != 0 {
+                    gaps.append((now - last) * 1000)
+                    if now - last > 0.03 { fsLog(String(format: "late frame %.0f ms (clip w %.0f)", (now - last) * 1000, springs["cw"]?.value ?? 0)) }
+                }
                 last = now
                 var resting = true
                 for s in springs.values { s.step(dt); resting = resting && s.resting }
                 let began = CACurrentMediaTime()
                 layout()
                 work.append((CACurrentMediaTime() - began) * 1000)
+                var fired = false
                 if let covers, (springs["blur"]?.value ?? 1) > 0.97 {
                     self.covers = nil
                     covers()
+                    fired = true   // it may have set new targets, so `resting` is stale this frame
                 }
-                if resting, covers == nil, (entry.proxy?.waiting ?? false) == false {
+                if resting, !fired, covers == nil, (entry.proxy?.waiting ?? false) == false {
                     stop()
                     let then = settled
                     settled = nil
@@ -710,44 +899,21 @@ private final class CoverView: NSView {
     }
 }
 
-/// What's behind the player: the system blur over the live window with a slight dim, coming in
-/// together as `blur` goes from 0 to 1. Lighter than the system's full strength (owner, 5 Dec 2026:
-/// "the blur is too strong"): it stops part way.
+/// What's behind the player: nothing drawn.
 private final class BackdropView: NSView {
-    /// How far the blur comes in, 0 to 1.
-    static let strength: CGFloat = 0.7
-    /// The dim at full strength.
-    static let dim: CGFloat = 0.15
-    private let effect = NSVisualEffectView()
-    private let shade = NSView()
-
+    // No blur or dim any more (owner, 5 Dec 2026: "just remove that gray layer"): the page, or
+    // its picture while the page is away, stays as it is behind the player. The view stays as the
+    // window's shape in the motion, and `blur` as the clock the window waits on before it moves.
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = true
         layer?.cornerCurve = .continuous
-        effect.blendingMode = .withinWindow
-        effect.material = .fullScreenUI
-        effect.state = .active
-        effect.appearance = NSAppearance(named: .darkAqua)
-        shade.wantsLayer = true
-        shade.layer?.backgroundColor = NSColor.black.cgColor
-        for view in [effect, shade] {
-            view.frame = bounds
-            view.autoresizingMask = [.width, .height]
-            addSubview(view)
-        }
-        blur = 0
     }
     convenience init() { self.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError() }
 
-    var blur: CGFloat = 0 {
-        didSet {
-            effect.alphaValue = blur * Self.strength
-            shade.alphaValue = blur * Self.dim
-        }
-    }
+    var blur: CGFloat = 0
 }
 
 /// How long each step takes and how smooth the motion runs, logged in Debug builds

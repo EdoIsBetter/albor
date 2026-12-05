@@ -63,7 +63,10 @@ public final class PageSession: NSObject, Identifiable {
     // MARK: - Page State
 
     /// Last committed URL (or the URL being loaded when nothing has committed yet).
-    public var url: URL
+    public var url: URL {
+        // Albor: an Albor page (Settings, new tab) keeps its mark when WebKit reports bare about:blank.
+        didSet { if let kept = AlborPageMarker.kept(new: url, previous: oldValue) { url = kept } }
+    }
     public var title: String
     public var favicon: SwiftUI.Image
     /// A page the ad blocker stopped from loading. The blocked-page card shows while it is set.

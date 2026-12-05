@@ -88,7 +88,7 @@ extension PageSession: WKNavigationDelegate {
 
         if let newURL = webView.url {
             self.url = newURL
-            controller?.pageCommitted(itemID: itemID, url: newURL)
+            controller?.pageCommitted(itemID: itemID, url: self.url)   // Albor: self.url keeps an Albor page's mark
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
             // At commit, before first paint, so a zoomed site never flashes at 100%.
             controller?.sessionDelegate?.loadZoom(for: itemID)

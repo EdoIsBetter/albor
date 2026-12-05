@@ -119,13 +119,18 @@ struct SpaceSwitcherTitle: View {
                 .fill(space.accentColor)
                 .frame(width: NookDesign.Spacing.sm, height: NookDesign.Spacing.sm)
         } else {
-            SpaceIcon(space.icon).foregroundStyle(.primary).font(.system(size: 11, weight: .semibold))
+            SpaceIcon(space.icon).foregroundStyle(ink(space)).font(.system(size: 11, weight: .semibold))
         }
+    }
+
+    /// The header's ink: space ink in light mode, for the icon and the name alike.
+    private func ink(_ space: SpaceRecord) -> Color {
+        AlborInk.sidebar(space: windowState.isIncognito ? nil : space, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark)
     }
 
     private func title(_ space: SpaceRecord) -> some View {
         let title = Text(space.name)
-            .foregroundStyle(AlborInk.sidebar(space: windowState.isIncognito ? nil : space, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark))
+            .foregroundStyle(ink(space))
             .font(NookDesign.Font.label)
             .lineLimit(1)
             .fixedSize()

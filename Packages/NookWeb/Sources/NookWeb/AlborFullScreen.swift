@@ -21,12 +21,24 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
     public static let world = WKContentWorld.world(name: "AlborFullScreen")
     static let handlerName = "alborFullScreen"
 
-    /// A page asked to enter (true) or leave (false) full screen. Set by the app.
-    @MainActor public var onRequest: ((WKWebView, Bool) -> Void)?
+    /// A page asked to enter (true) or leave (false) full screen. Set by the app. On enter, `rect`
+    /// is where the element sits in the page's viewport (CSS px) and its corner radius, so the
+    /// app can grow it from there.
+    @MainActor public var onRequest: ((WKWebView, Bool, FullScreenSpot?) -> Void)?
+
+    public struct FullScreenSpot: Sendable {
+        public let rect: CGRect
+        public let cornerRadius: CGFloat
+    }
 
     /// Run in the page's main frame to make it leave full screen (Esc, another tab, the window's
     /// own full screen ending).
     public static let exitScript = "window.__alborFS && window.__alborFS.exitAll()"
+    /// Run in the page's main frame once the app is ready: the page fills the screen only then,
+    /// so its relayout happens out of sight.
+    public static let goScript = "window.__alborFS && window.__alborFS.go()"
+    /// Where the element that last left full screen sits now: "x,y,w,h,radius" in CSS px, or "".
+    public static let spotScript = "window.__alborFS ? window.__alborFS.spot() : ''"
 
     /// Adds the scripts and the handler to a tab's controller. Both begin with "// Nook", so a
     /// controller rebuilt from its own scripts keeps them (WKUserScript+NookOwned).
@@ -39,10 +51,16 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
 
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         MainActor.assumeIsolated {
-            guard let kind = message.body as? String, let webView = message.webView else { return }
-            switch kind {
-            case "enter": onRequest?(webView, true)
-            case "exit": onRequest?(webView, false)
+            guard let webView = message.webView else { return }
+            let body = message.body as? [String: Any]
+            switch (message.body as? String) ?? (body?["kind"] as? String) {
+            case "enter":
+                var spot: FullScreenSpot?
+                if let r = body?["rect"] as? [Double], r.count == 5, r[2] > 1, r[3] > 1 {
+                    spot = FullScreenSpot(rect: CGRect(x: r[0], y: r[1], width: r[2], height: r[3]), cornerRadius: max(0, min(r[4], 60)))
+                }
+                onRequest?(webView, true, spot)
+            case "exit": onRequest?(webView, false, nil)
             default: break
             }
         }
@@ -54,8 +72,11 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
     (function () {
       function post(kind) { try { webkit.messageHandlers.alborFullScreen.postMessage(kind); } catch (e) {} }
       document.addEventListener('albor-fullscreen-enter', function () {
+        var root = document.documentElement, spot = root.getAttribute('data-albor-fs-spot');
+        root.removeAttribute('data-albor-fs-spot');
         if (navigator.userActivation && !navigator.userActivation.isActive) return;
-        post('enter');
+        var rect = (spot || '').split(',').map(Number);
+        post(rect.length === 5 && rect.every(isFinite) ? { kind: 'enter', rect: rect } : 'enter');
       }, true);
       document.addEventListener('albor-fullscreen-exit', function () { post('exit'); }, true);
     })();
@@ -68,8 +89,12 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
       if (window.__alborFS) return;
       var isTop = window === window.top;
       var current = null;     // this frame's full-screen element (or the iframe filled for a child)
+      var last = null;        // the element that last left full screen, for the app to find again
       var childFrame = null;  // that iframe, when a child frame asked
       var saved = [];         // [node, its style attribute before]
+      var pending = null;     // timer while the top frame waits for the app before filling the screen
+      var leaving = null;     // timer while the top frame waits for the app before leaving
+      var WAIT = 1500;        // ms to wait for the app before going ahead without it
       var FILL = [['position','fixed'],['inset','0'],['top','0'],['left','0'],['right','0'],['bottom','0'],
         ['width','100vw'],['height','100vh'],['max-width','none'],['max-height','none'],['min-width','0'],
         ['min-height','0'],['margin','0'],['padding','0'],['border','0'],['border-radius','0'],
@@ -111,20 +136,70 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
       }
       function tell(kind) { document.dispatchEvent(new Event('albor-fullscreen-' + kind)); }
 
+      // The top frame tells the app where the element sits, then fills the screen when the app
+      // says go (or after WAIT). A child frame fills its own viewport when its parent says go.
       function enter(target, iframe) {
         if (current === target) return;
+        var wasOn = !!current;
         if (current) leave(false, true);
         current = target;
         childFrame = iframe ? target : null;
-        apply(target);
-        if (!isTop) parent.postMessage({ __alborFS: 'enter' }, '*');
-        fire(target);
+        if (!isTop) { parent.postMessage({ __alborFS: 'enter' }, '*'); return; }
+        if (wasOn) { go(); return; }
+        var s = spotOf(target);
+        document.documentElement.setAttribute('data-albor-fs-spot', [s.r.left, s.r.top, s.r.width, s.r.height, s.radius].join(','));
+        tell('enter');
+        pending = setTimeout(go, WAIT);
+      }
+      // What the person sees grow: the element, or, when it is the whole page or has no size
+      // (YouTube asks for <html>), the largest visible video in it. The corners come from the
+      // nearest rounded box around it.
+      function spotOf(target) {
+        var vw = innerWidth, vh = innerHeight, r = target.getBoundingClientRect(), el = target;
+        if (r.width * r.height < 64 || r.width * r.height > 0.9 * vw * vh || target === document.documentElement || target === document.body) {
+          var best = null, area = 0, videos = target.querySelectorAll('video');
+          for (var i = 0; i < videos.length; i++) {
+            var vr = videos[i].getBoundingClientRect();
+            var w = Math.min(vr.right, vw) - Math.max(vr.left, 0), h = Math.min(vr.bottom, vh) - Math.max(vr.top, 0);
+            if (w > 0 && h > 0 && w * h > area) { area = w * h; best = videos[i]; r = vr; }
+          }
+          if (best) el = best;
+        }
+        var radius = 0;
+        for (var n = el, k = 0; n && n.nodeType === 1 && k < 8 && !radius; n = n.parentElement, k++)
+          radius = parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0;
+        return { r: r, radius: radius };
+      }
+      // Where the element that left full screen sits now: "x,y,w,h,radius" in CSS px, or "".
+      function spot() {
+        if (!last || !last.isConnected) return '';
+        var s = spotOf(last);
+        return s.r.width > 0 && s.r.height > 0 ? [s.r.left, s.r.top, s.r.width, s.r.height, s.radius].join(',') : '';
+      }
+      function go() {
+        if (pending) { clearTimeout(pending); pending = null; }
+        if (!current || saved.length) return;
+        apply(current);
+        if (childFrame) { try { childFrame.contentWindow.postMessage({ __alborFS: 'go' }, '*'); } catch (e) {} }
+        fire(current);
+      }
+      // A person's exit (Esc, the page's exit button) in the top frame: the app takes its picture
+      // first and then calls exitAll. Without an answer the page leaves on its own after WAIT.
+      function askToLeave() {
+        if (!current) return;
+        if (!isTop) { leave(true, false); return; }
+        if (leaving) return;
+        tell('exit');
+        leaving = setTimeout(function () { leaving = null; leave(false, false); }, WAIT);
       }
       // telling: this frame started the exit, so the app hears it; switching: another element follows.
       function leave(telling, switching) {
         if (!current) return;
         var was = current, child = childFrame;
         current = null; childFrame = null;
+        if (!switching) last = was;
+        if (pending) { clearTimeout(pending); pending = null; }
+        if (leaving) { clearTimeout(leaving); leaving = null; }
         restore();
         if (child) { try { child.contentWindow.postMessage({ __alborFS: 'exit' }, '*'); } catch (e) {} }
         if (!switching) {
@@ -140,15 +215,13 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
           if (!(target instanceof Element) || !target.isConnected) return reject(new TypeError('The element is not connected.'));
           if (!current && navigator.userActivation && !navigator.userActivation.isActive)
             return reject(new TypeError('Full screen needs a user gesture.'));
-          var wasOn = !!current;
           enter(target, false);
-          if (!wasOn) tell('enter');
           resolve();
         });
       }
       function exit() {
         var had = !!current;
-        leave(true, false);
+        askToLeave();
         return had ? Promise.resolve() : Promise.reject(new TypeError('Not in full screen.'));
       }
       function quietly(fn) { return function () { var r = fn.call(this); if (r && r.catch) r.catch(function () {}); }; }
@@ -166,6 +239,8 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
             if (allowed) enter(f, true);
             return;
           }
+        } else if (d.__alborFS === 'go') {
+          if (e.source === window.parent && !isTop) go();
         } else if (d.__alborFS === 'exit') {
           if (e.source === window.parent && !isTop) leave(false, false);
           else if (childFrame && childFrame.contentWindow === e.source) leave(false, false);
@@ -173,7 +248,7 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
       });
       // Esc leaves full screen, before the page's own handlers see it, as in every browser.
       window.addEventListener('keydown', function (e) {
-        if (current && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); leave(true, false); }
+        if (current && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); askToLeave(); }
       }, true);
 
       function def(proto, name, desc) {
@@ -211,7 +286,7 @@ public final class AlborFullScreenBridge: NSObject, WKScriptMessageHandler {
           });
         });
       });
-      Object.defineProperty(window, '__alborFS', { value: Object.freeze({ exitAll: function () { leave(false, false); } }) });
+      Object.defineProperty(window, '__alborFS', { value: Object.freeze({ exitAll: function () { leave(false, false); }, go: function () { go(); }, spot: spot }) });
     })();
     """
 }

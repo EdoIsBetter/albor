@@ -109,7 +109,7 @@ extension BrowserManager {
     func escapePressed(in nsWindow: NSWindow) {
         // Albor: a page full screen in the window leaves it first.
         if let held = AlborPageFullScreen.webView(in: nsWindow) {
-            AlborPageFullScreen.exit(held, tellPage: true)
+            AlborPageFullScreen.exit(held)
             return
         }
         guard let state = windowRegistry?.windows.values.first(where: { $0.window === nsWindow }) else { return }

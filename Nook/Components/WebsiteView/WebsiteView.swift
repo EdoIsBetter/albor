@@ -763,7 +763,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
         if let held = AlborPageFullScreen.webView(in: containerView.window) {
             let heldID = (held as? FocusableWKWebView)?.owningSession?.itemID
             if pages.contains(where: { $0 != nil && $0?.itemID == heldID }) { return }
-            DispatchQueue.main.async { AlborPageFullScreen.exit(held, tellPage: true) }
+            DispatchQueue.main.async { AlborPageFullScreen.end(held) }
             return
         }
 

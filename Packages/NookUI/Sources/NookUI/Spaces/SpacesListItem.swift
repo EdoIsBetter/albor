@@ -50,7 +50,8 @@ struct SpacesListItem: View {
     var body: some View {
         Button {
             guard windowState.spaceID != space.id else { return }
-            Haptics.alignment()
+            // Albor (5 Dec 2026): no haptic here. The trackpad's own click is the feedback; a
+            // second one on release felt like a double click. Swipes keep theirs.
             withAnimation(NookDesign.Motion.standard) {
                 tabs.setSpace(space.id, in: windowState)
             }

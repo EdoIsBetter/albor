@@ -29,7 +29,7 @@ struct AlborUpdateChip: View {
     @State private var isExpanded: Bool = false
     @State private var gradientPhase: Double = 0.0
     #if DEBUG
-    /// Holds the chip open for snapshots: defaults write org.alborbrowser.albor albor.debug.updateChipOpen -bool true
+    /// Holds the chip open for snapshots: defaults write org.alborbrowser.albor.debug albor.debug.updateChipOpen -bool true
     @AppStorage("albor.debug.updateChipOpen") private var debugOpen = false
     #endif
 

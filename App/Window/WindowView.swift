@@ -258,6 +258,38 @@ struct WindowView: View {
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? (tabs.selectedSession(in: windowState)?.url.absoluteString ?? "none")
                             .write(toFile: dir + "/url.txt", atomically: true, encoding: .utf8)
+                    case let word? where word.hasPrefix("close-url:"):
+                        // Closes every tab, in every space, whose address contains the text.
+                        let part = String(word.dropFirst(10))
+                        for space in tabs.switchableSpaces(for: windowState) {
+                            tabs.items(inSpace: space.id)
+                                .filter { ((tabs.session(for: $0.id)?.url ?? $0.url)?.absoluteString ?? "").contains(part) }
+                                .forEach { tabs.remove($0.id) }
+                        }
+                    case let word? where word.hasPrefix("space-named:"):
+                        let name = String(word.dropFirst(12))
+                        if let space = tabs.switchableSpaces(for: windowState).first(where: { $0.name == name }) {
+                            tabs.setSpace(space.id, in: windowState)
+                        }
+                    case "snap-time":
+                        // Times WKWebView snapshots of the selected page at a few widths.
+                        if let session = tabs.selectedSession(in: windowState),
+                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
+                            for width in [web.bounds.width, web.bounds.width / 2, web.bounds.width / 4, 160] {
+                                let config = WKSnapshotConfiguration()
+                                config.afterScreenUpdates = false
+                                config.snapshotWidth = NSNumber(value: Double(width))
+                                let start = CACurrentMediaTime()
+                                web.takeSnapshot(with: config) { _, _ in fsLog(String(format: "snap width %.0f: %.1f ms", width, (CACurrentMediaTime() - start) * 1000)) }
+                            }
+                        }
+                    case "tab-list":
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        let lines = tabs.switchableSpaces(for: windowState).flatMap { space in
+                            tabs.items(inSpace: space.id).map { "\(space.name)\t\((tabs.session(for: $0.id)?.url ?? $0.url)?.absoluteString ?? "-")" }
+                        }
+                        try? ("space: " + (tabs.switchableSpaces(for: windowState).first { $0.id == windowState.spaceID }?.name ?? "?")
+                              + "\n" + lines.joined(separator: "\n")).write(toFile: dir + "/tabs.txt", atomically: true, encoding: .utf8)
                     case "new-space": windowState.spaceDraftTheme = .randomPreset()
                     case "new-space-close": windowState.spaceDraftTheme = nil
                     case let word? where word.hasPrefix("texture:"):

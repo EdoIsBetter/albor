@@ -17,6 +17,7 @@ struct SpaceSwitcherTitle: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var nookSettings
     @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isHovering = false
     @Environment(\.alborCompactSidebar) private var compact
@@ -48,14 +49,9 @@ struct SpaceSwitcherTitle: View {
                 // takes its own clicks.
                 HStack(spacing: 6) {
                     if compact { Spacer(minLength: 0) }
+                    // Albor (owner, 5 Dec 2026): the icon stands on its own, no tile behind it.
                     leadingIcon(space)
                         .frame(width: 20, height: 20)
-                        .background {
-                            if !(isHovering && hasPinned(space)) {
-                                NookDesign.Radius.shape(NookDesign.Radius.sm)
-                                    .fill(space.accentColor.opacity(0.28))
-                            }
-                        }
                     if compact {
                         Spacer(minLength: 0)   // Albor: the icon strip keeps the logo tile alone
                     } else {
@@ -129,7 +125,7 @@ struct SpaceSwitcherTitle: View {
 
     private func title(_ space: SpaceRecord) -> some View {
         let title = Text(space.name)
-            .foregroundStyle(.primary)
+            .foregroundStyle(AlborInk.sidebar(space: windowState.isIncognito ? nil : space, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark))
             .font(NookDesign.Font.label)
             .lineLimit(1)
             .fixedSize()

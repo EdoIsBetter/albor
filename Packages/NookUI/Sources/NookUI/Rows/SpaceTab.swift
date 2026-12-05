@@ -162,7 +162,7 @@ public struct SpaceTab: View {
                                 label(title)
                                     .font(NookDesign.Tab.font)
                                     // Albor: Settings › Appearance › High contrast tab titles.
-                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : Color.primary)
+                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : AlborInk.sidebar(space: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .id(title)

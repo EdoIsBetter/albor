@@ -15,6 +15,7 @@
 
 import AppKit
 import NookDesign
+import NookWeb
 import SwiftUI
 
 enum AlborPaperAlign {
@@ -327,14 +328,66 @@ struct AlborPaperReading: View {
                 Text("Pages you read today show up here").font(AlborPaper.caption).foregroundStyle(.tertiary)
             } else {
                 ForEach(items) { item in
-                    Button { open(item.url) } label: {
-                        Text(item.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                            .frame(maxWidth: 240, alignment: align.frame)
-                    }
-                    .buttonStyle(.plain)
-                    .help(item.url.absoluteString)
+                    AlborReadingRow(url: item.url, title: item.title, trailing: align == .trailing) { open(item.url) }
                 }
             }
+        }
+    }
+}
+
+/// One page in Continue reading (owner, 7 Dec 2026: make it clear it's clickable): the site's icon,
+/// the title, and on hover a faint fill, an arrow (just outside the row) and the hand pointer. The
+/// fill reaches 6 past the text on each side, so the text still lines up with the caption above.
+private struct AlborReadingRow: View {
+    let url: URL
+    let title: String
+    /// On the right of the page the arrow sits before the icon, so the titles keep the right edge.
+    var trailing = false
+    let action: () -> Void
+    @State private var hovering = false
+    @State private var icon: NSImage?
+
+    static let icon: CGFloat = 14
+    static let iconGap: CGFloat = 8
+    static let pad: CGFloat = 6
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Self.iconGap) {
+                Group {
+                    if let icon { Image(nsImage: icon).resizable().scaledToFit() }
+                    else { Image(systemName: "globe").resizable().scaledToFit().foregroundStyle(.secondary) }
+                }
+                .frame(width: Self.icon, height: Self.icon)
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            }
+            .frame(maxWidth: 260, alignment: .leading)
+            // The arrow is drawn outside the row's size, so showing it moves nothing.
+            .overlay(alignment: trailing ? .leading : .trailing) {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .opacity(hovering ? 1 : 0)
+                    .offset(x: trailing ? -14 : 14)
+            }
+            .padding(.horizontal, Self.pad)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hovering ? 0.06 : 0)))
+            .padding(.horizontal, -Self.pad)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .onDisappear { if hovering { NSCursor.pop() } }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(url.absoluteString)
+        .task(id: url) {
+            if let host = FaviconCache.key(for: url) { icon = await FaviconCache.shared.cachedImage(for: host) }
         }
     }
 }

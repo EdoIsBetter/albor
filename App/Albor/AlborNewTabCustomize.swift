@@ -342,8 +342,12 @@ private struct PaperTile: View {
     let widget: AlborPaperWidget
     @Environment(\.alborSpaceTint) private var tint
 
-    static let height: CGFloat = 64
     static let scale: CGFloat = 0.5
+    static let inset: CGFloat = 8
+    /// Two columns 10 apart in the panel's 268: 129 each; 8 inside on every side.
+    static var inner: CGSize {
+        CGSize(width: (AlborCustomizeMetrics.inner - AlborCustomizeMetrics.galleryGap) / 2 - inset * 2, height: 48)
+    }
 
     var body: some View {
         let d = UserDefaults.standard
@@ -352,13 +356,14 @@ private struct PaperTile: View {
         let shape = RoundedRectangle(cornerRadius: AlborCustomizeMetrics.pictureRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 4) {
             Button { d.set(!on, forKey: widget.enabledKey) } label: {
-                widget.view(align: .leading, week: true, open: { _ in })
-                    .fixedSize()
+                // Drawn at full size in a box twice the tile's inside, then halved: scaleEffect alone
+                // leaves the layout at full size, which made the tiles overflow (0.4.14).
+                widget.view(align: .leading, week: false, open: { _ in })
+                    .frame(width: Self.inner.width / Self.scale, height: Self.inner.height / Self.scale, alignment: .topLeading)
                     .scaleEffect(Self.scale, anchor: .topLeading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(8)
-                    .frame(height: Self.height)
+                    .frame(width: Self.inner.width, height: Self.inner.height, alignment: .topLeading)
                     .clipped()
+                    .padding(Self.inset)
                     .allowsHitTesting(false)
                     .opacity(on ? 1 : 0.5)
                     .background(shape.fill(Color.primary.opacity(0.04)))

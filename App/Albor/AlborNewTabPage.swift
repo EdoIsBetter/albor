@@ -126,8 +126,6 @@ enum AlborNewTabSpace {
     static let cornerTop: CGFloat = 34
     static let cornerBottom: CGFloat = 64
     static let quietFieldCentre: CGFloat = 0.46
-    static let quietMark: CGFloat = 40
-    static let markToField: CGFloat = 18
     static let stackGap: CGFloat = 22          // between widgets sharing a corner or a column
     /// Columns: the left column starts 9% in and 22% down; the right one 66% in, 25% wide.
     static let columnsLeft: CGFloat = 0.09
@@ -136,8 +134,9 @@ enum AlborNewTabSpace {
     static let columnsRight: CGFloat = 0.66
     static let columnsRightWidth: CGFloat = 0.25
     static let columnsMinPage: CGFloat = 860   // narrower pages fall back to quiet
-    /// Lock: the time 9% down, 32 to the field, 32 to the widget row; widgets 44 apart.
-    static let lockTop: CGFloat = 0.09
+    /// Lock: the stack centred above the dock, 4% high; 32 to the field, 32 to the widget row; widgets 44 apart.
+    static let lockBottom: CGFloat = 64        // the dock's room
+    static let lockLift: CGFloat = 0.04        // optical centre: 4% above the middle
     static let lockTime: CGFloat = 84
     static let lockGap: CGFloat = 32
     static let lockWidgetGap: CGFloat = 44
@@ -273,10 +272,6 @@ struct AlborNewTabPage: View {
         let s = AlborNewTabSpace.self
         return ZStack {
             field(width: width)
-                .overlay(alignment: .top) {
-                    mark(AlborNewTabSpace.quietMark)
-                        .alignmentGuide(.top) { d in d[.bottom] + AlborNewTabSpace.markToField }
-                }
                 .overlay(alignment: .bottom) {
                     if showNote {
                         AlborNewTabNote(width: width)
@@ -375,8 +370,11 @@ struct AlborNewTabPage: View {
                 .padding(.top, s.lockGap)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, size.height * s.lockTop)
+        // Centred in the room above the dock, a little high (owner: too much empty space below the
+        // widgets when it hung from the top).
+        .padding(.bottom, s.lockBottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .offset(y: -size.height * s.lockLift)
     }
 
     private func lockRow(_ list: [AlborPaperWidget]) -> some View {
@@ -468,7 +466,8 @@ struct AlborNewTabPage: View {
     private func field(width: CGFloat) -> some View {
         let shape = NookDesign.Radius.shape(AlborNewTab.fieldRadius)
         return HStack(spacing: NookDesign.Spacing.md) {
-            AlborIcon(.search, size: 15).foregroundStyle(.secondary)
+            // The space's mark as the field's icon (layout sketch).
+            mark(16)
             TextField("Search or enter address", text: $query)
                 .textFieldStyle(.plain)
                 .focused($focused)

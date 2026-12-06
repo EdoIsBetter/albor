@@ -92,7 +92,7 @@ struct AlborPaperWeather: View {
             if let now = weather.now {
                 VStack(alignment: align.horizontal, spacing: 2) {
                     HStack(spacing: 10) {
-                        AlborWeatherIcon(kind: now.kind, size: 34)
+                        AlborFlatWeatherIcon(kind: now.kind, size: 34)
                         Text("\(now.temp)°").font(AlborPaper.number(AlborPaper.big))
                     }
                     Text(caption(now)).font(AlborPaper.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -116,7 +116,7 @@ struct AlborPaperWeather: View {
             } else {
                 VStack(alignment: align.horizontal, spacing: 2) {
                     HStack(spacing: 10) {
-                        AlborWeatherIcon(kind: .cloudy, size: 34).opacity(0.5)
+                        AlborFlatWeatherIcon(kind: .cloudy, size: 34).opacity(0.5)
                         Text("—°").font(AlborPaper.number(AlborPaper.big)).foregroundStyle(.tertiary)
                     }
                     Text(city.isEmpty ? "Click to choose a city" : (weather.problem ?? "Loading weather…"))
@@ -135,6 +135,63 @@ struct AlborPaperWeather: View {
         var parts = [now.city, now.kind.name]
         if let today = now.days.first { parts.append("H \(today.high)° L \(today.low)°") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// The weather icon as the layout sketch drew it (newtab-layout.html, owner 6 Dec 2026: "go with the
+/// icons you made for the demonstrations"): a flat silhouette in the page's ink at 55%, no colour.
+/// Cloudy is the sketch's own cloud path; the other kinds use the matching filled SF Symbol.
+struct AlborFlatWeatherIcon: View {
+    let kind: AlborWeatherKind
+    var size: CGFloat = 34
+
+    var body: some View {
+        Group {
+            if kind == .cloudy {
+                SketchCloud().fill(Color.primary.opacity(0.55))
+            } else {
+                Image(systemName: symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(Color.primary.opacity(0.55))
+                    .padding(size * 0.08)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(kind.name)
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .sun: "sun.max.fill"
+        case .moon: "moon.fill"
+        case .partly: "cloud.sun.fill"
+        case .nightcloud: "cloud.moon.fill"
+        case .cloudy: "cloud.fill"
+        case .rain: "cloud.rain.fill"
+        case .storm: "cloud.bolt.fill"
+        case .snow: "cloud.snow.fill"
+        case .fog: "cloud.fog.fill"
+        }
+    }
+
+    /// The sketch's cloud: M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z in a 24 box.
+    private struct SketchCloud: Shape {
+        func path(in rect: CGRect) -> Path {
+            let k = min(rect.width, rect.height) / 24
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+            var p = Path()
+            p.move(to: pt(17.5, 19))
+            p.addLine(to: pt(9, 19))
+            // The big lobe: radius 7, centre (9, 12), from the bottom round to (15.71, 10).
+            p.addArc(center: pt(9, 12), radius: 7 * k, startAngle: .degrees(90),
+                     endAngle: .degrees(-atan2(2, 6.71) * 180 / .pi), clockwise: false)
+            p.addLine(to: pt(17.5, 10))
+            // The small lobe: radius 4.5, centre (17.5, 14.5), from the top round to the bottom.
+            p.addArc(center: pt(17.5, 14.5), radius: 4.5 * k, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+            p.closeSubpath()
+            return p
+        }
     }
 }
 

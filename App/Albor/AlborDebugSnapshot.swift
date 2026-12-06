@@ -48,6 +48,12 @@ enum AlborDebugSnapshot {
 
         var report: [[String: Any]] = []
         let windows = NSApp.windows.filter { $0.isVisible && $0.frame.width > 200 && $0.frame.height > 200 }
+        // Small floating panels (the AlborHelp tooltip) go to panel-N.png, so window-N keeps its meaning.
+        for (index, panel) in NSApp.windows.filter({ $0 is NSPanel && $0.isVisible && $0.frame.width <= 400 }).enumerated() {
+            guard let view = panel.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("panel-\(index).png"))
+        }
         for (index, window) in windows.enumerated() {
             // The theme frame holds the content and the window buttons.
             guard let frameView = window.contentView?.superview ?? window.contentView else { continue }

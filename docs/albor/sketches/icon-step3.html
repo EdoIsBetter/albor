@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Albor weather icons: step 3, one icon</title>
+<style>
+/* Step 3 (owner, 6 Dec 2026): one icon, partly cloudy, in the style of references A, B and C.
+   Built in layers, back to front: soft shadow · sun · [inside the cloud: the sun blurred, then frosted white] · bright rim. */
+:root { --bg: #F3EFE8; --surface: #FFFDF9; --ink: #1E1B17; --ink2: rgba(30,27,23,.58); --edge: rgba(111,148,200,.22);
+  --font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --round: ui-rounded, -apple-system, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 500 13px/19px var(--font); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 24px; }
+h1 { font: 600 20px/24px var(--font); margin: 0; } h2 { font: 600 15px/20px var(--font); margin: 0 0 4px; }
+p { margin: 4px 0 0; color: var(--ink2); max-width: 76ch; }
+.card { background: var(--surface); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge); padding: 20px; }
+.row { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+.tile { border-radius: 14px; display: grid; place-items: center; position: relative; }
+.lbl { font: 500 11px/14px var(--font); color: var(--ink2); margin-top: 8px; }
+.light { background: linear-gradient(160deg, #EEF2F7, #DCE3EC); }
+.dark { background: linear-gradient(160deg, #23262c, #15171b); }
+.warm { background: linear-gradient(160deg, #F7F1E8, #EADFCF); }
+.ref { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 14px; display: block; }
+.sizes { display: flex; gap: 24px; align-items: flex-end; padding: 24px; border-radius: 14px; }
+.sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+figcaption { font: 500 11px/14px var(--font); color: var(--ink2); }
+.dark figcaption { color: rgba(255,255,255,.55); }
+.layers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.layers figure { margin: 0; text-align: center; }
+/* a widget day strip, to judge it in place */
+.strip { display: flex; gap: 4px; padding: 12px; border-radius: 20px; width: 344px; }
+.day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: 999px; font: 500 11px/14px var(--font); }
+.day b { font: 600 12px/14px var(--font); }
+.dark .day { color: rgba(255,255,255,.6); } .dark .day b { color: #fff; }
+.light .day, .warm .day { color: rgba(30,27,23,.55); } .light .day b, .warm .day b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Step 3 · one icon: partly cloudy</h1>
+    <p>Drawn to references A, B and C: a plain sun disc behind one fat cloud; inside the cloud the sun shows through blurred and paler;
+    white-to-cool-grey frost, a bright rim along the top, one wide soft shadow. Three colours. Nothing else is drawn yet.</p>
+  </header>
+
+  <section class="card">
+    <h2>Sun lighting: choose one</h2>
+    <p>The old sun was lit like a ball (a hot spot top right and a glowing halo). In A and B the sun is a flat disc with one diagonal colour shift: no hot spot, no glow.</p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px">
+      <div><div class="tile light" style="aspect-ratio:4/3" id="sunB"></div><div class="lbl"><b style="color:var(--ink)">B lighting</b> · deep coral top left to gold bottom right</div></div>
+      <div><div class="tile light" style="aspect-ratio:4/3" id="sunA"></div><div class="lbl"><b style="color:var(--ink)">A lighting</b> · gold top right to coral bottom left</div></div>
+      <div><div class="tile light" style="aspect-ratio:4/3;opacity:.75" id="sunOld"></div><div class="lbl">Before · lit like a ball, with a glow (for comparison)</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px">
+      <div class="tile dark" style="aspect-ratio:4/3" id="sunBd"></div><div class="tile dark" style="aspect-ratio:4/3" id="sunAd"></div><div class="tile dark" style="aspect-ratio:4/3;opacity:.75" id="sunOldd"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Next to the references</h2>
+    <div class="row" style="display:grid;grid-template-columns:repeat(3,1fr)">
+      <div><div class="tile light" style="aspect-ratio:4/3" id="hero"></div><div class="lbl">Mine, on a light background</div></div>
+      <div><img class="ref" src="https://cdn.dribbble.com/userupload/31743501/file/original-59158bd4be33ba961f9c2ad6212de0f9.png?resize=800x600&vertical=center"><div class="lbl">B · Weather Icon 1 (see-through sun)</div></div>
+      <div><img class="ref" src="https://cdn.dribbble.com/userupload/31564939/file/original-400a386f8779f3b3367a6f5158f194f8.png?resize=800x600&vertical=center"><div class="lbl">A · Glass Weather Icons (the set's calm)</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Every size it will be used at</h2>
+    <p>56 (large widget), 44 (medium), 32 (small), 20 (day strip), 16 (pills).</p>
+    <div class="row" style="margin-top:12px">
+      <div class="sizes light" id="sizesL"></div>
+      <div class="sizes dark" id="sizesD"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>In the day strip</h2>
+    <div class="row" style="margin-top:12px">
+      <div class="strip light" id="stripL"></div>
+      <div class="strip dark" id="stripD"></div>
+      <div class="strip warm" id="stripW"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How it's built</h2>
+    <p>Five layers, back to front. The same layers become SwiftUI shapes and a blur in the app, so it stays sharp at every size.</p>
+    <div class="layers" id="layers" style="margin-top:12px"></div>
+  </section>
+</div>
+<script>
+let n = 0;
+// Geometry on a 64 grid. Cloud = three round lobes on a flat rounded base; sun = a disc behind its top right.
+const G = { sun: { cx: 42, cy: 21, r: 13.5 }, lobes: [[19, 38.5, 11], [32.5, 29.5, 15], [47, 38.5, 11]], base: { x: 8, y: 36, w: 50, h: 15.5, rx: 7.75 } };
+const cloudShapes = () => G.lobes.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('') + `<path d="M8 38.5V43.75A7.75 7.75 0 0 0 15.75 51.5H50.25A7.75 7.75 0 0 0 58 43.75V38.5Z"/>`;   // straight sides meet the side lobes at their widest point: no notch
+function partly(size, { dark = false, only = null, sunStyle = 'b' } = {}) {
+  const id = 'p' + (n++), s = G.sun, small = size <= 24;
+  const show = k => !only || only.includes(k);
+  const frostTop = dark ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.80)', frostBot = dark ? 'rgba(214,222,234,.66)' : small ? 'rgba(196,206,222,.95)' : 'rgba(234,238,245,.80)';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="display:block;overflow:visible">
+  <defs>
+    ${sunStyle === "old" ? `<radialGradient id="${id}sun" cx=".68" cy=".28" r=".85"><stop offset="0" stop-color="#FFC266"/><stop offset=".55" stop-color="#F89B52"/><stop offset="1" stop-color="#F0795A"/></radialGradient>` : sunStyle === "a" ? `<linearGradient id="${id}sun" x1="1" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="#F9C04C"/><stop offset=".92" stop-color="#F08A4B"/></linearGradient>` : `<linearGradient id="${id}sun" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#EC7446"/><stop offset=".9" stop-color="#F4B04B"/></linearGradient>`}
+    <linearGradient id="${id}frost" x1="0" y1="16" x2="0" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${frostTop}"/><stop offset="1" stop-color="${frostBot}"/></linearGradient>
+    <linearGradient id="${id}rimfade" x1="0" y1="16" x2="0" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="${id}cloud">${cloudShapes()}</clipPath>
+    <mask id="${id}rimmask"><rect x="0" y="0" width="64" height="64" fill="url(#${id}rimfade)"/></mask>
+    <filter id="${id}shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="${small ? 2.2 : 3.2}"/></filter>
+    <filter id="${id}behind" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="${id}glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.5"/></filter>
+    <filter id="${id}rim" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="erode" radius=".7" result="in"/>
+      <feComposite in="SourceAlpha" in2="in" operator="out" result="edge"/>
+      <feFlood flood-color="#fff"/><feComposite in2="edge" operator="in"/><feGaussianBlur stdDeviation=".45"/></filter>
+  </defs>
+  ${show('shadow') ? `<g filter="url(#${id}shadow)" opacity="${dark ? .5 : small ? .38 : .22}" transform="translate(0 ${small ? 3 : 4.5})" fill="${dark ? '#000' : '#4A5D7E'}">${cloudShapes()}</g>` : ''}
+  ${show('sun') ? `${sunStyle === "old" ? `<circle cx="${s.cx}" cy="${s.cy}" r="${s.r + 2}" fill="#FFB25A" opacity=".28" filter="url(#${id}glow)"/>` : ""}<circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="url(#${id}sun)"/>` : ''}
+  ${show('frost') ? `<g clip-path="url(#${id}cloud)">
+     ${show('sun') ? `<circle cx="${s.cx - 1}" cy="${s.cy + 1}" r="${s.r + 1}" fill="url(#${id}sun)" filter="url(#${id}behind)"/>` : ''}
+     <rect x="0" y="0" width="64" height="64" fill="url(#${id}frost)"/></g>` : ''}
+  ${show('rim') ? `<g mask="url(#${id}rimmask)"><g filter="url(#${id}rim)" opacity="${dark ? .45 : small ? .5 : .6}">${cloudShapes()}</g></g>` : ''}
+</svg>`;
+}
+document.getElementById('hero').innerHTML = partly(200);
+[['sunB', 'b'], ['sunA', 'a'], ['sunOld', 'old']].forEach(([el, st]) => { document.getElementById(el).innerHTML = partly(180, { sunStyle: st }); document.getElementById(el + 'd').innerHTML = partly(180, { sunStyle: st, dark: true }); });
+const sizes = [56, 44, 32, 20, 16];
+document.getElementById('sizesL').innerHTML = sizes.map(z => `<figure>${partly(z)}<figcaption>${z}</figcaption></figure>`).join('');
+document.getElementById('sizesD').innerHTML = sizes.map(z => `<figure>${partly(z, { dark: true })}<figcaption>${z}</figcaption></figure>`).join('');
+const strip = dark => ['Now', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => `<div class="day">${d}${partly(20, { dark })}<b>${9 + (i % 3)}°</b></div>`).join('');
+document.getElementById('stripL').innerHTML = strip(false); document.getElementById('stripD').innerHTML = strip(true); document.getElementById('stripW').innerHTML = strip(false);
+const L = [['shadow', '1 · Soft shadow'], ['shadow,sun', '2 · Sun: a flat disc'], ['shadow,sun,frost', '3 · Frosted cloud: sun blurred inside it'], ['shadow,sun,frost,rim', '4 · Bright rim along the top'], ['shadow,sun,frost,rim', '5 · Finished']];
+document.getElementById('layers').innerHTML = L.map(([k, t]) => `<figure><div class="tile light" style="aspect-ratio:1">${partly(112, { only: k.split(',') })}</div><figcaption style="margin-top:8px">${t}</figcaption></figure>`).join('');
+</script>
+</body>
+</html>

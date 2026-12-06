@@ -99,6 +99,11 @@ extension BrowserManager: TabActions {
     func copyToPasteboard(_ string: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(string, forType: .string)
+        alborToastLinkCopied()   // Albor: every caller copies a tab's link
+    }
+
+    func didMoveToSpace(_ itemID: UUID, spaceID: UUID) {   // Albor: toast
+        alborToastMoved(itemID, toSpace: spaceID)
     }
 
     func share(_ url: URL) {

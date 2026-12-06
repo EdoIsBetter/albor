@@ -70,11 +70,14 @@ struct DownloadPreviewOverlay: View {
         return HStack(spacing: NookDesign.Spacing.sm) {
             Button("Close", systemImage: "xmark", action: close)
                 .keyboardShortcut(.cancelAction)
+                .alborHelp("Close (Esc)")   // Albor
             Button("Previous", systemImage: "chevron.left") { step(-1, in: list, from: index) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
+                .alborHelp("Previous download (←)")   // Albor
                 .disabled(index.map { $0 <= 0 } ?? true)
             Button("Next", systemImage: "chevron.right") { step(1, in: list, from: index) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
+                .alborHelp("Next download (→)")   // Albor
                 .disabled(index.map { $0 >= list.count - 1 } ?? true)
 
             Text(download.displayName)
@@ -111,6 +114,7 @@ struct DownloadPreviewOverlay: View {
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .fixedSize()
+            .alborHelp("More")   // Albor
 
             Button {
                 openExternally()

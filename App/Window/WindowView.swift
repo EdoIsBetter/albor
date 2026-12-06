@@ -163,6 +163,14 @@ struct WindowView: View {
                         }
                     case "bookmark":   // as ⌘D: save the page and open the card
                         NotificationCenter.default.post(name: .alborBookmarkPage, object: windowState.id)
+                    case "bookmark-delete":   // Albor: removes the selected page's bookmark (test clean-up)
+                        if let url = tabs.selectedSession(in: windowState)?.url,
+                           let mark = AlborBookmarkStore.shared.bookmark(for: url, in: windowState.spaceID) {
+                            AlborWindowUI.of(windowState.id).bookmarkCardID = nil
+                            AlborBookmarkStore.shared.delete(mark.id)
+                        }
+                    case "site-menu":   // Albor: toggles the site menu (ExtensionLibraryOverlay)
+                        windowState.isExtensionLibraryVisible.toggle()
                     case "chrome-probe":
                         // What Albor can read in Chrome's folder (the Chrome import's inputs).
                         let root = AlborChromeImport.root
@@ -261,6 +269,16 @@ struct WindowView: View {
                     case "export-test":
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? AlborExportSpaces.html(tabs).write(toFile: dir + "/spaces.html", atomically: true, encoding: .utf8)
+                    case let word? where word.hasPrefix("tab-card:"):   // Albor: AlborTabCard, n-th tab of the space
+                        let n = Int(word.dropFirst(9)) ?? 0
+                        let items = windowState.spaceID.map { tabs.items(inSpace: $0) } ?? []
+                        if items.indices.contains(n) {
+                            AlborTabCard.shared.debugShow(items[n].id, placement: topTabs ? .below : .trailing, in: windowState)
+                        } else { AlborTabCard.shared.dismiss() }
+                    case let word? where word.hasPrefix("tooltip:"):   // Albor: AlborHelp, by its text
+                        NotificationCenter.default.post(name: .alborDebugTooltip, object: String(word.dropFirst(8)).replacingOccurrences(of: "_", with: " "))
+                    case let word? where word.hasPrefix("toast:"):   // Albor: AlborToastDebug
+                        AlborToastDebug.run(String(word.dropFirst(6)), browserManager: browserManager, window: windowState)
                     case "url":
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? (tabs.selectedSession(in: windowState)?.url.absoluteString ?? "none")
@@ -414,6 +432,12 @@ struct WindowView: View {
         // Albor brand v2: the space's colour, for soft controls and the main action everywhere below.
         .environment(\.alborSpaceTint, alborSpaceTint)
         .environment(\.alborSpaceAccent, alborSpaceAccent)
+        // Albor: the space colour is the accent everywhere in the window (owner, 6 Dec 2026), for
+        // Color.accentColor, SwiftUI controls, and (through AlborAccent) panels outside the window.
+        .tint(alborSpaceTint)
+        .accentColor(alborSpaceTint)
+        .onAppear { AlborAccent.shared.color = alborSpaceTint }
+        .onChange(of: alborSpaceTint) { _, tint in AlborAccent.shared.color = tint }
 
         .overlayPreferenceValue(DownloadsButtonAnchorKey.self) { anchor in
             DownloadFlightOverlay(target: anchor)
@@ -422,6 +446,11 @@ struct WindowView: View {
         // In-window, not a panel; see ExtensionLibraryOverlay.
         .overlayPreferenceValue(ExtensionLibraryAnchorKey.self) { anchor in
             ExtensionLibraryOverlay(anchor: anchor)
+                .zIndex(9000)
+        }
+        // Albor: the ⌘D bookmark card, hung off the star like the site menu.
+        .overlayPreferenceValue(AlborBookmarkAnchorKey.self) { anchor in
+            AlborBookmarkCardOverlay(anchor: anchor)
                 .zIndex(9000)
         }
         .overlay { BoostOverlay().zIndex(9500) }
@@ -442,63 +471,17 @@ struct WindowView: View {
             }
         }
 
+        // Albor: the card beside a tab the pointer rests on.
+        .overlayPreferenceValue(AlborTabCardAnchorKey.self) { anchor in
+            AlborTabCardOverlay(anchor: anchor)
+                .zIndex(7000)
+        }
         .overlayPreferenceValue(FavoritePreviewAnchorKey.self) { anchor in
             FavoritePreviewOverlay(anchor: anchor)
                 .zIndex(7000)
         }
-        // System notification toasts - top trailing corner
-        .overlay(alignment: .topTrailing) {
-            VStack(spacing: 8) {
-                // Tab closure toast
-                if browserManager.showTabClosureToast && browserManager.tabClosureToastCount > 0 {
-                    TabClosureToast()
-                }
-
-                // Tidy Downloads rename, in the window it started from
-                if let tidied = browserManager.downloadManager.lastTidied,
-                   windowRegistry.activeWindowId == windowState.id {
-                    TidyDownloadToast(download: tidied, downloads: browserManager.downloadManager)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
-                }
-
-                // Copy URL toast
-                if windowState.isShowingCopyURLToast {
-                    CopyURLToast(title: windowState.copyToastText)
-                        .environment(windowState)
-                }
-                
-                let opened = windowState.backgroundOpened.filter { browserManager.tabs.item($0) != nil }
-                if let id = opened.last, !hoverSidebarManager.isOverlayVisible,
-                   let item = browserManager.tabs.item(id) {
-                    BackgroundTabToast(
-                        item: item, title: browserManager.tabs.title(for: item),
-                        count: opened.count
-                    ) {
-                        browserManager.tabs.select(id, in: windowState)
-                        windowState.backgroundOpened = []
-                    }
-                }
-
-                // Shortcut conflict toast
-                if windowState.isShowingShortcutConflictToast,
-                   let conflictInfo = windowState.shortcutConflictInfo
-                {
-                    ShortcutConflictToast(
-                        shortcut: conflictInfo.keyCombination.displayString,
-                        websiteName: conflictInfo.websiteName,
-                        nookActionName: conflictInfo.nookActionName
-                    )
-                        .environment(windowState)
-                }
-            }
-            .padding(10)
-            // Animate toast insertions/removals
-            .animation(.smooth(duration: 0.25), value: browserManager.showTabClosureToast)
-            .animation(.smooth(duration: 0.25), value: windowState.isShowingCopyURLToast)
-            .animation(.smooth(duration: 0.25), value: browserManager.downloadManager.lastTidied?.id)
-            .animation(.smooth(duration: 0.25), value: windowState.isShowingShortcutConflictToast)
-            .animation(.smooth(duration: 0.25), value: windowState.backgroundOpened.isEmpty)
-        }
+        // Albor: toasts moved to the top centre of the page (AlborToastStack, in PageCard).
+        .modifier(AlborToastWatchers())
         // Zoom control popup - separate from system toasts
         .overlay(alignment: .topTrailing) {
             if browserManager.shouldShowZoomPopup {
@@ -876,6 +859,11 @@ struct WindowView: View {
                 }
             }
         }
+        // Albor: toasts, top centre of the page, just under the toolbar.
+        .overlay(alignment: .top) {
+            AlborToastStack()
+                .zIndex(9500)
+        }
         .environment(\.alborPageUnderToolbar, underToolbar)
     }
 
@@ -898,6 +886,9 @@ struct WindowView: View {
             .environmentObject(browserManager)
             .environment(windowState)
             .environment(nookSettings)
+            // Albor: it sits on the space's chrome, so it takes the theme's forced light or dark,
+            // as the sidebar and notes do (a dark space in Light drew dark text on it).
+            .spaceThemeAppearance(spaceTheme)
     }
 
     private func websiteColumnClipShape(cornerRadius: CGFloat, hasTopBar: Bool) -> AnyShape {

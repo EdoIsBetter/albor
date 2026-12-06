@@ -26,6 +26,7 @@ struct SpacesListItem: View {
     @State private var showThemePicker = false
     @State private var showsIconPicker = false
     @Environment(\.tabActions) private var actions
+    @Environment(\.alborSpaceTint) private var spaceTint   // Albor: the active space's colour
 
     private let dotSize: CGFloat = NookDesign.Spacing.sm
     private let activeDotSize: CGFloat = NookDesign.Spacing.md
@@ -106,7 +107,7 @@ struct SpacesListItem: View {
             plainDot
         } else {
             SpaceIcon(space.icon)
-                .foregroundStyle(isActive ? NookDesign.Surface.dawn : Color.secondary)   // Albor: dawn on the active space
+                .foregroundStyle(isActive ? (spaceTint ?? NookDesign.Surface.dawn) : Color.secondary)   // Albor: the space colour on the active space
         }
     }
 
@@ -114,7 +115,7 @@ struct SpacesListItem: View {
         let size = dotSize + (activeDotSize - dotSize) * selection
         return Circle()
             .fill(.tertiary)
-            .overlay(Circle().fill(NookDesign.Surface.dawn).opacity(selection))   // Albor: dawn on the active space
+            .overlay(Circle().fill(spaceTint ?? NookDesign.Surface.dawn).opacity(selection))   // Albor: the space colour on the active space
             .frame(width: size, height: size)
             .animation(NookDesign.Motion.standard, value: isActive)
     }

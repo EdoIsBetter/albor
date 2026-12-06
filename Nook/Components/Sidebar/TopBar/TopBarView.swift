@@ -28,6 +28,7 @@ enum TopBarMetrics {
     static let buttonWidth: CGFloat = 32
     static let buttonHeight: CGFloat = 28
     static let buttonRadius: CGFloat = 12     // 14 − 2
+    static let toolGroupGap: CGFloat = 8      // extra before Notes: 8 + 8 = 16 from the extensions
     static let fieldLeading: CGFloat = 10     // address text inset
     static let fieldTrailing: CGFloat = 2     // buttons inside the field: 28 centred in 32
     static let trailingMargin: CGFloat = 2    // a last 28 button sits 8 from the bar's edge, as from its top
@@ -66,7 +67,14 @@ struct TopBarView: View {
 
                     urlBar
 
+                    // Albor (owner, 6 Dec 2026): pinned extensions outside the field, so they don't
+                    // split its own buttons; 8 from the field like the other tools on the bar.
+                    pinnedExtensionButtons
+
                     // Albor: the update notice, first of the tools on the right.
+                    // Albor: the focus timer while a session runs.
+                    AlborGlanceChip(height: TopBarMetrics.buttonHeight)
+                    AlborFocusChip(height: TopBarMetrics.buttonHeight)
                     AlborUpdateChip(height: TopBarMetrics.buttonHeight)
                         .padding(.trailing, !(showNotesButton || (showsChat && showChatButton)) ? TopBarMetrics.trailingMargin : 0)
 
@@ -75,6 +83,9 @@ struct TopBarView: View {
                     if showNotesButton {
                         AlborNotesButton(color: navButtonColor)
                             .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its chip follows the bar
+                            // Owner, 6 Dec 2026: 16 from what comes before (8 more than the bar's spacing),
+                            // so Notes and Albor AI read as the bar's own tools, not one more extension.
+                            .padding(.leading, TopBarMetrics.toolGroupGap)
                             .padding(.trailing, showsChat && showChatButton ? 0 : TopBarMetrics.trailingMargin)
                     }
 
@@ -151,12 +162,13 @@ struct TopBarView: View {
                 browserManager.toggleSidebar(for: windowState)
             } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen) } }
             .labelStyle(.iconOnly)
+            .alborHelp(windowState.isSidebarVisible ? "Hide sidebar" : "Show sidebar", .toggleSidebar)
             .foregroundStyle(navButtonColor)
             }
 
             if showBackButton {
             Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
-                .help("Go back")
+                .alborHelp("Go back", .goBack)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
                 .animation(
@@ -175,7 +187,7 @@ struct TopBarView: View {
 
             if showForwardButton {
             Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
-                .help("Go forward")
+                .alborHelp("Go forward", .goForward)
             .labelStyle(.iconOnly)
             .foregroundStyle(navButtonColor)
             .animation(
@@ -205,7 +217,7 @@ struct TopBarView: View {
                     .id(session?.isLoading == true)
             }
             .labelStyle(.iconOnly)
-            .help(session?.isLoading == true ? "Stop loading" : "Reload this page")
+            .alborHelp(session?.isLoading == true ? "Stop loading" : "Reload this page", session?.isLoading == true ? .stopLoading : .refresh)
             .foregroundStyle(navButtonColor)
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
@@ -250,29 +262,25 @@ struct TopBarView: View {
                     .tracking(-0.1)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        // Albor: the panel grows from the field (Dia-style); a new tab starts empty.
-                        let url = browserManager.tabs.selectedSession(in: windowState)?.url
-                        commandPalette.openFromAddressField(AlborNewTab.isNewTab(url) ? nil : url)
-                    }
+                    // Albor: the field's own tap (below) covers the whole grey shape.
 
-                // Albor: the bookmark star (⌘D), first of the field's buttons.
-                if !isOnSettings && !isOnNewTab { AlborBookmarkStar(size: TopBarMetrics.buttonHeight) }
+                // Albor (owner, 5 Dec 2026): copy link, split, bookmark and site controls fade in
+                // while the pointer is over the field, as in Dia. They keep their place at rest so
+                // nothing shifts; pinned extensions stay shown.
+                if !isOnSettings && !isOnNewTab {
+                    AlborFieldHoverButtons(size: TopBarMetrics.buttonHeight)
+                        .opacity(fieldButtonsShown ? 1 : 0)
+                        .allowsHitTesting(fieldButtonsShown)
+                }
 
-                // Pinned extension buttons + library button (not covered by tap gesture)
+                // Site controls, the field's fourth hover button. Pinned extensions sit outside
+                // the field, to its right (owner, 6 Dec 2026).
                 if let extensionManager = browserManager.extensionManager(for: windowState) {
-                    let pinnedIDs = browserManager.nookSettings?.pinnedExtensionIDs ?? []
-                    let pinnedExtensions = extensionManager.installedExtensions.filter { pinnedIDs.contains($0.id) }
-
-                    if !pinnedExtensions.isEmpty {
-                        ExtensionActionView(extensions: pinnedExtensions)
-                            .environmentObject(browserManager)
-                    }
-
                     if showSiteControlsButton {
                     ExtensionLibraryButton()
                         .environmentObject(browserManager)
+                        .opacity(fieldButtonsShown ? 1 : 0)   // Albor: hover
+                        .allowsHitTesting(fieldButtonsShown)
                         .onAppear {
                             let installedIDs = extensionManager.installedExtensions
                                 .filter { $0.isEnabled }
@@ -288,8 +296,6 @@ struct TopBarView: View {
                     .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { commandPalette.openFromAddressField(nil) }
             }
         }
         // Albor: icons inside the field take the bar's colour (a white page made them vanish).
@@ -304,6 +310,12 @@ struct TopBarView: View {
             value: urlBarBackgroundColor
         )
         .clipShape(NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // Albor (owner, 5 Dec 2026): the whole grey shape opens the address panel, not just the
+        // text; the buttons inside keep their own clicks.
+        .contentShape(NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        .onTapGesture { openAddressPanel() }
+        .pointerStyle(.horizontalText)
+        .animation(NookDesign.Motion.hover(fieldButtonsShown), value: fieldButtonsShown)
         // Albor: where the address panel grows from.
         .background(GeometryReader { geo in
             Color.clear
@@ -315,6 +327,31 @@ struct TopBarView: View {
                 isHovering = hovering
             }
         }
+    }
+
+    @ViewBuilder private var pinnedExtensionButtons: some View {
+        if browserManager.tabs.selectedSession(in: windowState) != nil,
+           let extensionManager = browserManager.extensionManager(for: windowState) {
+            let pinnedIDs = browserManager.nookSettings?.pinnedExtensionIDs ?? []
+            let pinnedExtensions = extensionManager.installedExtensions.filter { pinnedIDs.contains($0.id) && $0.isEnabled }
+            if !pinnedExtensions.isEmpty {
+                ExtensionActionView(extensions: pinnedExtensions)
+                    .environmentObject(browserManager)
+                    .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+            }
+        }
+    }
+
+    /// Albor: the field's hover buttons show while the pointer is over it, or while one of their
+    /// panels (site controls, the bookmark card) is open.
+    private var fieldButtonsShown: Bool {
+        isHovering || windowState.isExtensionLibraryVisible || AlborWindowUI.of(windowState.id).bookmarkCardOpen
+    }
+
+    /// Albor: the panel grows from the field (Dia-style); a new tab starts empty.
+    private func openAddressPanel() {
+        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+        commandPalette.openFromAddressField(url.map { AlborNewTab.isNewTab($0) ? nil : $0 } ?? nil)
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.
@@ -563,6 +600,7 @@ struct ChatButton: View {
             .contentShape(NookDesign.Radius.shape(radius))
         }
         .buttonStyle(.plain)
+        .alborHelp("Open Albor AI", .toggleAIAssistant)
         .onHoverTracking { state in
             isHovered = state
         }

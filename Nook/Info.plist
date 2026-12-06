@@ -48,6 +48,10 @@
 	<string>Websites you allow can use your camera, for example for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Websites you allow can use your microphone, for example for calls.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Albor shows today's events on the new tab page and tells you when a meeting is about to start. Nothing leaves your Mac.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Albor shows reminders due today on the new tab page, and lets you tick them off. Nothing leaves your Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Albor asks Google Chrome or Dia for your spaces and open tabs when you move them over.</string>
 	<key>SUFeedURL</key>

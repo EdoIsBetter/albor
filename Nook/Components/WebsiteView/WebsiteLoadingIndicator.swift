@@ -23,6 +23,7 @@ struct WebsiteLoadingIndicator: View {
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.alborSpaceTint) private var spaceTint   // Albor: the light in the space colour
     /// Albor: Settings › Appearance › Loading line. Off keeps the strip, so nothing moves.
     @AppStorage(AlborPrefs.Key.showLoadingLine) private var showLine = true
     @StateObject private var line = DawnLine()
@@ -39,15 +40,15 @@ struct WebsiteLoadingIndicator: View {
             // fading out towards the corners.
             DawnLens()
                 .fill(LinearGradient(stops: [
-                    .init(color: NookDesign.Surface.dawn.opacity(0.15), location: 0),
-                    .init(color: NookDesign.Surface.dawn, location: 0.12),
-                    .init(color: NookDesign.Surface.dawn, location: 0.88),
-                    .init(color: NookDesign.Surface.dawn.opacity(0.15), location: 1),
+                    .init(color: (spaceTint ?? NookDesign.Surface.dawn).opacity(0.15), location: 0),
+                    .init(color: (spaceTint ?? NookDesign.Surface.dawn), location: 0.12),
+                    .init(color: (spaceTint ?? NookDesign.Surface.dawn), location: 0.88),
+                    .init(color: (spaceTint ?? NookDesign.Surface.dawn).opacity(0.15), location: 1),
                 ], startPoint: .leading, endPoint: .trailing))
                 .frame(width: geo.size.width * line.fraction, height: line.thickness)
                 // The glow builds with the page's progress, flashes at the peak, dims for the held breath.
                 .brightness(line.glow ? 0.25 : line.held ? -0.12 : 0.08 * line.charge + 0.06 * pulse)
-                .shadow(color: NookDesign.Surface.dawn.opacity(line.glow ? 1 : line.held ? 0.2 : 0.3 + 0.35 * line.charge + 0.25 * pulse),
+                .shadow(color: (spaceTint ?? NookDesign.Surface.dawn).opacity(line.glow ? 1 : line.held ? 0.2 : 0.3 + 0.35 * line.charge + 0.25 * pulse),
                         radius: line.glow ? 10 : 2 + 3 * line.charge + 2 * pulse)
                 .opacity(showLine ? line.opacity : 0)
                 // Centred, so it grows both ways, and on the strip's bottom: the card's top edge.

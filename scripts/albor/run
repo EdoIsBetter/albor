@@ -10,6 +10,8 @@ if [[ "$1" != "--no-build" ]]; then
     -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build > build/xcodebuild.log 2>&1 \
     || { grep -E 'error:' build/xcodebuild.log | sort -u | head -20; echo BUILD FAILED; exit 1 }
   echo BUILD SUCCEEDED
+  # The app menu, About and Quit read CFBundleName; Xcode's generated Info.plist keeps it at PRODUCT_NAME.
+  /usr/libexec/PlistBuddy -c "Set :CFBundleName Albor Debug" "$app/Contents/Info.plist"
   scripts/albor/sign "$app" >/dev/null 2>&1
 fi
 pkill -f "$app/Contents/MacOS/Albor" 2>/dev/null && sleep 1 || true

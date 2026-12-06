@@ -186,6 +186,7 @@ enum WebContextMenuItem {
             if let url = payload.pageURL ?? webView.owningSession?.url {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                (webView.owningSession?.controller?.sessionDelegate as? BrowserManager)?.alborToastLinkCopied()   // Albor
             }
         case .linkOpenInNewTab:
             if let url = payload.linkURL {
@@ -211,6 +212,7 @@ enum WebContextMenuItem {
             if let url = payload.linkURL {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                (webView.owningSession?.controller?.sessionDelegate as? BrowserManager)?.alborToastLinkCopied()   // Albor
             }
         case .imageOpenInNewTab:
             if let url = payload.imageURL {

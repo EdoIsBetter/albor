@@ -41,9 +41,9 @@ extension TabsController {
         return id
     }
 
-    /// Feeds the "Opened in background" toast when the sidebar is hidden; gone after 2 s.
+    /// Feeds the "New tab" toast; gone after 2 s. Albor: with the sidebar shown too (owner, 5 Dec 2026).
     private func noteBackgroundOpen(_ id: UUID, opener: UUID, in window: BrowserWindowState) {
-        guard !window.isSidebarVisible, !isInAgentSpace(opener), !isInAgentSpace(id) else { return }
+        guard !isInAgentSpace(opener), !isInAgentSpace(id) else { return }
         window.backgroundOpened.append(id)
         Task { @MainActor [weak window] in
             try? await Task.sleep(for: .seconds(2))

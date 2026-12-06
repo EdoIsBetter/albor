@@ -19,6 +19,7 @@ struct SpaceCreationSidebar: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var settings
     @Environment(\.tabActions) private var actions
+    @Environment(\.alborSpaceTint) private var spaceTint   // Albor
 
     @State private var name = ""
     @State private var icon = ""
@@ -97,7 +98,7 @@ struct SpaceCreationSidebar: View {
                             card.fill(NookDesign.Surface.raised)
                                 .overlay {
                                     Image("AlborMark").resizable().renderingMode(.template)
-                                        .foregroundStyle(NookDesign.Surface.dawn)
+                                        .foregroundStyle(spaceTint ?? NookDesign.Surface.dawn)
                                         .frame(width: cardSize.width * 0.62, height: cardSize.width * 0.62)
                                 }
                         } else {

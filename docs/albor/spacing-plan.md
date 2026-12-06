@@ -338,3 +338,78 @@ Measure after building: card edges at 6 from the window, toolbar and page flush,
 **Built and measured (4 Dec 2026):** card at 6 from the window top, right and bottom; toolbar 40 + bookmarks bar 28, page directly under them; nav well 4 from the card's left and top edges.
 **Albor AI button:** 32 high like the nav well and address field, `Surface.control(tint)` at 70% (100% on hover), 4 from the card's top and right edges, radius concentric with the corner (20 − 4 = 16 in the card, 18 − 4 = 14 otherwise).
 **Not changed yet:** the frame colour. A plain space's frame is the Settings › Appearance › Glass surface (Transparency and Grain sliders), not `Surface.chrome`.
+
+## §10 Toasts (owner, 5 Dec 2026)
+
+Clear Liquid Glass with a soft scrim (style A), top centre of the page, G2 (continuous) rounded
+rectangle, not a pill. Code: `Packages/NookUI/Sources/NookUI/Toasts/AlborToastStyle.swift` (look,
+motion, metrics) and `App/Albor/AlborToasts.swift` (queue, kinds, row).
+
+| Element | Plan | Measured (Debug, 5 Dec 2026) |
+|---|---|---|
+| From the page's top edge (under toolbar / bookmarks bar) | 8 | 8 |
+| Between stacked toasts (newest on top, at most 3) | 6 | 6 |
+| Height, one line | 44 (28 action + 2 × 8) | 44 |
+| Height, title + detail | 44 | **46** (13 + 11 pt lines are 30 tall), action inset 9 vertically |
+| Leading padding to the 16 pt icon / favicon | 12 | 12 |
+| Icon → text | 8 | 8 |
+| Action (owner, 6 Dec: light grey container, primary text; primary 7% rest, 12% hover, 16% pressed) | 28 tall, r8, 8 from the trailing edge | 28, 8 trailing |
+| Corner | r16; action r8 = 16 − 8 (concentric) | r16 / r8 |
+| Max width | 380, text truncates | — |
+| Scrim | white 62% (Light), black 60% (Dark) under the words | — |
+
+Contrast, worst cases without the glass (snapshots can't draw it): Light over a black page, title
+7.8:1, detail (primary 85%) 6.1:1. Action label (primary on its grey) ~13:1 Light, ~7:1 Dark. Dark over a dark page 13.8:1 / 10.2:1.
+Dark over a white page (computed): title 5.7:1, detail 4.7:1. The `bad` colour is only on the
+icon: as text on the scrim over a dark page it fell to 1.8:1.
+Timing: actions 4 s, notices 2.5 s, hover pauses. Motion: rise 14, blur 6, scale 0.96 → 1 on a
+0.32 / 0.86 spring (the Library downloads list's spring); leaving 0.26 / 0.96.
+
+## §11 Tab hover card and field buttons (owner, 5 Dec 2026)
+
+Dia's tab card plus a thumbnail on top: title, host, then Pin · Bookmark · Split view · Ask Albor
+AI. Beside the sidebar row (sidebar layout) or under the tab (top tabs). Code:
+`App/Albor/AlborTabCard.swift`. Opens after 600 ms of hover, stays while the pointer moves onto it.
+
+| Element | Plan | Measured (Debug, 6 Dec 2026) |
+|---|---|---|
+| Width | 260 | 258 + hairline |
+| Gap from the page card's edge (sidebar layout) | 6 | ~6.5 (was ~1.5, fixed) |
+| Top, beside a row | row top − 8, so the thumbnail lines up with the row | ok, clamped 8 from edges |
+| Under a top tab | 6 below the tab, centred | not snapped |
+| Inset to the thumbnail | 8 | 8 (7.5 + hairline) |
+| Thumbnail | 244 × 150, r8 = 16 − 8 (concentric), hairline | 244 × 150, r8 |
+| Thumbnail → title | 8 | 8 |
+| Title / host from the card edge | 12 (8 + 4) | 11–12 (text side bearing) |
+| Title | body, 2 lines; host caption, no `www.` | ok |
+| Buttons | 4 × 32 squares, r8, spread across the width | ok |
+| Corner | r16 | r16 |
+
+The thumbnail is the tab's last switcher snapshot, taken when the window leaves a tab, so a tab not
+seen since launch shows no thumbnail (card falls back to text and buttons).
+
+Address field (TopBarView): the whole grey field is the click target and opens the address panel.
+Copy link, Split view and the star fade in on hover (with site controls); pinned extensions stay.
+Buttons keep the star's size and spacing (round, hover fill, r = size / 2 − 2).
+
+Pinned extensions (owner, 6 Dec 2026) sit outside the field, 8 to its right, like the other tools
+on the bar; site controls stays the field's fourth hover button. Notes starts 16 after them
+(8 more than the bar's spacing), so Notes and Albor AI read as the bar's own tools.
+
+Tooltips (`App/Albor/AlborHelp.swift`, Dia-style): label 26 tall, r8, 8 horizontal padding,
+secondary text with the shortcut at 60%; 6 under the control, centred, above it when there's no
+room below. Thick material and hairline, following Light/Dark, with the system window shadow (the
+surface's own 32 shadow was cut off by the small window into a grey box). 0.8 s first time
+(owner: 0.5 felt quick), at once for 0.8 s after one.
+
+## §12 Toolbar panels: site menu and ⌘D card (owner, 6 Dec 2026)
+
+One container for both (`App/Albor/AlborPanelSurface.swift`): regular Liquid Glass, r16, 300
+wide, the 18 × 8 notch part of the same outline, 10 below the button, centred on it and clamped
+10 from the window edges; grows from the notch on the 0.3 / 0.86 spring. Reduce Transparency: the
+solid raised surface.
+
+The ⌘D card takes the site menu's look: 12 padding and 12 between sections, section titles
+(Name, Folder) in the title font with 6 to their tile, 32 pt tiles r12 (`Surface.fill`, darker on
+hover), a hairline over the footer, Remove (soft tile) and Done (space colour) as 32 pt r12
+buttons, 6 apart. It is now an in-window panel like the site menu, not a system popover.

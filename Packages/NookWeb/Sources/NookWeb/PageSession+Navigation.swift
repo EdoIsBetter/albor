@@ -354,6 +354,13 @@ extension PageSession: WKNavigationDelegate {
             decisionHandler(.cancel)
             return
         }
+        // Albor: a focus session's quiet sites show the timer's calm page first.
+        if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url,
+           let gate = AlborFocusGate.handle, gate(url, self)
+        {
+            decisionHandler(.cancel)
+            return
+        }
         // A quiet page asks its gate first, in every frame, so nothing it reads can send it to
         // this network. A passed address comes back through here once and goes on.
         if isQuiet, let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),

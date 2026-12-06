@@ -23,6 +23,7 @@ struct ExtensionLibraryButton: View {
         .labelStyle(.iconOnly)
         .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
         .foregroundStyle(Color.primary)
+        .alborHelp("Site controls: permissions, extensions, tools")   // Albor
         // The overlay in WindowView hangs off this frame.
         .anchorPreference(key: ExtensionLibraryAnchorKey.self, value: .bounds) { $0 }
     }

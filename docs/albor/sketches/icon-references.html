@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Albor weather icons: reference board</title>
+<style>
+/* Step 2 of the icon rework (owner, 6 Dec 2026): what good looks like, before drawing anything.
+   Online images are linked from Dribbble, not copied; they are for study only. */
+:root { --bg: #F3EFE8; --surface: #FFFDF9; --ink: #1E1B17; --ink2: rgba(30,27,23,.58); --edge: rgba(111,148,200,.22);
+  --font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 500 13px/19px var(--font); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 28px; }
+h1 { font: 600 20px/24px var(--font); margin: 0; } h2 { font: 600 15px/20px var(--font); margin: 0 0 4px; }
+p { margin: 4px 0 0; color: var(--ink2); max-width: 76ch; }
+.card { background: var(--surface); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge); padding: 20px; }
+.grid { display: grid; gap: 16px; }
+.g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+figure img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 14px; display: block; background: #e8e4dd; }
+figcaption { font: 500 12px/17px var(--font); color: var(--ink2); }
+figcaption b { color: var(--ink); font-weight: 600; display: block; font-size: 13px; }
+figcaption a { color: inherit; }
+ol.recipe { margin: 8px 0 0; padding-left: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; }
+ol.recipe li b { font-weight: 600; }
+.tag { display: inline-block; font: 600 11px/16px var(--font); padding: 0 8px; border-radius: 8px; background: rgba(78,154,107,.14); color: #3c7a53; margin-left: 6px; }
+.tag.no { background: rgba(201,71,60,.12); color: #a63b32; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+td, th { text-align: left; padding: 10px 12px 10px 0; border-top: 1px solid rgba(30,27,23,.08); vertical-align: top; }
+th { font: 600 11px/16px var(--font); color: var(--ink2); border-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Weather icons · reference board</h1>
+    <p>Step 2. Before drawing anything: what the icons you like have in common, and where mine went wrong. Your five images are first,
+    then the closest examples I found on Dribbble (linked, for study only), then the recipe they share.</p>
+  </header>
+
+  <section class="card">
+    <h2>Your references</h2>
+    <p>Three of your five show weather icons (the other two are the clock and calendar), and all three follow the same idea: a soft sun or moon <i>behind</i> a frosted glass cloud, the sun showing through blurred.</p>
+    <div class="grid g3" style="margin-top:16px">
+      <figure><img src="icon-refs/owner-1.png"><figcaption><b>1 · Berlin widget</b>Coral sun disc behind a grey frosted cloud; rain as three short slanted blue strokes. Flat, quiet, three colours.</figcaption></figure>
+      <figure><img src="icon-refs/owner-2.png"><figcaption><b>2 · Kyiv widget</b>White puffy cloud, orange sun half hidden behind it, soft shadow under the cloud. More volume than 1.</figcaption></figure>
+      <figure><img src="icon-refs/owner-3.png"><figcaption><b>3 · Live Activities</b>Small sizes: a glowing orange sun, a white cloud in front. Still reads at 16–20 pt because the shapes are big and simple.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Closest examples online <span class="tag">match your references</span></h2>
+    <div class="grid g4" style="margin-top:16px">
+      <figure><img src="https://cdn.dribbble.com/userupload/31564939/file/original-400a386f8779f3b3367a6f5158f194f8.png?resize=800x600&vertical=center"><figcaption><b>A · Glass Weather Icons</b>The closest to your Berlin widget: one cloud shape for the whole set, sun or moon tucked behind, rain as short strokes. <a href="https://dribbble.com/shots/15578261-Glass-Weather-Icons">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/31743501/file/original-59158bd4be33ba961f9c2ad6212de0f9.png?resize=800x600&vertical=center"><figcaption><b>B · Weather Icon 1</b>The best example of the see-through effect: where the coral sun sits behind the cloud it turns pale and soft. <a href="https://dribbble.com/shots/15667725-Weather-Icon-1">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/32111279/file/original-2316ef5cdc79d5e0a11cb1c45849be98.png?resize=800x600&vertical=center"><figcaption><b>C · Glass rain</b>Rain drops half behind the cloud, blurred through it, sharp below it. A tiny detail that sells the glass. <a href="https://dribbble.com/shots/15843443-Glass-rain">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/15182556/file/original-da81391e552c97dfb8c4ff0c967d6fe6.png?resize=800x600&vertical=center"><figcaption><b>D · Day 7 Glass Icons</b>Big, round cloud mass with a long, very soft shadow; a muted moon behind. Shows how soft the shading can be. <a href="https://dribbble.com/shots/24380364-Day-7-Weather-Glass-Icons">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/39807386/file/original-05e45dec863583c5336bb80ea9698c1d.png?resize=800x600&vertical=center"><figcaption><b>E · Glass morphism icons</b>A sun with a real glow; the cloud picks up its warmth where they overlap. <a href="https://dribbble.com/shots/19563267-Glass-morphism-weather-icons">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/38762138/file/original-0ca7470a52b3c027980473d229c7c23c.jpg?resize=800x600&vertical=center"><figcaption><b>F · Weather Icon Design</b>A clean, glossy take: a thin bright rim on the cloud, a crisp sun. Sharper than A–E. <a href="https://dribbble.com/shots/18934272-Weather-Icon-Design">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/32055368/file/original-c7765ac8bb35f0aaacbc7d74a1906845.png?resize=800x600&vertical=center"><figcaption><b>G · Glass cloud</b>Minimal: a pure white cloud, a small sun peeking out, one soft shadow. The calmest option. <a href="https://dribbble.com/shots/15816312-Glass-cloud">Source</a></figcaption></figure>
+      <figure><img src="https://cdn.dribbble.com/userupload/38688688/file/original-0652c033cbd67cc721177a07c007a3a7.png?resize=800x600&vertical=center"><figcaption><b>H · Weather Glass Icons</b>The same icons at large sizes over photos and night skies, as on a new tab background. <a href="https://dribbble.com/shots/18887345-Weather-Glass-Icons">Source</a></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>The recipe they share</h2>
+    <ol class="recipe">
+      <li><b>Big, simple shapes.</b> The cloud is three round lobes on a flat, rounded base, drawn as one fat mass. The sun is a plain disc. Nothing is an outline.</li>
+      <li><b>Layered, front to back.</b> Sun or moon at the back, the cloud in front, rain and snow below. Each icon is a little stack.</li>
+      <li><b>The cloud is frosted glass.</b> What sits behind it shows through, blurred and paler. This is the signature of the whole style.</li>
+      <li><b>Soft, low-contrast shading.</b> The cloud runs from white at the top to a very light cool grey at the bottom, with a faint bright rim along the top edge.</li>
+      <li><b>One soft shadow.</b> A wide, blurred, cool shadow under the cloud, a little below it, so it floats. No hard edges anywhere.</li>
+      <li><b>Three colours only.</b> White glass, a warm sun (yellow to orange, or coral), blue water. The moon is pale cream. Nothing else.</li>
+      <li><b>Rain and snow are tiny and calm.</b> Three short rounded strokes or dots, often starting behind the cloud, blurred there and sharp below.</li>
+      <li><b>They fill the frame.</b> The cloud spans about 80% of the icon's width; the sun is about half the cloud. They hold up at 16–20 pt.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Where my icons broke the recipe</h2>
+    <table>
+      <tr><th style="width:24%">Recipe</th><th style="width:38%">Round 5 (mine)</th><th>Fix</th></tr>
+      <tr><td>Big, simple shapes</td><td>Lucide line outlines filled in: thin, lumpy clouds; rays as strokes</td><td>Draw the cloud as round lobes on a flat base; no rays; the sun is a disc</td></tr>
+      <tr><td>Frosted glass</td><td>Solid, opaque fills; the sun just sits on top</td><td>Blur and pale the sun where the cloud covers it</td></tr>
+      <tr><td>Soft shading</td><td>One linear gradient tinted with the space colour, so muddy grey-blue</td><td>White to cool grey, a bright rim, no space-colour tint</td></tr>
+      <tr><td>Soft shadow</td><td>A faint, tight shadow</td><td>A wide, blurred, cool shadow below the cloud</td></tr>
+      <tr><td>Three colours</td><td>Space colour, two oranges, blue, cream</td><td>White glass, one warm sun, one blue, a cream moon</td></tr>
+      <tr><td>Fill the frame</td><td>Small inside the box</td><td>The cloud at about 80% of the width</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>What this means for how we make them</h2>
+    <p>The style is not 3D: it is flat shapes, blur and transparency. So Blender isn't needed. The cleanest way is to build each icon from
+    layers, the way the designers did: shapes, a blur of what's behind the cloud, a soft shadow. That works as layered SVG for the sketch
+    and, in the app, as SwiftUI shapes with a blur (sharp at every size, and easy to animate: the sun can drift behind the cloud, rain can fall).</p>
+  </section>
+</div>
+</body>
+</html>

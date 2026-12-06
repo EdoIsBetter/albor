@@ -32,6 +32,8 @@ import NookWeb
     /// The active space's accent, already published for the window.
     var accentColor: Color { get }
     func copyToPasteboard(_ string: String)
+    /// Albor: a tab was sent to another space from its menu (the "Moved to" toast).
+    func didMoveToSpace(_ itemID: UUID, spaceID: UUID)
     func share(_ url: URL)
     /// Moves a profile's pages to another profile's extension set, or nil for a set of its own.
     func setExtensionSet(ofProfile profile: UUID, to set: UUID?)
@@ -49,6 +51,7 @@ extension TabActions {
     /// iOS has no extensions and keeps these.
     public func setExtensionSet(ofProfile profile: UUID, to set: UUID?) {}
     public var defaultExtensionSetID: UUID? { nil }
+    public func didMoveToSpace(_ itemID: UUID, spaceID: UUID) {}
 }
 
 // MARK: - Environment

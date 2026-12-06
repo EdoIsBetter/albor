@@ -24,6 +24,12 @@ The owner's answers, in order. Anything not listed here gets asked before it's b
 - **Grouped suggestions:** Bookmarks & History, then search suggestions.
 - **Quick website search:** "wiki cats" searches Wikipedia. Albor already has site search
   entries; this extends them so they're learned from sites you've searched on.
+- **Answers (owner, 6 Dec 2026):** sums and unit conversions ("12*7", "5 km in miles") answered on
+  the Mac, on top of the list as an answer, not a search (`App/Albor/AlborQuickAnswer.swift`).
+  A click copies it; Return still searches. Google's own "= …" row is hidden under it.
+- **Site links (owner, 6 Dec 2026):** with Google as the engine, the suggestion request asks for
+  Google's richer format and its NAVIGATION rows ("youtu" → youtube.com) show as site rows.
+- Safari's answers and Siri Suggestions come from Apple's own service, which other apps can't use.
 
 ## Decided after the sketch (docs/albor/sketches/bookmarks.html)
 

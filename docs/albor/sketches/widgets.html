@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albor New Tab Widgets</title>
+<style>
+/* Four window sketches of the new tab page (three preset layouts + the free grid), then a close-up
+   of each widget. Albor brand v2 colours; light/dark follows the system or the toggle. */
+:root {
+  --page: #E9E4DB; --space: #6F94C8; --win: #F3EFE8; --surface: #FFFDF9; --ink: #1F1B16;
+  --ink2: rgba(31,27,22,.58); --ink3: rgba(31,27,22,.34); --line: rgba(31,27,22,.10);
+  --gold: #EEB048; --good: #4E9A6B; --bad: #C9473C;
+  --card: rgba(255,253,249,.62); --cardEdge: rgba(31,27,22,.08);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  --page: #121110; --win: #1B1916; --surface: #23201C; --ink: rgba(255,248,238,.93);
+  --ink2: rgba(255,248,238,.58); --ink3: rgba(255,248,238,.34); --line: rgba(255,248,238,.10);
+  --card: rgba(255,248,238,.06); --cardEdge: rgba(255,248,238,.09); color-scheme: dark;
+}
+:root { --chrome: color-mix(in oklab, var(--space) 16%, var(--win)); --tint: color-mix(in oklab, var(--space) 10%, var(--surface)); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 var(--font); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 22px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 18px 0 0; }
+.lede { color: var(--ink2); margin: 4px 0 0; max-width: 74ch; font-size: 14px; }
+.toggle { display: flex; gap: 4px; background: var(--line); padding: 3px; border-radius: 10px; }
+.toggle button { border: 0; background: transparent; color: var(--ink); font: 600 12px var(--font); padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+.toggle button.on { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 26px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+figcaption b { font-size: 15px; display: block; } figcaption span { color: var(--ink2); }
+
+/* Window */
+.win { position: relative; height: 360px; border-radius: 16px; background: var(--chrome); overflow: hidden;
+  box-shadow: 0 0 0 .5px var(--line), 0 18px 40px -22px rgba(0,0,0,.4); }
+.bar { position: absolute; left: 6px; right: 6px; top: 6px; height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.bar i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.bar i:nth-child(1){background:#FF5F57} .bar i:nth-child(2){background:#FEBC2E} .bar i:nth-child(3){background:#28C840}
+.page { position: absolute; left: 6px; right: 6px; top: 34px; bottom: 6px; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.mark { width: 30px; height: 26px; border-radius: 50% 50% 8px 8px / 70% 70% 8px 8px; background: var(--gold); opacity: .95; }
+.hello { font-weight: 600; font-size: 14px; margin-top: 6px; }
+.field { margin-top: 8px; width: 250px; height: 26px; border-radius: 9px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line);
+  display: flex; align-items: center; padding: 0 10px; color: var(--ink3); font-size: 11px; }
+.dots { display: flex; gap: 8px; margin-top: 9px; } .dots span { width: 22px; height: 22px; border-radius: 7px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line); }
+
+/* Widgets (mini, inside the windows) */
+.w { position: absolute; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 .5px var(--cardEdge), 0 6px 18px -12px rgba(0,0,0,.25);
+  backdrop-filter: blur(14px) saturate(1.3); padding: 8px 9px; font-size: 10px; color: var(--ink); overflow: hidden; }
+.w .k { font-size: 8.5px; font-weight: 600; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; }
+.w .big { font-size: 18px; font-weight: 600; line-height: 1.1; }
+.w .row { display: flex; justify-content: space-between; gap: 6px; color: var(--ink2); }
+.w .ev { display: flex; gap: 5px; align-items: center; margin-top: 3px; white-space: nowrap; overflow: hidden; }
+.w .ev b { width: 3px; height: 10px; border-radius: 2px; background: var(--space); flex: none; }
+.w .tick { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ink3); flex: none; }
+.ring { width: 38px; height: 38px; border-radius: 50%; background: conic-gradient(var(--space) 0 68%, var(--line) 0); display: grid; place-items: center; margin: 3px auto 0; }
+.ring::after { content: ""; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); grid-area: 1/1; }
+.ring span { grid-area: 1/1; z-index: 1; font-size: 9px; font-weight: 600; }
+.fav { width: 10px; height: 10px; border-radius: 3px; background: var(--ink3); flex: none; }
+.handle { position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); border-radius: 0 0 3px 0; }
+.edit .w { outline: 1px dashed color-mix(in oklab, var(--space) 60%, transparent); outline-offset: 2px; }
+.gridlines { position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; opacity: .55; }
+.chip { position: absolute; right: 8px; bottom: 8px; height: 18px; padding: 0 8px; border-radius: 9px; background: var(--tint); font-size: 9px; font-weight: 600; display: flex; align-items: center; color: var(--ink2); }
+.chip.on { background: color-mix(in oklab, var(--space) 70%, var(--win)); color: #fff; }
+
+ul.n { margin: 0; padding-left: 18px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+
+/* Close-ups */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.cu { position: relative; background: var(--surface); border-radius: 16px; padding: 22px; min-height: 190px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 .5px var(--line); overflow: hidden; }
+.cu::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 80% at 20% 0%, color-mix(in oklab, var(--space) 18%, transparent), transparent 60%); }
+.cu .w { position: relative; width: 100%; max-width: 240px; padding: 14px 16px; font-size: 13px; border-radius: 16px; }
+.cu .w .k { font-size: 11px; } .cu .w .big { font-size: 32px; }
+.cu .w .ev b { height: 14px; } .cu .w .tick { width: 12px; height: 12px; }
+.cu .ring { width: 74px; height: 74px; } .cu .ring::after { width: 60px; height: 60px; } .cu .ring span { font-size: 15px; }
+.cu .fav { width: 14px; height: 14px; }
+.note { color: var(--ink2); font-size: 12px; margin-top: 6px; }
+.btns { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+.btns span { height: 24px; padding: 0 10px; border-radius: 8px; background: var(--tint); font-size: 11px; font-weight: 600; display: flex; align-items: center; }
+.btns span.p { background: color-mix(in oklab, var(--space) 70%, var(--win)); color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>New tab widgets: layouts</h1>
+      <p class="lede">Three preset layouts you pick from in Customize, plus a free grid you arrange yourself. The
+      same five widgets in each: weather, today (calendar + reminders), continue reading, focus timer,
+      countdown. The card look is a first pass; we'll iterate on it.</p>
+    </div>
+    <div class="toggle" role="group" aria-label="Appearance">
+      <button data-t="light" class="on">Light</button><button data-t="dark">Dark</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- A: Row under the shortcuts -->
+    <figure>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="page">
+        <div class="center" style="top:34px"><div class="mark"></div><div class="hello">Good evening, Edo</div><div class="field">Search or enter address</div><div class="dots"><span></span><span></span><span></span><span></span><span></span></div></div>
+        <div class="w" style="left:calc(50% - 286px); top:186px; width:104px; height:96px"><div class="k">Amsterdam</div><div class="big">7°</div><div class="row"><span>Cloudy</span><span>9° / 4°</span></div></div>
+        <div class="w" style="left:calc(50% - 174px); top:186px; width:124px; height:96px"><div class="k">Today</div><div class="ev"><b></b>14:00 Design review</div><div class="ev"><b></b>18:30 Dinner</div><div class="ev"><i class="tick"></i>Buy milk</div></div>
+        <div class="w" style="left:calc(50% - 42px); top:186px; width:124px; height:96px"><div class="k">Continue reading</div><div class="ev"><i class="fav"></i>Liquid Glass guide</div><div class="ev"><i class="fav"></i>WebKit blog</div><div class="ev"><i class="fav"></i>Recipe: risotto</div></div>
+        <div class="w" style="left:calc(50% + 90px); top:186px; width:90px; height:96px"><div class="k">Focus</div><div class="ring"><span>17:02</span></div></div>
+        <div class="w" style="left:calc(50% + 188px); top:186px; width:98px; height:96px"><div class="k">Holiday</div><div class="big">19</div><div class="row"><span>days left</span></div></div>
+        <div class="chip">Customize</div>
+      </div></div>
+      <figcaption><b>A · Row under the shortcuts</b><span>Search stays the centre; widgets sit in one line below.</span></figcaption>
+      <ul class="n"><li>Calmest; on narrow windows it wraps to two rows.</li><li>Good default for most people.</li></ul>
+    </figure>
+
+    <!-- B: Two side columns -->
+    <figure>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="page">
+        <div class="center" style="top:96px"><div class="mark"></div><div class="hello">Good evening, Edo</div><div class="field">Search or enter address</div><div class="dots"><span></span><span></span><span></span><span></span><span></span></div></div>
+        <div class="w" style="left:14px; top:14px; width:132px; height:88px"><div class="k">Amsterdam</div><div class="big">7°</div><div class="row"><span>Cloudy</span><span>9° / 4°</span></div></div>
+        <div class="w" style="left:14px; top:110px; width:132px; height:100px"><div class="k">Today</div><div class="ev"><b></b>14:00 Design review</div><div class="ev"><b></b>18:30 Dinner</div><div class="ev"><i class="tick"></i>Buy milk</div></div>
+        <div class="w" style="left:14px; top:218px; width:132px; height:88px"><div class="k">Holiday</div><div class="big">19</div><div class="row"><span>days left</span></div></div>
+        <div class="w" style="right:14px; top:14px; width:132px; height:110px"><div class="k">Continue reading</div><div class="ev"><i class="fav"></i>Liquid Glass guide</div><div class="ev"><i class="fav"></i>WebKit blog</div><div class="ev"><i class="fav"></i>Recipe: risotto</div></div>
+        <div class="w" style="right:14px; top:132px; width:132px; height:100px"><div class="k">Focus</div><div class="ring"><span>17:02</span></div></div>
+        <div class="chip">Customize</div>
+      </div></div>
+      <figcaption><b>B · Side columns</b><span>Widgets down both edges; the middle is untouched.</span></figcaption>
+      <ul class="n"><li>Most room per widget; reads like a dashboard.</li><li>Needs a wide window; folds into A when narrow.</li></ul>
+    </figure>
+
+    <!-- C: Corners -->
+    <figure>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="page">
+        <div class="center" style="top:96px"><div class="mark"></div><div class="hello">Good evening, Edo</div><div class="field">Search or enter address</div><div class="dots"><span></span><span></span><span></span><span></span><span></span></div></div>
+        <div class="w" style="left:14px; top:14px; width:118px; height:60px; background:transparent; box-shadow:none; backdrop-filter:none"><div class="big">7° <span style="font-size:10px;color:var(--ink2);font-weight:500">Cloudy · Amsterdam</span></div></div>
+        <div class="w" style="right:14px; top:14px; width:150px; height:60px; background:transparent; box-shadow:none; backdrop-filter:none; text-align:right"><div class="k">Next</div><div>14:00 Design review</div></div>
+        <div class="w" style="left:14px; bottom:14px; width:150px; height:58px; background:transparent; box-shadow:none; backdrop-filter:none"><div class="k">Continue reading</div><div class="ev"><i class="fav"></i>Liquid Glass guide</div></div>
+        <div class="w" style="right:86px; bottom:14px; width:120px; height:58px; background:transparent; box-shadow:none; backdrop-filter:none; text-align:right"><div class="k">Focus · Holiday</div><div>17:02 · 19 days</div></div>
+        <div class="chip">Customize</div>
+      </div></div>
+      <figcaption><b>C · Corners</b><span>One quiet line in each corner, no cards: the most minimal.</span></figcaption>
+      <ul class="n"><li>Closest to "immersion first": the page barely changes.</li><li>Shows less: one line per widget, click to open more.</li></ul>
+    </figure>
+
+    <!-- D: Free grid (edit mode) -->
+    <figure>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="page edit">
+        <div class="gridlines"></div>
+        <div class="center" style="top:34px"><div class="mark"></div><div class="hello">Good evening, Edo</div><div class="field">Search or enter address</div></div>
+        <div class="w" style="left:40px; top:160px; width:120px; height:120px"><div class="k">Amsterdam</div><div class="big">7°</div><div class="row"><span>Cloudy</span><span>9° / 4°</span></div><div class="row" style="margin-top:8px"><span>Tue 8°</span><span>Wed 6°</span></div><i class="handle"></i></div>
+        <div class="w" style="left:200px; top:160px; width:200px; height:80px"><div class="k">Today</div><div class="ev"><b></b>14:00 Design review</div><div class="ev"><i class="tick"></i>Buy milk</div><i class="handle"></i></div>
+        <div class="w" style="left:200px; top:248px; width:160px; height:40px"><div class="ev" style="margin:0"><i class="fav"></i>Continue: Liquid Glass guide</div><i class="handle"></i></div>
+        <div class="w" style="right:40px; top:120px; width:80px; height:80px"><div class="k">Focus</div><div class="ring"><span>17:02</span></div><i class="handle"></i></div>
+        <div class="w" style="right:40px; top:208px; width:80px; height:80px"><div class="k">Holiday</div><div class="big">19</div><i class="handle"></i></div>
+        <div class="chip on">Done</div>
+      </div></div>
+      <figcaption><b>D · Free grid</b><span>Edit mode: drag widgets anywhere on a 40 pt grid and resize from the corner.</span></figcaption>
+      <ul class="n"><li>Starts from whichever preset you had, then it's yours.</li><li>Grid snapping keeps it tidy; Done leaves edit mode.</li></ul>
+    </figure>
+  </div>
+
+  <h2>The widgets, close up (first pass)</h2>
+  <div class="cards">
+    <div class="cu"><div class="w"><div class="k">Amsterdam</div><div class="big">7°</div><div class="row"><span>Cloudy</span><span>9° / 4°</span></div><div class="note">Open-Meteo, no account. Type a city, or "Use my location".</div></div></div>
+    <div class="cu"><div class="w"><div class="k">Today</div><div class="ev"><b></b>14:00 Design review</div><div class="ev"><b style="background:var(--good)"></b>18:30 Dinner with Sam</div><div class="ev"><i class="tick"></i>Buy milk</div><div class="note">Calendar and Reminders on this Mac; tick a reminder to finish it.</div></div></div>
+    <div class="cu"><div class="w"><div class="k">Continue reading</div><div class="ev"><i class="fav"></i>Liquid Glass guide</div><div class="ev"><i class="fav"></i>WebKit blog</div><div class="ev"><i class="fav"></i>Recipe: risotto</div><div class="note">Recently closed tabs, and tabs open in your other spaces.</div></div></div>
+    <div class="cu"><div class="w" style="text-align:center"><div class="k" style="text-align:left">Focus</div><div class="ring"><span>17:02</span></div><div class="btns"><span>Reset</span><span class="p">Pause</span></div><div class="note">Pomodoro: 25 min focus, 5 min break; a quiet chime at the end.</div></div></div>
+    <div class="cu"><div class="w"><div class="k">Holiday</div><div class="big">19</div><div class="row"><span>days left</span><span>24 Dec</span></div><div class="note">Pick a name and a date; several countdowns allowed.</div></div></div>
+  </div>
+</div>
+<script>
+const set = t => { document.documentElement.dataset.theme = t; document.querySelectorAll('.toggle button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); };
+document.querySelectorAll('.toggle button').forEach(b => b.onclick = () => set(b.dataset.t));
+if (matchMedia('(prefers-color-scheme: dark)').matches) set('dark');
+</script>
+</body>
+</html>

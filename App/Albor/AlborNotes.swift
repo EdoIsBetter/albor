@@ -76,6 +76,10 @@ final class AlborWindowUI {
     }
 
     var notesOpen = false
+    /// The bookmark the ⌘D card shows, while it's open.
+    var bookmarkCardID: UUID?
+    /// The ⌘D bookmark card is open: the field's hover buttons stay shown under it.
+    var bookmarkCardOpen: Bool { bookmarkCardID != nil }
     /// Ask Albor's full page is showing in the page card.
     var askOpen = false
     /// Full screen: the window background goes solid (no desktop to show through).
@@ -239,6 +243,6 @@ struct AlborNotesButton: View {
         .labelStyle(.iconOnly)
         .foregroundStyle(color)
         .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen))
-        .help("Notes")
+        .alborHelp("Notes")
     }
 }

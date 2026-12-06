@@ -324,7 +324,7 @@ private struct AlborSettingsAboutRow: View {
                 Image("AlborMark")
                     .resizable()
                     .renderingMode(.template)
-                    .foregroundStyle(NookDesign.Surface.dawn)
+                    .foregroundStyle(AlborAccent.shared.color ?? NookDesign.Surface.dawn)   // Albor: the space colour
                     // The SVG box is 120/92 of the glyph: a 16 glyph, like the line icons.
                     .frame(width: 16 * 120 / 92, height: 16 * 120 / 92)
                     .frame(width: NookDesign.Size.settingsChip, height: NookDesign.Size.settingsChip)

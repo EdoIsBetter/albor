@@ -20,11 +20,13 @@ struct SidebarHistoryButtons: View {
     var body: some View {
         HStack(spacing: NookDesign.SidebarChrome.gap) {
             Button("Go Back", systemImage: "arrow.left", action: goBack)
+                .alborHelp("Go back", .goBack)
                 .disabled(!canGoBack)
                 .contextMenu {
                     NavigationHistoryContextMenu(historyType: .back, windowState: windowState)
                 }
             Button("Go Forward", systemImage: "arrow.right", action: goForward)
+                .alborHelp("Go forward", .goForward)
                 .disabled(!canGoForward)
                 .contextMenu {
                     NavigationHistoryContextMenu(historyType: .forward, windowState: windowState)
@@ -34,6 +36,7 @@ struct SidebarHistoryButtons: View {
                 Image(systemName: session?.isLoading == true ? "xmark" : "arrow.clockwise")
             }
             .accessibilityLabel(session?.isLoading == true ? "Stop Loading" : "Reload")
+            .alborHelp(session?.isLoading == true ? "Stop loading" : "Reload this page", session?.isLoading == true ? .stopLoading : .refresh)
         }
         .nookSidebarIconButtons()
     }

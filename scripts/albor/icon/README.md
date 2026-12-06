@@ -9,3 +9,7 @@
   - Render it with headless Chrome: `--default-background-color=00000000 --window-size=1024,1024 --screenshot=mark-layer.png`.
 
 `Nook/Assets.xcassets/AlborIcon.appiconset` is the old picture icon (Big Sur grid), kept for reference.
+
+## Debug icon and name (owner, 6 Dec 2026)
+
+The Debug build is "Albor Debug" with `Nook/AlborDebug.icon`: the same gold Dawn layer on a tile that fades from charcoal `display-p3 0.17 0.17 0.20` (top) to purple `0.24 0.16 0.52` (bottom). Only the Debug configuration uses it (`ASSETCATALOG_COMPILER_APPICON_NAME = AlborDebug`, display name `Albor Debug`). The file stays `Albor.app` so the debug scripts keep their paths; `scripts/albor/run` sets `CFBundleName` to "Albor Debug" before signing, because Xcode's generated Info.plist keeps it at the product name (the app menu, About and Quit read it). Release builds are unchanged.

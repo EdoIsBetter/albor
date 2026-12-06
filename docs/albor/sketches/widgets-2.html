@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albor New Tab Widgets, round 2</title>
+<style>
+/* Round 2 (owner, 6 Dec 2026): every widget gets an illustration band; weather is an animated scene.
+   One anatomy for all cards: 280 × 180, r20, a 92 pt illustration band on top (inset 6, r14, concentric),
+   info below at 14 in. The no-card style keeps the content as text with a small live glyph.
+   A mock Customize panel switches layout and style on a preview of the page. */
+:root {
+  --page: #E9E4DB; --space: #6F94C8; --win: #F3EFE8; --surface: #FFFDF9; --ink: #1F1B16;
+  --ink2: rgba(31,27,22,.58); --ink3: rgba(31,27,22,.34); --line: rgba(31,27,22,.10);
+  --cardBg: rgba(255,253,249,.78); --cardEdge: rgba(31,27,22,.08); --good: #4E9A6B;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --night: 0;
+}
+:root[data-theme="dark"] {
+  --page: #121110; --win: #1B1916; --surface: #23201C; --ink: rgba(255,248,238,.93);
+  --ink2: rgba(255,248,238,.58); --ink3: rgba(255,248,238,.34); --line: rgba(255,248,238,.10);
+  --cardBg: rgba(42,39,36,.72); --cardEdge: rgba(255,248,238,.09); color-scheme: dark; --night: 1;
+}
+:root { --chrome: color-mix(in oklab, var(--space) 16%, var(--win)); --tint: color-mix(in oklab, var(--space) 10%, var(--surface));
+  --spaceSoft: color-mix(in oklab, var(--space) 28%, var(--surface)); --spaceMid: color-mix(in oklab, var(--space) 62%, var(--surface));
+  --primary: color-mix(in oklab, var(--space) 72%, var(--win)); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 var(--font); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 32px 20px 72px; display: flex; flex-direction: column; gap: 22px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 22px 0 0; }
+.lede { color: var(--ink2); margin: 4px 0 0; max-width: 78ch; font-size: 14px; }
+.seg { display: inline-flex; gap: 2px; background: var(--line); padding: 3px; border-radius: 10px; }
+.seg button { border: 0; background: transparent; color: var(--ink); font: 600 12px var(--font); padding: 5px 11px; border-radius: 8px; cursor: pointer; }
+.seg button.on { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.14); }
+.tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sw { width: 20px; height: 20px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.sw.on { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- Card anatomy ---------- */
+.card { position: relative; width: 280px; height: 180px; border-radius: 20px; background: var(--cardBg);
+  box-shadow: inset 0 0 0 .5px var(--cardEdge), 0 10px 28px -18px rgba(0,0,0,.35);
+  backdrop-filter: blur(18px) saturate(1.4); overflow: hidden; color: var(--ink); flex: none; }
+.band { position: absolute; left: 6px; right: 6px; top: 6px; height: 92px; border-radius: 14px; overflow: hidden; }
+.band svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.info { position: absolute; left: 14px; right: 14px; top: 106px; bottom: 12px; display: flex; flex-direction: column; justify-content: space-between; }
+.l1 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.big { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.t { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s { font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kick { position: absolute; left: 14px; top: 14px; z-index: 2; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  padding: 3px 8px; border-radius: 8px; background: rgba(255,253,249,.72); color: #1F1B16; backdrop-filter: blur(8px); }
+.pill { height: 24px; padding: 0 10px; border-radius: 8px; background: var(--tint); font: 600 11px var(--font); display: inline-flex; align-items: center; border: 0; color: var(--ink); cursor: pointer; }
+.pill.p { background: var(--primary); color: #fff; }
+.row { display: flex; gap: 6px; align-items: center; }
+
+/* ---------- Weather scenes ---------- */
+.sky { transition: fill .6s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
+@keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes driftB { from { transform: translateX(10px); } to { transform: translateX(-12px); } }
+@keyframes fall { from { transform: translate(0, -24px); } to { transform: translate(-10px, 110px); } }
+@keyframes snow { 0% { transform: translate(0, -10px); } 50% { transform: translate(6px, 50px); } 100% { transform: translate(-4px, 105px); } }
+@keyframes twinkle { 50% { opacity: .25; } }
+@keyframes flash { 0%, 92%, 100% { opacity: 0; } 93%, 95% { opacity: .55; } 94% { opacity: .15; } }
+@keyframes float { 50% { transform: translateY(-3px); } }
+.rays { transform-origin: 226px 40px; animation: spin 60s linear infinite; }
+.halo { transform-origin: 226px 40px; animation: glow 5s ease-in-out infinite; }
+.c1 { animation: drift 18s ease-in-out infinite alternate; }
+.c2 { animation: driftB 24s ease-in-out infinite alternate; }
+.drop { animation: fall .9s linear infinite; }
+.flake { animation: snow 6s linear infinite; }
+.star { animation: twinkle 3.5s ease-in-out infinite; }
+.bolt { animation: flash 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* ---------- Other bands ---------- */
+.now { animation: float 4s ease-in-out infinite; }
+.leaf { animation: float 5s ease-in-out infinite; }
+.leaf:nth-child(2) { animation-delay: -1.6s; } .leaf:nth-child(3) { animation-delay: -3.2s; }
+
+/* ---------- No-card style ---------- */
+.plain { display: flex; gap: 10px; align-items: center; color: var(--ink); min-width: 0; }
+.plain .glyph { width: 34px; height: 34px; border-radius: 10px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line); overflow: hidden; position: relative; flex: none; }
+.plain .glyph svg { width: 100%; height: 100%; display: block; }
+.plain .big { font-size: 22px; }
+
+/* ---------- Close-ups ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.stage { position: relative; border-radius: 18px; padding: 22px; min-height: 238px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: var(--surface); box-shadow: 0 0 0 .5px var(--line); overflow: hidden; }
+.stage::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 15% 0%, color-mix(in oklab, var(--space) 20%, transparent), transparent 62%); }
+.stage > * { position: relative; }
+.cap { color: var(--ink2); font-size: 12px; text-align: center; max-width: 280px; }
+
+/* ---------- Preview window + Customize mock ---------- */
+.preview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .preview { grid-template-columns: 1fr; } }
+.win { position: relative; aspect-ratio: 16 / 9.4; border-radius: 18px; background: var(--chrome); overflow: hidden; box-shadow: 0 0 0 .5px var(--line), 0 24px 50px -28px rgba(0,0,0,.45); container-type: inline-size; }
+.bar { position: absolute; left: 6px; right: 6px; top: 6px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.bar i { width: 11px; height: 11px; border-radius: 50%; } .bar i:nth-child(1){background:#FF5F57} .bar i:nth-child(2){background:#FEBC2E} .bar i:nth-child(3){background:#28C840}
+.pg { position: absolute; left: 6px; right: 6px; top: 40px; bottom: 6px; border-radius: 14px; background: var(--surface); overflow: hidden; }
+.scale { position: absolute; left: 0; top: 0; width: 1100px; height: 590px; transform-origin: 0 0; }
+.hero { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; transition: top .45s cubic-bezier(.2,.9,.25,1.05); }
+.mark { width: 64px; height: 52px; }
+.hello { font-weight: 600; font-size: 22px; margin-top: 10px; }
+.field { margin-top: 16px; width: 520px; height: 44px; border-radius: 14px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line); display: flex; align-items: center; padding: 0 16px; color: var(--ink3); font-size: 15px; }
+.dots { display: flex; gap: 14px; margin-top: 18px; } .dots span { width: 44px; height: 44px; border-radius: 14px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line); }
+.slot { position: absolute; transition: left .45s cubic-bezier(.2,.9,.25,1.05), top .45s cubic-bezier(.2,.9,.25,1.05), opacity .3s; }
+.gridlines { position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; opacity: 0; transition: opacity .3s; }
+.free .gridlines { opacity: .7; }
+.free .card { outline: 1.5px dashed color-mix(in oklab, var(--space) 65%, transparent); outline-offset: 3px; }
+.panel { border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 .5px var(--line), 0 18px 40px -24px rgba(0,0,0,.35); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.panel .lab { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.opt { border: 0; border-radius: 12px; background: var(--tint); padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font: 600 12px var(--font); color: var(--ink); cursor: pointer; text-align: left; }
+.opt.on { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.opt .mini { width: 100%; height: 44px; border-radius: 8px; background: var(--surface); position: relative; overflow: hidden; }
+.opt .mini b { position: absolute; background: var(--spaceSoft); border-radius: 3px; }
+.opt .mini i { position: absolute; left: 50%; top: 10px; width: 40%; height: 6px; transform: translateX(-50%); border-radius: 3px; background: var(--line); }
+.chk { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 4px 2px; }
+.tog { width: 30px; height: 18px; border-radius: 9px; background: var(--primary); position: relative; }
+.tog::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+ul.n { margin: 0; padding-left: 18px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+
+/* ---------- Clocks and timers ---------- */
+.tag { position: absolute; top: 12px; right: 12px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--line); color: var(--ink2); }
+.tag.bold { background: color-mix(in oklab, var(--space) 22%, transparent); color: color-mix(in oklab, var(--space) 70%, var(--ink)); }
+.clk { width: 260px; height: 150px; position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--ink); }
+.clk .digits { font-size: 64px; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.clk .date { font-size: 13px; color: var(--ink2); margin-top: 8px; }
+.words { font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; text-align: center; }
+.words em { font-style: normal; color: var(--ink3); }
+.flip { display: flex; gap: 6px; align-items: center; }
+.fd { position: relative; width: 50px; height: 70px; border-radius: 10px; background: var(--tint); box-shadow: inset 0 0 0 .5px var(--line), 0 6px 14px -10px rgba(0,0,0,.4); font: 600 46px/70px var(--font); text-align: center; font-variant-numeric: tabular-nums; overflow: hidden; perspective: 300px; }
+.fd::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+.fd .flap { position: absolute; left: 0; right: 0; top: 0; height: 50%; overflow: hidden; background: var(--tint); transform-origin: bottom; backface-visibility: hidden; }
+.fd .flap span { display: block; height: 70px; }
+.fd.go .flap { animation: flap .45s cubic-bezier(.4,.1,.6,1) forwards; }
+@keyframes flap { to { transform: rotateX(-90deg); } }
+.colon { font: 600 40px var(--font); color: var(--ink3); margin-top: -6px; }
+.tl-bar { width: 220px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 14px; }
+.tl-bar b { display: block; height: 100%; background: var(--primary); border-radius: 2px; transition: width 1s linear; }
+.mdots { display: grid; grid-template-columns: repeat(13, 10px); gap: 6px; margin-top: 14px; }
+.mdots i { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); transition: opacity .6s, transform .6s; }
+.mdots i.gone { opacity: .14; transform: scale(.7); }
+.tcard .wave { position: absolute; left: 0; right: 0; bottom: 0; transition: height 1s linear; }
+@keyframes waveX { to { transform: translateX(-120px); } }
+.wave svg { position: absolute; left: 0; top: -10px; width: calc(100% + 120px); height: 12px; animation: waveX 4s linear infinite; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>New tab widgets · round 2</h1>
+      <p class="lede">Every card now has an illustration band, and weather is a live scene for each condition. One
+      precise anatomy for all five: 280 × 180, corner 20, a 92 pt band inset 6 (corner 14, concentric), info 14 in.
+      The no-card style keeps the same content as text with a small live glyph. Try the Customize panel on the right.</p>
+    </div>
+    <div class="tools">
+      <span class="s">Space colour</span>
+      <button class="sw on" style="background:#6F94C8" data-c="#6F94C8" aria-label="Blue"></button>
+      <button class="sw" style="background:#7FA36B" data-c="#7FA36B" aria-label="Sage"></button>
+      <button class="sw" style="background:#C77F6A" data-c="#C77F6A" aria-label="Clay"></button>
+      <div class="seg" id="theme"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+    </div>
+  </header>
+
+  <div class="preview">
+    <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="pg"><div class="scale" id="scale">
+      <div class="gridlines"></div>
+      <div class="hero" id="hero">
+        <svg class="mark" viewBox="0 0 120 100" aria-hidden="true"><path d="M14 92 A46 46 0 0 1 106 92 Z" fill="#EEB048"/><rect x="10" y="90" width="100" height="6" rx="3" fill="#EEB048" opacity=".55"/></svg>
+        <div class="hello">Good evening, Edo</div>
+        <div class="field">Search or enter address</div>
+        <div class="dots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div id="slots"></div>
+    </div></div></div>
+    <div class="panel">
+      <h3>Customize</h3>
+      <div><div class="lab">Layout</div>
+        <div class="opts" id="layouts">
+          <button class="opt on" data-v="row"><span class="mini"><i></i><b style="left:8%;top:28px;width:16%;height:10px"></b><b style="left:26%;top:28px;width:16%;height:10px"></b><b style="left:44%;top:28px;width:16%;height:10px"></b><b style="left:62%;top:28px;width:16%;height:10px"></b><b style="left:80%;top:28px;width:12%;height:10px"></b></span>Row</button>
+          <button class="opt" data-v="cols"><span class="mini"><i style="top:18px"></i><b style="left:5%;top:5px;width:18%;height:10px"></b><b style="left:5%;top:17px;width:18%;height:10px"></b><b style="left:5%;top:29px;width:18%;height:10px"></b><b style="right:5%;top:5px;width:18%;height:10px"></b><b style="right:5%;top:17px;width:18%;height:10px"></b></span>Side columns</button>
+          <button class="opt" data-v="corners"><span class="mini"><i style="top:18px"></i><b style="left:5%;top:5px;width:16%;height:8px"></b><b style="right:5%;top:5px;width:16%;height:8px"></b><b style="left:5%;bottom:5px;width:16%;height:8px"></b><b style="right:5%;bottom:5px;width:16%;height:8px"></b></span>Corners</button>
+          <button class="opt" data-v="free"><span class="mini" style="background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:8px 8px"><b style="left:10%;top:22px;width:22%;height:16px"></b><b style="left:40%;top:22px;width:30%;height:10px"></b><b style="right:8%;top:8px;width:14%;height:14px"></b></span>Free grid</button>
+        </div></div>
+      <div><div class="lab">Style</div>
+        <div class="seg" id="style" style="width:100%"><button data-v="card" class="on" style="flex:1">Cards</button><button data-v="plain" style="flex:1">No cards</button></div></div>
+      <div><div class="lab">Widgets</div>
+        <div class="chk">Weather<span class="tog"></span></div><div class="chk">Today<span class="tog"></span></div>
+        <div class="chk">Continue reading<span class="tog"></span></div><div class="chk">Focus<span class="tog"></span></div><div class="chk">Countdown<span class="tog"></span></div></div>
+    </div>
+  </div>
+
+  <h2>Weather scenes</h2>
+  <p class="lede" style="margin:0">One scene per condition, drawn in flat shapes with paper grain, tinted by the space colour so it belongs to the
+  space. Motion is slow and looping (sun rays turn once a minute, clouds drift, rain falls); Reduce Motion stills it. Night follows sunset at the city.</p>
+  <div class="cards" id="weather"></div>
+
+  <h2>The other four</h2>
+  <div class="cards" id="others"></div>
+
+  <h2>No-card style</h2>
+  <p class="lede" style="margin:0">Same content, no surface: text straight on the page, with a 34 pt live glyph from the same illustration.</p>
+  <div class="cards" id="plains"></div>
+
+  <h2>Clock styles</h2>
+  <p class="lede" style="margin:0">The page clock (over the greeting, or as a widget) in six styles: three low-key, three bold. Live.</p>
+  <div class="cards" id="clocks"></div>
+
+  <h2>Timer styles</h2>
+  <p class="lede" style="margin:0">Replacing the ring from round 1. Same 25-minute pomodoro, four ways to show it; this demo runs one minute so the motion shows.</p>
+  <div class="cards" id="timers"></div>
+
+  <h2>Open questions</h2>
+  <ul class="n">
+    <li>Which clock styles and timer styles to keep (several can ship as choices in Customize).</li><li>The sun in Day arc and Sun timer: the gold Dawn colour (a brand moment) or a plain sun yellow, as drawn?</li>
+    <li>Scenes are tinted by the space colour. Keep that, or true-to-life skies?</li>
+    <li>Card size: one size for all (as drawn), or small and wide sizes in the free grid?</li>
+  </ul>
+</div>
+
+<script>
+/* ---------- Scenes (SVG, viewBox 268 × 92: the band) ---------- */
+const W = 268, H = 92;
+const mix = (a, p, b) => `color-mix(in oklab, ${a} ${p}%, ${b})`;
+const S = 'var(--space)';
+const hills = (night) => `
+  <path d="M0 74 C40 62 78 66 112 72 S190 60 268 68 V92 H0Z" fill="${night ? mix(S, 30, '#1B2030') : mix(S, 24, '#B9C7B0')}" opacity=".9"/>
+  <path d="M0 82 C52 74 96 78 140 82 S222 76 268 80 V92 H0Z" fill="${night ? mix(S, 22, '#151A26') : mix(S, 18, '#9DB08F')}"/>`;
+const cloud = (x, y, s, fill, cls) => `<g class="${cls}" style="animation-delay:${-x / 10}s"><g transform="translate(${x} ${y}) scale(${s})">
+  <path d="M8 30 C-4 30 -4 14 10 14 C12 2 30 0 36 10 C42 2 60 4 60 18 C72 18 72 30 60 30 Z" fill="${fill}"/></g></g>`;
+const rain = (n, color) => Array.from({ length: n }, (_, i) => {
+  const x = 20 + (i * 37) % 240, d = (i * 0.137) % .9;
+  return `<line class="drop" style="animation-delay:-${d.toFixed(2)}s" x1="${x}" y1="20" x2="${x - 4}" y2="30" stroke="${color}" stroke-width="1.6" stroke-linecap="round"/>`;
+}).join('');
+const flakes = (n) => Array.from({ length: n }, (_, i) => {
+  const x = 12 + (i * 29) % 250, d = (i * 0.71) % 6, r = 1.3 + (i % 3) * .5;
+  return `<circle class="flake" style="animation-delay:-${d.toFixed(2)}s" cx="${x}" cy="0" r="${r}" fill="#fff" opacity=".9"/>`;
+}).join('');
+const stars = (n) => Array.from({ length: n }, (_, i) => {
+  const x = 10 + (i * 47) % 250, y = 8 + (i * 23) % 44, d = (i * .9) % 3.5;
+  return `<circle class="star" style="animation-delay:-${d}s" cx="${x}" cy="${y}" r="${i % 4 ? .9 : 1.4}" fill="#FFF6E4"/>`;
+}).join('');
+
+const scenes = {
+  clear: { name: 'Clear', temp: '18°', hl: 'H 21°  L 11°', sky: [mix(S, 45, '#A9CCEC'), '#F6E9D6'], svg: () => `
+    <circle class="halo" cx="226" cy="40" r="30" fill="#F6CF7A" opacity=".35"/>
+    <g class="rays">${Array.from({ length: 12 }, (_, i) => `<rect x="224.5" y="10" width="3" height="9" rx="1.5" fill="#F3C565" transform="rotate(${i * 30} 226 40)"/>`).join('')}</g>
+    <circle cx="226" cy="40" r="14" fill="#F5C76A"/>${cloud(20, 18, .55, 'rgba(255,255,255,.85)', 'c1')}${hills(false)}` },
+  cloudy: { name: 'Cloudy', temp: '7°', hl: 'H 9°  L 4°', sky: [mix(S, 30, '#B8C3CE'), '#ECE7DF'], svg: () => `
+    <circle cx="214" cy="30" r="12" fill="#F2D594" opacity=".7"/>
+    ${cloud(130, 6, 1.1, mix(S, 12, '#F3F1EE'), 'c2')}${cloud(30, 16, .9, '#FFFFFF', 'c1')}${cloud(176, 26, .8, mix(S, 18, '#E2E2E2'), 'c1')}${hills(false)}` },
+  rain: { name: 'Rain', temp: '9°', hl: 'H 10°  L 6°', sky: [mix(S, 35, '#7F8D9C'), '#C8CDD3'], svg: () => `
+    <g>${rain(22, 'rgba(255,255,255,.75)')}</g>
+    ${cloud(20, 2, 1.15, mix(S, 20, '#D5D9DE'), 'c2')}${cloud(120, -2, 1.3, mix(S, 15, '#E4E6E9'), 'c1')}${hills(false)}` },
+  storm: { name: 'Thunderstorm', temp: '14°', hl: 'H 17°  L 12°', sky: [mix(S, 40, '#4E5868'), '#9CA3AD'], svg: () => `
+    <rect class="bolt" width="${W}" height="${H}" fill="#FFF8E6"/>
+    <g>${rain(26, 'rgba(255,255,255,.6)')}</g>
+    <path class="bolt" style="animation-delay:-.2s" d="M150 30 L140 52 L150 52 L142 72 L162 46 L152 46 L160 30Z" fill="#FFE59A"/>
+    ${cloud(40, 0, 1.2, mix(S, 25, '#9EA6B1'), 'c2')}${cloud(130, -4, 1.4, mix(S, 22, '#B0B7C0'), 'c1')}${hills(false)}` },
+  snow: { name: 'Snow', temp: '−2°', hl: 'H 0°  L −5°', sky: [mix(S, 28, '#C9D4E0'), '#F3F1ED'], svg: () => `
+    <g>${flakes(30)}</g>${cloud(150, 2, 1, '#FFFFFF', 'c2')}
+    <path d="M0 76 C50 68 96 70 140 75 S220 68 268 72 V92 H0Z" fill="#FFFFFF"/><path d="M0 84 C60 78 110 81 160 84 S230 80 268 82 V92 H0Z" fill="${mix(S, 8, '#EEF1F4')}"/>` },
+  night: { name: 'Clear night', temp: '5°', hl: 'H 9°  L 3°', sky: [mix(S, 40, '#151C33'), mix(S, 25, '#39405E')], svg: () => `
+    ${stars(16)}<circle cx="220" cy="34" r="22" fill="#FFF3D6" opacity=".12"/>
+    <circle cx="220" cy="34" r="12" fill="#FFF3D6"/><circle cx="226" cy="30" r="11" fill="${mix(S, 40, '#1C2440')}"/>${hills(true)}` },
+};
+const skyDefs = (id, [a, b]) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect class="sky" width="${W}" height="${H}" fill="url(#${id})"/>`;
+let uid = 0;
+const sceneSVG = (k) => { const sc = scenes[k], id = 'g' + (uid++); return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${skyDefs(id, sc.sky)}${sc.svg()}</svg>`; };
+
+/* ---------- Bands for the other widgets ---------- */
+const todayBand = () => { const id = 'g' + (uid++); const x = h => 14 + (h - 8) / 14 * 240; return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
+  ${skyDefs(id, [mix(S, 22, 'var(--surface)'), mix(S, 10, 'var(--surface)')])}
+  ${[8, 10, 12, 14, 16, 18, 20, 22].map(h => `<line x1="${x(h)}" y1="18" x2="${x(h)}" y2="76" stroke="var(--line)"/><text x="${x(h)}" y="86" font-size="8" text-anchor="middle" fill="var(--ink3)" font-family="system-ui, -apple-system, Helvetica, sans-serif">${h}</text>`).join('')}
+  <rect x="${x(9.5)}" y="24" width="${x(10.5) - x(9.5)}" height="16" rx="5" fill="${mix(S, 35, 'var(--surface)')}"/>
+  <rect x="${x(14)}" y="30" width="${x(15.5) - x(14)}" height="22" rx="6" fill="var(--space)"/>
+  <rect x="${x(18.5)}" y="44" width="${x(20.5) - x(18.5)}" height="18" rx="6" fill="var(--good)" opacity=".85"/>
+  <g class="now"><line x1="${x(16.9)}" y1="14" x2="${x(16.9)}" y2="78" stroke="#C9473C" stroke-width="1.5"/><circle cx="${x(16.9)}" cy="14" r="3" fill="#C9473C"/></g></svg>`; };
+const readBand = () => { const id = 'g' + (uid++); const page = (x, r, c) => `<g class="leaf"><g transform="translate(${x} 16) rotate(${r} 40 40)">
+  <rect width="80" height="64" rx="9" fill="var(--surface)" stroke="var(--line)"/><rect x="8" y="8" width="12" height="12" rx="3.5" fill="${c}"/>
+  <rect x="26" y="10" width="40" height="4" rx="2" fill="var(--ink3)"/><rect x="26" y="17" width="28" height="3" rx="1.5" fill="var(--line)"/>
+  ${[30, 37, 44, 51].map(y => `<rect x="8" y="${y}" width="${y === 51 ? 40 : 64}" height="3" rx="1.5" fill="var(--line)"/>`).join('')}</g></g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${skyDefs(id, [mix(S, 20, 'var(--surface)'), mix(S, 8, 'var(--surface)')])}
+  ${page(64, -9, '#E2574C')}${page(98, 2, 'var(--space)')}${page(132, 10, '#4E9A6B')}</svg>`; };
+const focusBand = (p) => { const id = 'g' + (uid++); const a = Math.PI * (1 - p), cx = 134 + Math.cos(a) * 96, cy = 84 - Math.sin(a) * 60;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${skyDefs(id, [mix(S, 30, '#F3D7B4'), mix(S, 10, '#FBEFE0')])}
+  <path d="M38 84 A96 60 0 0 1 230 84" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+  <path d="M38 84 A96 60 0 0 1 ${cx.toFixed(1)} ${cy.toFixed(1)}" fill="none" stroke="${mix(S, 70, 'var(--win)')}" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="16" fill="#F6CF7A" opacity=".35" class="halo" style="transform-origin:${cx.toFixed(1)}px ${cy.toFixed(1)}px"/>
+  <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="#F5C76A"/>
+  <rect x="0" y="84" width="${W}" height="8" fill="${mix(S, 30, '#E8D8C3')}"/></svg>`; };
+const countBand = () => { const id = 'g' + (uid++); return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${skyDefs(id, [mix(S, 24, 'var(--surface)'), mix(S, 10, 'var(--surface)')])}
+  <path d="M20 70 C70 70 80 30 130 34 S200 66 236 40" fill="none" stroke="var(--line)" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round"/>
+  <path d="M20 70 C70 70 80 30 130 34" fill="none" stroke="var(--space)" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="20" cy="70" r="4" fill="var(--space)"/>
+  <g class="now"><circle cx="130" cy="34" r="7" fill="var(--surface)" stroke="var(--space)" stroke-width="2.5"/></g>
+  <g transform="translate(236 40)"><line x1="0" y1="0" x2="0" y2="-26" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round"/><path d="M0 -26 L16 -21 L0 -15Z" fill="#C9473C"/><circle r="3" fill="var(--ink2)"/></g></svg>`; };
+
+/* ---------- Cards ---------- */
+const weatherCard = (k = 'cloudy') => { const sc = scenes[k]; return `<div class="card"><div class="band">${sceneSVG(k)}<div class="grain"></div></div>
+  <div class="info"><div class="l1"><span class="big">${sc.temp}</span><span class="s">${sc.hl}</span></div>
+  <div class="l1"><span class="t">${sc.name}</span><span class="s">Amsterdam</span></div></div></div>`; };
+const todayCard = () => `<div class="card"><div class="band">${todayBand()}<div class="grain"></div></div>
+  <div class="info"><div class="l1"><span class="t">14:00 · Design review</span><span class="s">in 12 min</span></div>
+  <div class="l1"><span class="s" style="display:flex;gap:6px;align-items:center"><i style="width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1.3px var(--ink3);display:inline-block"></i>Buy milk</span><span class="s">2 more</span></div></div></div>`;
+const readCard = () => `<div class="card"><div class="band">${readBand()}<div class="grain"></div></div>
+  <div class="info"><div class="l1"><span class="t">Liquid Glass guide</span><span class="s">closed 5 min ago</span></div>
+  <div class="l1"><span class="s">WebKit blog · Risotto recipe</span><span class="s">Work</span></div></div></div>`;
+const focusCard = () => `<div class="card"><div class="band">${focusBand(.32)}<div class="grain"></div></div>
+  <div class="info"><div class="l1"><span class="big">17:02</span><span class="row"><button class="pill">Reset</button><button class="pill p">Pause</button></span></div>
+  <div class="l1"><span class="s">Focus · round 2 of 4</span><span class="s">break at 17:25</span></div></div></div>`;
+const countCard = () => `<div class="card"><div class="band">${countBand()}<div class="grain"></div></div>
+  <div class="info"><div class="l1"><span class="big">19 <span style="font-size:15px;font-weight:600">days</span></span><span class="s">24 Dec</span></div>
+  <div class="l1"><span class="t">Holiday</span><span class="s">47% of the way</span></div></div></div>`;
+
+const glyph = (svg) => `<span class="glyph">${svg}</span>`;
+const plainWeather = (k = 'cloudy') => { const sc = scenes[k]; return `<div class="plain">${glyph(sceneSVG(k).replace('xMidYMid slice', 'xMaxYMid slice'))}<div><div class="big">${sc.temp}</div><div class="s">${sc.name} · Amsterdam</div></div></div>`; };
+const plainToday = () => `<div class="plain">${glyph(todayBand())}<div><div class="t">14:00 Design review</div><div class="s">in 12 min · Buy milk</div></div></div>`;
+const plainRead = () => `<div class="plain">${glyph(readBand())}<div><div class="t">Liquid Glass guide</div><div class="s">Continue reading</div></div></div>`;
+const plainFocus = () => `<div class="plain">${glyph(focusBand(.32))}<div><div class="big">17:02</div><div class="s">Focus · round 2 of 4</div></div></div>`;
+const plainCount = () => `<div class="plain">${glyph(countBand())}<div><div class="big">19 days</div><div class="s">Holiday · 24 Dec</div></div></div>`;
+
+/* ---------- Sections ---------- */
+document.getElementById('weather').innerHTML = Object.keys(scenes).map(k => `<div class="stage">${weatherCard(k)}<div class="cap">${scenes[k].name}</div></div>`).join('');
+document.getElementById('others').innerHTML = [
+  [todayCard(), 'Today: your day as a timeline from Calendar, a red now-line, reminders under it; tick to finish.'],
+  [readCard(), 'Continue reading: the last pages you closed and tabs from other spaces, as a fanned stack.'],
+  [focusCard(), 'Focus: a sun climbs its arc over the 25 minutes; the break starts as it sets.'],
+  [countCard(), 'Countdown: a path to the date with your place on it; several countdowns allowed.'],
+].map(([c, t]) => `<div class="stage">${c}<div class="cap">${t}</div></div>`).join('');
+document.getElementById('plains').innerHTML = [plainWeather(), plainToday(), plainRead(), plainFocus(), plainCount()]
+  .map(c => `<div class="stage" style="min-height:120px">${c}</div>`).join('');
+
+/* ---------- Preview layouts (in a 1100 × 590 page, scaled to fit) ---------- */
+const items = [() => weatherCard('cloudy'), todayCard, readCard, focusCard, countCard];
+const plains = [() => plainWeather('cloudy'), plainToday, plainRead, plainFocus, plainCount];
+const L = {
+  row:     { hero: 70,  pos: [[-1, 0], [-1, 1], [-1, 2], [-1, 3], [-1, 4]].map(([, i]) => [550 - (5 * 196 + 4 * 12) / 2 + i * 208, 360]), scale: .7 },
+  cols:    { hero: 170, pos: [[24, 24], [24, 168], [24, 312], [1100 - 24 - 224, 24], [1100 - 24 - 224, 168]], scale: .8 },
+  corners: { hero: 170, pos: [[24, 24], [1100 - 24 - 224, 24], [24, 590 - 24 - 144], [1100 - 24 - 224, 590 - 24 - 144], [1100 - 24 - 224, 590 - 24 - 144 - 154]], scale: .8 },
+  free:    { hero: 40,  pos: [[80, 280], [400, 280], [400, 440], [880, 200], [880, 360]], scale: .8 },
+};
+let layout = 'row', style = 'card';
+function render() {
+  const l = L[layout], plain = style === 'plain';
+  document.getElementById('hero').style.top = l.hero + 'px';
+  document.getElementById('scale').classList.toggle('free', layout === 'free');
+  const slots = document.getElementById('slots');
+  slots.innerHTML = (plain ? plains : items).map((f, i) => {
+    const [x, y] = l.pos[i];
+    const s = plain ? 1 : l.scale;
+    const py = plain && layout === 'row' ? y + 30 : y;
+    return `<div class="slot" style="left:${x}px;top:${py}px;transform:scale(${s});transform-origin:0 0;${plain ? 'width:200px' : ''}">${f()}</div>`;
+  }).join('');
+}
+function fit() { const pg = document.querySelector('.pg'); document.getElementById('scale').style.transform = `scale(${pg.clientWidth / 1100})`; }
+const seg = (id, cb) => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+  document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); });
+seg('layouts', v => { layout = v; render(); });
+seg('style', v => { style = v; render(); });
+seg('theme', v => document.documentElement.dataset.theme = v);
+document.querySelectorAll('.sw').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b));
+  document.documentElement.style.setProperty('--space', b.dataset.c); });
+if (matchMedia('(prefers-color-scheme: dark)').matches) { document.documentElement.dataset.theme = 'dark'; document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.v === 'dark')); }
+addEventListener('resize', fit); render(); fit();
+
+/* ---------- Clocks ---------- */
+const pad = n => String(n).padStart(2, '0');
+const WORDS = ['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'];
+function wordTime(d) {
+  let h = d.getHours() % 12, m = Math.round(d.getMinutes() / 5) * 5;
+  const names = {0:"o'clock",5:'five past',10:'ten past',15:'quarter past',20:'twenty past',25:'twenty-five past',30:'half past',35:'twenty-five to',40:'twenty to',45:'quarter to',50:'ten to',55:'five to',60:"o'clock"};
+  if (m > 30) h = (h + 1) % 12;
+  const hn = WORDS[h];
+  return m === 0 || m === 60 ? `<em>It's</em> ${hn}<br><em>o'clock</em>` : `<em>It's</em> ${names[m]}<br>${hn}`;
+}
+const clockDefs = [
+  ['Plain', 'low', () => `<div class="clk"><div class="digits" data-c="hm"></div><div class="date" data-c="date"></div></div>`],
+  ['Words', 'low', () => `<div class="clk"><div class="words" data-c="words"></div></div>`],
+  ['Analogue', 'low', () => `<div class="clk"><svg width="130" height="130" viewBox="-65 -65 130 130">
+     <circle r="62" fill="var(--tint)" stroke="var(--line)"/>
+     ${Array.from({length:12},(_,i)=>`<rect x="-1" y="-58" width="2" height="${i%3?5:9}" rx="1" fill="var(--ink3)" transform="rotate(${i*30})"/>`).join('')}
+     <rect data-c="hh" x="-2" y="-32" width="4" height="36" rx="2" fill="var(--ink)"/>
+     <rect data-c="mh" x="-1.5" y="-48" width="3" height="52" rx="1.5" fill="var(--ink)"/>
+     <g data-c="sh"><rect x="-.75" y="-54" width="1.5" height="62" rx=".75" fill="var(--primary)"/></g>
+     <circle r="3.5" fill="var(--primary)"/></svg></div>`],
+  ['Flip (demo flips each second; real one each minute)', 'bold', () => `<div class="clk"><div class="flip"><div class="fd" data-f="0"></div><div class="fd" data-f="1"></div><span class="colon">:</span><div class="fd" data-f="2"></div><div class="fd" data-f="3"></div></div><div class="date" data-c="date"></div></div>`],
+  ['Day arc', 'bold', () => `<div class="clk"><svg width="240" height="120" viewBox="0 0 240 120">
+     <defs><linearGradient id="dayg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--space) 30%, var(--surface))"/><stop offset="1" stop-color="var(--surface)" stop-opacity="0"/></linearGradient></defs>
+     <path d="M16 96 A104 80 0 0 1 224 96 Z" fill="url(#dayg)"/>
+     <path d="M16 96 A104 80 0 0 1 224 96" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+     <path data-c="arcdone" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round"/>
+     <circle data-c="sunh" r="16" fill="#F6CF7A" opacity=".35"/><circle data-c="sun" r="8" fill="#F5C76A"/>
+     <line x1="6" y1="96" x2="234" y2="96" stroke="var(--line)"/>
+     <text x="16" y="112" font-size="10" fill="var(--ink3)" font-family="system-ui, -apple-system, Helvetica, sans-serif">08:21</text><text x="224" y="112" font-size="10" text-anchor="end" fill="var(--ink3)" font-family="system-ui, -apple-system, Helvetica, sans-serif">16:32</text>
+     <text data-c="arct" x="120" y="86" font-size="30" font-weight="600" text-anchor="middle" fill="var(--ink)" font-family="system-ui, -apple-system, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums"></text></svg></div>`],
+  ['Orbit', 'bold', () => `<div class="clk"><svg width="140" height="140" viewBox="-70 -70 140 140">
+     <circle r="64" fill="none" stroke="var(--line)" stroke-width="2"/><circle r="48" fill="none" stroke="var(--line)" stroke-width="2"/><circle r="32" fill="none" stroke="var(--line)" stroke-width="2"/>
+     <circle data-c="ors" r="64" fill="none" stroke="color-mix(in oklab, var(--space) 40%, transparent)" stroke-width="2" stroke-linecap="round" transform="rotate(-90)"/>
+     <circle data-c="orm" r="48" fill="none" stroke="color-mix(in oklab, var(--space) 70%, transparent)" stroke-width="3" stroke-linecap="round" transform="rotate(-90)"/>
+     <circle data-c="orh" r="32" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" transform="rotate(-90)"/>
+     <text data-c="hm" y="6" font-size="17" font-weight="600" text-anchor="middle" fill="var(--ink)" font-family="system-ui, -apple-system, Helvetica, sans-serif" style="font-variant-numeric:tabular-nums"></text></svg></div>`],
+];
+document.getElementById('clocks').innerHTML = clockDefs.map(([n, k, f]) => `<div class="stage" style="min-height:210px"><span class="tag ${k === 'bold' ? 'bold' : ''}">${k === 'bold' ? 'Bold' : 'Low-key'}</span>${f()}<div class="cap">${n}</div></div>`).join('');
+let lastFlip = '';
+function tick() {
+  const d = new Date(), h = d.getHours(), m = d.getMinutes(), sec = d.getSeconds() + d.getMilliseconds() / 1000;
+  const hm = `${pad(h)}:${pad(m)}`;
+  document.querySelectorAll('[data-c="hm"]').forEach(e => e.textContent = hm);
+  document.querySelectorAll('[data-c="date"]').forEach(e => e.textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+  document.querySelectorAll('[data-c="words"]').forEach(e => e.innerHTML = wordTime(d));
+  const rot = (sel, deg) => document.querySelectorAll(`[data-c="${sel}"]`).forEach(e => e.setAttribute('transform', `rotate(${deg})`));
+  rot('hh', (h % 12 + m / 60) * 30); rot('mh', (m + sec / 60) * 6); rot('sh', sec * 6);
+  // Flip: seconds stand in for minutes in the demo, so a flip shows every few seconds.
+  const fl = `${pad(m)}${pad(Math.floor(sec))}`;
+  if (fl !== lastFlip) {
+    document.querySelectorAll('.fd').forEach(e => { const i = +e.dataset.f, nv = fl[i], ov = lastFlip[i] ?? nv;
+      if (nv !== ov) { e.innerHTML = `${nv}<div class="flap"><span>${ov}</span></div>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+      else if (!e.textContent) e.textContent = nv; });
+    lastFlip = fl;
+  }
+  // Day arc: progress between sunrise 08:21 and sunset 16:32 (Amsterdam, December).
+  const rise = 8 * 60 + 21, set = 16 * 60 + 32, now = h * 60 + m + sec / 60;
+  const p = Math.min(1, Math.max(0, (now - rise) / (set - rise))), a = Math.PI * (1 - p);
+  const x = 120 + Math.cos(a) * 104, y = 96 - Math.sin(a) * 80;
+  document.querySelectorAll('[data-c="sun"],[data-c="sunh"]').forEach(e => { e.setAttribute('cx', x); e.setAttribute('cy', y); });
+  document.querySelectorAll('[data-c="arcdone"]').forEach(e => e.setAttribute('d', p > 0 ? `M16 96 A104 80 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}` : ''));
+  document.querySelectorAll('[data-c="arct"]').forEach(e => e.textContent = hm);
+  const ring = (sel, r, frac) => document.querySelectorAll(`[data-c="${sel}"]`).forEach(e => { const c = 2 * Math.PI * r; e.setAttribute('stroke-dasharray', `${(c * frac).toFixed(1)} ${c.toFixed(1)}`); });
+  ring('ors', 64, sec / 60); ring('orm', 48, (m + sec / 60) / 60); ring('orh', 32, ((h % 12) + m / 60) / 12);
+  requestAnimationFrame(tick);
+}
+tick();
+
+/* ---------- Timers (a one-minute demo of the 25-minute pomodoro) ---------- */
+const timerDefs = [
+  ['Line', 'low', 'Big digits, one thin line that empties. Nothing else.', () => `<div class="clk"><div class="digits" style="font-size:52px" data-t="mmss"></div><div class="tl-bar"><b data-t="bar"></b></div><div class="date">Focus · round 2 of 4</div></div>`],
+  ['Minute dots', 'low', 'One dot per minute; each fades as its minute passes. You can count what is left.', () => `<div class="clk"><div class="digits" style="font-size:44px" data-t="mmss"></div><div class="mdots" data-t="dots">${'<i></i>'.repeat(25)}</div></div>`],
+  ['Fill', 'bold', 'The card is the timer: the space colour drains like water, a slow wave on top.', () => `<div class="card tcard" style="height:170px">
+     <div class="wave" data-t="wave" style="background:color-mix(in oklab, var(--space) 34%, var(--surface))"><svg viewBox="0 0 400 12" preserveAspectRatio="none"><path d="M0 6 Q30 0 60 6 T120 6 T180 6 T240 6 T300 6 T360 6 T420 6 V12 H0Z" fill="color-mix(in oklab, var(--space) 34%, var(--surface))"/></svg></div>
+     <div style="position:absolute;left:16px;top:14px" class="s">Focus</div>
+     <div style="position:absolute;left:16px;bottom:14px"><div class="big" style="font-size:40px" data-t="mmss"></div></div>
+     <div style="position:absolute;right:14px;bottom:16px" class="row"><button class="pill">Reset</button><button class="pill p">Pause</button></div></div>`],
+  ['Sun', 'bold', 'A sun crosses its arc over the session and sets as the break starts.', () => `<div class="card" style="height:170px"><div class="band" style="height:96px" data-t="sunband"></div>
+     <div class="info" style="top:110px"><div class="l1"><span class="big" data-t="mmss"></span><span class="row"><button class="pill">Reset</button><button class="pill p">Pause</button></span></div></div></div>`],
+];
+document.getElementById('timers').innerHTML = timerDefs.map(([n, k, c, f]) => `<div class="stage"><span class="tag ${k === 'bold' ? 'bold' : ''}">${k === 'bold' ? 'Bold' : 'Low-key'}</span>${f()}<div class="cap"><b>${n}</b> · ${c}</div></div>`).join('');
+const t0 = Date.now();
+let lastSun = -1;
+function timerTick() {
+  const total = 60, left = Math.max(0, total - ((Date.now() - t0) / 1000) % (total + 2)), frac = left / total;
+  const shown = left / total * 25 * 60, mm = Math.floor(shown / 60), ss = Math.floor(shown % 60);
+  document.querySelectorAll('[data-t="mmss"]').forEach(e => e.textContent = `${pad(mm)}:${pad(ss)}`);
+  document.querySelectorAll('[data-t="bar"]').forEach(e => e.style.width = (frac * 100) + '%');
+  document.querySelectorAll('[data-t="dots"] i').forEach((e, i) => e.classList.toggle('gone', i >= Math.ceil(frac * 25)));
+  document.querySelectorAll('[data-t="wave"]').forEach(e => e.style.height = (8 + frac * 150) + 'px');
+  const step = Math.round((1 - frac) * 200);
+  if (step !== lastSun) { document.querySelectorAll('[data-t="sunband"]').forEach(e => e.innerHTML = focusBand(1 - frac) + '<div class="grain"></div>'); lastSun = step; }
+  requestAnimationFrame(timerTick);
+}
+timerTick();
+
+</script>
+</body>
+</html>

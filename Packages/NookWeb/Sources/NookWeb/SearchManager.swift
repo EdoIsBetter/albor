@@ -372,8 +372,20 @@ public class SearchManager {
             try Task.checkCancellation()
             guard let jsonArray = try JSONSerialization.jsonObject(with: data) as? [Any],
                   jsonArray.count >= 2, let strings = jsonArray[1] as? [String] else { return [] }
-            return strings.prefix(5).map {
-                SearchSuggestion(text: $0, type: isLikelyURL($0) ? .url : .search)
+            // Albor (owner, 6 Dec 2026): Google's richer answer marks direct site links
+            // ("youtu" → youtube.com) as NAVIGATION; they show as a site row, not a search.
+            let types = (jsonArray.count >= 5 ? (jsonArray[4] as? [String: Any])?["google:suggesttype"] as? [String] : nil) ?? []
+            let titles = jsonArray.count >= 3 ? jsonArray[2] as? [String] ?? [] : []
+            return strings.prefix(5).enumerated().map { index, text in
+                if index < types.count, types[index] == "NAVIGATION", let url = URL(string: text), let host = url.host {
+                    let title = index < titles.count ? titles[index].trimmingCharacters(in: .whitespaces) : ""
+                    // No title: the address itself, without its scheme (the row adds the host only
+                    // when it says something the label doesn't).
+                    var site = host.replacingOccurrences(of: "www.", with: "") + url.path
+                    if site.hasSuffix("/") { site.removeLast() }
+                    return SearchSuggestion(text: text, type: .url, label: title.isEmpty ? site : title, icon: "globe")
+                }
+                return SearchSuggestion(text: text, type: isLikelyURL(text) ? .url : .search)
             }
         } catch { return [] }
     }
@@ -386,7 +398,10 @@ public class SearchManager {
         switch SearchProvider(rawValue: engine) {
         case .google:
             base = "https://suggestqueries.google.com/complete/search"
-            items = [URLQueryItem(name: "client", value: "firefox"), URLQueryItem(name: "q", value: query)]
+            // "chrome" adds each row's kind, so direct site links can be told apart; UTF-8 asked for
+            // explicitly, as that client otherwise answers in Latin-1 for some languages.
+            items = [URLQueryItem(name: "client", value: "chrome"), URLQueryItem(name: "ie", value: "UTF-8"),
+                     URLQueryItem(name: "oe", value: "UTF-8"), URLQueryItem(name: "q", value: query)]
         case .duckDuckGo:
             base = "https://duckduckgo.com/ac/"
             items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "type", value: "list")]

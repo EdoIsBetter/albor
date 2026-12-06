@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widgets while you browse</title>
+<style>
+/* Owner, 6 Dec 2026: make the widgets useful in the actual experience, e.g. see the pomodoro timer while working in other tabs.
+   Owner's answers:
+   - Focus away from the new tab: "a small icon that shows the timer and when you click on it you can have more control plus a picture in picture button".
+   - Session end: chip pulses + sound, macOS notification, auto-start the next, quiet sites in focus, and "a fullscreen tell, eg the edges of
+     your screen have a glowing pulse or something, refine the idea".
+   - Other widgets: up next, continue reading, countdown, weather, all customizable.
+   Tokens as round 7: type 11/12/13/15, SF Rounded Light numbers, radii 20 / 14 / 8, toolbar 40, controls 28, gap 6 around the card.
+   Accents: coral → gold for focus, blue for calendar and breaks. */
+:root { --space: #2F3E5C; --frame: linear-gradient(160deg, #34466A, #1E2940);
+  --card: #1F1D1B; --tb: rgba(255,255,255,.035); --ink: rgba(255,250,242,.94); --ink2: rgba(255,250,242,.58); --ink3: rgba(255,250,242,.30);
+  --hair: rgba(255,250,242,.10); --ctl: rgba(255,255,255,.07); --ctlEdge: rgba(255,255,255,.08); --pop: #2A2725; --popEdge: rgba(255,255,255,.08);
+  --blue: #4C9BEF; --coral: linear-gradient(135deg, #EC7446, #F4B04B); --c1: #EC7446; --c2: #F4B04B;
+  --font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --round: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; }
+:root[data-theme="light"] { --space: #6F94C8; --frame: linear-gradient(160deg, #8FAEDA, #6F8FBD);
+  --card: #FFFDF9; --tb: rgba(30,27,23,.025); --ink: #1E1B17; --ink2: rgba(30,27,23,.58); --ink3: rgba(30,27,23,.32);
+  --hair: rgba(30,27,23,.09); --ctl: rgba(30,27,23,.05); --ctlEdge: rgba(30,27,23,.08); --pop: #FFFDF9; --popEdge: rgba(30,27,23,.08); --blue: #2F84E6; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #F3EFE8; color: #1E1B17; font: 500 13px/18px var(--font); -webkit-font-smoothing: antialiased; }
+:root:not([data-theme="light"]) body { background: #141311; color: rgba(255,250,242,.94); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 96px; display: flex; flex-direction: column; gap: 40px; }
+h1 { font: 600 20px/24px var(--font); margin: 0; } h2 { font: 600 15px/20px var(--font); margin: 0; }
+.lede { opacity: .62; margin: 4px 0 0; max-width: 78ch; }
+.tools { display: flex; gap: 8px; margin-top: 12px; }
+.tools button { font: 500 12px var(--font); height: 28px; padding: 0 12px; border-radius: 14px; border: 0; cursor: pointer; background: rgba(127,127,127,.16); color: inherit; }
+ol.notes { margin: 12px 0 0; padding-left: 18px; opacity: .78; max-width: 86ch; display: flex; flex-direction: column; gap: 4px; }
+ol.notes b { font-weight: 600; }
+
+/* ---------- window ---------- */
+.win { position: relative; width: 1072px; height: 600px; border-radius: 14px; overflow: hidden; background: var(--frame); color: var(--ink); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.lights { position: absolute; left: 12px; top: 18px; display: flex; gap: 8px; } .lights i { width: 12px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.22); }
+.side { position: absolute; left: 0; top: 46px; width: 224px; bottom: 0; padding: 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.side .favs { display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-bottom: 10px; } .side .favs i { height: 44px; border-radius: 14px; background: rgba(255,255,255,.08); }
+.side .tab { height: 32px; border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: 500 13px var(--font); color: rgba(255,250,242,.8); }
+.side .tab i { width: 16px; height: 16px; border-radius: 4px; background: rgba(255,255,255,.22); flex: none; } .side .tab.on { background: rgba(255,255,255,.12); color: #fff; }
+.card { position: absolute; left: 224px; top: 6px; right: 6px; bottom: 6px; border-radius: 20px; background: var(--card); overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.tb { height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; background: var(--tb); border-bottom: 1px solid var(--hair); }
+.ib { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; color: var(--ink2); flex: none; }
+.ib svg, .chip svg { width: 16px; height: 16px; }
+.url { flex: 1; max-width: 460px; white-space: nowrap; overflow: hidden; height: 28px; border-radius: 14px; background: var(--ctl); display: flex; align-items: center; padding: 0 12px; gap: 8px; color: var(--ink2); font: 500 13px var(--font); margin-left: 4px; }
+.url b { color: var(--ink); font-weight: 500; }
+.sp { flex: 1; }
+.chip { height: 28px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; font: 600 12px var(--font); color: var(--ink); background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctlEdge); flex: none; white-space: nowrap; }
+.chip .t { font-variant-numeric: tabular-nums; }
+.chip .s { color: var(--ink2); font-weight: 500; }
+.chip.ai { background: none; box-shadow: none; color: var(--ink2); }
+.page { position: absolute; top: 41px; left: 0; right: 0; bottom: 0; padding: 40px 120px; overflow: hidden; }
+.page .k { font: 600 11px var(--font); color: var(--ink2); letter-spacing: .02em; }
+.page h3 { font: 600 28px/34px Georgia, serif; margin: 8px 0 16px; max-width: 520px; }
+.page p { margin: 0 0 12px; color: var(--ink2); font: 400 15px/24px Georgia, serif; max-width: 620px; }
+
+/* ---------- focus chip ---------- */
+.ring { width: 18px; height: 18px; flex: none; transform: rotate(-90deg); }
+.chip.focus { padding-left: 5px; }
+.chip.focus.glow { animation: chipglow 2.4s ease-in-out infinite; }
+@keyframes chipglow { 0%,100% { box-shadow: inset 0 0 0 1px var(--ctlEdge), 0 0 0 0 rgba(236,116,70,0); } 50% { box-shadow: inset 0 0 0 1px rgba(236,116,70,.6), 0 0 14px 2px rgba(236,116,70,.45); } }
+
+/* ---------- popover ---------- */
+.pop { position: absolute; width: 288px; border-radius: 20px; background: var(--pop); box-shadow: 0 0 0 1px var(--popEdge), 0 18px 48px rgba(0,0,0,.35); padding: 16px; display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
+.pop .head { display: flex; align-items: center; gap: 6px; font: 600 11px/16px var(--font); color: var(--ink2); } .pop .head .r { margin-left: auto; }
+.pop .head svg { width: 14px; height: 14px; }
+.btn { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctlEdge); color: var(--ink); flex: none; }
+.btn svg { width: 14px; height: 14px; } .btn.p { width: 44px; height: 44px; background: var(--coral); color: #fff; box-shadow: none; } .btn.p svg { width: 18px; height: 18px; }
+.rowc { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.opt { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 4px; font: 500 13px var(--font); }
+.opt .d { flex: 1; } .opt .d small { display: block; font: 500 11px/14px var(--font); color: var(--ink2); }
+.sw { width: 32px; height: 20px; border-radius: 10px; background: var(--hair); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.sw.on { background: var(--c1); } .sw.on::after { left: 14px; }
+.sep { height: 1px; background: var(--hair); margin: 0 -16px; }
+.wide { height: 36px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctlEdge); font: 600 13px var(--font); flex: 1; }
+.wide svg { width: 16px; height: 16px; }
+.pips { display: flex; gap: 4px; } .pips i { width: 6px; height: 6px; border-radius: 3px; background: var(--hair); } .pips i.on { background: var(--coral); }
+.num { font-family: var(--round); font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+
+/* ---------- screen (PiP + edge glow) ---------- */
+.screen { position: relative; width: 1072px; height: 600px; border-radius: 14px; overflow: hidden; background: linear-gradient(150deg, #3B4B63, #1F2633 60%, #2E2420); color: rgba(255,250,242,.94); }
+.menubar { height: 24px; background: rgba(20,20,24,.55); backdrop-filter: blur(20px); display: flex; align-items: center; gap: 16px; padding: 0 14px; font: 600 12px var(--font); }
+.menubar .r { margin-left: auto; display: flex; gap: 14px; font-weight: 500; opacity: .85; }
+.app { position: absolute; border-radius: 12px; overflow: hidden; background: #1C1D21; box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06); }
+.app .bar { height: 32px; background: #24262B; display: flex; align-items: center; gap: 8px; padding: 0 12px; font: 600 12px var(--font); color: rgba(255,255,255,.6); }
+.code { padding: 14px 18px; font: 12px/20px ui-monospace, Menlo, monospace; color: #9AA4B2; }
+.code b { color: #E6A472; font-weight: 400; } .code i { color: #7FB4E8; font-style: normal; } .code u { color: #A5C88A; text-decoration: none; }
+.pip { position: absolute; width: 248px; height: 72px; border-radius: 20px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 10px;
+  background: rgba(38,35,33,.72); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45); }
+.pip .x { position: absolute; top: -8px; left: -8px; width: 20px; height: 20px; border-radius: 10px; background: rgba(60,58,56,.95); display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.pip .x svg { width: 10px; height: 10px; }
+.glowL { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+.glowL.focus { box-shadow: inset 0 0 0 2px rgba(244,176,75,.55), inset 0 0 36px 6px rgba(236,116,70,.55), inset 0 0 120px 30px rgba(236,116,70,.22); }
+.glowL.brk { box-shadow: inset 0 0 0 2px rgba(124,196,250,.5), inset 0 0 36px 6px rgba(76,155,239,.5), inset 0 0 120px 30px rgba(76,155,239,.18); }
+.glowL.anim { animation: breathe 1.6s cubic-bezier(.4,0,.2,1) 2 both, settle 1.2s 3.2s ease-out both; }
+@keyframes breathe { 0% { opacity: 0; } 45% { opacity: 1; } 100% { opacity: .15; } }
+@keyframes settle { from { opacity: .15; } to { opacity: 0; } }
+.toast { position: absolute; right: 12px; top: 34px; width: 330px; border-radius: 18px; padding: 12px 14px; display: flex; gap: 12px; align-items: center;
+  background: rgba(50,48,52,.78); backdrop-filter: blur(24px); box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.35); font: 500 13px/17px var(--font); }
+.toast .ai { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(160deg, #F6EBDD, #E8D2B6); flex: none; }
+.toast b { font-weight: 600; display: block; } .toast span { opacity: .7; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.mini { position: relative; height: 300px; border-radius: 14px; overflow: hidden; background: linear-gradient(150deg, #3B4B63, #1F2633 60%, #2E2420); }
+.mini .app { left: 40px; top: 40px; right: 40px; bottom: 40px; }
+.cap2 { font: 500 12px/17px var(--font); opacity: .62; margin-top: 8px; } .cap2 b { font-weight: 600; opacity: 1; display: block; }
+
+/* ---------- quiet page ---------- */
+.quiet { position: absolute; top: 41px; left: 0; right: 0; bottom: 0; display: grid; place-items: center; }
+.qcard { width: 380px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qcard .num { font-size: 56px; }
+.qbtns { display: flex; gap: 8px; margin-top: 8px; }
+.qbtns span { height: 36px; border-radius: 18px; padding: 0 16px; display: inline-flex; align-items: center; font: 600 13px var(--font); background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctlEdge); }
+.qbtns span.p { background: var(--coral); color: #fff; box-shadow: none; }
+
+/* ---------- chips gallery + customize ---------- */
+.gal { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 20px; border-radius: 20px; background: var(--card); color: var(--ink); }
+.gal figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.gal figcaption { font: 500 12px/16px var(--font); color: var(--ink2); max-width: 240px; } .gal figcaption b { color: var(--ink); font-weight: 600; display: block; }
+.palette { width: 560px; border-radius: 20px; background: var(--pop); box-shadow: 0 0 0 1px var(--popEdge), 0 18px 48px rgba(0,0,0,.3); padding: 6px; color: var(--ink); }
+.palette .f { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: 500 15px var(--font); color: var(--ink3); border-bottom: 1px solid var(--hair); margin: 0 -6px 6px; padding-left: 18px; }
+.palette .g { font: 600 11px/16px var(--font); color: var(--ink2); padding: 6px 12px 4px; display: flex; align-items: center; gap: 6px; } .palette .g svg { width: 14px; height: 14px; }
+.palette .it { height: 44px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+.palette .it.on { background: var(--ctl); }
+.palette .fav { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font: 600 11px var(--font); color: #fff; flex: none; }
+.palette .it .tt { flex: 1; display: flex; flex-direction: column; } .palette .it small { color: var(--ink2); font: 500 12px var(--font); }
+.palette .it .when { color: var(--ink3); font: 500 12px var(--font); }
+.cust { width: 420px; border-radius: 20px; background: var(--pop); box-shadow: 0 0 0 1px var(--popEdge), 0 18px 48px rgba(0,0,0,.3); padding: 16px; color: var(--ink); display: flex; flex-direction: column; gap: 4px; }
+.cust h4 { margin: 8px 4px 2px; font: 600 11px/16px var(--font); color: var(--ink2); display: flex; align-items: center; gap: 6px; } .cust h4 svg { width: 14px; height: 14px; }
+.seg3 { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--ctl); gap: 2px; flex: none; }
+.seg3 i { font: 500 11px/20px var(--font); font-style: normal; padding: 0 8px; border-radius: 8px; color: var(--ink2); } .seg3 i.on { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--ctlEdge); }
+.lay { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+
+/* ---------- native: copied from the app (owner, 6 Dec 2026: "make them feel more native") ----------
+   Popover grammar = ExtensionLibraryView (the site popover): width 300, padding 12 (Spacing.lg), sections 12 apart;
+   action tiles 44 tall (Size.essentialsTile), r12 (Radius.lg), fill primary 4.5% (Surface.fill), pressed/hover 8%;
+   section titles 15 semibold (Font.title); SiteSettingRow: 32 circle well (on = ink fill, glyph in the background colour;
+   off = ink 16%), title 13 semibold (Font.label), status 12 medium secondary (Font.secondary), padding 4, hover r12;
+   a 1 pt hairline (primary 8%), then a footer pill and a 32 "…" circle in fillPressed.
+   Customize grammar = AlborNewTabCustomize: width 300, padding 16, title 15 semibold, labels 11 semibold secondary,
+   label left and a small system switch right, rows 10 apart, segmented system picker.
+   Toolbar: plain 28 controls like "Albor AI" (icon + 13 label, no box); a capsule only for the update notice. */
+:root { --pfill: rgba(255,250,242,.045); --pfill2: rgba(255,250,242,.08); --phair: rgba(255,250,242,.08); --well: rgba(255,250,242,.16); --pmat: rgba(44,42,40,.94); --accent: #0A84FF; }
+:root[data-theme="light"] { --pfill: rgba(0,0,0,.045); --pfill2: rgba(0,0,0,.08); --phair: rgba(0,0,0,.08); --well: rgba(0,0,0,.16); --pmat: rgba(246,245,244,.96); --accent: #007AFF; }
+.npop { position: absolute; width: 300px; padding: 12px; border-radius: 16px; background: var(--pmat); backdrop-filter: blur(30px); color: var(--ink);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 10px 32px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 12px; }
+.t15 { font: 600 15px/20px var(--font); } .sec12 { font: 500 12px/16px var(--font); color: var(--ink2); }
+.tiles4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tile { height: 44px; border-radius: 12px; background: var(--pfill); display: grid; place-items: center; color: var(--ink); }
+.tile svg { width: 18px; height: 18px; } .tile.hov { background: var(--pfill2); }
+.nrow { display: flex; align-items: center; gap: 12px; padding: 4px; border-radius: 12px; }
+.nrow .w32 { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; flex: none; background: var(--well); color: var(--ink); }
+.nrow .w32.on { background: var(--ink); color: var(--pmat); } .nrow .w32 svg { width: 14px; height: 14px; }
+.nrow .tx { flex: 1; display: flex; flex-direction: column; } .nrow .tx b { font: 600 13px/17px var(--font); } .nrow .tx span { font: 500 12px/16px var(--font); color: var(--ink2); }
+.nrow.hov { background: var(--pfill); }
+.nhair { height: 1px; background: var(--phair); }
+.nfoot { display: flex; align-items: center; justify-content: space-between; }
+.npill { height: 32px; border-radius: 12px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; background: var(--pfill); font: 600 13px var(--font); }
+.npill svg { width: 14px; height: 14px; }
+.ndots { width: 32px; height: 32px; border-radius: 16px; background: var(--pfill2); display: grid; place-items: center; }
+.ndots svg { width: 14px; height: 14px; }
+.ncust { width: 300px; padding: 16px; border-radius: 16px; background: var(--pmat); color: var(--ink); box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 10px 32px rgba(0,0,0,.28);
+  display: flex; flex-direction: column; gap: 16px; font: 400 13px/17px var(--font); }
+.ncust .grp { display: flex; flex-direction: column; gap: 10px; } .ncust .lab { font: 600 11px/14px var(--font); color: var(--ink2); }
+.ncust .rw { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ncust .rw.dim { opacity: .45; }
+.msw { width: 26px; height: 15px; border-radius: 8px; background: var(--well); position: relative; flex: none; }
+.msw::after { content: ""; position: absolute; top: 1px; left: 1px; width: 13px; height: 13px; border-radius: 7px; background: #fff; box-shadow: 0 .5px 1.5px rgba(0,0,0,.35); }
+.msw.on { background: var(--accent); } .msw.on::after { left: 12px; }
+.mseg { display: inline-flex; height: 22px; padding: 1px; border-radius: 7px; background: var(--pfill2); flex: none; }
+.mseg i { font: 500 12px/20px var(--font); font-style: normal; padding: 0 10px; border-radius: 6px; color: var(--ink); }
+.mseg i.on { background: var(--card); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.18); }
+.mbtn { height: 22px; padding: 0 10px; border-radius: 6px; font: 500 12px/22px var(--font); background: var(--pfill2); flex: none; }
+.chip.plain { background: none; box-shadow: none; padding: 0 8px 0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Widgets while you browse</h1>
+    <p class="lede">The new tab widgets, carried into the rest of Albor. Focus gets a small timer icon in the toolbar, a popover with the controls, and a floating picture-in-picture timer.
+    When a session ends the screen edges glow. Up next, weather, countdown and continue reading reach out too, each switchable in Customize.</p>
+    <div class="tools"><button data-t="dark">Dark</button><button data-t="light">Light</button><button id="replay">Replay the glow</button></div>
+  </header>
+
+  <section>
+    <h2>1 · The timer in the toolbar</h2>
+    <p class="lede">While a session runs, a small icon sits at the toolbar's right, before the library button: a ring that drains as time runs out, and the time left. It's there on every tab and only while the timer runs. Click it for the controls.</p>
+    <div class="win" id="win1" style="margin-top:16px"></div>
+    <ol class="notes">
+      <li><b>Icon:</b> plain like "Albor AI" beside it, no box: 28 tall, an 18 ring (coral to gold, 2.5 stroke) and the time in 12 semibold, even-width digits. Under 1 minute the seconds show.</li>
+      <li><b>States:</b> running (coral), paused (ring stops, grey, a pause mark), break (blue ring, "Break"), ended (the icon glows until you click it). All four are drawn below.</li>
+      <li><b>Popover:</b> built like the site popover (the one behind the address bar): 300 wide, the four 44 tiles (reset, pause, skip, picture in picture), a Settings list with round icons and On / Off under each, then Stop and "…" at the foot.</li>
+    </ol>
+    <div class="gal" id="states" style="margin-top:16px"></div>
+  </section>
+
+  <section>
+    <h2>2 · Picture in picture</h2>
+    <p class="lede">Float puts the timer in a small panel that stays above every app, on every desktop, so you can see it while you work outside Albor. Drag it to any corner; it snaps there.</p>
+    <div class="screen" id="pip" style="margin-top:16px"></div>
+    <ol class="notes">
+      <li><b>Panel:</b> 248 × 72, r20, Liquid Glass. Ring 40, time 28 rounded, pause. Hover shows a close button (top left, like macOS picture in picture) and a button back to the tab.</li>
+      <li>It ends when you close it, or stays through breaks and turns blue for them.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>3 · When a session ends: the edge glow</h2>
+    <p class="lede">Your idea, refined: light rises from all four edges of the screen, breathes twice and fades, like the sun from the icons setting. Coral when a focus session ends, blue when a break ends. It sits above everything but clicks pass through it, so nothing is blocked. The icon keeps glowing until you click it.</p>
+    <div class="screen" id="glow" style="margin-top:16px"></div>
+    <div class="pair" style="margin-top:16px">
+      <div><div class="mini"><div class="app"><div class="bar">Notes</div></div><div class="glowL focus"></div></div><div class="cap2"><b>Focus done (coral)</b>Time for a break. The glow, a soft sound and the notification together.</div></div>
+      <div><div class="mini"><div class="app"><div class="bar">Notes</div></div><div class="glowL brk"></div></div><div class="cap2"><b>Break over (blue)</b>Back to work. If auto-start is on, the next session starts as the glow fades.</div></div>
+    </div>
+    <ol class="notes">
+      <li><b>Motion:</b> two breaths of 1.6 s, then a 1.2 s fade, about 4 s in all. With Reduce Motion it's one slow fade in and out, no breathing.</li>
+      <li><b>Where:</b> Screen (every display), Window (only Albor's card edges) or Off, in Customize. It never shows while you're sharing your screen or presenting, and it follows macOS Focus modes.</li>
+      <li><b>With it:</b> the chime (soft, one note) and a macOS notification ("Focus done · 5 min break") with Start break / Skip.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>4 · Quiet sites during focus</h2>
+    <p class="lede">Sites you mark as distracting show a calm page first while a session runs. You can always go through; it just asks once.</p>
+    <div class="win" id="quiet" style="margin-top:16px;height:460px"></div>
+  </section>
+
+  <section>
+    <h2>5 · The other widgets</h2>
+    <p class="lede">Each shows up only when it has something useful to say, and only one at a time beside the timer (a meeting beats rain, rain beats a countdown).</p>
+    <div class="gal" id="others" style="margin-top:16px"></div>
+    <div class="lay" style="margin-top:24px">
+      <div><div class="palette" id="palette"></div><div class="cap2"><b>Continue reading in Smart Search</b>With the field empty, ⌘L lists the pages you were reading first.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>6 · Customize</h2>
+    <p class="lede">A "While browsing" group in the new tab's own Customize popover, in its grammar: label left, a small system switch right (the existing rows shown faded).</p>
+    <div class="lay" style="margin-top:16px"><div class="ncust" id="cust"></div></div>
+  </section>
+</div>
+
+<script>
+/* ---------- icons: Lucide (ISC) ---------- */
+const L = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  back: L('<path d="m15 18-6-6 6-6"/>'), fwd: L('<path d="m9 18 6-6-6-6"/>'), reload: L('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
+  lib: L('<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>'), ai: L('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>'),
+  timer: L('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'), pip: L('<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/>'),
+  pause: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.8" height="10" rx="1.2"/><rect x="9.2" y="3" width="2.8" height="10" rx="1.2"/></svg>',
+  play: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.6-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z"/></svg>',
+  reset: L('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'), skip: L('<path d="M5 4l10 8-10 8V4zM19 5v14"/>'),
+  x: L('<path d="M18 6 6 18M6 6l12 12"/>', 3), out: L('<path d="M7 7h10v10M7 17 17 7"/>'), video: L('<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>'),
+  cal: L('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'), flag: L('<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1.4.9v10.53a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a8 8 0 0 0-4 1"/>'),
+  book: L('<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'),
+  search: L('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'), lock: L('<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  stop: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/></svg>',
+  dots: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>',
+  repeat: L('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+  shield: L('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'),
+  sun: L('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
+  sound: L('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/>'),
+  cloud: L('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>'),
+};
+let n = 0;
+const LOBES = [[19, 38.5, 11], [32.5, 29.5, 15], [47, 38.5, 11]];
+const BASE = 'M8 38.5V43.75A7.75 7.75 0 0 0 15.75 51.5H50.25A7.75 7.75 0 0 0 58 43.75V38.5Z';
+const shapes = t => LOBES.map(([x, y, r]) => `<circle transform="${t}" cx="${x}" cy="${y}" r="${r}"/>`).join('') + `<path transform="${t}" d="${BASE}"/>`;
+const T = { full: 'translate(0 0)', high: 'translate(3.2 -7.5) scale(.9)', higher: 'translate(3.2 -10) scale(.9)', back: 'translate(14.5 -9.5) scale(.72)' };
+
+function icon(kind, size, dark = false) {
+  const id = 'w' + (n++), small = size <= 24;
+  const frostTop = 'rgba(255,255,255,.80)';
+  const frostBot = dark ? 'rgba(214,222,234,.66)' : small ? 'rgba(196,206,222,.95)' : 'rgba(234,238,245,.80)';
+  const backFrostBot = dark ? '#8F98A6' : '#CBD3DF';
+  const defs = `
+    <linearGradient id="${id}sun" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#EC7446"/><stop offset=".9" stop-color="#F4B04B"/></linearGradient>
+    <linearGradient id="${id}moon" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#F6D9A0"/><stop offset=".9" stop-color="#FBEBC8"/></linearGradient>
+    <linearGradient id="${id}blue" x1="0" y1="30" x2="0" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7CC4FA"/><stop offset="1" stop-color="#2F84E6"/></linearGradient>
+    <linearGradient id="${id}frost" x1="0" y1="0" x2="0" y2="52" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${frostTop}"/><stop offset="1" stop-color="${frostBot}"/></linearGradient>
+    <linearGradient id="${id}bfrost" x1="0" y1="2" x2="0" y2="28" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${dark ? '#C9CED6' : '#F4F6FA'}"/><stop offset="1" stop-color="${backFrostBot}"/></linearGradient>
+    <linearGradient id="${id}rimfade" x1="0" y1="0" x2="0" y2="52" gradientUnits="userSpaceOnUse"><stop offset=".2" stop-color="#fff"/><stop offset=".6" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="${id}rimmask"><rect width="64" height="64" fill="url(#${id}rimfade)"/></mask>
+    <filter id="${id}shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="${small ? 2.2 : 3.2}"/></filter>
+    <filter id="${id}blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="${id}rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="erode" radius=".7" result="in"/>
+      <feComposite in="SourceAlpha" in2="in" operator="out" result="e"/><feFlood flood-color="#fff"/><feComposite in2="e" operator="in"/><feGaussianBlur stdDeviation=".45"/></filter>
+    <mask id="${id}moonmask"><rect width="64" height="64" fill="#fff"/><circle cx="__MX" cy="__MY" r="__MR" fill="#000"/></mask>`;
+
+  // What sits behind the cloud, and where the cloud goes.
+  let t = T.full, behind = '', cloudOn = true, alone = '';
+  const sun = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}sun)"/>`;
+  let moonCut = [0, 0, 0];
+  const moon = (cx, cy, r) => { moonCut = [cx + r * .5, cy - r * .42, r * .82]; return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id}moon)" mask="url(#${id}moonmask)"/>`; };
+  const rain = () => [[22.5, 35], [32.5, 37], [42.5, 35]].map(([x, y]) => `<path d="M${x} ${y}L${x - 2.6} ${y + 10}" stroke="url(#${id}blue)" stroke-width="3.6" stroke-linecap="round"/>`).join('');
+  const bolt = () => `<path d="M35.5 29 L26.5 43.5 H32.8 L29.4 56 L41.6 39.6 H35 L38.6 29 Z" fill="url(#${id}blue)" stroke="url(#${id}blue)" stroke-width="1.2" stroke-linejoin="round"/>`;
+  // six-armed flakes: three crossing strokes with rounded ends, small V tips only at large sizes
+  const flake = (x, y, r) => [0, 60, 120].map(a => { const c = Math.cos(a * Math.PI / 180), s2 = Math.sin(a * Math.PI / 180);
+    let d = `M${x - r * s2} ${y - r * c}L${x + r * s2} ${y + r * c}`;
+    if (!small) [1, -1].forEach(k => { const tx = x + k * r * .58 * s2, ty = y + k * r * .58 * c, b = r * .3;
+      [-1, 1].forEach(j => { const ang = (a + j * 50) * Math.PI / 180; d += `M${tx} ${ty}L${tx + k * b * Math.sin(ang)} ${ty + k * b * Math.cos(ang)}`; }); });
+    return `<path d="${d}" stroke="url(#${id}blue)" stroke-width="${small ? 2.3 : 1.7}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`; }).join('');
+  const snow = () => (small ? [[23, 49, 5.6], [42, 49, 5.6]] : [[20.5, 47.5, 4.8], [44.5, 47.5, 4.8], [32.5, 53, 4.8]]).map(([x, y, r]) => flake(x, y, r)).join('');
+  const backCloud = () => `<g filter="url(#${id}shadow)" opacity="${dark ? .4 : .14}" fill="${dark ? '#000' : '#4A5D7E'}" transform="translate(0 2.5)">${shapes(T.back)}</g>
+    <g fill="url(#${id}bfrost)">${shapes(T.back)}</g><g mask="url(#${id}rimmask)"><g filter="url(#${id}rim)" opacity=".5">${shapes(T.back)}</g></g>`;
+  switch (kind) {
+    case 'sun': cloudOn = false; alone = sun(32, 32, 17); break;
+    case 'moon': cloudOn = false; alone = moon(30, 33, 17); break;
+    case 'partly': behind = sun(42, 21, 13.5); break;
+    case 'nightcloud': behind = moon(46.5, 16, 12.5); break; // owner picked C: the clear-night crescent, raised above the cloud
+    case 'cloudy': behind = backCloud(); break;
+    case 'rain': t = T.high; behind = rain(); break;
+    case 'storm': t = T.high; behind = bolt(); break;
+    case 'snow': t = T.high; behind = snow(); break;
+    case 'fog': t = T.higher; behind = ''; break;
+  }
+  const fog = kind === 'fog' ? [[14, 42.5, 36], [20, 50, 30]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="4.6" rx="2.3" fill="url(#${id}frost)"/><rect x="${x}" y="${y}" width="${w}" height="4.6" rx="2.3" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".6"/>`).join('') : '';
+  const fogShadow = kind === 'fog' ? [[14, 42.5, 36], [20, 50, 30]].map(([x, y, w]) => `<rect x="${x}" y="${y + 2}" width="${w}" height="4.6" rx="2.3"/>`).join('') : '';
+  let body;
+  if (!cloudOn) {
+    const shadow = `<g filter="url(#${id}shadow)" opacity="${dark ? .45 : .2}" fill="${dark ? '#000' : '#8A5A3A'}" transform="translate(0 3)">${kind === 'sun' ? '<circle cx="32" cy="32" r="16"/>' : `<circle cx="30" cy="33" r="16" mask="url(#${id}moonmask)"/>`}</g>`;
+    body = shadow + alone;
+  } else {
+    body = `<g filter="url(#${id}shadow)" opacity="${dark ? .5 : small ? .38 : .22}" transform="translate(0 ${small ? 3 : 4.5})" fill="${dark ? '#000' : '#4A5D7E'}">${shapes(t)}${fogShadow}</g>
+      <mask id="${id}out"><rect width="64" height="64" fill="#fff"/><g fill="#000">${shapes(t)}</g></mask>
+      <clipPath id="${id}in">${shapes(t)}</clipPath>
+      <g mask="url(#${id}out)">${behind}</g>
+      <g clip-path="url(#${id}in)"><g filter="url(#${id}blur)">${behind}</g><rect width="64" height="64" fill="url(#${id}frost)"/></g>
+      <g mask="url(#${id}rimmask)"><g filter="url(#${id}rim)" opacity="${dark ? .45 : small ? .5 : .6}">${shapes(t)}</g></g>${fog}`;
+  }
+  const d = defs.replace('__MX', moonCut[0]).replace('__MY', moonCut[1]).replace('__MR', moonCut[2]);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="display:block;overflow:visible"><defs>${d}</defs>${body}</svg>`;
+}
+
+/* ---------- pieces ---------- */
+let gid = 0;
+// ring: frac left 0..1; kind 'focus' | 'break' | 'paused'; size and stroke
+function ring(frac, kind = 'focus', size = 18, sw = 2.5) {
+  const id = 'rg' + (gid++), r = (size - sw) / 2, C = 2 * Math.PI * r, c = size / 2;
+  const col = kind === 'break' ? 'var(--blue)' : kind === 'paused' ? 'var(--ink3)' : `url(#${id})`;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="width:${size}px;height:${size}px">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EC7446"/><stop offset="1" stop-color="#F4B04B"/></linearGradient></defs>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--hair)" stroke-width="${sw}"/>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(C * frac).toFixed(2)} ${C.toFixed(2)}"/></svg>`;
+}
+const focusChip = (state = 'run', t = '18:22', f = .73) => {
+  if (state === 'paused') return `<span class="chip focus plain">${ring(f, 'paused')}<span class="t" style="color:var(--ink2)">${t}</span><span style="width:10px;height:10px;color:var(--ink2);display:grid">${I.pause}</span></span>`;
+  if (state === 'break') return `<span class="chip focus plain">${ring(f, 'break')}<span class="s">Break</span><span class="t">${t}</span></span>`;
+  if (state === 'done') return `<span class="chip focus glow">${ring(0)}<span class="t">Done</span></span>`;
+  return `<span class="chip focus plain">${ring(f)}<span class="t">${t}</span></span>`;
+};
+const toolbar = (chips, url = '<b>theverge.com</b>/2026/12/6/webkit-liquid-glass') => `<div class="tb">
+  <span class="ib">${I.back}</span><span class="ib">${I.fwd}</span><span class="ib">${I.reload}</span>
+  <span class="url"><span style="width:14px;height:14px;display:grid">${I.lock}</span><span>${url}</span></span><span class="sp"></span>
+  ${chips}<span class="ib">${I.lib}</span><span class="chip ai"><span style="width:16px;height:16px;display:grid">${I.ai}</span>Albor AI</span></div>`;
+const sidebar = () => `<div class="lights"><i></i><i></i><i></i></div><div class="side"><div class="favs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  ${['The Verge · Liquid Glass', 'Linear · Albor board', 'Figma · Widgets', 'GitHub · nook', 'Docs · Spacing plan'].map((t, i) => `<div class="tab${i ? '' : ' on'}"><i></i>${t}</div>`).join('')}</div>`;
+const article = () => `<div class="page"><div class="k">TECH · 6 DECEMBER 2026</div><h3>WebKit's new glass effects arrive in Safari 26.2</h3>
+  <p>Apple's latest WebKit release brings the system's translucent material to the web, letting sites blend with what sits behind them while staying readable.</p>
+  <p>Developers can opt in with a single property, and the effect follows the user's accessibility settings automatically, falling back to a solid surface when Reduce Transparency is on.</p>
+  <p>Browsers built on WebKit get the effect for free, which means smaller apps can match the look of Apple's own without writing a renderer of their own.</p></div>`;
+
+const nrow = (ic, t, st, on, hov = false) => `<div class="nrow${hov ? ' hov' : ''}"><span class="w32${on ? ' on' : ''}">${ic}</span><span class="tx"><b>${t}</b><span>${st}</span></span></div>`;
+const popover = () => `<div class="npop" style="right:96px;top:42px">
+  <div style="display:flex;align-items:center;gap:12px">${ring(.73, 'focus', 52, 5)}
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="num" style="font-size:40px">18:22</span><span class="sec12">Focus · session 2 of 4 · break next</span></div></div>
+  <div class="tiles4"><span class="tile">${I.reset}</span><span class="tile hov">${I.pause}</span><span class="tile">${I.skip}</span><span class="tile">${I.pip}</span></div>
+  <div style="display:flex;flex-direction:column;gap:4px"><span class="t15" style="margin-bottom:2px">Settings</span>
+    ${nrow(I.repeat, 'Start the next one by itself', 'On', true)}
+    ${nrow(I.shield, 'Quiet sites', 'On · 4 sites', true)}
+    ${nrow(I.sun, 'Edge glow', 'Screen', true)}
+    ${nrow(I.sound, 'Sound', 'Off', false)}</div>
+  <div class="nhair"></div>
+  <div class="nfoot"><span class="npill">${I.stop}Stop</span><span class="ndots">${I.dots}</span></div></div>`;
+
+const pipPanel = (x, y, kind = 'focus', t = '18:22', f = .73, hover = true) => `<div class="pip" style="left:${x}px;top:${y}px">
+  ${hover ? `<span class="x">${I.x}</span>` : ''}
+  <div style="position:relative;width:40px;height:40px;display:grid;place-items:center;flex:none">${ring(f, kind, 40, 4).replace('style="width', 'style="position:absolute;width')}
+    <span style="width:14px;height:14px;color:${kind === 'break' ? 'var(--blue)' : 'var(--c1)'};display:grid">${I.timer}</span></div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font:500 11px var(--font);opacity:.6;white-space:nowrap">${kind === 'break' ? 'Break' : 'Focus · 2 of 4'}</span><span class="num" style="font-size:28px">${t}</span></div>
+  ${hover ? `<span style="width:28px;height:28px;display:grid;place-items:center;opacity:.75"><span style="width:14px;height:14px;display:grid">${I.out}</span></span>` : ''}
+  <span style="width:32px;height:32px;display:grid;place-items:center"><span style="width:18px;height:18px;display:grid">${I.pause}</span></span></div>`;
+
+const desktopApps = () => `<div class="menubar"><span>Code</span><span style="font-weight:500;opacity:.8">File</span><span style="font-weight:500;opacity:.8">Edit</span><span style="font-weight:500;opacity:.8">View</span><span class="r"><span>Sun 6 Dec</span><span>19:41</span></span></div>
+  <div class="app" style="left:40px;top:56px;width:760px;height:500px"><div class="bar">Widgets.swift — Albor</div><div class="code">
+  <b>struct</b> <i>AlborFocusChip</i>: <i>View</i> {<br>&nbsp;&nbsp;@<i>ObservedObject</i> <b>var</b> timer: <i>FocusTimer</i><br><br>&nbsp;&nbsp;<b>var</b> body: <b>some</b> <i>View</i> {<br>&nbsp;&nbsp;&nbsp;&nbsp;<i>HStack</i>(spacing: <u>6</u>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>FocusRing</i>(left: timer.fraction)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.frame(width: <u>18</u>, height: <u>18</u>)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>Text</i>(timer.label)<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.font(.<i>caption</i>.weight(.semibold).monospacedDigit())<br>&nbsp;&nbsp;&nbsp;&nbsp;}<br>&nbsp;&nbsp;&nbsp;&nbsp;.padding(.horizontal, <u>10</u>)<br>&nbsp;&nbsp;&nbsp;&nbsp;.frame(height: <u>28</u>)<br>&nbsp;&nbsp;}<br>}</div></div>`;
+
+function render() {
+  document.getElementById('win1').innerHTML = sidebar() + `<div class="card">${toolbar(focusChip())}${article()}</div>` + popover();
+  document.getElementById('states').innerHTML = [
+    [focusChip('run'), 'Running', 'Coral ring drains clockwise; the time left.'],
+    [focusChip('paused', '18:22', .73), 'Paused', 'Grey ring and time, a small pause mark.'],
+    [focusChip('break', '4:10', .82), 'Break', 'Blue ring, "Break" before the time.'],
+    [focusChip('done'), 'Ended', 'Glows softly until you click it (the popover then offers the break).'],
+  ].map(([c, b, d]) => `<figure>${c}<figcaption><b>${b}</b>${d}</figcaption></figure>`).join('');
+  document.getElementById('pip').innerHTML = desktopApps() + pipPanel(800, 500) + `<div style="position:absolute;left:852px;top:580px;font:500 11px var(--font);opacity:.5"></div>`;
+  document.getElementById('glow').innerHTML = desktopApps() + `<div class="toast"><span class="ai"></span><div><b>Focus done · 5 min break</b><span>Session 2 of 4. Start break or skip.</span></div></div><div class="glowL focus" id="glowL"></div>`;
+  document.getElementById('quiet').innerHTML = sidebar() + `<div class="card">${toolbar(focusChip(), '<b>youtube.com</b>')}<div class="quiet"><div class="qcard">
+    ${ring(.73, 'focus', 44, 4)}<div style="font:600 15px var(--font)">You're focusing</div><div class="num">18:22</div>
+    <div style="color:var(--ink2);max-width:300px">youtube.com is on your quiet list. It'll be here after the session.</div>
+    <div class="qbtns"><span style="background:color-mix(in oklab, var(--space) 72%, var(--card));color:#fff;box-shadow:none">Back</span><span>Open anyway</span></div></div></div></div>`;
+  document.getElementById('others').innerHTML = [
+    [`<span class="chip" style="padding-left:8px"><span style="width:3px;height:14px;border-radius:2px;background:var(--blue)"></span>Design review<span class="s">in 10 min</span><span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;margin-right:-6px;border-radius:10px;background:var(--blue);color:#fff;font:600 11px var(--font)"><span style="width:12px;height:12px;display:grid">${I.video}</span>Join</span></span>`,
+      'Up next', '10 minutes before an event. Join appears if the event has a call link; the chip leaves when the meeting ends.'],
+    [`<span class="chip" style="padding-left:4px">${icon('rain', 22, document.documentElement.dataset.theme !== 'light')}Rain<span class="s">in 20 min</span></span>`, 'Weather', 'When rain is about to start where you are. The icon is the new set at 22.'],
+    [`<span class="chip" style="padding-left:8px"><span style="width:14px;height:14px;display:grid;color:var(--c1)">${I.flag}</span>Holiday<span class="s">today</span></span>`, 'Countdown', 'On the day only, once; click to dismiss.'],
+    [`<span style="display:inline-flex;gap:6px">${focusChip()}<span class="chip" style="padding-left:8px"><span style="width:3px;height:14px;border-radius:2px;background:var(--blue)"></span>Design review<span class="s">in 10 min</span></span></span>`, 'Together', 'The timer and one other chip at most, 6 apart.'],
+  ].map(([c, b, d]) => `<figure>${c}<figcaption><b>${b}</b>${d}</figcaption></figure>`).join('');
+  document.getElementById('palette').innerHTML = `<div class="f"><span style="width:16px;height:16px;display:grid">${I.search}</span>Search or enter address</div>
+    <div class="g"><span style="display:grid">${I.book}</span>Continue reading</div>
+    ${[['L', '#3B6FD9', 'Liquid Glass design guide', 'developer.apple.com', '5 min ago', true], ['W', '#2F2F2F', 'WebKit features in Safari 26', 'webkit.org · Work space', 'yesterday']].map(([l, c, t, u, w, on]) => `<div class="it${on ? ' on' : ''}"><span class="fav" style="background:${c}">${l}</span><span class="tt"><span>${t}</span><small>${u}</small></span><span class="when">${w}</span></div>`).join('')}
+    <div class="g">Top sites</div><div class="it"><span class="fav" style="background:#5E6AD2">L</span><span class="tt"><span>Linear</span><small>linear.app</small></span></div>`;
+  const rw = (t, ctl, dim = false) => `<div class="rw${dim ? ' dim' : ''}"><span>${t}</span>${ctl}</div>`, sw = on => `<span class="msw${on ? ' on' : ''}"></span>`;
+  document.getElementById('cust').innerHTML = `<span class="t15">New tab</span>
+    <div class="grp"><span class="lab">Show</span>${rw('Greeting', sw(true), true)}${rw('Clock and date', sw(true), true)}${rw('Favorites as shortcuts', sw(true), true)}</div>
+    <div class="grp"><span class="lab">While browsing</span>
+      ${rw('Focus timer in the toolbar', sw(true))}
+      ${rw('Glow at the end', '<span class="mseg"><i class="on">Screen</i><i>Window</i><i>Off</i></span>')}
+      ${rw('Sound and notification', sw(true))}
+      ${rw('Start the next one by itself', sw(true))}
+      ${rw('Quiet sites during focus', '<span style="display:flex;gap:8px;align-items:center"><span class="mbtn">Edit…</span>' + sw(true) + '</span>')}
+      ${rw('Upcoming meeting', sw(true))}
+      ${rw('Rain coming', sw(true))}
+      ${rw('Countdown on the day', sw(true))}
+      ${rw('Continue reading in Smart Search', sw(true))}</div>`;
+}
+const setTheme = t => { document.documentElement.dataset.theme = t; render(); };
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setTheme(b.dataset.t));
+document.getElementById('replay').onclick = () => { const g = document.getElementById('glowL'); g.classList.remove('anim'); void g.offsetWidth; g.classList.add('anim'); };
+const h = location.hash.slice(1); setTheme(h === 'light' ? 'light' : 'dark');
+if (location.hash.includes('still')) document.addEventListener('DOMContentLoaded', () => {});
+</script>
+</body>
+</html>

@@ -459,6 +459,7 @@ struct SpacesSideBarView: View {
                 browserManager.toggleSidebar(for: windowState)
             }
             .nookSidebarIconButtons()
+            .alborHelp("Hide sidebar", .toggleSidebar)   // Albor
             Spacer(minLength: 0)
             if showsHistory, !nookSettings.topBarAddressView {
                 SidebarHistoryButtons()

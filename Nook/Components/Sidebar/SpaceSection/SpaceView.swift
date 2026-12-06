@@ -250,6 +250,8 @@ struct SpaceView: View {
                     SpaceTab(item: row.item, hasChildren: row.hasChildren)
                 }
             }
+            // Albor: the tab card. On the drag wrapper: its own hosting view stops frames reported inside.
+            .modifier(AlborTabCardRow(item: row.item))
             .id(row.item.id)
         }
     }

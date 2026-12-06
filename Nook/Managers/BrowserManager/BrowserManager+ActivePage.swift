@@ -219,9 +219,13 @@ extension BrowserManager {
               NSApp.keyWindow === window.window, let id = window.selectedItemID else { return }
         switch tabs.section(of: id) {
         case .tabs:
-            if let spaceID = tabs.spaceID(of: id) ?? window.spaceID { tabs.pin(id, to: .pinned(spaceID: spaceID)) }
+            if let spaceID = tabs.spaceID(of: id) ?? window.spaceID {
+                tabs.pin(id, to: .pinned(spaceID: spaceID))
+                alborToastPinned(id, pinned: true, in: window)   // Albor
+            }
         case .pinned:
             tabs.unpin(id)
+            alborToastPinned(id, pinned: false, in: window)   // Albor
         default:
             break
         }

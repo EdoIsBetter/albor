@@ -19,21 +19,19 @@ struct ToastView<Content: View>: View {
     }
 
     var body: some View {
+        // Albor: clear glass with a scrim, top centre (AlborToastStyle.swift).
         content
-            .padding(12)
+            .padding(.vertical, NookDesign.Spacing.md)
+            .padding(.horizontal, AlborToastMetrics.leading)
+            .frame(minHeight: AlborToastMetrics.minHeight)
             .fixedSize(horizontal: true, vertical: false)
-            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))
+            .alborToastSurface()
     }
 }
 
 /// Custom toast transition matching FindBar animation exactly (opacity + blur)
 extension AnyTransition {
-    static var toast: AnyTransition {
-        .modifier(
-            active: ToastTransitionModifier(opacity: 0, blur: 8),
-            identity: ToastTransitionModifier(opacity: 1, blur: 0)
-        )
-    }
+    static var toast: AnyTransition { .alborToast }   // Albor: rise, un-blur, fade on a spring
 }
 
 private struct ToastTransitionModifier: ViewModifier {

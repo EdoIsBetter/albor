@@ -502,6 +502,9 @@ public class DownloadManager: NSObject {
             persist()
             announceTidy(download)
         }
+        if state == .completed || state == .failed {
+            NotificationCenter.default.post(name: .alborDownloadDidEnd, object: download)   // Albor: toast
+        }
         if state == .completed || state == .failed || state == .cancelled {
             downloadDelegates[id]?.stopProgressObservation()
             download.download?.delegate = nil
@@ -555,6 +558,7 @@ public class DownloadManager: NSObject {
         completedCount += 1
         Self.announceFinished(destination)
         persist()
+        NotificationCenter.default.post(name: .alborDownloadDidEnd, object: saved)   // Albor: toast
         return saved
     }
 

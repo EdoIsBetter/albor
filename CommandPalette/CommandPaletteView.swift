@@ -90,6 +90,13 @@ struct CommandPaletteView: View {
     /// which Return takes.
     private var visibleSuggestions: [SearchManager.SearchSuggestion] {
         var found = searchManager.suggestions
+        // Albor: Google's own calculator row ("= 3.1 miles") repeats the answer shown on top.
+        if quickAnswer != nil {
+            found = found.filter { row in
+                if case .search = row.type { return !row.text.hasPrefix("= ") }
+                return true
+            }
+        }
         if activeSiteSearch != nil {
             found = found.filter {
                 if case .search = $0.type { return true }
@@ -122,6 +129,12 @@ struct CommandPaletteView: View {
             guard case .tab(let match) = $0.type else { return false }
             return typedStartsTab(userTypedText, title: match.title, url: match.url)
         }
+    }
+
+    /// Albor Smart Search: the answer to a sum or a unit conversion that was typed, if it is one.
+    private var quickAnswer: AlborQuickAnswer? {
+        guard activeSiteSearch == nil, !commandPalette.alborAskMode else { return nil }
+        return AlborQuickAnswer.answer(for: userTypedText)
     }
 
     /// Albor: how many rows sit above the captioned groups: a leading tab, the typed row, Look It
@@ -460,6 +473,14 @@ struct CommandPaletteView: View {
                                     .frame(maxWidth: .infinity)
                             }
 
+                            // Albor Smart Search: a sum or a unit conversion answered on top, as Safari does.
+                            if let answer = quickAnswer {
+                                AlborQuickAnswerCard(answer: answer) {
+                                    AlborToastCenter.shared.postCopied(answer.copyText, windowID: windowState.id)
+                                }
+                                .padding(.horizontal, isInline ? 6 : 0)
+                            }
+
                             if !visibleSuggestions.isEmpty {
                                 CommandPaletteSuggestionsListView(
                                     suggestions: visibleSuggestions,
@@ -657,8 +678,9 @@ struct CommandPaletteView: View {
                         .foregroundStyle(suggestion.isBookmark ? NookDesign.Surface.dawn : Color.secondary)
                         .frame(width: 24, height: 24)
                     Text(label).font(NookDesign.Font.label).lineLimit(1)
-                    if let host = URL(string: suggestion.text)?.host {
-                        Text(host.replacingOccurrences(of: "www.", with: ""))
+                    if let host = URL(string: suggestion.text)?.host?.replacingOccurrences(of: "www.", with: ""),
+                       !label.lowercased().hasPrefix(host.lowercased()) {
+                        Text(host)
                             .font(NookDesign.Font.secondary).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)

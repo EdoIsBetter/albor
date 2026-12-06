@@ -27,6 +27,7 @@ struct AlborAskPage: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(AIService.self) private var aiService
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.alborSpaceTint) private var spaceTint
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
 
@@ -46,7 +47,7 @@ struct AlborAskPage: View {
                                 // A welcome while there's nothing yet, instead of an empty expanse.
                                 VStack(spacing: 12) {
                                     Image("AlborMark").resizable().renderingMode(.template)
-                                        .foregroundStyle(AlborNewTab.gold).frame(width: 56, height: 56)
+                                        .foregroundStyle(spaceTint ?? AlborNewTab.gold).frame(width: 56, height: 56)
                                     Text("What can I help with?").font(.system(size: 22, weight: .semibold))
                                     Text("Ask about the page you're on, your tabs, or anything on the web.")
                                         .font(.system(size: 13)).foregroundStyle(.secondary)
@@ -63,7 +64,7 @@ struct AlborAskPage: View {
                                         answer(aiService.streamingText)
                                     }
                                     HStack(spacing: 6) {
-                                        AlborIcon(.sparkle, size: 13, filled: true).foregroundStyle(AlborNewTab.gold)
+                                        AlborIcon(.sparkle, size: 13, filled: true).foregroundStyle(spaceTint ?? AlborNewTab.gold)
                                         Text(aiService.currentToolName.map { "Using \($0)…" } ?? "Thinking…")
                                             .font(.system(size: 12))
                                             .foregroundStyle(.secondary)
@@ -96,7 +97,7 @@ struct AlborAskPage: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            AlborIcon(.sparkle, size: 16, filled: true).foregroundStyle(AlborNewTab.gold)
+            AlborIcon(.sparkle, size: 16, filled: true).foregroundStyle(spaceTint ?? AlborNewTab.gold)
             Text("Ask Albor").font(.system(size: 15, weight: .semibold))
             Spacer(minLength: 0)
             Button("New chat") { aiService.clearMessages() }

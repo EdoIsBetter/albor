@@ -1,0 +1,334 @@
+// Licensed under GPL-3.0. See LICENSE.
+//
+//  AlborPaperWidgets.swift
+//  Albor
+//
+//  The new tab's widgets drawn on the page itself (owner, 6 Dec 2026: the look of round 1's corners,
+//  docs/albor/sketches/widgets-place.html, option B): no cards, type and line art in the page's ink,
+//  the space colour only for what's live (the timer's ring, the next meeting's bar, today's high).
+//
+//  Type: numbers in SF Pro Rounded Light, 46 for the time and the temperature, 28 for the timer and
+//  the countdown; captions 12/500 secondary; the forecast row 11/500 days over 12/600 temperatures,
+//  14 apart, 8 under the caption. The ring is 40 with a 3 line; the meeting's bar 3 × 30, 10 from its
+//  text. Each widget lines up with the side of the page it sits on (`align`).
+//
+
+import AppKit
+import NookDesign
+import SwiftUI
+
+enum AlborPaperAlign {
+    case leading, trailing, centre
+    var horizontal: HorizontalAlignment { self == .leading ? .leading : self == .trailing ? .trailing : .center }
+    var text: TextAlignment { self == .leading ? .leading : self == .trailing ? .trailing : .center }
+    var frame: Alignment { self == .leading ? .leading : self == .trailing ? .trailing : .center }
+}
+
+enum AlborPaper {
+    static let big: CGFloat = 46
+    static let mid: CGFloat = 28
+    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .light, design: .rounded).monospacedDigit() }
+    static let caption = Font.system(size: 12, weight: .medium)
+    static let title = Font.system(size: 13, weight: .semibold)
+    static let ring: CGFloat = 40
+    static let ringLine: CGFloat = 3
+
+    static func greeting(name: String) -> String {
+        let hello: String
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: hello = "Good morning"
+        case 12..<18: hello = "Good afternoon"
+        default: hello = "Good evening"
+        }
+        let n = name.trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? hello : "\(hello), \(n)"
+    }
+
+    static var date: String { Date().formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+}
+
+// MARK: - Time
+
+/// The time, large, over a caption (the greeting and the date). It updates each minute.
+struct AlborPaperTime: View {
+    var size: CGFloat = AlborPaper.big
+    var caption: String
+    var align: AlborPaperAlign = .leading
+    var captionFirst = false
+    var onCaptionTap: (() -> Void)? = nil
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(alignment: align.horizontal, spacing: captionFirst ? 0 : 2) {
+                if captionFirst { captionText }
+                Text(context.date, format: .dateTime.hour().minute())
+                    .font(AlborPaper.number(size))
+                if !captionFirst { captionText }
+            }
+        }
+    }
+
+    private var captionText: some View {
+        Text(caption)
+            .font(AlborPaper.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(align.text)
+            .onTapGesture { onCaptionTap?() }
+    }
+}
+
+// MARK: - Weather
+
+struct AlborPaperWeather: View {
+    var align: AlborPaperAlign = .trailing
+    var week = true
+    @AppStorage(AlborWidgetKeys.city) private var city = ""
+    @State private var editing = false
+    @Environment(\.alborSpaceTint) private var tint
+
+    var body: some View {
+        let weather = AlborWeather.shared
+        Group {
+            if let now = weather.now {
+                VStack(alignment: align.horizontal, spacing: 2) {
+                    HStack(spacing: 10) {
+                        AlborWeatherIcon(kind: now.kind, size: 34)
+                        Text("\(now.temp)°").font(AlborPaper.number(AlborPaper.big))
+                    }
+                    Text(caption(now)).font(AlborPaper.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if week && now.days.count > 1 {
+                        let days = Array(now.days.dropFirst().prefix(5))
+                        let warmest = days.map(\.high).max()
+                        HStack(spacing: 14) {
+                            ForEach(days) { day in
+                                VStack(spacing: 2) {
+                                    Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                                    Text("\(day.high)°")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(day.high == warmest ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(.primary))
+                                }
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
+                }
+            } else {
+                VStack(alignment: align.horizontal, spacing: 2) {
+                    HStack(spacing: 10) {
+                        AlborWeatherIcon(kind: .cloudy, size: 34).opacity(0.5)
+                        Text("—°").font(AlborPaper.number(AlborPaper.big)).foregroundStyle(.tertiary)
+                    }
+                    Text(city.isEmpty ? "Click to choose a city" : (weather.problem ?? "Loading weather…"))
+                        .font(AlborPaper.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { editing = true }
+        .popover(isPresented: $editing, arrowEdge: .bottom) { AlborWeatherCityEditor() }
+        .help("Click to choose a city")
+        .task(id: city) { AlborWeather.shared.refresh() }
+    }
+
+    private func caption(_ now: AlborWeatherNow) -> String {
+        var parts = [now.city, now.kind.name]
+        if let today = now.days.first { parts.append("H \(today.high)° L \(today.low)°") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - Focus
+
+struct AlborPaperFocus: View {
+    var align: AlborPaperAlign = .leading
+    @Environment(\.alborSpaceTint) private var tint
+
+    var body: some View {
+        let focus = AlborFocus.shared
+        let running = focus.isActive && !focus.isPaused && !focus.isWaiting
+        HStack(spacing: 12) {
+            if align == .trailing { label(focus); ring(focus) } else { ring(focus); label(focus) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if focus.isActive { focus.toggle() } else { focus.start() } }
+        .help(running ? "Pause" : focus.isActive ? "Resume" : "Start a focus session")
+    }
+
+    private func ring(_ focus: AlborFocus) -> some View {
+        let isBreak = focus.phase.isBreak
+        let colour = isBreak ? AlborFocusColor.blue : (tint ?? AlborFocusColor.coral)
+        return ZStack {
+            Circle().stroke(Color.primary.opacity(0.08), lineWidth: AlborPaper.ringLine)
+            Circle()
+                .trim(from: 0, to: focus.isActive ? focus.fraction : 1)
+                .stroke(focus.isPaused && !focus.isWaiting ? AnyShapeStyle(Color.primary.opacity(0.3)) : AnyShapeStyle(colour),
+                        style: StrokeStyle(lineWidth: AlborPaper.ringLine, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(focus.isActive ? 1 : 0.35)
+            if !focus.isActive || focus.isPaused {
+                Image(systemName: "play.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(colour)
+            }
+        }
+        .padding(AlborPaper.ringLine / 2)
+        .frame(width: AlborPaper.ring, height: AlborPaper.ring)
+        .animation(.linear(duration: 0.25), value: focus.fraction)
+    }
+
+    private func label(_ focus: AlborFocus) -> some View {
+        VStack(alignment: align == .trailing ? .trailing : .leading, spacing: 0) {
+            Text(focus.timeLabel)
+                .font(AlborPaper.number(AlborPaper.mid))
+                .contentTransition(.numericText(countsDown: true))
+            Text(focus.isActive
+                 ? (focus.phase.isBreak ? focus.phaseTitle : "Focus · \(focus.session) of \(AlborFocus.sessionsPerSet)")
+                 : "Focus · click to start")
+                .font(AlborPaper.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Next meeting
+
+struct AlborPaperNext: View {
+    var align: AlborPaperAlign = .trailing
+    var open: (URL) -> Void
+    @Environment(\.alborSpaceTint) private var tint
+
+    var body: some View {
+        let agenda = AlborAgenda.shared
+        let next = agenda.events.first { !$0.isAllDay } ?? agenda.events.first
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 1.5).fill(tint ?? Color.accentColor).frame(width: 3, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                if !agenda.eventsAllowed {
+                    Text("Calendar").font(AlborPaper.title)
+                    Button("Allow Calendar Access") { agenda.requestAccess() }
+                        .buttonStyle(.link).font(AlborPaper.caption)
+                } else if let next {
+                    HStack(spacing: 8) {
+                        Text(next.title).font(AlborPaper.title).lineLimit(1)
+                        if let url = next.joinURL, agenda.upcoming?.id == next.id {
+                            Button("Join") { open(url) }.buttonStyle(.link).font(AlborPaper.caption)
+                        }
+                    }
+                    Text(when(next)).font(AlborPaper.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Nothing else today").font(AlborPaper.title)
+                    Text("Calendar").font(AlborPaper.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: 240, alignment: .leading)
+        }
+        .fixedSize()
+    }
+
+    private func when(_ e: AlborAgendaEvent) -> String {
+        if e.isAllDay { return "All day" }
+        let time = e.start.formatted(.dateTime.hour().minute())
+        let minutes = Int(e.start.timeIntervalSinceNow / 60)
+        if minutes <= 0 { return "\(time) · now" }
+        if minutes < 60 { return "\(time) · in \(minutes) min" }
+        return time
+    }
+}
+
+// MARK: - Countdown
+
+struct AlborPaperCountdown: View {
+    var align: AlborPaperAlign = .leading
+    @State private var editing = false
+    @AppStorage(AlborWidgetKeys.countdownDate) private var stamp = 0.0
+    @AppStorage(AlborWidgetKeys.countdownTitle) private var titleValue = ""
+
+    var body: some View {
+        let _ = (stamp, titleValue)
+        let left = AlborCountdown.daysLeft
+        VStack(alignment: align.horizontal, spacing: 0) {
+            Text(left == 0 ? "Today" : "\(left)").font(AlborPaper.number(AlborPaper.mid))
+            Text(left == 0 ? AlborCountdown.title : "\(left == 1 ? "day" : "days") to \(AlborCountdown.title)")
+                .font(AlborPaper.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { editing = true }
+        .popover(isPresented: $editing, arrowEdge: .bottom) { AlborCountdownEditor() }
+        .help("Click to change the countdown")
+    }
+}
+
+// MARK: - Continue reading
+
+struct AlborPaperReading: View {
+    var align: AlborPaperAlign = .leading
+    var open: (URL) -> Void
+
+    var body: some View {
+        let items = AlborReading.shared.items
+        VStack(alignment: align.horizontal, spacing: 4) {
+            Text("Continue reading").font(AlborPaper.caption).foregroundStyle(.secondary)
+            if items.isEmpty {
+                Text("Pages you read today show up here").font(AlborPaper.caption).foregroundStyle(.tertiary)
+            } else {
+                ForEach(items) { item in
+                    Button { open(item.url) } label: {
+                        Text(item.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                            .frame(maxWidth: 240, alignment: align.frame)
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.url.absoluteString)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - The widgets in slots
+
+/// The widgets that take a place on the page (the time has its own place in each layout).
+enum AlborPaperWidget: String, CaseIterable {
+    case weather, focus, next, countdown, reading
+
+    var enabledKey: String {
+        switch self {
+        case .weather: AlborWidgetKeys.weather
+        case .focus: AlborWidgetKeys.focus
+        case .next: AlborWidgetKeys.today
+        case .countdown: AlborWidgetKeys.countdown
+        case .reading: AlborWidgetKeys.reading
+        }
+    }
+
+    /// Turned on, in the user's order.
+    @MainActor static var shown: [AlborPaperWidget] {
+        guard UserDefaults.standard.object(forKey: AlborWidgetKeys.enabled) as? Bool ?? true else { return [] }
+        return AlborWidgetOrder.load().filter { UserDefaults.standard.bool(forKey: $0.enabledKey) }
+    }
+
+    @MainActor @ViewBuilder
+    func view(align: AlborPaperAlign, week: Bool = true, open: @escaping (URL) -> Void) -> some View {
+        switch self {
+        case .weather: AlborPaperWeather(align: align, week: week)
+        case .focus: AlborPaperFocus(align: align)
+        case .next: AlborPaperNext(align: align, open: open)
+        case .countdown: AlborPaperCountdown(align: align)
+        case .reading: AlborPaperReading(align: align, open: open)
+        }
+    }
+}
+
+/// The order widgets take the page's places in; dragging one onto another swaps them.
+enum AlborWidgetOrder {
+    static func load() -> [AlborPaperWidget] {
+        let stored = (UserDefaults.standard.string(forKey: AlborWidgetKeys.order) ?? "")
+            .split(separator: ",").compactMap { AlborPaperWidget(rawValue: String($0)) }
+        // Any widget missing from the stored order goes at the end.
+        return stored + AlborPaperWidget.allCases.filter { !stored.contains($0) }
+    }
+
+    static func swap(_ a: AlborPaperWidget, _ b: AlborPaperWidget) {
+        var list = load()
+        guard let i = list.firstIndex(of: a), let j = list.firstIndex(of: b), i != j else { return }
+        list.swapAt(i, j)
+        UserDefaults.standard.set(list.map(\.rawValue).joined(separator: ","), forKey: AlborWidgetKeys.order)
+    }
+}

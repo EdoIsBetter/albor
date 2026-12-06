@@ -76,7 +76,7 @@ struct ExtensionLibraryView: View {
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(ActionTileStyle())
-            .help("Share")
+            .alborHelp("Share")
             .disabled(currentTab == nil)
 
             Button {
@@ -86,7 +86,7 @@ struct ExtensionLibraryView: View {
                 ActionTileLabel(systemImage: "paintbrush.pointed")
             }
             .buttonStyle(ActionTileStyle())
-            .help("Boost")
+            .alborHelp("Boost")
             .disabled(boostHost == nil)
 
             Button {
@@ -96,7 +96,7 @@ struct ExtensionLibraryView: View {
                 ActionTileLabel(systemImage: "camera")
             }
             .buttonStyle(ActionTileStyle())
-            .help("Capture")
+            .alborHelp("Capture")
             .disabled(currentTab == nil)
 
             MuteButton(tab: currentTab)
@@ -125,7 +125,7 @@ struct ExtensionLibraryView: View {
                     ActionTileLabel(systemImage: "plus", compact: true)
                 }
                 .buttonStyle(ActionTileStyle())
-                .help("Add Extension…")
+                .alborHelp("Add Extension…")
             }
         }
     }
@@ -219,7 +219,7 @@ struct ExtensionLibraryView: View {
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .frame(height: NookDesign.Size.row)
                 .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                .help(currentHost ?? "")
+                .alborHelp(currentHost ?? "")
 
             Spacer()
 
@@ -258,7 +258,7 @@ struct ExtensionLibraryView: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
-            .help("More")
+            .alborHelp("More")
         }
     }
 
@@ -347,7 +347,7 @@ private struct MuteButton: View {
             ActionTileLabel(systemImage: muted ? "speaker.slash" : "speaker.wave.2")
         }
         .buttonStyle(ActionTileStyle())
-        .help(muted ? "Unmute" : "Mute")
+        .alborHelp(muted ? "Unmute" : "Mute")
         .disabled(tab == nil)
     }
 }
@@ -408,7 +408,7 @@ private struct ExtensionGridItem: View {
             }
         }
         .buttonStyle(ActionTileStyle())
-        .help(ext.name)
+        .alborHelp(ext.name)
         .onHoverTracking { isHovering = $0 }
         .onAppear { refreshBadge() }
         .contextMenu {

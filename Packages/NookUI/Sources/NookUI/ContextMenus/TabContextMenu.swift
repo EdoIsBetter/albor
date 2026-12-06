@@ -212,6 +212,7 @@ public struct TabContextMenu: View {
                 ForEach(spaces) { space in
                     Button {
                         tabs.move(itemID, to: .tabs(spaceID: space.id), after: nil)
+                        actions?.didMoveToSpace(itemID, spaceID: space.id)   // Albor: toast
                     } label: {
                         Text(space.name)
                     }

@@ -72,11 +72,11 @@ struct AlborTopTabsBar: View {
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: AlborTopTabsMetrics.tabGap) {
-                        ForEach(pinned.filter { !$0.isFolder }) { item in AlborTopPinnedTab(item: item).id(item.id) }
+                        ForEach(pinned.filter { !$0.isFolder }) { item in AlborTopPinnedTab(item: item).alborTabCardSource(item.id, placement: .below).id(item.id) }
                         if !pinned.isEmpty && !open.isEmpty {
                             Rectangle().fill(NookDesign.Surface.hairline).frame(width: 1, height: 16)
                         }
-                        ForEach(open) { item in AlborTopTab(item: item).id(item.id) }
+                        ForEach(open) { item in AlborTopTab(item: item).alborTabCardSource(item.id, placement: .below).id(item.id) }
                     }
                     .padding(.vertical, shortBar ? 2 : 6)
                 }
@@ -87,6 +87,8 @@ struct AlborTopTabsBar: View {
                 }
             }
             // Albor: the update notice, before the bar's tools.
+            AlborGlanceChip(height: AlborTopTabsMetrics.tabHeight)
+            AlborFocusChip(height: AlborTopTabsMetrics.tabHeight)
             AlborUpdateChip(height: AlborTopTabsMetrics.tabHeight)
             Button { AlborNewTab.open(in: windowState, tabs: tabs) } label: {
                 Label { Text("New Tab") } icon: { AlborIcon(.plus) }

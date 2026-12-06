@@ -81,7 +81,7 @@ struct ExtensionActionButton: View {
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
         }
         .buttonStyle(.plain)
-        .help(ext.name)
+        .alborHelp(ext.name)   // Albor: Dia-style tooltip
         .onHoverTracking { state in
             isHovering = state
         }

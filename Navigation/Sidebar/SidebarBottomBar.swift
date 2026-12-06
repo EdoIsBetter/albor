@@ -166,6 +166,7 @@ struct SidebarBottomBar: View {
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()
+        .alborHelp("New tab, folder, space and more")
     }
 
     private var selectedPageIsWeb: Bool {

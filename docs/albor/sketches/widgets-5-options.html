@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Albor widgets, round 5 choices</title>
+<style>
+/* Round 5 choices (6 Dec 2026). Everything here uses Albor's real tokens:
+   window #F3EFE8 / #1B1916, surface #FFFDF9 / #252220, control surface = space colour 9% / 12% over the
+   surface with a 22% space-colour hairline (nookControlSurface), corners 14 (control) and 20 (card),
+   type = NookDesign.Font (caption 11 medium, captionStrong 11 semibold, body 13 medium, label 13 semibold,
+   title 15 semibold), numerals SF Pro Rounded light like the new tab clock. Icons are Lucide (ISC). */
+:root { --space: #6F94C8; --win: #F3EFE8; --surface: #FFFDF9; --ink: #1E1B17; --ink2: rgba(30,27,23,.56); --ink3: rgba(30,27,23,.32);
+  --fillA: 9%; --edgeA: 22%; --rain: #4C8FD6; --sun: #E39A3B; --font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --round: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+:root[data-theme="dark"] { --win: #1B1916; --surface: #252220; --ink: rgba(255,250,242,.94); --ink2: rgba(255,250,242,.56); --ink3: rgba(255,250,242,.30); --fillA: 12%; --rain: #6FA8E6; --sun: #F0AE55; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: color-mix(in oklab, var(--space) 16%, var(--win)); color: var(--ink); font: 500 13px/18px var(--font); -webkit-font-smoothing: antialiased; }
+:root[data-theme="dark"] body { background: color-mix(in oklab, var(--space) 22%, var(--win)); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 32px; }
+h1 { font: 600 20px/24px var(--font); margin: 0; } h2 { font: 600 15px/20px var(--font); margin: 0; }
+p { margin: 4px 0 0; color: var(--ink2); max-width: 72ch; }
+.tools { display: flex; gap: 8px; margin-top: 12px; }
+.tools button { font: 500 12px var(--font); color: var(--ink); border: 0; height: 28px; padding: 0 12px; border-radius: 14px; cursor: pointer; }
+.ctl { background: color-mix(in oklab, var(--space) var(--fillA), var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--space) var(--edgeA), transparent); }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.opt { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 20px; }
+.opt .name { font: 600 13px/18px var(--font); } .opt .why { font: 500 12px/16px var(--font); color: var(--ink2); }
+.rec { font: 600 11px/16px var(--font); color: var(--space); margin-left: 6px; }
+.icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
+.icons span { font: 500 11px/14px var(--font); color: var(--ink2); }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+svg.i { display: block; overflow: visible; }
+
+/* Widget (card) shared anatomy: 344 × 164, radius 20, padding 16; header = 14 icon + captionStrong. */
+.w { width: 100%; max-width: 344px; height: 164px; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+.whead { display: flex; align-items: center; gap: 6px; color: var(--ink2); font: 600 11px/14px var(--font); }
+.big { font: 300 44px/44px var(--round); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.d { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 11px/14px var(--font); color: var(--ink2); }
+.d b { font: 600 12px/14px var(--font); color: var(--ink); font-variant-numeric: tabular-nums; }
+.glass { background: linear-gradient(160deg, color-mix(in oklab, var(--surface) 55%, transparent), color-mix(in oklab, var(--surface) 25%, transparent)); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.5), 0 20px 40px -28px rgba(40,30,20,.5); }
+:root[data-theme="dark"] .glass { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12), 0 20px 40px -28px rgba(0,0,0,.8); }
+.plain { background: none; }
+.stage { border-radius: 20px; padding: 20px; display: grid; place-items: center; min-height: 204px;
+  background: radial-gradient(60% 80% at 20% 20%, color-mix(in oklab, var(--space) 60%, var(--surface)), transparent 70%), radial-gradient(50% 70% at 90% 90%, #E9B48E, transparent 70%), var(--surface); }
+:root[data-theme="dark"] .stage { background: radial-gradient(60% 80% at 20% 20%, color-mix(in oklab, var(--space) 45%, #000), transparent 70%), radial-gradient(50% 70% at 90% 90%, #5A3524, transparent 70%), var(--surface); }
+.rainbar { width: 20px; height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--rain) 18%, transparent); position: relative; overflow: hidden; }
+.rainbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--rain); border-radius: 2px; }
+.pct { font: 600 11px/14px var(--font); color: var(--rain); font-variant-numeric: tabular-nums; height: 14px; }
+
+/* Lucide-animated style: plays once on hover only. */
+.opt:hover .anim-sun .rays { animation: spin .8s cubic-bezier(.2,0,.38,.9); transform-origin: 12px 12px; }
+.opt:hover .anim-rain .drop { animation: fall .7s cubic-bezier(.2,0,.38,.9); }
+@keyframes spin { to { transform: rotate(45deg); } }
+@keyframes fall { 0% { transform: translateY(-2px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Widgets, round 5: three choices first</h1>
+    <p>Everything below now uses Albor's own tokens: the soft tinted control surface, 14 and 20 corners, NookDesign type
+    (11 semibold labels in sentence case, 13 medium body) and the new tab clock's SF Pro Rounded Light for numbers.
+    Hover an option to see its icon move, the way Albor's Lucide icons do.</p>
+    <div class="tools"><button class="ctl" data-t="light">Light</button><button class="ctl" data-t="dark">Dark</button></div>
+  </header>
+
+  <section><h2>1 · Icons</h2><p>All three are built on Lucide, Albor's own icon system (24 grid, round caps), so they match the toolbar and sidebar.</p></section>
+  <div class="row" id="iconRow"></div>
+
+  <section><h2>2 · Rain (replaces the water fill)</h2><p>Shown in the 6-day strip of a medium weather widget.</p></section>
+  <div class="row" id="rainRow"></div>
+
+  <section><h2>3 · Card surface</h2><p>The same widget on a photo-like background. The no-card style stays as an option either way.</p></section>
+  <div class="row" id="surfRow"></div>
+</div>
+<script>
+// Lucide geometry (ISC licence), split into parts so each style can colour them.
+const L = {
+  sun: { fill: '<circle cx="12" cy="12" r="4"/>', line: '<circle cx="12" cy="12" r="4"/>', rays: '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>' },
+  partly: { sunfill: '<path d="M15.95 12.65a4 4 0 0 0-5.93-4.13"/>', rays: '<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41"/>', cloud: 'M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z' },
+  cloud: { cloud: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z' },
+  rain: { cloud: 'M17.5 15H9a5.5 5.5 0 1 1 5.3-7h1.7a3.5 3.5 0 1 1 1.5 7Z', drops: '<path class="drop" d="M8 18v3"/><path class="drop" d="M12 18v4" style="animation-delay:.08s"/><path class="drop" d="M16 18v3" style="animation-delay:.16s"/>' },
+  storm: { cloud: 'M17.5 15H9a5.5 5.5 0 1 1 5.3-7h1.7a3.5 3.5 0 1 1 1.5 7Z', bolt: '<path d="m13 15-3 4h4l-3 4"/>' },
+  moon: { moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' },
+};
+const names = { sun: 'Clear', partly: 'Partly cloudy', cloud: 'Cloudy', rain: 'Rain', storm: 'Storm', moon: 'Clear night' };
+function ico(k, style, size = 28) {
+  const p = L[k], sw = size <= 20 ? 2 : 1.75, S = `fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`;
+  const tint = c => `color-mix(in oklab, ${c} ${style === 'duo' ? 28 : 100}%, transparent)`;
+  let body = '';
+  const fillCloud = d => style === 'line' ? `<path d="${d}"/>` : style === 'duo' ? `<path d="${d}" fill="${tint('var(--space)')}"/>` : `<path d="${d}" fill="url(#g${k}${size})" stroke="none"/>`;
+  if (k === 'sun') body = (style === 'line' ? p.line : `<circle cx="12" cy="12" r="4" fill="${style === 'duo' ? tint('var(--sun)') : 'var(--sun)'}" ${style === 'solid' ? 'stroke="none"' : ''}/>`) + `<g class="rays" ${style !== 'line' ? 'stroke="var(--sun)"' : ''}>${p.rays}</g>`;
+  if (k === 'partly') body = `<g class="rays" ${style !== 'line' ? 'stroke="var(--sun)"' : ''}>${p.rays}${p.sunfill}</g>` + fillCloud(p.cloud);
+  if (k === 'cloud') body = fillCloud(p.cloud);
+  if (k === 'rain') body = `<g ${style !== 'line' ? 'stroke="var(--rain)"' : ''}>${p.drops}</g>` + fillCloud(p.cloud);
+  if (k === 'storm') body = fillCloud(p.cloud) + `<g ${style !== 'line' ? 'stroke="var(--sun)"' : ''}>${p.bolt}</g>`;
+  if (k === 'moon') body = style === 'line' ? `<path d="${p.moon}"/>` : `<path d="${p.moon}" fill="${style === 'duo' ? tint('var(--sun)') : 'var(--sun)'}" ${style === 'solid' ? 'stroke="none"' : 'stroke="var(--sun)"'}/>`;
+  const defs = style === 'solid' ? `<defs><linearGradient id="g${k}${size}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--space) 30%, var(--surface))"/><stop offset="1" stop-color="color-mix(in oklab, var(--space) 62%, var(--surface))"/></linearGradient></defs>` : '';
+  const cls = k === 'sun' || k === 'partly' ? 'anim-sun' : k === 'rain' ? 'anim-rain' : '';
+  return `<svg class="i ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" ${S}>${defs}${body}</svg>`;
+}
+const styles = [
+  ['line', 'A · Lucide line', 'Exactly Albor\'s toolbar icons, in ink. Quietest; closest to the rest of the app.'],
+  ['duo', 'B · Lucide with a soft fill', 'Same line, with a light fill: clouds in the space colour, sun and moon warm, rain blue. Filled-when-selected, Albor\'s own rule, made gentle.', true],
+  ['solid', 'C · Solid, one light', 'Lucide shapes filled solid with a soft top-to-bottom shade. Bolder; reads from across the room.'],
+];
+document.getElementById('iconRow').innerHTML = styles.map(([s, n, w, rec]) => `<div class="opt ctl"><div><span class="name">${n}</span>${rec ? '<span class="rec">Recommended</span>' : ''}</div><div class="why">${w}</div>
+  <div class="icons">${Object.keys(L).map(k => `<div class="cell">${ico(k, s, 28)}<span>${names[k]}</span></div>`).join('')}</div>
+  <div class="icons">${Object.keys(L).map(k => `<div class="cell">${ico(k, s, 16)}</div>`).join('')}</div></div>`).join('');
+
+const days = [['Now', 'partly', 9, 0], ['Tue', 'rain', 8, 62], ['Wed', 'sun', 11, 0], ['Thu', 'partly', 10, 10], ['Fri', 'cloud', 9, 30], ['Sat', 'rain', 7, 80]];
+const header = `<div class="whead">${ico('partly', 'duo', 14)}Amsterdam · Partly cloudy</div>`;
+function widget(rain, surface = 'ctl') {
+  const strip = days.map(([d, k, t, r]) => {
+    let extra = '';
+    if (rain === 'bar') extra = `<span class="rainbar"><i style="width:${r}%"></i></span>`;
+    if (rain === 'pct') extra = `<span class="pct">${r >= 20 ? r + '%' : ''}</span>`;
+    return `<div class="d">${d}${ico(k, 'duo', 20)}<b>${t}°</b>${extra}</div>`;
+  }).join('');
+  return `<div class="w ${surface}"><div style="display:flex;justify-content:space-between;align-items:flex-start">${header}<span class="big">9°</span></div><div class="days">${strip}</div></div>`;
+}
+const rains = [
+  ['pct', 'A · Chance as a number', 'Blue “62%” under the day, only from 20% up. Plain and exact.', true],
+  ['bar', 'B · Thin bar', 'A 3 pt blue bar fills with the chance of rain. Calm, but you have to read the length.'],
+  ['icon', 'C · Icon only', 'No extra mark: the rain icon already says it; the chance shows on hover.'],
+];
+document.getElementById('rainRow').innerHTML = rains.map(([r, n, w, rec]) => `<div class="opt ctl"><div><span class="name">${n}</span>${rec ? '<span class="rec">Recommended</span>' : ''}</div><div class="why">${w}</div>${widget(r)}</div>`).join('');
+
+const surfs = [
+  ['ctl', 'A · Albor surface', 'The new tab note and tiles\' own surface: a soft space-colour tint and a faint tinted edge. Flat, warm, quiet.', true],
+  ['glass', 'B · Liquid Glass', 'The system glass (in the app, glassEffect). Shows the background through; livelier, less like the rest of Albor\'s page content.'],
+  ['plain', 'C · No card', 'Text and icons straight on the background, for anyone who wants less.'],
+];
+document.getElementById('surfRow').innerHTML = surfs.map(([s, n, w, rec]) => `<div class="opt ctl"><div><span class="name">${n}</span>${rec ? '<span class="rec">Recommended</span>' : ''}</div><div class="why">${w}</div><div class="stage">${widget('pct', s)}</div></div>`).join('');
+
+const setT = t => document.documentElement.dataset.theme = t;
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setT(b.dataset.t));
+if (location.hash === '#dark') setT('dark');
+</script>
+</body>
+</html>

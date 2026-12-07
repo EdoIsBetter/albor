@@ -2,7 +2,7 @@
 
 **The rule (owner, 5 Dec 2026): animations must feel satisfying.** Premium, snappy, a small spring, no glitches. A motion that is technically correct but hitches, cuts or makes the person wait is not done.
 
-This page says what "satisfying" means here, how to get it, and how to check it. The page full screen (`App/Albor/AlborPageFullScreen.swift`) is the worked example.
+This page says what "satisfying" means here, how to get it, and how to check it. The page full screen's grow-from-the-player motion (commits 83c2ba8a, 38e0e92d, file `App/Albor/AlborPageFullScreen.swift`) was the worked example. On 7 Dec 2026 the owner had page full screen reverted to WebKit's own (a window of its own in a new Space), because in Albor's in-window full screen the page got no mouse moves (no hover, no cursor-following) unless a button was held. The code is in git history.
 
 ## What it means
 

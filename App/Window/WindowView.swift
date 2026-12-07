@@ -222,11 +222,6 @@ struct WindowView: View {
                         }
                         if let root = windowState.window?.contentView?.superview { walk(root, 0) }
                         try? lines.joined(separator: "\n").write(toFile: dir + "/view-probe.txt", atomically: true, encoding: .utf8)
-                    case "page-fs":
-                        if let session = tabs.selectedSession(in: windowState),
-                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
-                            AlborPageFullScreen.enter(web)
-                        }
                     case let word? where word.hasPrefix("click:") || word == "key-esc":
                         // A real AppKit click at page point x,y (CSS px) in the selected tab, or Esc,
                         // sent through the window so the page gets a user gesture.
@@ -295,18 +290,6 @@ struct WindowView: View {
                         let name = String(word.dropFirst(12))
                         if let space = tabs.switchableSpaces(for: windowState).first(where: { $0.name == name }) {
                             tabs.setSpace(space.id, in: windowState)
-                        }
-                    case "snap-time":
-                        // Times WKWebView snapshots of the selected page at a few widths.
-                        if let session = tabs.selectedSession(in: windowState),
-                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
-                            for width in [web.bounds.width, web.bounds.width / 2, web.bounds.width / 4, 160] {
-                                let config = WKSnapshotConfiguration()
-                                config.afterScreenUpdates = false
-                                config.snapshotWidth = NSNumber(value: Double(width))
-                                let start = CACurrentMediaTime()
-                                web.takeSnapshot(with: config) { _, _ in fsLog(String(format: "snap width %.0f: %.1f ms", width, (CACurrentMediaTime() - start) * 1000)) }
-                            }
                         }
                     case "tab-list":
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()

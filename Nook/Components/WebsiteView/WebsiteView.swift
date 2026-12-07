@@ -758,14 +758,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
         let pages = [selected] + [split.leftTabId(for: windowState.id), split.rightTabId(for: windowState.id)]
             .map { $0.flatMap(tabs.session(for:)) }
         if pages.contains(where: { ($0?.webView?.fullscreenState ?? .notInFullscreen) != .notInFullscreen }) { return }
-        // Albor: a page full screen in the window has its view in AlborPageFullScreen's cover. Leave
-        // it there; if another tab was chosen, the page leaves full screen first, then this runs again.
-        if let held = AlborPageFullScreen.webView(in: containerView.window) {
-            let heldID = (held as? FocusableWKWebView)?.owningSession?.itemID
-            if pages.contains(where: { $0 != nil && $0?.itemID == heldID }) { return }
-            DispatchQueue.main.async { AlborPageFullScreen.end(held) }
-            return
-        }
 
         // Identify overlay (always preserved)
         let overlay = containerView.subviews.compactMap { $0 as? SplitDropCaptureView }.first

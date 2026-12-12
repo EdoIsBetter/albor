@@ -47,8 +47,8 @@ public enum NookDesign {
         public static let xxl: CGFloat = 20
         public static let xxxl: CGFloat = 24
 
-        public static let sidebarInset: CGFloat = 8
-        public static let favoriteGap: CGFloat = 8     // between favorite tiles
+        public static let sidebarInset: CGFloat = 6     // Albor (owner, 12 Dec 2026): Dia's, was 8
+        public static let favoriteGap: CGFloat = 6     // between favorite tiles (Dia's, was 8)
         public static let rowGap: CGFloat = 2
         public static let sectionGap: CGFloat = 12  // Albor: tiles → title → tabs
         public static let rowPadding: CGFloat = 8
@@ -58,7 +58,7 @@ public enum NookDesign {
         #else
         public static let folderIndent: CGFloat = 20
         #endif
-        public static let sidebarTop: CGFloat = 42     // Albor (owner, 12 Dec 2026, after Zen): 14 below the lights (14–28); was 59
+        public static let sidebarTop: CGFloat = 49     // Albor (owner, 12 Dec 2026): Dia's; 16 below the lights (19–33), which share the toolbar's centre line
         public static let trafficLights: CGFloat = 88  // leading space the traffic lights take in the title row
         public static let titleFade: CGFloat = 20      // trailing fade on long row titles
     }
@@ -81,7 +81,7 @@ public enum NookDesign {
         #endif
         public static let iconButton: CGFloat = 28
         public static let panelRow: CGFloat = 40   // Albor brand v2: a row in a panel (Create a Space, settings pop-ups)
-        public static let favoriteTile: CGFloat = 44   // Albor (was 48): a favorite tile's height; at the default sidebar width tiles are 55 pt wide
+        public static let favoriteTile: CGFloat = 41   // Albor (owner, 12 Dec 2026): Dia's tile height (was 44, 48 before that)
         public static let favoriteBorder: CGFloat = 2  // the selected favorite's edge
         public static let favoriteGlowScale: CGFloat = 2   // pixels per point of the blurred favicon behind a tile
         public static let favoriteGlowBlur: CGFloat = 0.25 // its blur radius as a fraction of the tile
@@ -147,10 +147,10 @@ public enum NookDesign {
 
     /// Sidebar tab cards. Keep these separate from general chrome/control sizing.
     public enum Tab {
-        /// Albor: Settings › Appearance › Roomier tabs (38 pt rows, 14 pt titles) instead of 32 / 13.
+        /// Albor: Settings › Appearance › Roomier tabs (38 pt rows, 14 pt titles) instead of 36 / 13.
         public static let roomierKey = "albor.roomierTabs"
         public static var isRoomier: Bool { UserDefaults.standard.bool(forKey: roomierKey) }
-        public static var height: CGFloat { isRoomier ? 38 : 32 }  // Albor (was 36)
+        public static var height: CGFloat { isRoomier ? 38 : 36 }  // Albor (owner, 12 Dec 2026): 36 like Dia (was 32)
         public static let verticalInset: CGFloat = 1  // Albor: rows 2 apart
         public static var stride: CGFloat { height + verticalInset * 2 }
         public static let radius: CGFloat = 12

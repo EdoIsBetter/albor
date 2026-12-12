@@ -33,7 +33,9 @@ struct WindowView: View {
     /// Albor: Settings › Appearance › Tabs (down the side, or across the top) and the favorites bar.
     @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
     @AppStorage(AlborTabLayout.favoritesBarKey) private var showFavoritesBar = true
-    private var topTabs: Bool { tabLayout == AlborTabLayout.top.rawValue }
+    private var topTabs: Bool { tabLayout == AlborTabLayout.top.rawValue && !pageFS }
+    /// Albor: a page's own full screen in the window: the page alone fills it.
+    private var pageFS: Bool { AlborWindowUI.of(windowState.id).pageFullScreen }
     /// Albor: Settings › Appearance › The page as a card (Nook's "hide border", inverted), and
     /// whether the card stays in full screen.
     @AppStorage(AlborPrefs.Key.pageCardFullScreen) private var cardInFullScreen = true
@@ -68,7 +70,7 @@ struct WindowView: View {
     }
 
     private var pageIsCard: Bool {
-        !nookSettings.hideWebContentBorder && (cardInFullScreen || !AlborWindowUI.of(windowState.id).fullScreen)
+        !pageFS && !nookSettings.hideWebContentBorder && (cardInFullScreen || !AlborWindowUI.of(windowState.id).fullScreen)
     }
 
     var body: some View {
@@ -95,7 +97,7 @@ struct WindowView: View {
             .environment(windowState)
 
             // Hover-reveal Sidebar overlay (slides in over web content). Not with tabs on top.
-            if !topTabs {
+            if !topTabs && !pageFS {
                 SidebarHoverOverlayView()
                     .environmentObject(hoverSidebarManager)
                     .environment(windowState)
@@ -103,7 +105,7 @@ struct WindowView: View {
 
             // Albor: the window buttons' well, fixed at the window's corner over sidebar, card and toolbar.
             AlborWindowButtonTray(
-                visible: nookSettings.sidebarPosition == .left && lightsAtRest,
+                visible: nookSettings.sidebarPosition == .left && lightsAtRest && !pageFS,
                 inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible,
                 // On the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
                 onBar: trayOnBar,
@@ -207,6 +209,38 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("sidebar-width:"):
                         if let w = Double(word.dropFirst(14)) { browserManager.updateSidebarWidth(CGFloat(w), for: windowState) }
                     case "sync-now": AlborFolderSync.shared.syncNow()
+                    case "fs-state":   // Albor: whether the page's full screen fills the window
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        let text = "pageFullScreen=\(AlborWindowUI.of(windowState.id).pageFullScreen) windowFullScreen=\(windowState.window?.styleMask.contains(.fullScreen) ?? false) windows=\(NSApp.windows.filter(\.isVisible).count)"
+                        try? text.write(toFile: dir + "/fs-state.txt", atomically: true, encoding: .utf8)
+                    case let word? where word.hasPrefix("html-test:"):   // loads build/<name> into the selected page
+                        if let session = tabs.selectedSession(in: windowState),
+                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id),
+                           let html = try? String(contentsOfFile: NSHomeDirectory() + "/albor/build/" + word.dropFirst(10), encoding: .utf8) {
+                            web.loadHTMLString(html, baseURL: URL(string: "https://example.com/"))
+                        }
+                    case "web-focus":   // gives the selected page the keyboard, as a click would
+                        if let session = tabs.selectedSession(in: windowState),
+                           let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
+                            web.window?.makeFirstResponder(web)
+                        }
+                    case let word? where word.hasPrefix("key:"):
+                        // Posts a real key press with ⌘ (key:z) or ⇧⌘ (key:Z) into the window's event queue.
+                        let key = String(word.dropFirst(4))
+                        let flags: NSEvent.ModifierFlags = key == key.lowercased() ? [.command] : [.command, .shift]
+                        for type in [NSEvent.EventType.keyDown, .keyUp] {
+                            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                                        windowNumber: windowState.window?.windowNumber ?? 0, context: nil,
+                                                        characters: key.lowercased(), charactersIgnoringModifiers: key.lowercased(),
+                                                        isARepeat: false, keyCode: key.lowercased() == "z" ? 6 : 0) {
+                                NSApp.postEvent(e, atStart: false)
+                            }
+                        }
+                    case "first-responder":
+                        // Where typing goes now: the window's first responder and whether the window is key.
+                        let r = windowState.window?.firstResponder
+                        let text = "\(r.map { String(describing: type(of: $0)) } ?? "nil") key=\(windowState.window?.isKeyWindow ?? false)"
+                        try? text.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/albor/build/first-responder.txt"), atomically: true, encoding: .utf8)
                     case "safari-import":
                         Task {
                             let text = await browserManager.importSafariProfiles(AlborSafariImport.profiles(), bookmarks: true,
@@ -434,7 +468,10 @@ struct WindowView: View {
         // true colour through alborSpaceTint.
         .tint(alborSpaceInk)
         .accentColor(alborSpaceInk)
-        .onAppear { AlborAccent.shared.color = alborSpaceInk }
+        .onAppear {
+            AlborAccent.shared.color = alborSpaceInk
+            AlborPageFullScreen.start(registry: windowRegistry)
+        }
         .onChange(of: alborSpaceInk) { _, ink in AlborAccent.shared.color = ink }
 
         .overlayPreferenceValue(DownloadsButtonAnchorKey.self) { anchor in
@@ -636,7 +673,9 @@ struct WindowView: View {
         let bordered = pageIsCard
 
         HStack(spacing: 0) {
-            if aiAppearsOnTrailingEdge {
+            if pageFS {
+                WebContent()
+            } else if aiAppearsOnTrailingEdge {
                 SpacesSidebar()
                     .zIndex(10)
                 WebContent()
@@ -694,8 +733,8 @@ struct WindowView: View {
                 .modifier(LibraryFade())
                 .scrollIndicators(windowState.isSidebarResizeHovered ? .hidden : .automatic)
                 .frame(width: windowState.sidebarWidth)
-                // Albor: the column sits a window gap from the edge and a window gap from the page.
-                .padding(.horizontal, NookDesign.Chrome.pageInset)
+                // Albor (owner, 12 Dec 2026, Dia's spacing): the column runs to the window's edge and
+                // to the page; its content's own inset (`Spacing.sidebarInset`, 6) is the gap on both.
                 .overlay(alignment: nookSettings.sidebarPosition == .left ? .trailing : .leading) {
                     // The expanded address panel extends across this edge. Suspend the
                     // native resize target so it cannot paint or steal clicks over the panel.
@@ -716,7 +755,7 @@ struct WindowView: View {
     @ViewBuilder
     private func WebContent() -> some View {
         let cornerRadius = pageIsCard ? NookDesign.Radius.page : 0
-        let hasTopBar = nookSettings.topBarAddressView || topTabs
+        let hasTopBar = !pageFS && (nookSettings.topBarAddressView || topTabs)
         let bordered = pageIsCard
         // Albor (spacing plan §9): with the toolbar above a card page, the two are one card.
         let cardMode = bordered && hasTopBar && !topTabs

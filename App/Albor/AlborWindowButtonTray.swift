@@ -43,10 +43,10 @@ enum AlborTray {
     static func trayTop(inCard: Bool) -> CGFloat {
         inCard ? NookDesign.Chrome.pageInset + clearance : AlborLayout.toolbarTop + (TopBarMetrics.height - height) / 2
     }
-    /// Albor (owner, 12 Dec 2026, after Zen): in the sidebar the lights sit tight in the window's
-    /// corner, 14 from the left and the top (were 20 and 21).
-    static let sidebarLights: CGFloat = 14   // top (Zen: 14, measured)
-    static let sidebarLightsLeading: CGFloat = 11   // Zen: 11, measured
+    /// Albor (owner, 12 Dec 2026, after Dia): in the sidebar the lights sit 18 from the left. Their
+    /// top is 19, so their centre (26) meets the toolbar's (6 + 40 / 2) on one line, as in Dia and Zen.
+    static let sidebarLights: CGFloat = 19   // top; centre 26 = the toolbar's
+    static let sidebarLightsLeading: CGFloat = 18   // Dia: 18, measured (Zen's 11 before)
     /// The close button's corner: 8 inside the tray, or `sidebarLights` in the sidebar.
     static func lightsOrigin(inCard: Bool, onBar: Bool = false) -> CGFloat {
         if !inCard && !onBar { return sidebarLightsLeading }
@@ -101,7 +101,7 @@ struct AlborWindowButtonTray: View {
                 .padding(.leading, AlborTray.lightsOrigin(inCard: inCard, onBar: onBar))
                 .padding(.top, AlborTray.lightsTop(inCard: inCard, onBar: onBar))
             if sidebarButton && showSidebarButton {
-                // Zen: the glyph starts 12 after the last light, centred on the lights' line.
+                // Dia: the glyph starts 20 after the last light, centred on the lights' line.
                 // The 28 pt button puts its 16 pt glyph 6 in from its edge.
                 Button(action: toggleSidebar) {
                     Label { Text("Hide Sidebar") } icon: { AlborIcon(.sidebar) }
@@ -110,7 +110,7 @@ struct AlborWindowButtonTray: View {
                 .buttonStyle(NookIconButtonStyleAlbor())
                 .foregroundStyle(.secondary)
                 .alborHelp("Hide sidebar", .toggleSidebar)
-                .padding(.leading, AlborTray.sidebarLightsLeading + 23 * 2 + AlborTray.light + 12 - 6)
+                .padding(.leading, AlborTray.sidebarLightsLeading + 23 * 2 + AlborTray.light + 20 - 6)
                 .padding(.top, AlborTray.sidebarLights + AlborTray.light / 2 - 14)
             }
         }

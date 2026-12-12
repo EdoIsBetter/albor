@@ -181,6 +181,9 @@ public struct AlborIconSpec: Sendable {
 extension EnvironmentValues {
     /// True while the control holding an icon is hovered: the icon plays its animation.
     @Entry public var alborIconHover = false
+    /// Line width on Lucide's 24-unit grid. 2 is Lucide's own (1.33 pt at 16 pt); the toolbar uses
+    /// 1.5 (1.0 pt), owner 12 Dec 2026.
+    @Entry public var alborIconStroke: CGFloat = 2
 }
 
 public struct AlborIcon: View {
@@ -190,6 +193,7 @@ public struct AlborIcon: View {
     /// False keeps the icon still on hover (owner, 12 Dec 2026: the toolbar's Notes button).
     let animated: Bool
     @Environment(\.alborIconHover) private var controlHover
+    @Environment(\.alborIconStroke) private var stroke
     @State private var selfHover = false
     @State private var model = AlborIconModel()
 
@@ -217,7 +221,7 @@ public struct AlborIcon: View {
 
     private func draw(in gc: inout GraphicsContext, size canvasSize: CGSize,
                       sample: @escaping (AlborCurve?, Double) -> Double) {
-        AlborIcon.draw(spec, in: &gc, size: canvasSize, filled: filled, sample: sample)
+        AlborIcon.draw(spec, in: &gc, size: canvasSize, filled: filled, stroke: stroke, sample: sample)
     }
 
     /// One frame of an icon `t` seconds into its hover animation; a negative `t` is the icon at
@@ -230,23 +234,23 @@ public struct AlborIcon: View {
     }
 
     static func draw(_ spec: AlborIconSpec, in gc: inout GraphicsContext, size canvasSize: CGSize,
-                     filled: Bool = false, sample: @escaping (AlborCurve?, Double) -> Double) {
+                     filled: Bool = false, stroke: CGFloat = 2, sample: @escaping (AlborCurve?, Double) -> Double) {
         // Albor (owner, 12 Dec 2026): the shape is drawn solid in one layer, then coloured once,
         // so where lines cross a see-through colour isn't laid twice (no darker spots). The
         // layer also lets a filled icon's holes cut through the solid beneath them.
         gc.drawLayer { layer in
-            drawParts(spec, in: &layer, size: canvasSize, filled: filled, sample: sample)
+            drawParts(spec, in: &layer, size: canvasSize, filled: filled, stroke: stroke, sample: sample)
             layer.blendMode = .sourceIn
             layer.fill(Path(CGRect(origin: .zero, size: canvasSize)), with: .foreground)
         }
     }
 
     private static func drawParts(_ spec: AlborIconSpec, in gc: inout GraphicsContext, size canvasSize: CGSize,
-                                  filled: Bool, sample: @escaping (AlborCurve?, Double) -> Double) {
+                                  filled: Bool, stroke: CGFloat, sample: @escaping (AlborCurve?, Double) -> Double) {
         let k = canvasSize.width / 24
         var base = gc
         base.scaleBy(x: k, y: k)
-        let style = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+        let style = StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round)
 
         // The whole icon about (12, 12).
         let w = { (c: AlborChannel, rest: Double) in sample(spec.whole[c], rest) }
@@ -279,7 +283,7 @@ public struct AlborIcon: View {
                 // Cut the detail out of the solid, a little wider than the line so it reads.
                 var cut = ctx
                 cut.blendMode = .destinationOut
-                cut.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                cut.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))
                 continue
             }
             let fill = filled && part.role == .solid ? 1 : v(.fill, 0)

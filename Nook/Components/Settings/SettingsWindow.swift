@@ -191,7 +191,7 @@ private struct SettingsSidebar: View {
             // Albor: About at the foot of the list (wireframe "Settings pop-up"), the one gold here.
             AlborSettingsAboutRow()
         }
-        .padding(NookDesign.Spacing.sidebarInset)
+        .padding(8)   // Albor: its own value; the browser sidebar's inset changed to 6 (12 Dec 2026)
         .frame(width: sidebarWidth)
         .frame(maxHeight: .infinity)
         .background(Color(nsColor: NookDesign.Surface.alborWin))

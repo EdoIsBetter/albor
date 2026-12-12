@@ -498,6 +498,7 @@ public final class PageSession: NSObject, Identifiable {
         webView.setDrawsPageBackground(true)
         if developerModeOn { attachDevCaptureHandler(to: webView) }
         webView.isInspectable = true
+        AlborFullScreenBridge.install(on: webView)   // Albor: a page's full screen stays in the window
         webView.allowsLinkPreview = true
         webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = true
     }

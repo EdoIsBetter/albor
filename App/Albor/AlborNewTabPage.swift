@@ -10,6 +10,7 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
+import WebKit
 import NookDesign
 import NookTabsCore
 import NookUI
@@ -64,7 +65,12 @@ enum AlborNewTab {
     /// New Tab / ⌘T: a real tab in the sidebar, showing the new tab page, its field focused.
     @MainActor static func open(in window: BrowserWindowState?, tabs: TabsController) {
         guard let window else { return }
+        // Albor (owner, 12 Dec 2026): from a full screen video, ⌘T leaves it and shows the new tab.
+        AlborPageFullScreen.leave(window)
         _ = tabs.open(url: url, in: window, placement: .newTab, title: "New Tab")
+        // Albor (owner, 12 Dec 2026): typing right after ⌘T goes into the search box. The last
+        // page kept the keyboard, and a page already on screen doesn't get onAppear again.
+        NotificationCenter.default.post(name: .alborFocusNewTabField, object: window.id)
     }
 }
 
@@ -226,11 +232,14 @@ struct AlborNewTabPage: View {
             .animation(.spring(duration: 0.35, bounce: 0.12), value: orderValue)
         }
         .onAppear {
-            focused = true
+            takeKeyboard()
             if widgetsOn && wReading {
                 AlborReading.shared.refresh(history: browserManager.historyManager,
                                             openURLs: Set(browserManager.tabs.sessions.map(\.url.absoluteString)))
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .alborFocusNewTabField)) { note in
+            if (note.object as? UUID) == windowState.id { takeKeyboard() }
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .alborDebugCommand)) { note in
@@ -461,6 +470,16 @@ struct AlborNewTabPage: View {
             AlborNewTabCustomize()
         }
         .help("Customize the new tab page")
+    }
+
+    /// Takes the keyboard from the web page (which keeps it after ⌘T) and gives it to the search box.
+    private func takeKeyboard() {
+        DispatchQueue.main.async {
+            if let window = windowState.window, window.firstResponder is WKWebView {
+                window.makeFirstResponder(nil)
+            }
+            focused = true
+        }
     }
 
     private func field(width: CGFloat) -> some View {
@@ -707,3 +726,7 @@ private struct AlborNewTabNote: View {
     }
 }
 
+extension Notification.Name {
+    /// Posted by New Tab / ⌘T with the window's id: the new tab page focuses its search box.
+    static let alborFocusNewTabField = Notification.Name("alborFocusNewTabField")
+}

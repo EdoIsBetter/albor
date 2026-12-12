@@ -42,8 +42,9 @@ public class BrowserConfiguration {
         // "mediaDevicesEnabled" stays unset: it crashes WebContent (sandbox-denied AudioComponentRegistrar).
         // Pages still get mic and camera from the Info.plist usage strings and device entitlements.
 
-        // CRITICAL: Enable HTML5 Fullscreen API
-        config.preferences.isElementFullscreenEnabled = true
+        // Albor (owner, 5 and 12 Dec 2026): WebKit's element full screen opens a window of its own in a
+        // new Space. AlborFullScreenBridge answers the Fullscreen API inside Albor's window instead.
+        config.preferences.isElementFullscreenEnabled = false
 
         // Enable background media playback
         config.allowsAirPlayForMediaPlayback = true

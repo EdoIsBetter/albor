@@ -416,7 +416,8 @@ struct SpacesSideBarView: View {
                 .environment(windowRegistry)
                 .environment(\.nookSettings, nookSettings)
                 .padding(.horizontal, NookDesign.Spacing.sidebarInset)
-                .padding(.bottom, NookDesign.Spacing.sectionGap)
+                // Albor (owner, 12 Dec 2026): 6 below the tiles, as Dia (was the section gap, 12).
+                .padding(.bottom, NookDesign.Spacing.sm)
             }
 
             // Between favorites and pinned tabs, as in Arc.

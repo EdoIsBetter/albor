@@ -76,6 +76,9 @@ final class AlborWindowUI {
     }
 
     var notesOpen = false
+    /// Albor (owner, 12 Dec 2026): a page's own full screen (YouTube's player) fills the window:
+    /// no sidebar, toolbar or card, and the window goes full screen (AlborPageFullScreen).
+    var pageFullScreen = false
     /// The bookmark the ⌘D card shows, while it's open.
     var bookmarkCardID: UUID?
     /// The ⌘D bookmark card is open: the field's hover buttons stay shown under it.
@@ -207,10 +210,12 @@ struct AlborNotesPanel: View {
 /// A 28 × 28 r12 icon button (spacing plan: toolbar and panel buttons).
 struct NookIconButtonStyleAlbor: ButtonStyle {
     var on = false
+    /// 12 off the toolbar; on it, `TopBarMetrics.buttonRadius`, concentric with the bar's corner.
+    var radius: CGFloat = 12
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = NookDesign.Radius.shape(12)
+        let shape = NookDesign.Radius.shape(radius)
         configuration.label
             .environment(\.alborIconHover, hovering)
             .font(.system(size: 13, weight: .medium))
@@ -244,7 +249,7 @@ struct AlborNotesButton: View {
         } label: { Label { Text("Notes") } icon: { AlborIcon(.notes, filled: ui.notesOpen, animated: false) } }   // still (owner, 12 Dec 2026)
         .labelStyle(.iconOnly)
         .foregroundStyle(color)
-        .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen))
+        .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen, radius: TopBarMetrics.buttonRadius))
         .alborHelp("Notes")
     }
 }

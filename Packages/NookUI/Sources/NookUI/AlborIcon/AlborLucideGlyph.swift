@@ -12,6 +12,7 @@ import SwiftUI
 public struct AlborLucideGlyph: View {
     let paths: [String]
     let size: CGFloat
+    @Environment(\.alborIconStroke) private var stroke
 
     public init(_ paths: [String], size: CGFloat = 14) {
         self.paths = paths
@@ -25,7 +26,7 @@ public struct AlborLucideGlyph: View {
                 var ctx = layer
                 let k = canvas.width / 24
                 ctx.scaleBy(x: k, y: k)
-                let style = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+                let style = StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round)
                 for d in paths {
                     ctx.stroke(AlborSVGPath.path(for: AlborIconPart(d), morph: 0, ends: nil), with: .color(.black), style: style)
                 }

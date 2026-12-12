@@ -338,6 +338,8 @@ Measure after building: card edges at 6 from the window, toolbar and page flush,
 **Built and measured (4 Dec 2026):** card at 6 from the window top, right and bottom; toolbar 40 + bookmarks bar 28, page directly under them; nav well 4 from the card's left and top edges.
 **Albor AI button:** 32 high like the nav well and address field, `Surface.control(tint)` at 70% (100% on hover), 4 from the card's top and right edges, radius concentric with the corner (20 − 4 = 16 in the card, 18 − 4 = 14 otherwise).
 **Not changed yet:** the frame colour. A plain space's frame is the Settings › Appearance › Glass surface (Transparency and Grain sliders), not `Surface.chrome`.
+**One top line (owner, 12 Dec 2026, after Dia and Zen):** with the sidebar open, the window buttons sit 11 from the left and 21 from the top (14 pt lights, centre 28), the toolbar's centre line (6 + 44 / 2). The sidebar button beside them shares it. The sidebar's content starts at 49 (`Spacing.sidebarTop`).
+**Dia's spacing (owner, 12 Dec 2026, measured from Dia):** toolbar 40 tall (`TopBarMetrics.height`, was 44), its 32 controls 4 from every edge, radii 20 / 16 / 14; window buttons' top 19, centre 26 on the toolbar's line. Docked sidebar column runs to the window's edge and the page; its content inset is 6 (`Spacing.sidebarInset`, was 8, plus the column's old 6). Favourite tiles 41 tall (was 44), 6 apart (was 8), 6 above the space title (was 12). Tab rows 36 (was 32; Roomier stays 38).
 
 ## §10 Toasts (owner, 5 Dec 2026)
 

@@ -43,7 +43,7 @@ struct AlborDownloadsButton: View {
                 }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(color)
-                .buttonStyle(NookIconButtonStyleAlbor(on: showsList))
+                .buttonStyle(NookIconButtonStyleAlbor(on: showsList, radius: TopBarMetrics.buttonRadius))
                 .alborHelp("Downloads")
                 .popover(isPresented: $showsList, arrowEdge: .bottom) { list }
                 .transition(.scale(scale: 0.8).combined(with: .opacity))

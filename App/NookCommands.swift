@@ -138,7 +138,10 @@ struct NookCommands: Commands {
         // Edit Section
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") {
-                if KeyboardShortcutManager.textHasFocus, NSApp.keyWindow?.firstResponder?.undoManager?.canUndo == true {
+                // Albor (owner, 12 Dec 2026): as in every browser, ⌘Z in a page or text field always
+                // undoes there. Pages like Google Docs keep their own undo history, so the native
+                // "can undo" said no and ⌘Z reopened a closed tab. ⇧⌘T reopens closed tabs.
+                if KeyboardShortcutManager.textHasFocus {
                     NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
                 } else if let window = windowRegistry.activeWindow {
                     browserManager.tabs.reopenLastClosed(in: window)

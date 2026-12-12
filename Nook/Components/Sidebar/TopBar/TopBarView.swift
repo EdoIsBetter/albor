@@ -18,20 +18,26 @@ import NookUI
 // Card 44, inset 4 → controls 36 (radius 16) → buttons 28 (radius 12). Concentric with R 20.
 enum TopBarMetrics {
     // Albor: the thin bar (spacing plan §2b): padding stays 4, the controls shrink to 32.
-    static let height: CGFloat = 44           // Albor (plan §9): 32 controls 6 in from the card's corner
-    static let horizontalPadding: CGFloat = 6
-    static let verticalPadding: CGFloat = 6
-    static let barRadius: CGFloat = 20        // concentric: 14 + 6, the page card's radius
+    // Albor (owner, 12 Dec 2026): 40 tall like Dia's (was 44), so its centre line is 26 (6 + 20);
+    // the 32 controls sit 4 in from the card's corner on every side, radii concentric.
+    static let height: CGFloat = 40
+    static let horizontalPadding: CGFloat = 4
+    static let verticalPadding: CGFloat = 4
+    static let barRadius: CGFloat = 20        // the page card's radius
     static let control: CGFloat = 32          // nav well and address field height
-    static let controlRadius: CGFloat = 14    // 20 − 6
+    static let controlRadius: CGFloat = 16    // 20 − 4
     static let groupInset: CGFloat = 2        // nav well padding → buttons 28
     static let buttonWidth: CGFloat = 32
     static let buttonHeight: CGFloat = 28
-    static let buttonRadius: CGFloat = 12     // 14 − 2
+    static let buttonRadius: CGFloat = 14     // 16 − 2
     static let toolGroupGap: CGFloat = 8      // extra before Notes: 8 + 8 = 16 from the extensions
     static let fieldLeading: CGFloat = 10     // address text inset
-    static let fieldTrailing: CGFloat = 2     // buttons inside the field: 28 centred in 32
-    static let trailingMargin: CGFloat = 2    // a last 28 button sits 8 from the bar's edge, as from its top
+    // Albor (owner, 12 Dec 2026): the address field a little tighter than the bar's other controls,
+    // 30 tall (5 from the bar's top and bottom), its radius concentric with the bar's corner.
+    static let field: CGFloat = 30
+    static let fieldRadius: CGFloat = 15      // 20 − 5
+    static let fieldTrailing: CGFloat = 1     // buttons inside the field: 28 centred in 30, r14 = 15 − 1
+    static let trailingMargin: CGFloat = 2    // a last 28 button sits 6 from the bar's edge, as from its top
 }
 
 struct TopBarView: View {
@@ -105,7 +111,7 @@ struct TopBarView: View {
                         // Albor: a 32 control in the bar's corner, 6 from its top and right edges,
                         // its radius concentric with the corner's (20 − 6).
                         // Owner, 12 Dec 2026: a pair with Notes, 2 apart (as the nav well's buttons),
-                        // the same 28 r12 button, 8 from the bar's edge so r12 is concentric (20 − 8).
+                        // the same 28 button, 6 from the bar's edge so its r14 is concentric (20 − 6).
                         ChatButton(navButtonColor: navButtonColor)
                             .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its fill follows the bar, as the nav well's does
                             .padding(.leading, showNotesButton ? 2 - 8 : 0)
@@ -113,6 +119,8 @@ struct TopBarView: View {
                     }
 
                 }
+                // Albor (owner, 12 Dec 2026): the toolbar's icons in a finer line, 1.0 pt at 16 pt.
+                .environment(\.alborIconStroke, 1.5)
 
             }
             .padding(.horizontal, TopBarMetrics.horizontalPadding)
@@ -245,7 +253,7 @@ struct TopBarView: View {
         .padding(TopBarMetrics.groupInset)
         .frame(height: TopBarMetrics.control)
         // Albor (owner, 12 Dec 2026): no well behind the buttons: they sit bare, as in Zen (it read
-        // as extra noise). The 2 inset stays, so each button's r12 hover stays concentric.
+        // as extra noise). The 2 inset stays, so each button's r14 hover stays concentric (16 − 2).
         // The bar takes the page's colour, so the control follows that, not the system appearance.
         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }
@@ -290,7 +298,7 @@ struct TopBarView: View {
                 // the field, to its right (owner, 6 Dec 2026).
                 if let extensionManager = browserManager.extensionManager(for: windowState) {
                     if showSiteControlsButton {
-                    // Albor (owner, 12 Dec 2026): r12, concentric with the field's end, like its neighbours.
+                    // Albor (owner, 12 Dec 2026): r14, concentric with the field's end, like its neighbours.
                     ExtensionLibraryButton(radius: TopBarMetrics.buttonRadius)
                         .environmentObject(browserManager)
                         .opacity(fieldButtonsShown ? 1 : 0)   // Albor: hover
@@ -317,16 +325,16 @@ struct TopBarView: View {
         .frame(maxWidth: .infinity)
         .padding(.leading, TopBarMetrics.fieldLeading)
         .padding(.trailing, TopBarMetrics.fieldTrailing)
-        .frame(height: TopBarMetrics.control)
+        .frame(height: TopBarMetrics.field)
         .background(urlBarBackgroundColor)
         .animation(
             shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
             value: urlBarBackgroundColor
         )
-        .clipShape(NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        .clipShape(NookDesign.Radius.shape(TopBarMetrics.fieldRadius))
         // Albor (owner, 5 Dec 2026): the whole grey shape opens the address panel, not just the
         // text; the buttons inside keep their own clicks.
-        .contentShape(NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        .contentShape(NookDesign.Radius.shape(TopBarMetrics.fieldRadius))
         .onTapGesture { openAddressPanel() }
         .pointerStyle(.horizontalText)
         .animation(NookDesign.Motion.hover(fieldButtonsShown), value: fieldButtonsShown)
@@ -603,12 +611,12 @@ struct ChatButton: View {
         } label: {
             // Albor (polish, 12 Dec 2026): an icon like Notes beside it, not a labelled chip;
             // the name is in the hover hint.
-            // Owner, 12 Dec 2026: the same 28 r12 hover background as Notes beside it.
-            Label { Text("Open Albor AI") } icon: { Image(systemName: "message") }
+            // Owner, 12 Dec 2026: the same 28 r14 hover background as Notes beside it.
+            Label { Text("Open Albor AI") } icon: { Image(systemName: "message").fontWeight(.light) }   // matches the bar's finer icons
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
         }
-        .buttonStyle(NookIconButtonStyleAlbor())
+        .buttonStyle(NookIconButtonStyleAlbor(radius: TopBarMetrics.buttonRadius))
         .alborHelp("Open Albor AI", .toggleAIAssistant)
 
     }

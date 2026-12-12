@@ -297,10 +297,13 @@ struct CommandPaletteView: View {
                     commandPalette.close()
                 })
 
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
+            // Albor (owner, 12 Dec 2026): no gaps around the spacers. The default 8s made this layer
+            // 16 pt taller than the panel, which reaches the window's bottom, so the whole window's
+            // layout grew past the window and the page card lost part of its top and bottom gap.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
                     VStack {
                         VStack(alignment: .center,spacing: 6) {
                             HStack(spacing: isInline ? AlborInlineField.spacing : 15) {
@@ -520,9 +523,9 @@ struct CommandPaletteView: View {
                         alignment: .top
                     )
 
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
-                Spacer()
+                Spacer(minLength: 0)
             }
             // Albor: opened from the address field, the panel sits on the field (Dia-style).
             .offset(alborAnchorOffset)

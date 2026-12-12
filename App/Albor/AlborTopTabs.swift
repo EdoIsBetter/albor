@@ -96,12 +96,9 @@ struct AlborTopTabsBar: View {
             .labelStyle(.iconOnly)
             .buttonStyle(NookIconButtonStyleAlbor())
             .help("New Tab (⌘T)")
-            Button { LibraryMotion.present(windowState) } label: {
-                Label { Text("Library") } icon: { AlborIcon(.library, filled: windowState.isSidebarMenuVisible) }
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(NookIconButtonStyleAlbor())
-            .help("Library")
+            // Albor (owner, 12 Dec 2026): no Library button; downloads have their own while they run,
+            // and the Library page is ⌘Y.
+            AlborDownloadsButton(color: .primary)
             AlborNotesButton(color: .primary)
             // Ask Albor: the address panel in Ask mode (answers open as a full page). Hidden for now.
             if AlborFeatures.askAlbor {

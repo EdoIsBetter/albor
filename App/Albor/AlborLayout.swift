@@ -31,6 +31,10 @@ enum AlborFeatures {
     /// Ask Albor: always shown. It runs on the user's own agent; without one, it opens on a
     /// "Connect your agent" note (AlborAskPage).
     static let askAlbor = true
+    /// The Library panel over the sidebar (Nook's, from Arc). Owner, 12 Dec 2026: replaced by one
+    /// full page (the ⌘Y page: History, Recently closed, Bookmarks, Downloads), a toolbar
+    /// downloads button, and Settings › Spaces. Kept in the code, off, so Nook merges stay easy.
+    static let libraryPanel = false
 }
 
 enum AlborSpaceBar {

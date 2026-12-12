@@ -29,19 +29,46 @@ struct HistoryPageView: View {
     private let pageSize = 100
     private let contentMaxWidth: CGFloat = 960
     private let timeWidth: CGFloat = 52
+    /// Albor: the Library's lists were drawn for the sidebar; a readable column on the page.
+    private static let sectionMaxWidth: CGFloat = 640
+
+    /// Albor: the open section (the Library's own selection, so every way in lands on one place).
+    private var section: NookWeb.SidebarMenuTab {
+        switch windowState.sidebarMenuSelectedTab {
+        case .archive, .bookmarks, .downloads: return windowState.sidebarMenuSelectedTab
+        default: return .history
+        }
+    }
+
+    private func show(_ tab: NookWeb.SidebarMenuTab) {
+        withAnimation(NookDesign.Motion.standard) { windowState.sidebarMenuSelectedTab = tab }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             navigation
                 .frame(width: navWidth)
             Divider()
-            VStack(spacing: NookDesign.Spacing.lg) {
-                toolbar
-                list
+            // Albor (owner, 12 Dec 2026): this page replaces the Library panel. Its sections reuse
+            // the Library's own lists; History keeps Nook's page list.
+            Group {
+                switch section {
+                case .archive:
+                    SidebarMenuArchiveTab(onRestore: close)
+                case .bookmarks:
+                    SidebarMenuBookmarksTab(onOpen: close)
+                case .downloads:
+                    SidebarMenuDownloadsTab()
+                default:
+                    VStack(spacing: NookDesign.Spacing.lg) {
+                        toolbar
+                        list
+                    }
+                }
             }
             .padding(.horizontal, NookDesign.Spacing.xxxl)
             .padding(.top, NookDesign.Spacing.xl)
-            .frame(maxWidth: contentMaxWidth)
+            .frame(maxWidth: section == .history ? contentMaxWidth : Self.sectionMaxWidth)
             .frame(maxWidth: .infinity)
         }
         .background(NookDesign.Surface.windowBackground)
@@ -61,20 +88,24 @@ struct HistoryPageView: View {
     private var navigation: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
             HStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(NookDesign.Font.titleLarge)
-                Text("History")
+                Text("Library")
                     .font(NookDesign.Font.display)
                 Spacer()
-                Button("Close", systemImage: "xmark", action: close)
+                Button(action: close) { Label { Text("Close") } icon: { AlborIcon(.close) } }
                     .labelStyle(.iconOnly)
                     .nookIconButtons()
-                    .help("Close History")
+                    .help("Close Library")
             }
             .padding(.bottom, NookDesign.Spacing.lg)
 
-            navRow("Albor History", symbol: "clock", isSelected: true) {}
-            navRow("Clear Browsing Data…", symbol: "trash", isSelected: false) {
+            navRow("History", icon: .clock, isSelected: section == .history) { show(.history) }
+            if !windowState.isIncognito {
+                navRow("Recently Closed", icon: .archive, isSelected: section == .archive) { show(.archive) }
+            }
+            navRow("Bookmarks", icon: .bookmark, isSelected: section == .bookmarks) { show(.bookmarks) }
+            navRow("Downloads", icon: .download, isSelected: section == .downloads) { show(.downloads) }
+            Divider().padding(.vertical, NookDesign.Spacing.sm)
+            navRow("Clear Browsing Data…", icon: .trash, isSelected: false) {
                 browserManager.openSettings(tab: .privacy)
             }
             Spacer()
@@ -82,17 +113,8 @@ struct HistoryPageView: View {
         .padding(NookDesign.Spacing.xl)
     }
 
-    private func navRow(_ title: String, symbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(NookDesign.Font.body)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, NookDesign.Spacing.rowPadding)
-                .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
-                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-        }
-        .buttonStyle(.plain)
-        .nookRowSelection(isSelected)
+    private func navRow(_ title: String, icon: AlborIconName, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        LibraryNavRow(title: title, icon: icon, isSelected: isSelected, action: action)
     }
 
     // MARK: - Toolbar
@@ -101,7 +123,7 @@ struct HistoryPageView: View {
     private var toolbar: some View {
         if selection.isEmpty {
             HStack(spacing: NookDesign.Spacing.sm) {
-                Image(systemName: "magnifyingglass")
+                AlborIcon(.search)
                     .foregroundStyle(.secondary)
                 TextField("Search history", text: $query)
                     .textFieldStyle(.plain)
@@ -119,7 +141,7 @@ struct HistoryPageView: View {
                 Spacer()
                 Button("Cancel") { withAnimation(NookDesign.Motion.standard) { selection.removeAll() } }
                     .buttonStyle(RectNavButtonStyle())
-                Button("Delete", systemImage: "trash", action: deleteSelected)
+                Button(action: deleteSelected) { Label { Text("Delete") } icon: { AlborIcon(.trash) } }
                     .buttonStyle(RectNavButtonStyle())
             }
             .padding(.horizontal, NookDesign.Spacing.lg)
@@ -296,7 +318,7 @@ private struct HistoryPageRow: View {
                 Divider()
                 Button("Remove from History", action: onDelete)
             } label: {
-                Image(systemName: "ellipsis")
+                AlborIcon(.more)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -318,5 +340,31 @@ private struct HistoryPageRow: View {
             Divider()
             Button("Remove from History", action: onDelete)
         }
+    }
+}
+
+/// Albor: a Library section row. Its icon plays when the pointer is anywhere on the row (owner,
+/// 12 Dec 2026), not only over the icon.
+private struct LibraryNavRow: View {
+    let title: String
+    let icon: AlborIconName
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            // The animated Lucide set, filled when selected, as everywhere else.
+            Label { Text(title) } icon: { AlborIcon(icon, filled: isSelected) }
+                .font(NookDesign.Font.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, NookDesign.Spacing.rowPadding)
+                .frame(height: NookDesign.Size.row + NookDesign.Spacing.xs)
+                .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+        }
+        .buttonStyle(.plain)
+        .nookRowSelection(isSelected)
+        .environment(\.alborIconHover, hovering)
+        .onHover { hovering = $0 }
     }
 }

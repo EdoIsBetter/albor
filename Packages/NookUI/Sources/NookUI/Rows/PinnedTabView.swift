@@ -96,8 +96,11 @@ public struct PinnedTabView<Icon: View>: View {
                 }
                 if isActive, !glassy { edgeRing }
 
+                // Albor (polish, 12 Dec 2026): one size and one corner for every site's icon, so
+                // square, round and full-bleed favicons read as a set.
                 tabIcon
-                    .frame(height: NookDesign.Size.essentialsFavicon)
+                    .frame(width: NookDesign.Size.essentialsFavicon, height: NookDesign.Size.essentialsFavicon)
+                    .clipShape(RoundedRectangle(cornerRadius: NookDesign.Size.essentialsFavicon * 0.24, style: .continuous))
                     .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
             }
             .overlay(alignment: .topTrailing) {

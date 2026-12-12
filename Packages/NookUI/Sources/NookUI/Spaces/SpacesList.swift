@@ -15,6 +15,8 @@ import NookWeb
 public struct SpacesList: View {
     @Environment(TabsController.self) private var tabs
     @Environment(BrowserWindowState.self) private var windowState
+    /// Albor (Zen): the space under the pointer; while one is, even the current space is a dot.
+    @State private var hoveredSpace: UUID?
 
     private var visibleSpaces: [SpaceRecord] {
         tabs.switchableSpaces(for: windowState)
@@ -28,8 +30,11 @@ public struct SpacesList: View {
             // not fit scrolls sideways, so every space stays reachable.
             let count = visibleSpaces.count
             let width = max(geometry.size.width, 0)
-            let size = SpaceSwitcher.itemSize(available: width, count: count)
-            let gap = SpaceSwitcher.gap(available: width, count: count, size: size)
+            // Albor (owner, 12 Dec 2026, Zen's own sizes measured from a recording): dots 17 pt
+            // apart, centre to centre, with no gap; Arc's fitting only when they don't fit.
+            let zen = AlborZenSpaceMark.pitch * CGFloat(count) <= width
+            let size = zen ? AlborZenSpaceMark.pitch : SpaceSwitcher.itemSize(available: width, count: count)
+            let gap = zen ? 0 : SpaceSwitcher.gap(available: width, count: count, size: size)
             let compact = SpaceSwitcher.isCompact(itemSize: size)
             let overflows = size * CGFloat(count) > width
             let row = HStack(alignment: .center, spacing: gap) {
@@ -40,7 +45,11 @@ public struct SpacesList: View {
                         selection: selection(of: space.id),
                         isFaded: false,
                         buttonSize: size,
-                        forceDot: compact
+                        forceDot: true,   // Albor (owner, 12 Dec 2026): spaces as dots, as in Zen
+                        otherHovered: hoveredSpace != nil && hoveredSpace != space.id,
+                        onHoverChange: { inside in
+                            if inside { hoveredSpace = space.id } else if hoveredSpace == space.id { hoveredSpace = nil }
+                        }
                     )
                     .environment(windowState)
                     .transition(.asymmetric(

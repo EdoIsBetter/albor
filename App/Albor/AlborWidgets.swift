@@ -62,7 +62,7 @@ struct AlborWidgetInk {
     var rain: Color { dark ? Color(red: 124 / 255, green: 196 / 255, blue: 250 / 255) : Color(red: 47 / 255, green: 132 / 255, blue: 230 / 255) }
     var cool: Color { dark ? Color(red: 124 / 255, green: 196 / 255, blue: 250 / 255) : AlborWidgetStyle.blueDark }
     var warm: Color { dark ? Color(red: 0xF0 / 255, green: 0x8A / 255, blue: 0x4B / 255) : AlborWidgetStyle.coral }
-    var surface: Color { dark ? Color(red: 0x25 / 255, green: 0x22 / 255, blue: 0x20 / 255) : Color(red: 1, green: 253 / 255, blue: 249 / 255) }
+    var surface: Color { dark ? Color(red: 0x26 / 255, green: 0x26 / 255, blue: 0x26 / 255) : Color.white }   // neutral (owner, 12 Dec 2026)
     var pane: Color {
         switch card {
         case .glass: dark ? .white.opacity(0.05) : .white.opacity(0.2)

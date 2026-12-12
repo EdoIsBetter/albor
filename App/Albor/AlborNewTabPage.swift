@@ -19,7 +19,7 @@ import NookSettings
 enum AlborNewTab {
     // Wireframe "New tab" (round-1.src.html), sizes measured on the glyph, not the SVG's box.
     static let gold = Color(red: 0xEE / 255, green: 0xB0 / 255, blue: 0x48 / 255)   // #EEB048, the only gold
-    static let paperLight = Color(red: 0xFF / 255, green: 0xFD / 255, blue: 0xF9 / 255) // #FFFDF9, the warm surface
+    static let paperLight = Color.white // neutral (owner, 12 Dec 2026; was warm #FFFDF9)
     /// The SVG's glyph spans x 14–106, y 22.33–97.67 of its 120 box: the box is 120/92 of the glyph.
     static let boxPerGlyph: CGFloat = 120 / 92
     static let mark: CGFloat = 76
@@ -391,7 +391,7 @@ struct AlborNewTabPage: View {
         Image("AlborMark")
             .resizable()
             .renderingMode(.template)
-            .foregroundStyle(spaceTint ?? AlborNewTab.gold)
+            .foregroundStyle(NookDesign.Surface.readable(spaceTint ?? AlborNewTab.gold))
             .frame(width: glyph * AlborNewTab.boxPerGlyph, height: glyph * AlborNewTab.boxPerGlyph)
             // The SVG box has slack around the glyph: draw the glyph's own size.
             .frame(width: glyph, height: glyph)

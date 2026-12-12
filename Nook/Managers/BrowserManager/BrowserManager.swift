@@ -1258,6 +1258,12 @@ class BrowserManager: ObservableObject {
     /// Shows History as a page over the web content, as Arc does; again hides it.
     func showHistory() {
         guard let windowState = windowRegistry?.activeWindow else { return }
+        // Albor: the page also holds closed tabs, bookmarks and downloads; ⌘Y opens it on History.
+        if windowState.isHistoryPageVisible && windowState.sidebarMenuSelectedTab != .history {
+            windowState.sidebarMenuSelectedTab = .history
+            return
+        }
+        windowState.sidebarMenuSelectedTab = .history
         withAnimation(NookDesign.Motion.standard) {
             windowState.isHistoryPageVisible.toggle()
         }

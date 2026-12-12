@@ -45,6 +45,12 @@ enum LibraryMotion {
 
     /// Opens it from a button: any swipe state left over is dropped, so the button always wins.
     static func present(_ windowState: BrowserWindowState) {
+        // Albor: the panel is off; everything it held opens on the full Library page instead.
+        if !AlborFeatures.libraryPanel {
+            if windowState.sidebarMenuSelectedTab == .spaces { windowState.sidebarMenuSelectedTab = .history }
+            withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }
+            return
+        }
         withAnimation(open) {
             windowState.libraryDrag = nil
             windowState.isSidebarMenuVisible = true

@@ -20,12 +20,17 @@ public struct AlborLucideGlyph: View {
 
     public var body: some View {
         Canvas { gc, canvas in
-            var ctx = gc
-            let k = canvas.width / 24
-            ctx.scaleBy(x: k, y: k)
-            let style = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-            for d in paths {
-                ctx.stroke(AlborSVGPath.path(for: AlborIconPart(d), morph: 0, ends: nil), with: .foreground, style: style)
+            // Drawn solid, then coloured once: no darker spots where lines cross (owner, 12 Dec 2026).
+            gc.drawLayer { layer in
+                var ctx = layer
+                let k = canvas.width / 24
+                ctx.scaleBy(x: k, y: k)
+                let style = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+                for d in paths {
+                    ctx.stroke(AlborSVGPath.path(for: AlborIconPart(d), morph: 0, ends: nil), with: .color(.black), style: style)
+                }
+                layer.blendMode = .sourceIn
+                layer.fill(Path(CGRect(origin: .zero, size: canvas)), with: .foreground)
             }
         }
         .frame(width: size, height: size)

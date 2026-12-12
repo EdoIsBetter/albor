@@ -75,7 +75,7 @@ struct AlborPaletteFooter: View {
                 .padding(.horizontal, NookDesign.Spacing.lg)
                 .frame(height: Self.height)
                 .background(NookDesign.Surface.action(accent: spaceAccent), in: Capsule(style: .continuous))
-                .foregroundStyle(.white)
+                .foregroundStyle(NookDesign.Surface.onAction(accent: spaceAccent))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)

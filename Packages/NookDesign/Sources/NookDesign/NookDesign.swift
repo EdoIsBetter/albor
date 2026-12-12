@@ -58,7 +58,7 @@ public enum NookDesign {
         #else
         public static let folderIndent: CGFloat = 20
         #endif
-        public static let sidebarTop: CGFloat = 59     // Albor: the page card's top (12 + 40 + 7), below the tray (17–47)
+        public static let sidebarTop: CGFloat = 42     // Albor (owner, 12 Dec 2026, after Zen): 14 below the lights (14–28); was 59
         public static let trafficLights: CGFloat = 88  // leading space the traffic lights take in the title row
         public static let titleFade: CGFloat = 20      // trailing fade on long row titles
     }
@@ -239,7 +239,9 @@ public enum NookDesign {
         /// Opacity of the blurred favicon behind a favorite tile.
         public static func favoriteGlowOpacity(dark: Bool, hovered: Bool, dimmed: Bool) -> Double {
             if dimmed { return 0 }
-            return dark ? (hovered ? 0.3 : 0.2) : (hovered ? 0.1 : 0)
+            // Albor (owner, 12 Dec 2026): light mode shows the site's colour as dark mode does; a
+            // touch stronger, since a pale tint reads weaker on the light fill.
+            return dark ? (hovered ? 0.3 : 0.2) : (hovered ? 0.35 : 0.25)
         }
         public static let favoriteDimmedBorderOpacity: Double = 0.2
         public static let dropBorderIdle = Color.secondary.opacity(0.3)    // dashed empty-state drop target
@@ -281,18 +283,19 @@ public enum NookDesign {
         public static let agentFrameWidth: CGFloat = 3        // frame around the Agent space's page
 
         #if os(macOS)
-        /// Albor: the brand's warm neutrals (albor-system "neutrals: warm (default)"): the window
-        /// is #F3EFE8 / #1B1916 and raised surfaces #FFFDF9 / #252220, in place of the system's
-        /// cool greys. Neutrals carry the UI; gold stays the one signature.
+        /// Albor: plain neutral greys (owner, 12 Dec 2026: no warm tint anywhere). The window is
+        /// #F2F2F2 / #1C1C1C and raised surfaces #FFFFFF / #262626. Neutrals carry the UI; the
+        /// space colour tints them, and gold stays the one signature. (Were warm: #F3EFE8 / #1B1916,
+        /// #FFFDF9 / #252220.)
         public static let alborWin = NSColor(name: "AlborWin") { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0x1B / 255, green: 0x19 / 255, blue: 0x16 / 255, alpha: 1)
-                : NSColor(srgbRed: 0xF3 / 255, green: 0xEF / 255, blue: 0xE8 / 255, alpha: 1)
+                ? NSColor(srgbRed: 0x1C / 255, green: 0x1C / 255, blue: 0x1C / 255, alpha: 1)
+                : NSColor(srgbRed: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255, alpha: 1)
         }
         public static let alborSurface = NSColor(name: "AlborSurface") { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 0x25 / 255, green: 0x22 / 255, blue: 0x20 / 255, alpha: 1)
-                : NSColor(srgbRed: 0xFF / 255, green: 0xFD / 255, blue: 0xF9 / 255, alpha: 1)
+                ? NSColor(srgbRed: 0x26 / 255, green: 0x26 / 255, blue: 0x26 / 255, alpha: 1)
+                : NSColor(srgbRed: 0xFF / 255, green: 0xFF / 255, blue: 0xFF / 255, alpha: 1)
         }
         public static let windowBackground = Color(nsColor: alborWin)
         /// Albor: Sunrise gold, the brand's one warm signature (#EEB048; #F2B95A on dark). At most
@@ -331,8 +334,47 @@ public enum NookDesign {
         }
 
         #if os(macOS)
-        /// The space colour when there is none: a warm grey, so neutral spaces read as Albor.
-        public static let alborNeutralTint = NSColor(srgbRed: 0xA8 / 255, green: 0x9F / 255, blue: 0x93 / 255, alpha: 1)
+        /// The space colour when there is none: a plain grey (was warm #A89F93, owner 12 Dec 2026).
+        public static let alborNeutralTint = NSColor(srgbRed: 0x9A / 255, green: 0x9A / 255, blue: 0x9A / 255, alpha: 1)
+
+        /// Albor (owner, 12 Dec 2026): a colour drawn as an icon or mark, brightened (on dark) or
+        /// darkened (on light) only as much as it takes to reach 4.5:1 against the window (as bright as the other icons), so a dark
+        /// space colour still shows on a dark sidebar. Readable colours pass through unchanged.
+        /// `minimum`: 4.5 for icons and text; 3 for lines and other graphics (WCAG non-text).
+        public static func readable(_ color: Color, minimum: CGFloat = 4.5) -> Color {
+            let source = NSColor(color)
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                var resolved = source
+                appearance.performAsCurrentDrawingAppearance {
+                    resolved = source.usingColorSpace(.sRGB) ?? source
+                }
+                // The tinted sidebar sits a little off the window colour; measured against its lighter (dark) / darker (light) side.
+                let backdrop: CGFloat = dark ? luminance(0x36, 0x36, 0x36) : luminance(0xE2, 0xE2, 0xE2)
+                let target = dark ? NSColor.white : NSColor.black
+                var out = resolved
+                var step: CGFloat = 0
+                while contrast(luminance(of: out), backdrop) < minimum, step < 1 {
+                    step += 0.05
+                    out = resolved.blended(withFraction: step, of: target) ?? out
+                }
+                return out
+            })
+        }
+
+        private static func channel(_ c: CGFloat) -> CGFloat {
+            c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        private static func luminance(_ r: Int, _ g: Int, _ b: Int) -> CGFloat {
+            0.2126 * channel(CGFloat(r) / 255) + 0.7152 * channel(CGFloat(g) / 255) + 0.0722 * channel(CGFloat(b) / 255)
+        }
+        private static func luminance(of c: NSColor) -> CGFloat {
+            let s = c.usingColorSpace(.sRGB) ?? c
+            return 0.2126 * channel(s.redComponent) + 0.7152 * channel(s.greenComponent) + 0.0722 * channel(s.blueComponent)
+        }
+        private static func contrast(_ a: CGFloat, _ b: CGFloat) -> CGFloat {
+            (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        }
 
         /// `base` with `tint` mixed in, per appearance (light, dark).
         static func mix(_ base: NSColor, _ tint: Color?, light: CGFloat, dark: CGFloat) -> Color {
@@ -365,7 +407,21 @@ public enum NookDesign {
         /// already deep in light mode (SpaceTheme.alborActionColor), so light uses it as it is and
         /// dark mutes it toward the window as `primary` does. Nil is the deep warm grey.
         public static func action(accent: Color?) -> Color {
-            mix(alborWin, accent ?? Color(nsColor: alborActionNeutral), light: 1, dark: 0.62)
+            // Owner, 12 Dec 2026: a black space in dark mode made a black button on a dark card;
+            // the colour is first made to show (3:1, as other graphics).
+            mix(alborWin, accent.map { readable($0, minimum: 3) } ?? Color(nsColor: alborActionNeutral), light: 1, dark: 0.62)
+        }
+        /// The label on a main action: white, unless black reads better on that fill (a pale
+        /// space colour). Owner, 12 Dec 2026: text must always be readable on the space colour.
+        public static func onAction(accent: Color?) -> Color {
+            let fill = NSColor(action(accent: accent))
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                var resolved = fill
+                appearance.performAsCurrentDrawingAppearance { resolved = fill.usingColorSpace(.sRGB) ?? fill }
+                let l = luminance(of: resolved)
+                let white = contrast(1, l), black = contrast(0, l)
+                return white >= 4.5 || white >= black ? .white : .black
+            })
         }
         /// The warm grey as a main action: OKLCH 0.55 in light (white text 4.9:1), the plain tint in dark.
         static let alborActionNeutral = NSColor(name: nil) { appearance in

@@ -187,19 +187,22 @@ public struct AlborIcon: View {
     let spec: AlborIconSpec
     let size: CGFloat
     let filled: Bool
+    /// False keeps the icon still on hover (owner, 12 Dec 2026: the toolbar's Notes button).
+    let animated: Bool
     @Environment(\.alborIconHover) private var controlHover
     @State private var selfHover = false
     @State private var model = AlborIconModel()
 
     /// `filled`: the selected look (outer shape solid, details cut out), as SF Symbols' `.fill`.
-    public init(_ name: AlborIconName, size: CGFloat = 16, filled: Bool = false) {
+    public init(_ name: AlborIconName, size: CGFloat = 16, filled: Bool = false, animated: Bool = true) {
         self.spec = name.spec
         self.size = size
         self.filled = filled
+        self.animated = animated
     }
 
     public var body: some View {
-        let hovering = controlHover || selfHover
+        let hovering = animated && (controlHover || selfHover)
         TimelineView(.animation(paused: !model.running)) { context in
             let sample = model.sampler(at: context.date)
             Canvas { gc, canvasSize in
@@ -228,11 +231,13 @@ public struct AlborIcon: View {
 
     static func draw(_ spec: AlborIconSpec, in gc: inout GraphicsContext, size canvasSize: CGSize,
                      filled: Bool = false, sample: @escaping (AlborCurve?, Double) -> Double) {
-        // Filled: drawn in one layer so the holes can cut through the solid shape beneath them.
-        if filled {
-            gc.drawLayer { layer in drawParts(spec, in: &layer, size: canvasSize, filled: true, sample: sample) }
-        } else {
-            drawParts(spec, in: &gc, size: canvasSize, filled: false, sample: sample)
+        // Albor (owner, 12 Dec 2026): the shape is drawn solid in one layer, then coloured once,
+        // so where lines cross a see-through colour isn't laid twice (no darker spots). The
+        // layer also lets a filled icon's holes cut through the solid beneath them.
+        gc.drawLayer { layer in
+            drawParts(spec, in: &layer, size: canvasSize, filled: filled, sample: sample)
+            layer.blendMode = .sourceIn
+            layer.fill(Path(CGRect(origin: .zero, size: canvasSize)), with: .foreground)
         }
     }
 
@@ -281,9 +286,9 @@ public struct AlborIcon: View {
             if fill > 0.001 {
                 var filled = ctx
                 filled.opacity *= min(fill, 1)
-                filled.fill(path, with: .foreground)
+                filled.fill(path, with: .color(.black))
             }
-            ctx.stroke(path, with: .foreground, style: style)
+            ctx.stroke(path, with: .color(.black), style: style)
         }
     }
 }

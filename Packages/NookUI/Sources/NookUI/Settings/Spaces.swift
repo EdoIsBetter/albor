@@ -179,6 +179,18 @@ public struct SpacesSettingsView: View {
                 .labelsHidden()
             if spaces.count > 1 {
                 Menu {
+                    // Albor (owner, 12 Dec 2026): ordering moved here from the Library's Spaces page.
+                    if let i = spaces.firstIndex(where: { $0.id == space.id }) {
+                        Button("Move Up", systemImage: "arrow.up") {
+                            tabs.moveSpace(space.id, after: i >= 2 ? spaces[i - 2].id : nil)
+                        }
+                        .disabled(i == 0)
+                        Button("Move Down", systemImage: "arrow.down") {
+                            tabs.moveSpace(space.id, after: spaces[i + 1].id)
+                        }
+                        .disabled(i == spaces.count - 1)
+                        Divider()
+                    }
                     Button("Delete Space…", systemImage: "trash", role: .destructive) {
                         showDeleteDialog(space)
                     }

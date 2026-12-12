@@ -107,7 +107,7 @@ struct AlborPaperWeather: View {
                                         .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
                                     Text("\(day.high)°")
                                         .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(day.high == warmest ? AnyShapeStyle(tint ?? .primary) : AnyShapeStyle(.primary))
+                                        .foregroundStyle(day.high == warmest ? AnyShapeStyle(tint.map { NookDesign.Surface.readable($0) } ?? .primary) : AnyShapeStyle(.primary))
                                 }
                             }
                         }
@@ -215,7 +215,7 @@ struct AlborPaperFocus: View {
 
     private func ring(_ focus: AlborFocus) -> some View {
         let isBreak = focus.phase.isBreak
-        let colour = isBreak ? AlborFocusColor.blue : (tint ?? AlborFocusColor.coral)
+        let colour = isBreak ? AlborFocusColor.blue : (tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? AlborFocusColor.coral)
         return ZStack {
             Circle().stroke(Color.primary.opacity(0.08), lineWidth: AlborPaper.ringLine)
             Circle()
@@ -257,7 +257,7 @@ struct AlborPaperNext: View {
         let agenda = AlborAgenda.shared
         let next = agenda.events.first { !$0.isAllDay } ?? agenda.events.first
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 1.5).fill(tint ?? Color.accentColor).frame(width: 3, height: 30)
+            RoundedRectangle(cornerRadius: 1.5).fill(tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? Color.accentColor).frame(width: 3, height: 30)
             VStack(alignment: .leading, spacing: 0) {
                 if !agenda.eventsAllowed {
                     Text("Calendar").font(AlborPaper.title)

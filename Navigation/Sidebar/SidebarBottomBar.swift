@@ -44,7 +44,7 @@ struct SidebarBottomBar: View {
 
                 HStack(alignment: .center, spacing: NookDesign.SidebarChrome.gap) {
                     // Above the space dots, so its hint draws over them.
-                    if showLibrary {
+                    if showLibrary && AlborFeatures.libraryPanel {
                         menuButton
                             .zIndex(1)
                     }
@@ -54,9 +54,10 @@ struct SidebarBottomBar: View {
 
                     Spacer(minLength: 0)
 
-                    // Hide new space button in incognito windows
-                    if !windowState.isIncognito && showNewSpace {
-                        newSpaceButton
+                    // Albor (owner, 12 Dec 2026, after Dia): no + (rarely used); the ⌄ opens the quick
+                    // panel: search, open tabs, recently closed, downloads, and the Library's pages.
+                    if !windowState.isIncognito {
+                        AlborQuickPanelButton()
                     }
                 }
             }
@@ -65,7 +66,7 @@ struct SidebarBottomBar: View {
         .frame(height: NookDesign.SidebarChrome.button)
         // Albor: the space bar is a well (wireframe item 6): a 30pt capsule, buttons 1 in.
         .padding(AlborSpaceBar.inset)
-        .background(AlborWell(shape: Capsule(style: .continuous)))
+        // Albor (polish, 12 Dec 2026): no well behind the space bar; it sits on the sidebar.
         .padding(.horizontal, NookDesign.Spacing.sidebarInset)
     }
 
@@ -162,7 +163,8 @@ struct SidebarBottomBar: View {
                 commandPalette.open()
             }
         } label: {
-            Label { Text("Actions") } icon: { AlborIcon(.plus) }   // Albor: brand icon
+            // Albor (owner, 12 Dec 2026): much quieter: smaller and faint, so the space icons lead.
+            Label { Text("Actions") } icon: { AlborIcon(.plus, size: 13).foregroundStyle(.tertiary) }
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()

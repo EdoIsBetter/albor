@@ -877,6 +877,17 @@ public final class PageSession: NSObject, Identifiable {
 
         faviconFetchAttempts += 1
 
+        // Albor (owner, 12 Dec 2026): first, the site's home page icon, read from the open,
+        // signed-in page where it can be (a fresh fetch was sent to a sign-in page: Google Tasks
+        // came out as Google's "G"), with a tab-sized icon chosen over the big home-screen
+        // tile (Netflix came out as its wordmark on a grey square).
+        if let nsImage = await homePageFavicon(for: url) {
+            FaviconCache.shared.store(nsImage, for: cacheKey, toDisk: !isPrivate)
+            favicon = SwiftUI.Image(platformImage: FaviconCache.shared.image(for: cacheKey) ?? nsImage)
+            hasFavicon = true
+            return
+        }
+
         // FaviconFinder parses HTML <link> tags, then falls back to /favicon.ico. It only
         // fetches through URLSession.shared (shared cookies, disk URLCache), so a private
         // page skips it and takes the root icon below.
@@ -900,6 +911,92 @@ public final class PageSession: NSObject, Identifiable {
         // A failed refresh keeps the cached icon; otherwise hasFavicon stays false so
         // ensureFaviconLoaded() can retry.
         if cached == nil { favicon = defaultFavicon }
+    }
+
+    /// Albor (owner, 12 Dec 2026): a site's icon is always its home page's, whatever page of the
+    /// site is open. On the home page itself it's read from the open (signed-in) page. Elsewhere
+    /// the home page is fetched; if that lands on another site (a sign-in page) or declares
+    /// nothing, the open page's own icons stand in.
+    private func homePageFavicon(for url: URL) async -> PlatformImage? {
+        guard let host = url.host, let scheme = url.scheme,
+              let home = URL(string: "\(scheme)://\(host)\(url.port.map { ":\($0)" } ?? "")/") else { return nil }
+        let onHome = url.path.isEmpty || url.path == "/"
+        if onHome, let links = await openPageIconLinks(for: url), let image = await bestIcon(links) { return image }
+        if !onHome, let links = await Self.homePageIconLinks(home, isPrivate: isPrivate), let image = await bestIcon(links) {
+            return image
+        }
+        if !onHome, let links = await openPageIconLinks(for: url), let image = await bestIcon(links) { return image }
+        return nil
+    }
+
+    private struct IconLink { let url: URL; let rel: String; let sizes: String }
+
+    /// `<link rel=…icon…>` from the live page, only while it shows `url`'s host.
+    private func openPageIconLinks(for url: URL) async -> [IconLink]? {
+        guard let webView = primaryWebView, webView.url?.host == url.host else { return nil }
+        let script = """
+        return [...document.querySelectorAll('link[rel]')]
+          .map(l => ({ href: l.href, rel: (l.getAttribute('rel') || '').toLowerCase(),
+                       sizes: (l.getAttribute('sizes') || '').toLowerCase() }));
+        """
+        guard let raw = try? await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient),
+              let links = raw as? [[String: Any]] else { return nil }
+        return links.compactMap { link in
+            guard let href = link["href"] as? String, let u = URL(string: href) else { return nil }
+            return IconLink(url: u, rel: link["rel"] as? String ?? "", sizes: link["sizes"] as? String ?? "")
+        }
+    }
+
+    /// The home page's `<link>` icons, fetched without the page; nil when it ends on another host.
+    private static func homePageIconLinks(_ home: URL, isPrivate: Bool) async -> [IconLink]? {
+        let session = isPrivate ? privateFaviconSession : URLSession.shared
+        var request = URLRequest(url: home, timeoutInterval: 10)
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+                         forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let final = http.url, final.host == home.host,
+              let html = String(data: data.prefix(512 * 1024), encoding: .utf8) ?? String(data: data.prefix(512 * 1024), encoding: .isoLatin1)
+        else { return nil }
+        func attribute(_ name: String, in tag: String) -> String? {
+            let pattern = "\\b\(name)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))"
+            guard let re = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                  let m = re.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)) else { return nil }
+            for g in 1...3 { if let r = Range(m.range(at: g), in: tag) { return String(tag[r]) } }
+            return nil
+        }
+        guard let tagRE = try? NSRegularExpression(pattern: "<link\\b[^>]*>", options: .caseInsensitive) else { return nil }
+        return tagRE.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { m in
+            guard let r = Range(m.range, in: html) else { return nil }
+            let tag = String(html[r])
+            guard let href = attribute("href", in: tag),
+                  let u = URL(string: href.replacingOccurrences(of: "&amp;", with: "&"), relativeTo: final)?.absoluteURL else { return nil }
+            return IconLink(url: u, rel: (attribute("rel", in: tag) ?? "").lowercased(), sizes: (attribute("sizes", in: tag) ?? "").lowercased())
+        }
+    }
+
+    /// The best tab icon: a regular icon over an Apple touch icon (a home-screen tile, often a
+    /// wordmark on a square), the smallest at least 32 px (crisp at 2x), else the largest. Mask
+    /// icons (one colour) are skipped.
+    private func bestIcon(_ links: [IconLink]) async -> PlatformImage? {
+        struct Candidate { let url: URL; let touch: Bool; let size: Int }
+        let candidates: [Candidate] = links.compactMap { link in
+            let words = link.rel.split(whereSeparator: { $0 == " " || $0 == "\t" })
+            let touch = words.contains { $0.hasPrefix("apple-touch-icon") }
+            guard words.contains("icon") || touch else { return nil }
+            guard ["http", "https", "data"].contains(link.url.scheme ?? "") else { return nil }
+            let sizes = link.sizes.split(separator: " ").compactMap { Int($0.split(separator: "x").first ?? "") }
+            return Candidate(url: link.url, touch: touch, size: sizes.max() ?? 0)
+        }
+        func rank(_ c: Candidate) -> (Int, Int) {
+            // Unknown size: assume a usual 32. Sizes ≥ 32 by smallest first, then smaller ones by largest.
+            let s = c.size == 0 ? 32 : c.size
+            return (c.touch ? 1 : 0, s >= 32 ? s : 10_000 - s)
+        }
+        for candidate in candidates.sorted(by: { rank($0) < rank($1) }) {
+            if let image = await Self.downloadImage(from: candidate.url, isPrivate: isPrivate) { return image }
+        }
+        return nil
     }
 
     private static func fetchFaviconImage(for url: URL) async -> PlatformImage? {

@@ -93,7 +93,7 @@ private struct PictureChoice<Thumb: View>: View {
                     .overlay {
                         if selected {
                             RoundedRectangle(cornerRadius: AlborCustomizeMetrics.pictureRadius + 2, style: .continuous)
-                                .strokeBorder(tint ?? .accentColor, lineWidth: 2)
+                                .strokeBorder(tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? .accentColor, lineWidth: 2)
                         }
                     }
                 Text(title)
@@ -114,7 +114,7 @@ private struct ShowChip: View {
     @Environment(\.alborSpaceTint) private var tint
 
     var body: some View {
-        let accent = tint ?? .accentColor
+        let accent = tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? .accentColor
         Button { on.toggle() } label: {
             HStack(spacing: 4) {
                 if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
@@ -352,7 +352,7 @@ private struct PaperTile: View {
     var body: some View {
         let d = UserDefaults.standard
         let on = d.bool(forKey: widget.enabledKey)
-        let accent = tint ?? .accentColor
+        let accent = tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? .accentColor
         let shape = RoundedRectangle(cornerRadius: AlborCustomizeMetrics.pictureRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 4) {
             Button { d.set(!on, forKey: widget.enabledKey) } label: {

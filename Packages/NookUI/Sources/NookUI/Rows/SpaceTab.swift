@@ -161,8 +161,11 @@ public struct SpaceTab: View {
                             .overlay(alignment: .leading) {
                                 label(title)
                                     .font(NookDesign.Tab.font)
+                                    // Albor (polish, 12 Dec 2026): other tabs step back (regular, softer ink)
+                                    // so the selected glass tab is the one bright row.
+                                    .fontWeight(highContrastTitles || isCurrentTab ? nil : .regular)
                                     // Albor: Settings › Appearance › High contrast tab titles.
-                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : AlborInk.sidebar(space: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark))
+                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : AlborInk.title(space: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: isCurrentTab))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .id(title)

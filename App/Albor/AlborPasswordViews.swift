@@ -89,7 +89,7 @@ struct AlborSavePasswordCard: View {
                 Spacer(minLength: 8)
                 Text("Kept in your keychain")
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)   // was tertiary: too faint on the glass (owner, 12 Dec 2026)
             }
         }
         .padding(AlborPasswordMetrics.cardPadding)
@@ -139,7 +139,7 @@ private struct AlborPickerRow: View {
                     .environment(\.alborIconHover, hovering)
                 Text(title).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 8)
-                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1) }
+                if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
             }
             .padding(.horizontal, 10)
             .frame(height: AlborPasswordMetrics.pickerRow)

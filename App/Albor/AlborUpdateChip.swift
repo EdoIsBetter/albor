@@ -66,7 +66,7 @@ struct AlborUpdateChip: View {
                     }) {
                         Text("Restart and Update")
                             .font(NookDesign.Font.secondary.weight(.semibold))
-                            .foregroundColor(.white)
+                            .foregroundColor(NookDesign.Surface.onAction(accent: spaceAccent))   // readable on any space colour
                             .lineLimit(1)
                             .fixedSize()
                             .padding(.horizontal, 12)

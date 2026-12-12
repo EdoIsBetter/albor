@@ -25,12 +25,16 @@ struct SpacesListItem: View {
 
     @State private var showThemePicker = false
     @State private var showsIconPicker = false
+    @State private var hovering = false
     @Environment(\.tabActions) private var actions
     @Environment(\.alborSpaceTint) private var spaceTint   // Albor: the active space's colour
 
     private let dotSize: CGFloat = NookDesign.Spacing.sm
     private let activeDotSize: CGFloat = NookDesign.Spacing.md
     private let buttonSize: CGFloat
+    /// Albor (Zen): another space in the bar is under the pointer.
+    let otherHovered: Bool
+    let onHoverChange: (Bool) -> Void
 
     init(
         space: SpaceRecord,
@@ -38,9 +42,13 @@ struct SpacesListItem: View {
         selection: Double? = nil,
         isFaded: Bool,
         buttonSize: CGFloat = NookDesign.Spacing.xxl,
-        forceDot: Bool = false
+        forceDot: Bool = false,
+        otherHovered: Bool = false,
+        onHoverChange: @escaping (Bool) -> Void = { _ in }
     ) {
         self.forceDot = forceDot
+        self.otherHovered = otherHovered
+        self.onHoverChange = onHoverChange
         self.space = space
         self.isActive = isActive
         self.selection = selection ?? (isActive ? 1 : 0)
@@ -57,10 +65,20 @@ struct SpacesListItem: View {
                 tabs.setSpace(space.id, in: windowState)
             }
         } label: {
-            spaceDot
+            if forceDot {
+                // Albor (owner, 12 Dec 2026, after Zen): a dot; the icon on the current space
+                // and on the one under the pointer.
+                AlborZenSpaceMark(icon: space.isAgent ? "sparkles" : space.icon, isActive: isActive,
+                                  hovering: hovering, otherHovered: otherHovered, agent: space.isAgent)
+                    .frame(width: buttonSize, height: buttonSize)
+                    .contentShape(Rectangle())
+            } else {
+                spaceDot
+            }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(NookIconButtonStyle(size: buttonSize))
+        .alborSpaceMarkButtonStyle(plain: forceDot, size: buttonSize)
+        .onHover { hovering = $0; onHoverChange($0) }
         .layoutPriority(isActive ? 1 : 0)
         .opacity(isFaded ? 0.3 : 1.0)
         .accessibilityLabel(space.name)
@@ -107,7 +125,7 @@ struct SpacesListItem: View {
             plainDot
         } else {
             SpaceIcon(space.icon)
-                .foregroundStyle(isActive ? (spaceTint ?? NookDesign.Surface.dawn) : Color.secondary)   // Albor: the space colour on the active space
+                .foregroundStyle(isActive ? NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn) : Color.secondary)   // Albor: the space colour on the active space
         }
     }
 
@@ -115,7 +133,7 @@ struct SpacesListItem: View {
         let size = dotSize + (activeDotSize - dotSize) * selection
         return Circle()
             .fill(.tertiary)
-            .overlay(Circle().fill(spaceTint ?? NookDesign.Surface.dawn).opacity(selection))   // Albor: the space colour on the active space
+            .overlay(Circle().fill(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn)).opacity(selection))   // Albor: the space colour on the active space
             .frame(width: size, height: size)
             .animation(NookDesign.Motion.standard, value: isActive)
     }

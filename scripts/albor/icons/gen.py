@@ -44,6 +44,7 @@ ICONS = {
         P("m14 9 3 3-3 3", anim={"x": CHEV.format(v=1.5)})]),
     "back": ("chevron-left", {}, [P("m15 18-6-6 6-6", anim={"x": CHEV.format(v=-2)})]),
     "forward": ("chevron-right", {}, [P("m9 18 6-6-6-6", anim={"x": CHEV.format(v=2)})]),
+    "chevronDown": ("chevron-down", {}, [P("m6 9 6 6 6-6", anim={"y": CHEV.format(v=2)})]),
     "reload": ("refresh-cw", {"rotate": ".spring(to: 50, stiffness: 250, damping: 25)"}, [
         P("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"), P("M21 3v5h-5"),
         P("M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"), P("M8 16H3v5")]),
@@ -60,6 +61,9 @@ ICONS = {
     "plus": ("plus", {"rotate": ".spring(to: 180, stiffness: 100, damping: 15)"}, [P("M5 12h14"), P("M12 5v14")]),
     "folder": ("folder-open", {}, [
         P("m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",
+          anim={"rotate": ".keys([0, -8, 6, -4, 0], duration: 0.6)"})]),
+    "folderClosed": ("folder", {}, [
+        P("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
           anim={"rotate": ".keys([0, -8, 6, -4, 0], duration: 0.6)"})]),
     "search": ("search", {
         "x": ".keys([0, 0, -3, 0], duration: 1)", "y": ".keys([0, -4, 0, 0], duration: 1)"}, [
@@ -80,6 +84,10 @@ ICONS = {
         P(rect(2, 3, 20, 5, 1), anim={"y": ".spring(to: -1.5, stiffness: 200, damping: 25)"}),
         P("M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", morph="M4 11v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11", anim={"morph": ".tween(to: 1, duration: 0.3)"}),
         P("M10 12h4", morph="M10 15h4", anim={"morph": ".tween(to: 1, duration: 0.3)"})]),
+    "trash": ("trash", {}, [
+        P("M3 6h18", anim={"y": ".spring(to: -1.5, stiffness: 500, damping: 30)"}),
+        P("M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"),
+        P("M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", anim={"y": ".spring(to: -1.5, stiffness: 500, damping: 30)"})]),
     "sparkle": ("sparkles", {}, [
         P("M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z",
           anim={"y": ".keys([0, -1, 0, 0], duration: 1)", "fill": ".tween(to: 1, duration: 0.3)"}),
@@ -161,6 +169,12 @@ ICONS = {
         P(rect(3, 3, 18, 18, 2)), P("M12 3v18", anim={"scaleY": ".keys([1, 0.7, 1], duration: 0.5)"})]),
     "bookmark": ("bookmark (lucide)", {"y": ".keys([0, -2, 0], duration: 0.45)"}, [
         P("m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")]),
+    # Albor, the tab card's Pin and Ask Albor AI (5 Dec 2026; were only in the Swift file).
+    "pin": ("pin (lucide)", {"y": ".keys([0, -1.5, 0], duration: 0.4)"}, [
+        P("M12 17v5"),
+        P("M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z")]),
+    "chat": ("message-circle (lucide)", {"rotate": ".keys([0, -8, 4, 0], duration: 0.5)"}, [
+        P("M7.9 20A9 9 0 1 0 4 16.1L2 22Z")]),
 }
 
 # The filled (selected) look: which parts go solid and which are cut out as holes.
@@ -171,10 +185,12 @@ ROLES = {
     "notes": {0: "solid", 1: "hole", 2: "hole"},
     "library": {0: "solid"},
     "folder": {0: "solid"},
+    "folderClosed": {0: "solid"},
     "spaces": {0: "solid"},
     "download": {},
     "clock": {0: "solid", 2: "hole", 3: "hole"},
     "archive": {0: "solid", 1: "solid", 2: "hole"},
+    "trash": {1: "solid"},
     "sparkle": {0: "solid"},
     "gear": {0: "solid", 1: "hole"},
     "lock": {0: "solid"},
@@ -186,6 +202,8 @@ ROLES = {
     "importFile": {0: "solid", 1: "hole", 2: "hole"},
     "split": {0: "solid", 1: "hole"},
     "bookmark": {0: "solid"},
+    "pin": {1: "solid"},
+    "chat": {0: "solid"},
     "users": {0: "solid", 1: "solid", 2: "solid", 3: "solid"},
     "palette": {0: "solid", 1: "hole", 2: "hole", 3: "hole", 4: "hole"},
 }

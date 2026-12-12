@@ -134,7 +134,14 @@ struct SpacesSideBarView: View {
                 downloadsMenuOverlay
             }
 
-            // Albor: the update notice lives on the toolbar now (AlborUpdateChip).
+            // Albor (owner, 12 Dec 2026): the update notice back at the sidebar's foot, as Nook had it.
+            if !windowState.isIncognito {
+                SidebarUpdateNotification(downloadsMenuVisible: false)
+                    .environmentObject(browserManager)
+                    .environment(windowState)
+                    .padding(.horizontal, NookDesign.Spacing.sidebarInset)
+                    .padding(.bottom, NookDesign.Spacing.sidebarInset)
+            }
 
             SidebarWhatsNewCard()
                 .environmentObject(browserManager)
@@ -161,7 +168,7 @@ struct SpacesSideBarView: View {
                 .environment(windowState)
 
             // Bottom bar (menu, spaces indicators, new space); gone when all three are switched off.
-            if showLibraryButton || showSpaceIcons || showNewSpaceButton {
+            if showSpaceIcons || !windowState.isIncognito {   // Albor: the bar always holds the ⌄ panel button
             SidebarBottomBar(
                 isMenuButtonHovered: $isMenuButtonHovered,
                 onMenuTap: handleMenuTap,
@@ -238,7 +245,7 @@ struct SpacesSideBarView: View {
         .pageSwipeEnabled(!windowState.isSidebarMenuVisible)
         // Pulling past the first space draws the library out on its Spaces page, as in Arc.
         .onPageOverscrollLeading { pull in
-            guard !windowState.isIncognito else { return }
+            guard !windowState.isIncognito, AlborFeatures.libraryPanel else { return }   // Albor: no panel
             switch pull {
             case .changed(let distance):
                 if windowState.libraryDrag == nil, distance > 0 { windowState.sidebarMenuSelectedTab = .spaces }

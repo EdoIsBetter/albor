@@ -25,7 +25,7 @@ public struct AlborPrimaryButtonStyle: ButtonStyle {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.control)
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(NookDesign.Surface.onAction(accent: tint))
             .padding(.horizontal, AlborButtonMetrics.horizontalPadding)
             .frame(height: AlborButtonMetrics.height)
             .frame(maxWidth: .infinity)

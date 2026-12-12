@@ -107,7 +107,7 @@ No well inside a well or inside glass; a single button never sits in a well.
 | Why 7 | the bar's centre lands on y 27, the window buttons' centre, so lights and controls share a line |
 | Inner padding | **4** (unchanged, user) → controls **32** tall |
 | Bar radius | **18**; controls **14** (18 − 4); buttons in the nav well **12** (14 − 2) |
-| Nav well | 32 tall, inset 2 → buttons 32 × 28 (unchanged size and radius) |
+| Nav group | 32 tall, inset 2 → buttons 32 × 28 (unchanged size and radius). **No well since 12 Dec 2026** (owner: extra noise; bare, as in Zen) |
 | Address field | 32 tall, r14, text at 10 |
 | Trailing buttons | 28 × 28, r12 (18 − 6); last one 6 from the bar's edge (4 padding + 2) |
 | Page sides / bottom | unchanged, 12 |

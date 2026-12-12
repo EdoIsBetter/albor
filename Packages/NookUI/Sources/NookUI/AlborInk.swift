@@ -19,4 +19,11 @@ public enum AlborInk {
         guard let point = space?.alborKeyPoint(draft: draft), let rgb = SpaceTheme.alborInkColor(point) else { return neutral }
         return Color(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b)
     }
+
+    /// Albor (polish, 12 Dec 2026): a sidebar row title. The selected row keeps the full ink; the
+    /// others are softer in dark mode (64% white), so only the selected tab stands out.
+    public static func title(space: SpaceRecord?, draft: SpaceTheme?, dark: Bool, selected: Bool) -> Color {
+        guard dark, !selected else { return sidebar(space: space, draft: draft, dark: dark) }
+        return Color.white.opacity(0.64)
+    }
 }

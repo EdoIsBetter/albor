@@ -84,6 +84,8 @@ final class AlborWindowUI {
     var askOpen = false
     /// Full screen: the window background goes solid (no desktop to show through).
     var fullScreen = false
+    /// The pointer is over the window buttons (they show; Zen's resting dots hide).
+    var lightsHover = false
     /// The toolbar's address field, in window coordinates: the address panel grows from it.
     var addressFrame: CGRect = .zero
     var notesScope: AlborNotesScope = .space
@@ -239,7 +241,7 @@ struct AlborNotesButton: View {
         let ui = AlborWindowUI.of(windowState.id)
         Button {
             withAnimation(NookDesign.Motion.standard) { ui.notesOpen.toggle() }
-        } label: { Label { Text("Notes") } icon: { AlborIcon(.notes, filled: ui.notesOpen) } }
+        } label: { Label { Text("Notes") } icon: { AlborIcon(.notes, filled: ui.notesOpen, animated: false) } }   // still (owner, 12 Dec 2026)
         .labelStyle(.iconOnly)
         .foregroundStyle(color)
         .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen))

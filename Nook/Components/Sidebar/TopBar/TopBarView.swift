@@ -37,6 +37,14 @@ enum TopBarMetrics {
 struct TopBarView: View {
     @Environment(\.alborSpaceTint) private var spaceTint
     @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
+    @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
+    /// Albor (owner, 12 Dec 2026, after Zen): while the sidebar is docked open on the left, its
+    /// toggle sits in the sidebar beside the window buttons; in the toolbar only otherwise
+    /// (sidebar hidden or auto-hiding, tabs on top, sidebar on the right).
+    private var sidebarButtonInToolbar: Bool {
+        !(windowState.isSidebarVisible && tabLayout != AlborTabLayout.top.rawValue
+          && nookSettings.sidebarPosition == .left)
+    }
     @AppStorage(AlborPrefs.Key.showBackButton) private var showBackButton = true
     @AppStorage(AlborPrefs.Key.showForwardButton) private var showForwardButton = true
     @AppStorage(AlborPrefs.Key.showReloadButton) private var showReloadButton = true
@@ -63,7 +71,7 @@ struct TopBarView: View {
             // Main content
             ZStack {
                 HStack(spacing: 8) {
-                    if showSidebarButton || showBackButton || showForwardButton || showReloadButton { navigationControls }
+                    if (showSidebarButton && sidebarButtonInToolbar) || showBackButton || showForwardButton || showReloadButton { navigationControls }
 
                     urlBar
 
@@ -75,8 +83,11 @@ struct TopBarView: View {
                     // Albor: the focus timer while a session runs.
                     AlborGlanceChip(height: TopBarMetrics.buttonHeight)
                     AlborFocusChip(height: TopBarMetrics.buttonHeight)
-                    AlborUpdateChip(height: TopBarMetrics.buttonHeight)
-                        .padding(.trailing, !(showNotesButton || (showsChat && showChatButton)) ? TopBarMetrics.trailingMargin : 0)
+                    // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
+                    // With tabs across the top (no sidebar) it stays in the tab bar (AlborTopTabs).
+                    // Albor (owner, 12 Dec 2026): downloads, while one runs and a while after.
+                    AlborDownloadsButton(color: navButtonColor)
+                        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
 
                     // Albor: tools on the bar (wireframe): notes, raised while open. Each can be
                     // hidden in Settings › Appearance › Toolbar.
@@ -93,8 +104,12 @@ struct TopBarView: View {
                     {
                         // Albor: a 32 control in the bar's corner, 6 from its top and right edges,
                         // its radius concentric with the corner's (20 − 6).
+                        // Owner, 12 Dec 2026: a pair with Notes, 2 apart (as the nav well's buttons),
+                        // the same 28 r12 button, 8 from the bar's edge so r12 is concentric (20 − 8).
                         ChatButton(navButtonColor: navButtonColor)
                             .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its fill follows the bar, as the nav well's does
+                            .padding(.leading, showNotesButton ? 2 - 8 : 0)
+                            .padding(.trailing, TopBarMetrics.trailingMargin)
                     }
 
                 }
@@ -157,7 +172,7 @@ struct TopBarView: View {
         HStack(spacing: 0) {
             // Albor: the brand's line icons (brand system "Icons"). Each button can be switched
             // off in Settings › Appearance › Buttons.
-            if showSidebarButton {
+            if showSidebarButton && sidebarButtonInToolbar {
             Button {
                 browserManager.toggleSidebar(for: windowState)
             } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen) } }
@@ -166,7 +181,8 @@ struct TopBarView: View {
             .foregroundStyle(navButtonColor)
             }
 
-            if showBackButton {
+            // Albor (polish, 12 Dec 2026): back and forward show only when they can be used.
+            if showBackButton, session?.canGoBackOrReturn ?? false {
             Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
                 .alborHelp("Go back", .goBack)
                 .labelStyle(.iconOnly)
@@ -185,7 +201,7 @@ struct TopBarView: View {
                 }
             }
 
-            if showForwardButton {
+            if showForwardButton, session?.canGoForward ?? false {
             Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
                 .alborHelp("Go forward", .goForward)
             .labelStyle(.iconOnly)
@@ -228,11 +244,8 @@ struct TopBarView: View {
         .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.buttonHeight, width: TopBarMetrics.buttonWidth, radius: TopBarMetrics.buttonRadius))
         .padding(TopBarMetrics.groupInset)
         .frame(height: TopBarMetrics.control)
-        // Albor brand v2: a soft filled control in the space colour.
-        // Albor: the soft fill without its outline: beside the window buttons the outline's edge
-        // read as a stray line.
-        // Albor (owner, 4 Dec 2026): slightly see-through, so the space colour of the bar shows through.
-        .background(NookDesign.Surface.control(tint: spaceTint).opacity(0.7), in: NookDesign.Radius.shape(TopBarMetrics.controlRadius))
+        // Albor (owner, 12 Dec 2026): no well behind the buttons: they sit bare, as in Zen (it read
+        // as extra noise). The 2 inset stays, so each button's r12 hover stays concentric.
         // The bar takes the page's colour, so the control follows that, not the system appearance.
         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }
@@ -277,7 +290,8 @@ struct TopBarView: View {
                 // the field, to its right (owner, 6 Dec 2026).
                 if let extensionManager = browserManager.extensionManager(for: windowState) {
                     if showSiteControlsButton {
-                    ExtensionLibraryButton()
+                    // Albor (owner, 12 Dec 2026): r12, concentric with the field's end, like its neighbours.
+                    ExtensionLibraryButton(radius: TopBarMetrics.buttonRadius)
                         .environmentObject(browserManager)
                         .opacity(fieldButtonsShown ? 1 : 0)   // Albor: hover
                         .allowsHitTesting(fieldButtonsShown)
@@ -587,28 +601,20 @@ struct ChatButton: View {
         Button {
             browserManager.toggleAISidebar(for: windowState)
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "message.fill")
-                Text("Albor AI")
-            }
-            .font(NookDesign.Font.body)
-            .foregroundStyle(navButtonColor)
-            // Albor: the same height and fill as the nav well and address field beside it.
-            .padding(.horizontal, 10)
-            .frame(height: TopBarMetrics.control)
-            .background(backgroundColor, in: NookDesign.Radius.shape(radius))
-            .contentShape(NookDesign.Radius.shape(radius))
+            // Albor (polish, 12 Dec 2026): an icon like Notes beside it, not a labelled chip;
+            // the name is in the hover hint.
+            // Owner, 12 Dec 2026: the same 28 r12 hover background as Notes beside it.
+            Label { Text("Open Albor AI") } icon: { Image(systemName: "message") }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(navButtonColor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(NookIconButtonStyleAlbor())
         .alborHelp("Open Albor AI", .toggleAIAssistant)
-        .onHoverTracking { state in
-            isHovered = state
-        }
 
     }
     
     private var backgroundColor: Color {
-        NookDesign.Surface.control(tint: spaceTint).opacity(isHovered ? 1 : 0.7)
+        isHovered ? NookDesign.Surface.control(tint: spaceTint) : Color.clear
     }
 
 }

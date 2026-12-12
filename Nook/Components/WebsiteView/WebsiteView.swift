@@ -316,7 +316,10 @@ struct WebsiteView: View {
                 HistoryPageView()
                     .environmentObject(browserManager)
                     .environment(windowState)
-                    .clipShape(webViewClipShape)
+                    // Albor: square at the top, where it meets the toolbar in the same card (rounded
+                    // top corners left dark wedges there).
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: cornerRadius,
+                                                      bottomTrailingRadius: cornerRadius, topTrailingRadius: 0, style: .continuous))
                     .transition(.opacity.combined(with: .scale(scale: 0.99)))
             }
 

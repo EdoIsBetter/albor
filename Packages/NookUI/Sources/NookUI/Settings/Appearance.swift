@@ -222,7 +222,8 @@ public struct AlborAppearancePage: View {
                 AlborSettingRow("Buttons under the column", icon: "dock.rectangle",
                                 detail: "The library, your spaces and new space; with none, the bar goes",
                                 trailing: { EmptyView() }) {
-                    AlborCheckGrid(items: [("Library", $libraryButton), ("Spaces", $spaceIcons), ("New space", $newSpaceButton)])
+                    // Albor (12 Dec 2026): no Library button any more (the Library is a page).
+                    AlborCheckGrid(items: [("Spaces", $spaceIcons)])   // Albor (12 Dec 2026): no + button any more
                 }
             }
 

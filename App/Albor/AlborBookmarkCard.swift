@@ -58,7 +58,7 @@ struct AlborBookmarkStar: View {
             Button(action: toggleCard) {
                 Image(systemName: isSaved ? "star.fill" : "star")
                     .font(.system(size: size > 26 ? 13 : 12, weight: .medium))
-                    .foregroundStyle(isSaved ? (starTint ?? NookDesign.Surface.dawn) : Color.secondary)
+                    .foregroundStyle(isSaved ? (starTint.map { NookDesign.Surface.readable($0) } ?? NookDesign.Surface.dawn) : Color.secondary)
                     .frame(width: size, height: size)
                     .background(NookDesign.Radius.shape(size / 2 - 2).fill(hovering ? NookDesign.Surface.fill : .clear))
                     .contentShape(NookDesign.Radius.shape(size / 2 - 2))
@@ -104,7 +104,7 @@ struct AlborBookmarkCard: View {
         // 12 padding and gaps, a hairline over the footer.
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             HStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: "star.fill").foregroundStyle(spaceTint ?? NookDesign.Surface.dawn)
+                Image(systemName: "star.fill").foregroundStyle(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn))
                 Text("Bookmark saved")
             }
             .font(NookDesign.Font.title)
@@ -251,7 +251,7 @@ private struct CardButtonBody: View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.md)
         configuration.label
             .font(primary ? NookDesign.Font.label : NookDesign.Font.body)
-            .foregroundStyle(primary ? Color.white : Color.primary)
+            .foregroundStyle(primary ? NookDesign.Surface.onAction(accent: tint) : Color.primary)
             .padding(.horizontal, NookDesign.Spacing.lg)
             .frame(height: NookDesign.Size.row)
             .background {
@@ -435,7 +435,7 @@ private struct AlborBookmarkChip: View {
     @State private var hovering = false
 
     static let titleFont = NSFont.systemFont(ofSize: 11)
-    static let maxTitle: CGFloat = 140
+    static let maxTitle: CGFloat = 110   // Albor (polish, 12 Dec 2026): was 140
 
     /// Padding 8 each side, 14 pt icon, 5 to the title (capped at 140), a chevron for folders.
     static func width(for mark: AlborBookmark, iconsOnly: Bool) -> CGFloat {

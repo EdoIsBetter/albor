@@ -106,7 +106,11 @@ struct WindowView: View {
                 visible: nookSettings.sidebarPosition == .left && lightsAtRest,
                 inCard: !topTabs && !windowState.isSidebarVisible && hoverSidebarManager.isOverlayVisible,
                 // On the toolbar: sidebar closed (and no card out), or tabs across the top, library shut.
-                onBar: trayOnBar
+                onBar: trayOnBar,
+                // Albor (owner, 12 Dec 2026, after Zen): the sidebar toggle beside the lights while docked open.
+                sidebarButton: !topTabs && nookSettings.sidebarPosition == .left && windowState.isSidebarVisible
+                    && !windowState.isSidebarMenuVisible,
+                toggleSidebar: { browserManager.toggleSidebar(for: windowState) }
             )
             // Over the sidebar, card or library it takes the space theme's forced light or dark, as they do.
             .spaceThemeAppearance(trayOnBar ? nil : spaceTheme)
@@ -203,6 +207,12 @@ struct WindowView: View {
                     case let word? where word.hasPrefix("sidebar-width:"):
                         if let w = Double(word.dropFirst(14)) { browserManager.updateSidebarWidth(CGFloat(w), for: windowState) }
                     case "sync-now": AlborFolderSync.shared.syncNow()
+                    case "safari-import":
+                        Task {
+                            let text = await browserManager.importSafariProfiles(AlborSafariImport.profiles(), bookmarks: true,
+                                                                                 history: true, tabs: true, openTabs: [])
+                            try? text.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/albor/build/safari-import.txt"), atomically: true, encoding: .utf8)
+                        }
                     case let word? where word.hasPrefix("palette-text:"):
                         windowState.commandPalette?.openFromAddressField(nil, prefill: String(word.dropFirst(13)))
                     case "ai-chat": browserManager.toggleAISidebar(for: windowState)
@@ -403,6 +413,8 @@ struct WindowView: View {
             DialogView()
             // Albor: "Save password?" and the account list under a sign-in field.
             AlborPasswordOverlays()
+            // Albor (owner, 12 Dec 2026, after Dia): "restart to update", once each launch.
+            AlborUpdatePromptOverlay()
 
             // Peek overlay for external link previews
             PeekOverlayView()
@@ -417,10 +429,13 @@ struct WindowView: View {
         .environment(\.alborSpaceAccent, alborSpaceAccent)
         // Albor: the space colour is the accent everywhere in the window (owner, 6 Dec 2026), for
         // Color.accentColor, SwiftUI controls, and (through AlborAccent) panels outside the window.
-        .tint(alborSpaceTint)
-        .accentColor(alborSpaceTint)
-        .onAppear { AlborAccent.shared.color = alborSpaceTint }
-        .onChange(of: alborSpaceTint) { _, tint in AlborAccent.shared.color = tint }
+        // Owner, 12 Dec 2026: as an accent (lines, rings, icons, controls) it's lightened or darkened
+        // only as far as it needs to show (a black space vanished in dark mode); fills keep the
+        // true colour through alborSpaceTint.
+        .tint(alborSpaceInk)
+        .accentColor(alborSpaceInk)
+        .onAppear { AlborAccent.shared.color = alborSpaceInk }
+        .onChange(of: alborSpaceInk) { _, ink in AlborAccent.shared.color = ink }
 
         .overlayPreferenceValue(DownloadsButtonAnchorKey.self) { anchor in
             DownloadFlightOverlay(target: anchor)
@@ -572,6 +587,11 @@ struct WindowView: View {
 
     /// The current space's colour: its theme's first colour, else its accent; nil for a private
     /// window (the warm grey).
+    /// The space colour made readable for accents (WCAG 3:1 for graphics).
+    private var alborSpaceInk: Color? {
+        alborSpaceTint.map { NookDesign.Surface.readable($0, minimum: 3) }
+    }
+
     private var alborSpaceTint: Color? {
         guard !windowState.isIncognito, let id = windowState.spaceID, let space = tabs.space(id) else { return nil }
         if let theme = windowState.spaceDraftTheme ?? space.theme,
@@ -799,11 +819,12 @@ struct WindowView: View {
         WebsiteView()
             // Albor: hidden under the new tab page, so its own fill can't fringe the card's edge.
             // Also under Settings: a white blank page showed at its rounded corners.
-            .opacity(showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) ? 0 : 1)
+            // Albor (12 Dec 2026): the Library page lives inside WebsiteView, so it stays shown over both.
+            .opacity((showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url)) && !windowState.isHistoryPageVisible ? 0 : 1)
             .zIndex(2000)
             // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
             .overlay {
-                if showsNewTab {
+                if showsNewTab, !windowState.isHistoryPageVisible {
                     AlborNewTabPage()
                         .environmentObject(browserManager)
                         .environment(windowState)
@@ -812,7 +833,7 @@ struct WindowView: View {
             }
             // Albor: Settings, as a page in its own tab.
             .overlay {
-                if AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) {
+                if AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url), !windowState.isHistoryPageVisible {
                     AlborSettingsPage()
                         .environmentObject(browserManager)
                         .environmentObject(browserManager.gradientColorManager)

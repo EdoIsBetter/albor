@@ -11,16 +11,19 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     case sidebarOpen
     case back
     case forward
+    case chevronDown
     case reload
     case notes
     case library
     case plus
     case folder
+    case folderClosed
     case search
     case spaces
     case download
     case clock
     case archive
+    case trash
     case sparkle
     case gear
     case lock
@@ -50,16 +53,19 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         case .sidebarOpen: Self.sidebarOpenSpec
         case .back: Self.backSpec
         case .forward: Self.forwardSpec
+        case .chevronDown: Self.chevronDownSpec
         case .reload: Self.reloadSpec
         case .notes: Self.notesSpec
         case .library: Self.librarySpec
         case .plus: Self.plusSpec
         case .folder: Self.folderSpec
+        case .folderClosed: Self.folderClosedSpec
         case .search: Self.searchSpec
         case .spaces: Self.spacesSpec
         case .download: Self.downloadSpec
         case .clock: Self.clockSpec
         case .archive: Self.archiveSpec
+        case .trash: Self.trashSpec
         case .sparkle: Self.sparkleSpec
         case .gear: Self.gearSpec
         case .lock: Self.lockSpec
@@ -109,6 +115,11 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         AlborIconPart("m9 18 6-6-6-6", anim: [.x: .keys([0, 2, 0], times: [0, 0.4, 1], duration: 0.5)]),
     ], whole: [:])
 
+    // chevron-down
+    private static let chevronDownSpec = AlborIconSpec(parts: [
+        AlborIconPart("m6 9 6 6 6-6", anim: [.y: .keys([0, 2, 0], times: [0, 0.4, 1], duration: 0.5)]),
+    ], whole: [:])
+
     // refresh-cw
     private static let reloadSpec = AlborIconSpec(parts: [
         AlborIconPart("M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"),
@@ -140,6 +151,11 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     // folder-open
     private static let folderSpec = AlborIconSpec(parts: [
         AlborIconPart("m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2", anim: [.rotate: .keys([0, -8, 6, -4, 0], duration: 0.6)], role: .solid),
+    ], whole: [:])
+
+    // folder
+    private static let folderClosedSpec = AlborIconSpec(parts: [
+        AlborIconPart("M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z", anim: [.rotate: .keys([0, -8, 6, -4, 0], duration: 0.6)], role: .solid),
     ], whole: [:])
 
     // search
@@ -174,6 +190,13 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         AlborIconPart("M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z", anim: [.y: .spring(to: -1.5, stiffness: 200, damping: 25)], role: .solid),
         AlborIconPart("M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", morphTo: "M4 11v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11", anim: [.morph: .tween(to: 1, duration: 0.3)], role: .solid),
         AlborIconPart("M10 12h4", morphTo: "M10 15h4", anim: [.morph: .tween(to: 1, duration: 0.3)], role: .hole),
+    ], whole: [:])
+
+    // trash
+    private static let trashSpec = AlborIconSpec(parts: [
+        AlborIconPart("M3 6h18", anim: [.y: .spring(to: -1.5, stiffness: 500, damping: 30)]),
+        AlborIconPart("M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", role: .solid),
+        AlborIconPart("M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", anim: [.y: .spring(to: -1.5, stiffness: 500, damping: 30)]),
     ], whole: [:])
 
     // sparkles
@@ -325,13 +348,13 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         AlborIconPart("m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z", role: .solid),
     ], whole: [.y: .keys([0, -2, 0], duration: 0.45)])
 
-    // pin (lucide): Albor, the tab card's Pin (5 Dec 2026)
+    // pin (lucide)
     private static let pinSpec = AlborIconSpec(parts: [
         AlborIconPart("M12 17v5"),
         AlborIconPart("M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z", role: .solid),
     ], whole: [.y: .keys([0, -1.5, 0], duration: 0.4)])
 
-    // message-circle (lucide): Albor, the tab card's Ask Albor AI (5 Dec 2026)
+    // message-circle (lucide)
     private static let chatSpec = AlborIconSpec(parts: [
         AlborIconPart("M7.9 20A9 9 0 1 0 4 16.1L2 22Z", role: .solid),
     ], whole: [.rotate: .keys([0, -8, 4, 0], duration: 0.5)])

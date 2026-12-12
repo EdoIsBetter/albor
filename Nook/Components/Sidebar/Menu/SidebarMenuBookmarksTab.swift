@@ -168,7 +168,8 @@ private struct BookmarkRow: View {
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .foregroundStyle(.secondary)
                     .frame(width: 10)
-                AlborIcon(.folder, filled: isOpen).foregroundStyle(.secondary)
+                AlborFolderIcon(open: isOpen).foregroundStyle(.secondary)
+                    .environment(\.alborIconHover, hovered)   // plays on the whole row
             } else if let url = mark.url {
                 HistoryFavicon(url: url)
             }

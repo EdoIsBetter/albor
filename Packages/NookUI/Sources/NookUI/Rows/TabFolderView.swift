@@ -20,6 +20,7 @@ public struct TabFolderView: View {
 
     @State private var isHovering: Bool = false
     @Environment(\.alborCompactSidebar) private var compact
+    @Environment(\.colorScheme) private var colorScheme
     @State private var draftName: String = ""
     @FocusState private var nameFieldFocused: Bool
 
@@ -50,27 +51,23 @@ public struct TabFolderView: View {
               if compact {
                 // Albor: the icon strip shows the folder alone, centred; its name on hover.
                 Spacer(minLength: 0)
-                AlborIcon(.folder).environment(\.alborIconHover, isHovering)
-                    .foregroundStyle(AlborFolderColors.shared.color(for: item.id)?.color ?? tabs.space(spaceID)?.accentColor ?? .secondary)
+                AlborFolderIcon(open: isOpen).environment(\.alborIconHover, isHovering)   // owner, 12 Dec 2026: closed or open, as the folder is
+                    .foregroundStyle(NookDesign.Surface.readable(AlborFolderColors.shared.color(for: item.id)?.color ?? tabs.space(spaceID)?.accentColor ?? .secondary))
                 Spacer(minLength: 0)
               } else {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .animation(NookDesign.Motion.standard, value: isOpen)
-
+                // Albor (polish, 12 Dec 2026): the folder icon takes the favicon's slot, so folder
+                // names start on the tab titles' line; the chevron moved to the trailing edge (hover).
                 // Albor: Lucide's folder, animated on hover (a live folder keeps its symbol).
                 Group {
                     if let liveSymbol {
                         Image(systemName: liveSymbol).font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
                     } else {
-                        AlborIcon(.folder).environment(\.alborIconHover, isHovering)
+                        AlborFolderIcon(open: isOpen).environment(\.alborIconHover, isHovering)   // owner, 12 Dec 2026: closed or open, as the folder is
                     }
                 }
                     // Albor: a folder's own colour when it has one, else the space's.
-                    .foregroundStyle(AlborFolderColors.shared.color(for: item.id)?.color
-                        ?? tabs.space(spaceID)?.accentColor ?? .secondary)
+                    .foregroundStyle(NookDesign.Surface.readable(AlborFolderColors.shared.color(for: item.id)?.color
+                        ?? tabs.space(spaceID)?.accentColor ?? .secondary))   // readable on the sidebar, as in the strip
 
                 if isRenaming {
                     TextField("", text: $draftName)
@@ -88,7 +85,8 @@ public struct TabFolderView: View {
                 } else {
                     Text(item.displayTitle)
                         .font(NookDesign.Tab.font)
-                        .foregroundStyle(.primary)
+                        .fontWeight(.regular)
+                        .foregroundStyle(AlborInk.title(space: windowState.isIncognito ? nil : tabs.space(spaceID), draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: false))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -102,17 +100,24 @@ public struct TabFolderView: View {
                         .help(liveStatusHelp(status))
                 }
 
-                if !isHovering {
-                    Text("\(tabs.children(of: .folder(itemID: item.id)).count)")
-                        .font(NookDesign.Font.caption)
+                // Albor (polish, 12 Dec 2026): no child count; open/closed shows on hover.
+                if isHovering && !isRenaming {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
                         .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .animation(NookDesign.Motion.standard, value: isOpen)
                 }
 
                 if isHovering && !isRenaming {
                     Menu {
                         folderMenu
                     } label: {
-                        Image(systemName: "ellipsis.circle.fill")
+                        // Albor (owner, 12 Dec 2026): a plain ⋯ in the chevron's soft grey; the
+                        // filled black circle was too dark next to it.
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
+                            .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton, radius: NookDesign.Radius.sm))
                 }

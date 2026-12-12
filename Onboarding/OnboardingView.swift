@@ -123,7 +123,8 @@ struct OnboardingView: View {
                 onComplete: { goToSpace() }
             )
         } else if showSafariImportFlow {
-            SafariImportFlow(
+            // Albor (owner, 12 Dec 2026): Safari read directly, a space per profile.
+            SafariProfilesFlow(
                 isLoading: $isLoading,
                 onBack: {
                     withAnimation(.easeInOut(duration: 0.25)) {

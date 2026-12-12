@@ -77,6 +77,8 @@ public final class FaviconCache: @unchecked Sendable {
 
     /// How long a stored favicon is trusted before a visit fetches it again.
     public static let maxAge: TimeInterval = 24 * 60 * 60
+    /// 12 Dec 2026, 14:00 UTC (15:00 Amsterdam): when icons began to come from the open page.
+    static let trustedSince = Date(timeIntervalSince1970: 1_797_084_000)
 
     /// True when the disk copy is older than `maxAge`. Memory-only entries (private pages) are never stale.
     public func isStale(_ key: String) async -> Bool {
@@ -84,7 +86,9 @@ public final class FaviconCache: @unchecked Sendable {
         return await withCheckedContinuation { continuation in
             queue.async {
                 let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-                continuation.resume(returning: modified.map { -$0.timeIntervalSinceNow > Self.maxAge } ?? false)
+                // Albor: icons saved before the page-declared fetch (12 Dec 2026) are refetched on
+                // the next visit; some were a sign-in page's or a home-screen tile.
+                continuation.resume(returning: modified.map { -$0.timeIntervalSinceNow > Self.maxAge || $0 < Self.trustedSince } ?? false)
             }
         }
     }

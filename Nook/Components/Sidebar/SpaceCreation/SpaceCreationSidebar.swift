@@ -98,7 +98,7 @@ struct SpaceCreationSidebar: View {
                             card.fill(NookDesign.Surface.raised)
                                 .overlay {
                                     Image("AlborMark").resizable().renderingMode(.template)
-                                        .foregroundStyle(spaceTint ?? NookDesign.Surface.dawn)
+                                        .foregroundStyle(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn))
                                         .frame(width: cardSize.width * 0.62, height: cardSize.width * 0.62)
                                 }
                         } else {

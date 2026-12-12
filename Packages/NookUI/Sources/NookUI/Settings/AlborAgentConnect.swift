@@ -68,7 +68,7 @@ public struct AlborAgentConnect: View {
             .padding(10)
             .frame(maxWidth: .infinity)
             .background(Color.primary.opacity(selected ? 0.10 : 0.04), in: shape)
-            .overlay(shape.strokeBorder(selected ? (tint ?? .accentColor) : Color.primary.opacity(0.1), lineWidth: selected ? 2 : 1))
+            .overlay(shape.strokeBorder(selected ? (tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? .accentColor) : Color.primary.opacity(0.1), lineWidth: selected ? 2 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

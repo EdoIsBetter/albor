@@ -340,22 +340,53 @@ struct AlborSecurityCheck {
     static func syncSettings(tabs: TabsController) throws {
         let defaults = UserDefaults.standard
         let folder = TabsController.defaultDirectory.appendingPathComponent("sync")
+        precondition(AlborFolderSync.allowedSettings.count == 38, "Review changes to the sync allowlist")
         let safe = AlborPrefs.Key.showNotesButton
         let local = [AlborPrefs.Key.touchIDBeforeFilling, AlborPrefs.Key.fillSignIns,
                      "albor.storageAccess.files.invalid|class.invalid", "albor.storageAccess.v2.default",
-                     "albor.futureSetting", "settings.warnBeforeHTTP"]
+                     "albor.futureSetting", "settings.warnBeforeHTTP", "settings.developerMode",
+                     "settings.browserControlServer", "settings.sitePermissions", "settings.certificateExceptions",
+                     "settings.extensions", "settings.camera", "settings.microphone", "settings.notifications"]
         for key in local + [safe] { defaults.set(true, forKey: key) }
         defaults.set(folder.path, forKey: AlborFolderSync.Key.folder)
         defaults.set(true, forKey: AlborFolderSync.Key.enabled)
         defer { defaults.removeObject(forKey: AlborFolderSync.Key.enabled) }
         let sync = AlborFolderSync.shared
+        var fixtureKey: AlborSyncSeal?
+        sync.vault = AlborSyncVault(load: { id in
+            guard let fixtureKey, fixtureKey.identifier == id else { throw AlborSyncSeal.Failure.locked }
+            return fixtureKey
+        }, save: { fixtureKey = $0 })
+        let id = UUID().uuidString
+        defaults.set(id, forKey: AlborFolderSync.Key.deviceID)
         sync.start(tabs: tabs)
+        precondition(fixtureKey == nil && AlborKeychainGate.isHeld)
+        AlborKeychainGate.isHeld = false
+        defer { AlborKeychainGate.isHeld = true }
         sync.syncNow()
-        let url = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .first { $0.pathExtension == "albor-sync" }!
+        guard let key = fixtureKey else { fatalError("Missing test key") }
+        let wrapper = try Data(contentsOf: folder.appendingPathComponent("Albor.key-v2"))
+        let joined = try AlborSyncSeal.join(wrapper, code: key.displayCode)
+        precondition(joined.identifier == key.identifier && key.code.count == 24)
+        precondition((try? AlborSyncSeal.join(wrapper, code: AlborSyncSeal.generate().code)) == nil)
+        var damaged = wrapper
+        damaged[10] ^= 1
+        precondition((try? AlborSyncSeal.join(damaged, code: key.code)) == nil)
+        let url = folder.appendingPathComponent(id + ".v2.albor-sync")
+        let bytes = try Data(contentsOf: url)
+        let (plain, n) = try joined.open(bytes, mac: id, after: 0)
+        precondition((try? joined.open(bytes, mac: id, after: n)) == nil)
+        precondition((try? joined.open(bytes, mac: id, after: n + 1)) == nil)
+        precondition((try? joined.open(bytes, mac: UUID().uuidString, after: 0)) == nil)
+        precondition((try? joined.open(bytes, mac: id, after: 0, kind: "settings")) == nil)
+        for offset in [0, 5, 15, bytes.count - 1] {
+            var changed = bytes
+            changed[offset] ^= 1
+            precondition((try? key.open(changed, mac: id, after: 0)) == nil)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        var file = try decoder.decode(AlborFolderSync.SyncFile.self, from: Data(contentsOf: url))
+        var file = try decoder.decode(AlborFolderSync.SyncFile.self, from: plain)
         precondition(file.settings[safe] != nil && local.allSatisfy { file.settings[$0] == nil })
         let off = try PropertyListSerialization.data(fromPropertyList: false, format: .binary, options: 0)
         let badType = try PropertyListSerialization.data(fromPropertyList: "true", format: .binary, options: 0)
@@ -364,13 +395,52 @@ struct AlborSecurityCheck {
         file.device = UUID().uuidString
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(file).write(to: folder.appendingPathComponent(file.device + ".albor-sync"))
+        let peer = file.device
+        let legacy = folder.appendingPathComponent(peer + ".albor-sync")
+        let remote = folder.appendingPathComponent(peer + ".v2.albor-sync")
+        let oldBytes = try encoder.encode(file)
+        try oldBytes.write(to: legacy)
+        sync.syncNow()
+        precondition(sync.oldFiles && defaults.bool(forKey: safe))
+        try key.seal(oldBytes, mac: peer, counter: 2).write(to: remote)
         sync.syncNow()
         precondition(sync.problem == nil && !defaults.bool(forKey: safe))
+        defaults.set(true, forKey: safe)
+        sync.resetSession(choosing: false)
+        file.settings[safe] = .init(value: off, changedAt: Date().addingTimeInterval(3600))
+        try key.seal(encoder.encode(file), mac: peer, counter: 1).write(to: remote)
+        sync.syncNow()
+        precondition(defaults.bool(forKey: safe) && sync.otherMacs == 0)
+
+        // A second v1 installation has only its own plaintext and no local key yet.
+        let second = UUID().uuidString
+        defaults.set(second, forKey: AlborFolderSync.Key.deviceID)
+        defaults.removeObject(forKey: AlborFolderSync.Key.identity)
+        file.device = second
+        let own = folder.appendingPathComponent(second + ".albor-sync")
+        let sealed = folder.appendingPathComponent(second + ".v2.albor-sync")
+        try encoder.encode(file).write(to: own)
+        sync.resetSession(choosing: false)
+        sync.syncNow()
+        precondition(sync.needsCode && !sync.ready)
+        sync.connect(code: "wrong")
+        precondition(!sync.ready)
+        try FileManager.default.createDirectory(at: sealed, withIntermediateDirectories: false)
+        sync.connect(code: key.displayCode)
+        precondition(sync.problem != nil && FileManager.default.fileExists(atPath: own.path))
+        try FileManager.default.removeItem(at: sealed)
+        sync.syncNow()
+        let preserved = try Data(contentsOf: legacy)
+        precondition(sync.ready && preserved == oldBytes && !FileManager.default.fileExists(atPath: own.path))
+        precondition(defaults.bool(forKey: safe))
+        let migrated = try key.open(Data(contentsOf: sealed), mac: second, after: 0)
+        let snapshot = try decoder.decode(AlborFolderSync.SyncFile.self, from: migrated.0)
+        precondition(snapshot.settings[safe]?.value != off)
+        print("PASS authenticated sync, paired keys, failed write, migration, tampering, identity and replay")
         precondition(local.allSatisfy { defaults.bool(forKey: $0) })
         precondition(!(defaults.object(forKey: AlborPrefs.Key.showLoadingLine) is String))
         precondition(!AlborFolderSync.accepts(1, for: safe) && !AlborFolderSync.accepts(5000, for: AlborPrefs.Key.addressWidth))
-        print("PASS sync export, legacy import, type checks and safe preference propagation")
+        print("PASS sync export, restricted import, type checks and safe preference propagation")
     }
 
     static func storage() async {

@@ -355,12 +355,17 @@ public extension Notification.Name {
 struct AlborSyncSettings: View {
     @AppStorage(AlborFolderSync.Key.enabled) private var enabled = false
     @AppStorage(AlborFolderSync.Key.folder) private var folder = ""
+    @State private var joining = false
+    @State private var code = ""
     private var sync: AlborFolderSync { .shared }
 
     var body: some View {
         Section {
             Toggle("Sync through a folder", isOn: $enabled)
                 .onChange(of: enabled) { _, on in
+                    joining = false
+                    code = ""
+                    sync.resetSession(choosing: on && folder.isEmpty)
                     if on && folder.isEmpty { choose() }
                     sync.syncNow()
                 }
@@ -372,6 +377,39 @@ struct AlborSyncSettings: View {
                         Button("Choose…", action: choose)
                     }
                 }
+                if sync.ready {
+                    if let displayed = sync.displayedCode {
+                        VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
+                            Text("Save this code in your password manager")
+                            Text(displayed).monospaced().textSelection(.enabled).privacySensitive()
+                            Button("Hide sync code") { sync.hideCode() }
+                        }
+                    } else {
+                        Button("Show sync code") { sync.showCode() }
+                    }
+                } else if joining || sync.needsCode {
+                    VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
+                        if sync.needsCode {
+                            Text("Enter your sync code to keep syncing. You'll find it on your other Mac in Settings › General › Sync.")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: NookDesign.Spacing.md) {
+                            SecureField("Sync code", text: $code)
+                            Button("Join with a sync code") {
+                                sync.connect(code: code)
+                                code = ""
+                                joining = !sync.ready
+                            }
+                            .disabled(code.isEmpty)
+                        }
+                    }
+                } else {
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Button("Start syncing") { sync.connect() }
+                        Button("Join with a sync code") { joining = true }
+                    }
+                }
+                if sync.oldFiles { Text("Update Albor on your other Mac to continue syncing") }
                 LabeledContent("Status") {
                     if let problem = sync.problem {
                         Text(problem).foregroundStyle(.red)
@@ -388,6 +426,10 @@ struct AlborSyncSettings: View {
         } footer: {
             Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favorites, pinned tabs, bookmarks and selected appearance settings sync. Passwords, permissions and security settings stay on each Mac. The newest change wins.")
         }
+        .onDisappear {
+            code = ""
+            sync.hideCode()
+        }
     }
 
     private func choose() {
@@ -398,7 +440,12 @@ struct AlborSyncSettings: View {
         panel.prompt = "Use This Folder"
         panel.message = "Choose a folder every Mac can reach, such as one in iCloud Drive."
         if panel.runModal() == .OK, let url = panel.url {
-            folder = url.path
+            if folder != url.path {
+                joining = false
+                code = ""
+                sync.resetSession(choosing: true)
+                folder = url.path
+            }
             sync.syncNow()
         } else if folder.isEmpty {
             enabled = false

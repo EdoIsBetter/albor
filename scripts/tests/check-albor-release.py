@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix="albor-release-check-") as directory:
     tools = root / "scripts/albor"
     tools.mkdir(parents=True)
     for name in ("sign", "release", "package", "verify-dmg", "notarize", "verify-entitlements.py",
-                 "Release.entitlements"):
+                 "verify-layout.py", "Release.entitlements"):
         shutil.copy2(source / name, tools)
     log = root / "events"
     mock = root / "bin"
@@ -33,7 +33,9 @@ case "${0##*/} $1 $2" in
     printf '{"status":"%s"}\n' "$RESULT" ;;
   "xcrun stapler staple"|"xcrun stapler validate")
     if [ "$RESULT" = Accepted ] && [ "$FAIL_STAGE" = "$2" ]; then exit 10; fi ;;
-  "spctl --assess "*|"syspolicy_check distribution "*)
+  "spctl -a -vvv")
+    if [ "$FAIL_STAGE" = gatekeeper ]; then exit 12; fi ;;
+  "syspolicy_check distribution "*)
     if [ "$FAIL_STAGE" = assessment ]; then exit 11; fi ;;
   "ditto -c -k") exit 0 ;;
   "codesign --display --entitlements") cat "$TEST_PLIST" ;;
@@ -63,6 +65,17 @@ esac
     (app / "Contents/MacOS/Albor.debug.dylib").touch()
     assert not check("debug payload rejected", [tools / "sign", "--verify-release", app], **valid)
 
+    layout = ["python3", "-I", tools / "verify-layout.py", app]
+    framework = app / "Contents/Frameworks/Sparkle.framework/Versions/B"
+    for binary in [app / "Contents/MacOS/Albor", framework / "Sparkle", framework / "Autoupdate",
+                   framework / "Updater.app/Contents/MacOS/Updater",
+                   *(framework / f"XPCServices/{n}.xpc/Contents/MacOS/{n}" for n in ("Downloader", "Installer"))]:
+        binary.parent.mkdir(parents=True, exist_ok=True)
+        binary.write_bytes(bytes.fromhex("cffaedfe"))
+    check("known native layout", layout, True)
+    (framework / "new-helper").write_bytes(bytes.fromhex("cafebabe"))
+    check("unreviewed nested helper rejected", layout)
+
     plist = root / "test.plist"
     policy = ["python3", tools / "verify-entitlements.py", "developer-id", app, "Sparkle"]
     plist.write_bytes(plistlib.dumps({"com.apple.security.get-task-allow": True}))
@@ -78,11 +91,13 @@ esac
                            RESULT=result, ALBOR_NOTARY_PROFILE="fixture", **valid)
             assert "notarytool submit" in events and "--wait" in events
             if result == "Accepted":
-                end = "spctl --assess" if target.endswith(".dmg") else "syspolicy_check distribution"
+                end = "spctl -a -vvv -t " + ("open --context context:primary-signature " if target.endswith(".dmg") else "exec ") + target
+                if target.endswith(".app"):
+                    assert events.index("stapler validate") < events.index("syspolicy_check distribution") < events.index(end)
                 assert events.index("stapler staple") < events.index("stapler validate") < events.index(end)
             else:
                 assert "stapler" not in events
-        for stage in ("staple", "validate", "assessment"):
+        for stage in ["staple", "validate", "gatekeeper"] + (["assessment"] if target.endswith(".app") else []):
             check(f"{target} failure at {stage}", [tools / "notarize", target],
                   RESULT="Accepted", FAIL_STAGE=stage, ALBOR_NOTARY_PROFILE="fixture", **valid)
 

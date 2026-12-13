@@ -58,6 +58,7 @@ check_release_layout() {
   local app="$1"
   [[ ! -e "$app/Contents/MacOS/Albor.debug.dylib" && ! -e "$app/Contents/MacOS/__preview.dylib" ]] ||
       fail "Refusing to distribute a Debug build."
+  python3 -I "$here/verify-layout.py" "$app"
 }
 
 verify_release() {

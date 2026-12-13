@@ -34,7 +34,8 @@ xcrun stapler validate "$target"
 if [[ "$target" == *.app ]]; then
   "$here/sign" --verify-release "$target"
   syspolicy_check distribution "$target"
+  spctl -a -vvv -t exec "$target"
 else
   "$here/sign" --verify-dmg "$target"
-  spctl --assess --type open --context context:primary-signature --verbose=2 "$target"
+  spctl -a -vvv -t open --context context:primary-signature "$target"
 fi

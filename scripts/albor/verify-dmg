@@ -19,4 +19,5 @@ if [[ "${ALBOR_SIGNING_MODE:-legacy}" == developer-id ]]; then
   xcrun stapler validate "$dmg"
   xcrun stapler validate "$packaged"
   syspolicy_check distribution "$packaged"
+  spctl -a -vvv -t exec "$packaged"
 fi

@@ -59,3 +59,14 @@ The maintainer receiving a report owns triage until assigning it explicitly. Use
 Run `python3 -I scripts/tests/check-browser-windows.py build/security-dd --sandbox` after the checks-only build. The disposable app links the real Albor Debug library and loads a local document through WebKit. It must read its own file and be denied access to the external test file. macOS manages a disposable sandbox container. The trial does not change the main app's entitlements.
 
 Before adopting the entitlement in production, rehearse profile migration, folder bookmarks across restarts, user-chosen downloads, imports, Keychain access, extension hosts and the installer and downloader services in [Sparkle’s sandbox guide](https://sparkle-project.org/documentation/sandboxing/). Run a signed upgrade and the next update check on supported macOS versions. Release remains unsandboxed pending that work.
+
+## Runtime policy and verification
+
+- The app needs com.apple.security.device.audio-input and com.apple.security.device.camera for sites that the user allows to use the microphone or camera.
+- com.apple.security.automation.apple-events lets the Dia importer request permission to read tabs from Dia. macOS still asks for consent.
+- WebKit runs JavaScript in separate processes. The app gets no JIT, unsigned executable memory, library validation or DYLD environment exception. No helper inherits the browser’s permissions. The downloader alone can retain Sparkle’s sandbox and outbound network entitlements.
+- The release checks the Mach-O inventory against the inside-out signing order before signing and again during verification. A Sparkle layout change requires an explicit review. Deep verification never signs code.
+- Ticket validation runs on the app, the disk image and the mounted app. The app must pass both distribution and execution checks. The disk image must pass an open assessment of its primary signature. An install assessment is for an installer package.
+- A separate Debug build without the Debug dylib was signed with Albor Release Signing, runtime enabled and Release.entitlements. Static verification passed. It had no Team ID. The loader aborted before launch while mapping Sparkle because the Team IDs differed. Extensions, updates and Dia import were unreachable. Leave legacy signing unchanged.
+
+See [the switch checklist](developer-id-switch.md).

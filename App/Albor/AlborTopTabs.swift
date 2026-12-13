@@ -89,6 +89,7 @@ struct AlborTopTabsBar: View {
             // Albor: the update notice, before the bar's tools.
             AlborGlanceChip(height: AlborTopTabsMetrics.tabHeight)
             AlborFocusChip(height: AlborTopTabsMetrics.tabHeight)
+            AlborControlIndicator()
             AlborUpdateChip(height: AlborTopTabsMetrics.tabHeight)
             Button { AlborNewTab.open(in: windowState, tabs: tabs) } label: {
                 Label { Text("New Tab") } icon: { AlborIcon(.plus) }

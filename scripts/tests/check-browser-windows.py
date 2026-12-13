@@ -5,6 +5,7 @@ import pathlib
 import plistlib
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -77,8 +78,12 @@ with tempfile.TemporaryDirectory(prefix="nook-window-check-") as temporary:
 
         for filename in ("AlborSecurityCheck.swift", "BrowserWindowOpeningCheck.swift"):
             compile_check(filename)
-            subprocess.run([str(binaries / "WindowCheck"), "-NookStateDir", str(folder / filename[:-6])],
-                           check=True, timeout=60)
+            args = [str(binaries / "WindowCheck"), "-NookStateDir", str(folder / filename[:-6])]
+            if filename == "AlborSecurityCheck.swift":
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as local:
+                    local.bind(("127.0.0.1", 0))
+                    args.extend(["-NookDevMCPPort", str(local.getsockname()[1])])
+            subprocess.run(args, check=True, timeout=60)
             cleanup_application(bundle_id)
 
         # Use the real SwiftUI App entry point and macOS URL delivery for cold launches.

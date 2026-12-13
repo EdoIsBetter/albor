@@ -22,11 +22,14 @@ import NookWeb
 @MainActor
 final class DevMCPServer {
     static let shared = DevMCPServer()
-    /// `-NookDevMCPPort 47900` moves the server so a second copy can run beside the installed app.
+    /// Debug only. `-NookDevMCPPort 47900` moves the server so a second copy can run beside the installed app.
     static let port: NWEndpoint.Port = {
+        #if DEBUG
         let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         let override = (arguments["NookDevMCPPort"] as? String).flatMap { UInt16($0) }
-        return override.flatMap { NWEndpoint.Port(rawValue: $0) } ?? 47823
+        if let override, override != 0, let port = NWEndpoint.Port(rawValue: override) { return port }
+        #endif
+        return 47823
     }()
 
     nonisolated private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nook", category: "DevMCP")
@@ -41,7 +44,19 @@ final class DevMCPServer {
     private var listener: NWListener?
     /// Last snapshot per page and selector, so the next call can answer with a diff.
     private var snapshots: [String: String] = [:]
-    private var token = ""
+    private var access: AlborControlAccess?
+    private var generation = UUID()
+    static var tokenFile: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Nook", isDirectory: true)
+            .appendingPathComponent("dev-mcp-token")
+    }
+
+    static func localParameters() -> NWParameters {
+        let params = NWParameters.tcp
+        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
+        return params
+    }
     /// Each session's open GET stream, which carries nothing but keep-alives.
     private var streams: [String: NWConnection] = [:]
     private var keepAlive: Task<Void, Never>?
@@ -62,7 +77,10 @@ final class DevMCPServer {
     }
 
     func stop() {
-        guard listener != nil else { return }
+        generation = UUID()
+        AlborBrowserControlStatus.shared.running = false
+        do { try access?.invalidate() } catch { Self.log.error("Unable to remove the expired control token") }
+        access = nil
         listener?.cancel()
         listener = nil
         let open = streams.values
@@ -75,54 +93,53 @@ final class DevMCPServer {
         guard listener == nil else { return }
         self.browserManager = browserManager
         do {
-            token = try Self.loadOrCreateToken()
-            let params = NWParameters.tcp
-            params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: Self.port)
-            params.allowLocalEndpointReuse = true
-            let listener = try NWListener(using: params)
+            let listener = try NWListener(using: Self.localParameters())
+            access = try AlborControlAccess(file: Self.tokenFile, port: Self.port.rawValue)
+            let current = generation
             listener.newConnectionHandler = { [weak self] conn in
-                Task { @MainActor in self?.accept(conn) }
+                Task { @MainActor in
+                    guard let self, self.generation == current else { conn.cancel(); return }
+                    self.accept(conn)
+                }
             }
-            listener.stateUpdateHandler = { state in
-                Self.log.notice("listener \(String(describing: state), privacy: .public)")
+            listener.stateUpdateHandler = { [weak self] state in
+                Task { @MainActor in
+                    guard let self, self.generation == current else { return }
+                    switch state {
+                    case .ready: AlborBrowserControlStatus.shared.running = true
+                    case .failed, .cancelled: self.stop()
+                    default: break
+                    }
+                }
             }
-            listener.start(queue: queue)
             self.listener = listener
+            listener.start(queue: queue)
         } catch {
-            Self.log.error("start failed: \(error.localizedDescription, privacy: .public)")
+            stop()
+            Self.log.error("Browser control could not start")
         }
-    }
-
-    private static func loadOrCreateToken() throws -> String {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Nook", isDirectory: true)
-        let file = dir.appendingPathComponent("dev-mcp-token")
-        if let existing = try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
-           existing.count >= 32 {
-            return existing
-        }
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let fresh = UUID().uuidString + UUID().uuidString
-        try Data(fresh.utf8).write(to: file, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        return fresh
     }
 
     // MARK: - HTTP
 
     private func accept(_ conn: NWConnection) {
         conn.start(queue: queue)
-        receive(conn, buffer: Data())
+        receive(conn, buffer: Data(), current: generation)
     }
 
-    private nonisolated func receive(_ conn: NWConnection, buffer: Data) {
+    private nonisolated func receive(_ conn: NWConnection, buffer: Data, current: UUID) {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self else { conn.cancel(); return }
             var buffer = buffer
             if let data { buffer.append(data) }
-            if let request = HTTPRequest(buffer) {
+            if let request = AlborControlRequest(buffer) {
                 Task { @MainActor in
-                    if request.method == "GET", self.rejection(request) == nil, let session = request.headers["mcp-session-id"] {
+                    guard self.generation == current, self.listener != nil else { conn.cancel(); return }
+                    if let status = self.rejection(request) {
+                        self.send(conn, status: status, body: nil, session: UUID().uuidString)
+                        return
+                    }
+                    if request.method == "GET", let session = request.headers["mcp-session-id"] {
                         self.openStream(conn, session: session)
                         return
                     }
@@ -133,13 +150,13 @@ final class DevMCPServer {
             } else if error != nil || isComplete || buffer.count > Self.maxBody {
                 conn.cancel()
             } else {
-                self.receive(conn, buffer: buffer)
+                self.receive(conn, buffer: buffer, current: current)
             }
         }
     }
 
     private nonisolated func send(_ conn: NWConnection, status: Int, body: Data?, session: String) {
-        let reason = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed"][status] ?? "Error"
+        let reason = [200: "OK", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 429: "Too Many Requests"][status] ?? "Error"
         var head = "HTTP/1.1 \(status) \(reason)\r\nConnection: close\r\nContent-Length: \(body?.count ?? 0)\r\nMcp-Session-Id: \(session)\r\n"
         if body != nil { head += "Content-Type: application/json\r\n" }
         var out = Data((head + "\r\n").utf8)
@@ -191,20 +208,14 @@ final class DevMCPServer {
     }
 
     /// The status refusing `req`, or nil when it may go ahead.
-    private func rejection(_ req: HTTPRequest) -> Int? {
-        // Web pages cannot reach us: they would send an Origin, and could not know the token.
-        // Compare the parsed host, not a string prefix: http://localhost.attacker.example passed.
-        if let origin = req.headers["origin"] {
-            let host = URL(string: origin)?.host
-            guard host == "127.0.0.1" || host == "localhost" || host == "::1" else { return 403 }
-        }
-        guard req.headers["authorization"] == "Bearer \(token)" else { return 401 }
+    private func rejection(_ req: AlborControlRequest) -> Int? {
+        guard access != nil else { return 403 }
+        if let status = access?.rejection(headers: req.headers) { return status }
         guard req.path.hasPrefix("/mcp") else { return 404 }
         return nil
     }
 
-    private func handle(_ req: HTTPRequest) async -> (Int, Data?) {
-        if let status = rejection(req) { return (status, nil) }
+    private func handle(_ req: AlborControlRequest) async -> (Int, Data?) {
         switch req.method {
         case "POST": break
         case "DELETE":
@@ -854,7 +865,7 @@ final class DevMCPServer {
 
 // MARK: - Minimal HTTP/1.1 request parsing
 
-private struct HTTPRequest {
+struct AlborControlRequest {
     let method: String
     let path: String
     let headers: [String: String]
@@ -870,7 +881,12 @@ private struct HTTPRequest {
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             guard let colon = line.firstIndex(of: ":") else { continue }
-            headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            let name = line[..<colon].lowercased().trimmingCharacters(in: .whitespaces)
+            if headers[name] != nil && ["host", "authorization", "origin"].contains(name) {
+                headers["origin"] = ""   // ambiguous security headers always fail the origin check
+                continue
+            }
+            headers[name] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
         // A negative length would build an inverted range below and trap before the token check.
         let length = max(0, Int(headers["content-length"] ?? "0") ?? 0)

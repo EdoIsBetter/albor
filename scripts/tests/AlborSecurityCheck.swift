@@ -14,6 +14,7 @@ struct AlborSecurityCheck {
         _ = NSApplication.shared
         let settings = NookSettingsService()
         let manager = BrowserManager(settings: settings, windowRegistry: WindowRegistry())
+        try await browserControl(manager: manager, settings: settings)
         try webCryptoKeys()
         try await extensionIsolation(manager: manager)
         try formAndFilePolicy()
@@ -57,6 +58,67 @@ struct AlborSecurityCheck {
         page.isQuiet = true
         precondition(tab.url(for: context) == nil && !tab.shouldGrantPermissionsOnUserGesture(for: context))
         print("PASS extension adapter private access, revocation and quiet pages")
+    }
+
+    static func browserControl(manager: BrowserManager, settings: NookSettingsService) async throws {
+        precondition(!settings.browserControlServerEnabled)
+        let server = DevMCPServer.shared
+        let port = DevMCPServer.port
+        guard case let .hostPort(.ipv4(address), boundPort)? = DevMCPServer.localParameters().requiredLocalEndpoint else {
+            fatalError("Missing IPv4 binding")
+        }
+        precondition(address == .loopback && boundPort == port && port.rawValue != 47823)
+        let file = DevMCPServer.tokenFile
+        precondition(file.deletingLastPathComponent().lastPathComponent == Bundle.main.bundleIdentifier)
+        let status = AlborBrowserControlStatus.shared
+        server.configure(browserManager: manager, enabled: false)
+        precondition(!status.running && !FileManager.default.fileExists(atPath: file.path))
+        defer { server.stop() }
+        var previous: String?
+        for _ in 0..<2 {
+            server.applyEnabledSetting(true)
+            for _ in 0..<100 where !status.running { try await Task.sleep(nanoseconds: 30_000_000) }
+            precondition(status.running)
+            let token = try String(contentsOf: file, encoding: .utf8)
+            precondition(!token.isEmpty && token != previous)
+            previous = token
+            let attrs = try FileManager.default.attributesOfItem(atPath: file.path)
+            precondition((attrs[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port.rawValue)/mcp")!)
+            request.httpMethod = "DELETE"
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let client = URLSession(configuration: .ephemeral)
+            defer { client.invalidateAndCancel() }
+            let (_, response) = try await client.data(for: request)
+            precondition((response as? HTTPURLResponse)?.statusCode == 200)
+            server.stop()
+            precondition(!status.running && !FileManager.default.fileExists(atPath: file.path))
+        }
+        let testFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        var access = try AlborControlAccess(file: testFile, port: 47823)
+        defer { try? access.invalidate() }
+        let token = try String(contentsOf: testFile, encoding: .utf8)
+        let now = ContinuousClock.now
+        func check(_ fields: String, seconds: Int = 0) -> Int? {
+            let buffer = Data("GET /mcp HTTP/1.1\r\n\(fields)\r\n\r\n".utf8)
+            let req = AlborControlRequest(buffer)!
+            return access.rejection(headers: req.headers, now: now.advanced(by: .seconds(seconds)))
+        }
+        let auth = "Authorization: Bearer " + token
+        let good = "Host: localhost:47823\r\n" + auth
+        precondition(check(good) == nil && check("Host: 127.0.0.1:47823\r\n" + auth) == nil)
+        precondition(check(auth) == 403)
+        for host in ["other.invalid:47823", "localhost:443", "127.0.0.1", "[::1]:47823"] {
+            precondition(check("Host: " + host + "\r\n" + auth) == 403)
+        }
+        for origin in ["", "null", "http://localhost", "https://example.invalid"] {
+            precondition(check(good + "\r\nOrIgIn: " + origin) == 403)
+        }
+        precondition(check(good + "\r\nHost: localhost:47823") == 403)
+        for _ in 0..<10 { precondition(check(good + "x") == 401) }
+        precondition(check(good, seconds: 59) == 429)
+        precondition(check(good, seconds: 60) == nil)
+        print("PASS loopback, Host and Origin policy, CryptoKit auth, token rotation, file removal and rate limit")
     }
 
     static func webCryptoKeys() throws {

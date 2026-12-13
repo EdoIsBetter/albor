@@ -269,6 +269,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // Saving happens in applicationShouldTerminate; this only stops child processes.
         AppDelegate.log.info("applicationWillTerminate called")
 
+        DevMCPServer.shared.stop()
+
         // Stop MCP child processes synchronously (blocking up to 5 seconds)
         mcpManager?.stopAllSync()
     }

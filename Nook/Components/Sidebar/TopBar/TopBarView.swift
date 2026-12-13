@@ -89,6 +89,7 @@ struct TopBarView: View {
                     // Albor: the focus timer while a session runs.
                     AlborGlanceChip(height: TopBarMetrics.buttonHeight)
                     AlborFocusChip(height: TopBarMetrics.buttonHeight)
+                    AlborControlIndicator()
                     // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
                     // With tabs across the top (no sidebar) it stays in the tab bar (AlborTopTabs).
                     // Albor (owner, 12 Dec 2026): downloads, while one runs and a while after.

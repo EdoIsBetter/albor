@@ -160,6 +160,16 @@ struct NookCommands: Commands {
             .keyboardShortcut("t", modifiers: [.command, .shift])
         }
 
+        // Albor (owner, 13 Dec 2026): ⇧⌘V pastes without formatting, as in Firefox, Arc and
+        // Chrome/Edge on Windows. Same AppKit action as the system ⌥⇧⌘V "Paste and Match Style",
+        // which WKWebView and the address field both answer.
+        CommandGroup(after: .pasteboard) {
+            Button("Paste as Plain Text") {
+                NSApp.sendAction(#selector(NSTextView.pasteAsPlainText(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+        }
+
         // File Section
         CommandGroup(after: .newItem) {
             Button("New Tab") {

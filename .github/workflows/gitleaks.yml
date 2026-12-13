@@ -1,0 +1,33 @@
+name: Gitleaks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Audit runner network access
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify and run gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool=$(mktemp -d "$RUNNER_TEMP/gitleaks.XXXXXXXX")
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$tool/package.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tool/package.tar.gz" | sha256sum --check
+          tar -xzf "$tool/package.tar.gz" -C "$tool" gitleaks
+          "$tool/gitleaks" detect --no-banner --redact --log-opts="--all --full-history -m"

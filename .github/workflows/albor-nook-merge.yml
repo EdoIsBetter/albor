@@ -9,9 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: albor-nook-merge
@@ -19,12 +17,22 @@ concurrency:
 
 jobs:
   merge:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     if: github.repository == 'EdoIsBetter/albor'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Audit runner network access
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
+          persist-credentials: false
           fetch-depth: 0
       - name: Merge nook-browser/Nook main
         env:
@@ -73,7 +81,7 @@ jobs:
           Locally, fetch upstream, merge $revision, resolve conflicts and test before release."
               exit 0
             fi
-            git push origin "$branch"
+            git -c credential.helper='!gh auth git-credential' push origin "$branch"
           fi
           gh pr create --base main --head "$branch" \
             --title "Merge Nook updates ($(date -u +%Y-%m-%d))" \

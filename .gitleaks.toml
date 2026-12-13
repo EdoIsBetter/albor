@@ -1,0 +1,35 @@
+# Keep the built-in rules. Each exception requires the original path AND the exact public fixture.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "EasyList commit references"
+targetRules = ["sourcegraph-access-token"]
+condition = "AND"
+paths = ['^Nook/Managers/ContentBlockerManager/Resources/easylist\.txt$']
+regexTarget = "line"
+regexes = [
+  '(?m)^! Commit: 9cd74d29d01fd1d81a29d74433e66c5110c1cf75$',
+  '(?m)^! https://github\.com/AdguardTeam/AdguardFilters/commit/934912b3e760e068a91cd6cb502096a55ab1ca16$',
+]
+
+[[allowlists]]
+description = "Published URL patterns in the badware blocklist"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^Nook/Managers/ContentBlockerManager/Resources/ublock-badware\.txt$']
+regexTarget = "line"
+regexes = [
+  '(?m)^/config\?key=6922a2c8-d1e9-43be-b201-749543d28fe1$',
+  '(?m)^/config\?key=d35e161b-abb4-4949-b523-003165d250bb$',
+]
+
+[[allowlists]]
+description = "The DER public key used to derive a Chrome extension ID"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['^scripts/tests/ExtensionPackageOriginCheck\.swift$']
+regexTarget = "line"
+regexes = [
+  '(?m)^        let key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAgFbIrnF3oWbqomZh8CHzkTE9MxD/4tVmCTJ3JYSzYhtVnX7tVAbXZRRPuYLavIFaS15tojlRNRhfOdvyTXew\+RaSJjOIzdo30byBU3C4mJAtRtSjb\+U9fAsJxStVpXvdQrYNNFCCx/85\+eDmVDZNe6ZGC5K\+PnGeEFvA4GJH9A/G1RsiBTmpyaCFrjtYUPWoDCU0HSs2A/aK6cMDTSzFTCAvR0xAIkU4gHkqAScfMP34lrwlO5LGkdXdyTMhGwNX4eVoZGlfwOAUmyMFYG3EwTC6aq1EcDrGqTLIGyeNAYzJmwtQ2SrtLK9Y2wr\+Y4w3MbqC6BHOvYFn4r6pXOy9LQIDAQAB"$',
+]

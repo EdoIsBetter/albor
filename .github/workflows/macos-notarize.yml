@@ -5,6 +5,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-sign-notarize:
     # Only upstream publishes Nook. Albor tags belong to scripts/albor/release.
@@ -14,9 +17,15 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Audit runner network access
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set version info
@@ -104,7 +113,7 @@ jobs:
 
       # The app ships stripped; its symbols stay here so crash reports can be read.
       - name: Keep debug symbols
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Nook-${{ github.ref_name }}-dSYM
           path: build/Build/Products/Release/Nook.app.dSYM
@@ -244,6 +253,8 @@ jobs:
           || gh release upload "$VERSION" "Nook-${VERSION}.dmg" --clobber
 
       - name: Update appcast on gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           DMG_URL="https://github.com/${{ github.repository }}/releases/download/${VERSION}/Nook-${VERSION}.dmg"
           DATE=$(date -R)
@@ -284,4 +295,4 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add appcast.xml
           git commit -m "Release ${VERSION}"
-          git push origin gh-pages
+          git -c credential.helper='!gh auth git-credential' push origin gh-pages

@@ -6,7 +6,7 @@ import tempfile
 import textwrap
 
 workflow = Path(__file__).resolve().parents[2] / ".github/workflows/albor-nook-merge.yml"
-job = textwrap.dedent(workflow.read_text().split("        run: |\n", 1)[1])
+job = textwrap.dedent(workflow.read_text().rsplit("        run: |\n", 1)[1])
 job = job.replace("https://github.com/nook-browser/Nook.git", '"$LOCAL_SOURCE"')
 assert "https://" not in job
 
@@ -32,8 +32,11 @@ with tempfile.TemporaryDirectory() as directory:
     gh = root / "gh"
     gh.write_text("""#!/bin/bash
 case "$1 $2" in
-  "pr list") echo "$STATE"; exit 0 ;;
-  "pr create"|"issue create") echo "$1 $2" >> "$EVENTS"; exit "$FAIL" ;;
+  "pr list")
+    case "$*" in *"--state open"*) ;; *) exit 98 ;; esac
+    if [ -f "$EVENTS" ] && [ "$MISSING" != true ]; then echo 42; else echo "$STATE"; fi
+    exit 0 ;;
+  "pr edit"|"pr create"|"issue create") echo "$1 $2" >> "$EVENTS"; exit "$FAIL" ;;
   *) exit 99 ;;
 esac
 """)
@@ -47,27 +50,34 @@ esac
     git(fork, "push", "origin", "main")
     main = git(fork, "rev-parse", "main")
 
-    def run(name, expected="", state="", fail=0):
+    def run(name, expected="", state="", fail=0, dry=False, missing=False, rc=None):
         git(root, "clone", "albor.git", name)
         events = root / (name + ".events")
         result = subprocess.run(["/bin/bash", "-e", "-c", job], cwd=root / name,
-                                env=dict(env, EVENTS=str(events), STATE=state, FAIL=str(fail)),
+                                env=dict(env, EVENTS=str(events), STATE=state, FAIL=str(fail),
+                                         DRY_RUN=str(dry).lower(), MISSING=str(missing).lower()),
                                 text=True, capture_output=True)
-        assert result.returncode == fail, (name, result.stderr, result.stdout)
+        assert result.returncode == (fail if rc is None else rc), (name, result.stderr, result.stdout)
         assert (events.read_text().strip() if events.exists() else "") == expected, name
         assert git(fork, "ls-remote", "origin", "refs/heads/main").split()[0] == main
         print("PASS", name)
 
     run("current")
     commit(upstream, "update", "new code")
+    run("dry-run", dry=True)
+    assert "nook-merge/" not in git(fork, "ls-remote", "--heads", "origin")
     run("interrupted", "pr create", fail=7)
     before = git(fork, "ls-remote", "--heads", "origin")
     assert "nook-merge/" + git(upstream, "rev-parse", "HEAD") in before
     run("retry", "pr create")
     assert before == git(fork, "ls-remote", "--heads", "origin")
-    run("existing", state="OPEN")
-    run("closed", state="CLOSED")
+    run("existing", "pr edit", state="42")
+    run("existing-preview", state="42", dry=True)
+    run("edit-failed", "pr edit", state="42", fail=8)
+    run("no-confirmation", "pr create", missing=True, rc=1)
+    run("ambiguous", state="42\n43", rc=1)
     commit(upstream, "urgent", "same day update")
     run("new-revision", "pr create")
     commit(upstream, "base", "upstream change")
-    run("conflict", "issue create")
+    run("conflict", "issue create", rc=1)
+    run("dry-conflict", dry=True, rc=1)

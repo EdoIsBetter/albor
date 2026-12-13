@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "0 7 * * 1"   # Mondays, 07:00 UTC
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check the merge and report the review action without writing to GitHub
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -34,8 +39,19 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify the GitHub CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool=$(mktemp -d "$RUNNER_TEMP/gh.XXXXXXXX")
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz -o "$tool/package.tar.gz"
+          echo "3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270  $tool/package.tar.gz" | sha256sum --check
+          tar -xzf "$tool/package.tar.gz" -C "$tool" gh_2.107.0_linux_amd64/bin/gh
+          echo "$tool/gh_2.107.0_linux_amd64/bin" >> "$GITHUB_PATH"
       - name: Merge nook-browser/Nook main
         env:
+          DRY_RUN: ${{ inputs.dry_run || false }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
@@ -50,39 +66,50 @@ jobs:
           # Stable across days, distinct for urgent updates on the same day.
           revision=$(git rev-parse upstream/main)
           branch="nook-merge/$revision"
-          state=$(gh pr list --base main --head "$branch" --state all --json state,isCrossRepository \
-            --jq 'map(select(.isCrossRepository == false)) | .[0].state // ""')
-          case "$state" in
-            OPEN) echo "Nook update already awaiting review."; exit 0 ;;
-            CLOSED|MERGED) echo "::warning::Review of $revision already ended ($state). Check main manually."; exit 0 ;;
-            "") ;;
-            *) echo "Unexpected PR state: $state"; exit 1 ;;
-          esac
-
+          open_pr() {
+            gh pr list --head "$branch" --state open --base main --json number,isCrossRepository \
+              --jq '.[] | select(.isCrossRepository == false) | .number'
+          }
+          pr=$(open_pr)
+          [[ -z "$pr" || "$pr" =~ ^[0-9]+$ ]] || { echo "::error::Ambiguous review state."; exit 1; }
           remote=$(git ls-remote --heads origin "refs/heads/$branch")
           if [[ -n "$remote" ]]; then
-            # A prior run may have pushed successfully before PR creation failed.
             git fetch origin "refs/heads/$branch"
             git merge-base --is-ancestor "$revision" FETCH_HEAD || {
-              echo "Existing branch does not include the expected Nook revision."; exit 1
+              echo "::error::Review branch is missing Nook $revision."; exit 1
             }
           else
+            [[ -z "$pr" ]] || { echo "::error::Review branch missing."; exit 1; }
             git checkout -b "$branch"
             if ! git merge --no-edit "$revision"; then
               files=$(git diff --name-only --diff-filter=U | sed 's/^/- /')
               git merge --abort
-              [[ -n "$files" ]] || exit 1
-              gh issue create \
-                --title "Nook updates need a hand merge ($(date -u +%Y-%m-%d))" \
-                --body "Merging nook-browser/Nook $revision into Albor hit conflicts in:
+              if [[ -n "$files" && "$DRY_RUN" != true ]]; then
+                gh issue create --title "Nook updates need a hand merge ($(date -u +%Y-%m-%d))" \
+                  --body "Nook $revision conflicts with main. Resolve these files before release.
 
-          $files
-
-          Locally, fetch upstream, merge $revision, resolve conflicts and test before release."
-              exit 0
+          $files"
+              fi
+              echo "::error::Nook $revision could not be merged."
+              exit 1
             fi
-            git -c credential.helper='!gh auth git-credential' push origin "$branch"
+            if [[ "$DRY_RUN" != true ]]; then
+              git -c credential.helper='!gh auth git-credential' push origin "$branch"
+            fi
           fi
-          gh pr create --base main --head "$branch" \
-            --title "Merge Nook updates ($(date -u +%Y-%m-%d))" \
-            --body "Nook revision $revision. Review the diff and verify the build and checks on the latest commit before merging."
+          title="Merge Nook updates ($(date -u +%Y-%m-%d))"
+          body="Nook revision $revision. Review the diff and verify the build and checks before merging."
+          if [[ "$DRY_RUN" == true ]]; then
+            if [[ -n "$pr" ]]; then echo "Would update PR $pr."; else echo "Would create PR for $branch."; fi
+            exit 0
+          fi
+          if [[ -n "$pr" ]]; then
+            gh pr edit "$pr" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body "$body"
+          fi
+          current=$(open_pr)
+          [[ "$current" =~ ^[0-9]+$ && ( -z "$pr" || "$pr" == "$current" ) ]] || {
+            echo "::error::Open review could not be confirmed."; exit 1
+          }
+          echo "Nook $revision awaits review in PR $current."

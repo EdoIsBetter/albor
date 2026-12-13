@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Albor release: build, DMG, Sparkle-signed update, GitHub release, appcast on GitHub Pages.
 #
-#   scripts/albor/release [--prepare] [--legacy] [version] [notes-file]
-#   scripts/albor/release --security-checks
+#   scripts/albor/release [--prepare] [--legacy] [--allow-stale-lists] [version] [notes-file]
+#   scripts/albor/release --security-checks [--allow-stale-lists]
 # The checks-only mode never signs a release, submits to Apple or publishes.
 # Default production mode requires Developer ID. The explicit legacy option keeps
 # the existing Albor update path available until migration. No automatic fallback.
@@ -12,18 +12,21 @@ set -e
 export ALBOR_SIGNING_MODE=developer-id
 prepare=0
 checks_only=0
+allow_stale=0
 while [[ "$1" == --* ]]; do
   case "$1" in
-    --security-checks)
-      [[ $# == 1 && $prepare == 0 && $ALBOR_SIGNING_MODE == developer-id ]] ||
-        { echo "Use --security-checks alone." >&2; exit 1; }
-      checks_only=1 ;;
+    --security-checks) checks_only=1 ;;
+    --allow-stale-lists) allow_stale=1 ;;
     --prepare) prepare=1 ;;
     --legacy) export ALBOR_SIGNING_MODE=legacy ;;
     *) echo "Unknown release option $1" >&2; exit 1 ;;
   esac
   shift
 done
+if (( checks_only )) && [[ $# != 0 || $prepare != 0 || $ALBOR_SIGNING_MODE != developer-id ]]; then
+  echo "Only --allow-stale-lists may accompany --security-checks." >&2
+  exit 1
+fi
 (( $# <= 2 )) || { echo "Too many release arguments" >&2; exit 1; }
 root=${0:A:h:h:h}; cd "$root"
 repo=EdoIsBetter/albor
@@ -36,6 +39,12 @@ security_checks() {
   local derived=build/security-dd
   [[ -s Nook.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ]] ||
     { echo "Missing SwiftPM lockfile." >&2; exit 1; }
+  if (( allow_stale )); then
+    echo "WARNING: --allow-stale-lists permits outdated bundled protection. Review before publishing." >&2
+    python3 -I scripts/albor/filter-age.py --allow-stale-lists
+  else
+    python3 -I scripts/albor/filter-age.py
+  fi
   python3 -I scripts/tests/check-albor-release.py
   python3 -I scripts/tests/check-nook-merge.py
   xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Debug -destination 'platform=macOS,arch=arm64' \

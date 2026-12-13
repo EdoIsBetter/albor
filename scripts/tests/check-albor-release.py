@@ -110,6 +110,7 @@ esac
       *) exit 88 ;;
     esac''')
     stub(mock / "python3", """test "$1" = -I
+    if [ "$2" = "scripts/albor/filter-age.py" ] && [ -n "${STALE:-}" ] && [ "${3:-}" != --allow-stale-lists ]; then exit 3; fi
     if [ "$2" = "scripts/tests/${FAIL_CHECK:-}" ]; then exit 31; fi""")
     stub(mock / "xcodebuild", 'exit 0')
     stub(tools / "notarize", 'test "$1" = --preflight')
@@ -122,6 +123,15 @@ esac
                        capture_output=True, text=True)
     assert r.returncode != 0 and "Missing SwiftPM lockfile" in r.stderr
     lockfile.write_text("{}")
+    for args in (["--security-checks"], ["--prepare"], ["--prepare", "--legacy"]):
+        log.write_text("")
+        r = subprocess.run([tools / "release", *args], env={**env, "STALE": "1"}, cwd=root,
+                           capture_output=True, text=True)
+        assert r.returncode != 0 and "filter-age.py" in log.read_text() and "xcodebuild" not in log.read_text()
+        r = subprocess.run([tools / "release", *args, "--allow-stale-lists"], env={**env, "STALE": "1"},
+                           cwd=root, capture_output=True, text=True)
+        assert r.returncode == 0 and "WARNING:" in r.stderr and "filter-age.py --allow-stale-lists" in log.read_text()
+    print("PASS release and checks-only block stale lists unless explicitly overridden")
     log.write_text("")
     subprocess.run([tools / "release", "--security-checks"], env=env, cwd=root, check=True)
     events = log.read_text()

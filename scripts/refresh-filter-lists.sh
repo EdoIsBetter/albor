@@ -16,20 +16,30 @@ LISTS=(
   "adguard-url-tracking.txt|https://filters.adtidy.org/extension/ublock/filters/17.txt"
   "urlhaus-filter.txt|https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt"
 )
+# Keep the old bundle intact when any download or validation fails.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
 for entry in "${LISTS[@]}"; do
   name="${entry%%|*}"; url="${entry#*|}"
-  tmp="$(mktemp)"
-  curl -sfL --max-time 90 "$url" -o "$tmp"
+  tmp="$stage/$name"
+  curl --proto "=https" --proto-redir "=https" -fsSL --max-time 90 "$url" -o "$tmp"
   first="$(grep -m1 -v '^[[:space:]]*$' "$tmp" || true)"
   if [ "$(wc -c < "$tmp")" -lt 5000 ] || ! [[ "$first" == "["* || "$first" == "!"* || "$first" == "#"* ]]; then
     echo "refresh-filter-lists: $name looks wrong (size $(wc -c < "$tmp"), first line: ${first:0:40}); keeping old copy" >&2
-    rm -f "$tmp"; continue
+    exit 1
   fi
-  mv "$tmp" "$DEST/$name"
-  echo "$name $(wc -c < "$DEST/$name") bytes"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$tmp.utc"
+  echo "$name $(wc -c < "$tmp") bytes"
 done
 
 # The stealth redirect table is generated from these lists, so it must follow them.
 cd "$(dirname "$0")/.."
+python3 -I scripts/albor/filter-age.py --record "$stage"
+for entry in "${LISTS[@]}"; do
+  name="${entry%%|*}"
+  mv "$stage/$name" "$DEST/$name"
+done
+mv "$stage/filter-lists.json" scripts/albor/filter-lists.json
+python3 -I scripts/albor/filter-age.py
 node scripts/build-redirects.mjs
 node scripts/check-redirects.mjs

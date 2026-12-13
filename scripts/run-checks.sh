@@ -173,6 +173,7 @@ extra "Nook/ThirdParty/AdblockRustFFI cargo test" 900 cargo \
 for s in check-redirects check-scriptlet-globals check-extension-compat; do
   extra "scripts/$s.mjs" 120 node node "scripts/$s.mjs"
 done
+extra "scripts/tests/check-filter-age.py" 60 python3 python3 scripts/tests/check-filter-age.py
 extra "scripts/tests/check-albor-release.py" 120 python3 python3 scripts/tests/check-albor-release.py
 extra "scripts/tests/check-nook-merge.py" 120 python3 python3 scripts/tests/check-nook-merge.py
 extra "scripts/tests/ExtensionCompatBridgeCheck.swift" 300 xcrun /bin/bash scripts/tests/extension-bridge.sh

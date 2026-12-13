@@ -6,6 +6,7 @@ name: Filter Lists Check
 on:
   schedule:
     - cron: '23 6 * * *'
+    - cron: '43 7 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -13,6 +14,7 @@ permissions:
 
 jobs:
   check:
+    if: github.event.schedule != '43 7 * * 1'
     name: Convert the live lists
     runs-on: macos-26
     timeout-minutes: 20
@@ -35,3 +37,53 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           cd Nook/ThirdParty/AdblockRustFFI
           CARGO_TARGET_DIR="$GITHUB_WORKSPACE/build/AdblockRustFFI-target" cargo test --release --locked
+
+  freshness:
+    name: Check bundled protection
+    if: github.event.schedule == '43 7 * * 1' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Audit runner network access
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the GitHub CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool=$(mktemp -d "$RUNNER_TEMP/gh.XXXXXXXX")
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz -o "$tool/package.tar.gz"
+          echo "3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270  $tool/package.tar.gz" | sha256sum --check
+          tar -xzf "$tool/package.tar.gz" -C "$tool" gh_2.107.0_linux_amd64/bin/gh
+          echo "$tool/gh_2.107.0_linux_amd64/bin" >> "$GITHUB_PATH"
+      - name: Flag outdated bundled lists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/filter-age.txt"
+          result=0
+          python3 -I scripts/albor/filter-age.py > "$report" 2>&1 || result=$?
+          cat "$report"
+          if [[ "$result" == 3 ]]; then
+            title="Refresh Albor's bundled protection lists"
+            issue=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+              --jq 'map(select(.title == "Refresh Albor\u0027s bundled protection lists")) | .[0].number // empty')
+            if [[ -z "$issue" ]]; then
+              gh issue create --title "$title" --body-file "$report"
+            else
+              echo "Issue #$issue already tracks the stale lists."
+            fi
+          fi
+          exit "$result"

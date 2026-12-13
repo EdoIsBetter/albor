@@ -172,7 +172,17 @@ struct AlborPasswordsSettingsView: View {
             Section {
                 Toggle("Offer to save passwords", isOn: $offerSave)
                 Toggle("Fill in sign-ins", isOn: $fill)
-                Toggle("Ask for Touch ID before filling", isOn: $touchID)
+                Toggle("Ask for Touch ID before filling", isOn: Binding(
+                    get: { touchID },
+                    set: { enabled in
+                        if enabled { touchID = true; return }
+                        Task { @MainActor in
+                            if await AlborFormsState.authenticate(reason: "turn off verification before filling passwords") {
+                                touchID = false
+                            }
+                        }
+                    }
+                ))
             } footer: {
                 Text("Passwords are kept in your Mac's keychain, never in a private window. Click a sign-in box and your accounts for the site hang from it.")
             }

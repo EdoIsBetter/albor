@@ -248,7 +248,7 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var navigationRewrites = 0
     /// Downloads since the last commit, the person's answer about more of them, and the answers
     /// waiting on that question. Requests made inside a click are remembered until their response.
-    @ObservationIgnored var downloadsThisPage = 0
+    @ObservationIgnored var downloadPageID = UUID()
     @ObservationIgnored var moreDownloadsAllowed: Bool?
     @ObservationIgnored var downloadDecisionsWaiting: [(Bool) -> Void] = []
     @ObservationIgnored var clickedRequestURLs: [URL] = []
@@ -497,7 +497,7 @@ public final class PageSession: NSObject, Identifiable {
         // Reader) can paint dark backgrounds. The themed background shows only while loading.
         webView.setDrawsPageBackground(true)
         if developerModeOn { attachDevCaptureHandler(to: webView) }
-        webView.isInspectable = true
+        AlborInspection.register(webView)
         AlborFullScreenBridge.install(on: webView)   // Albor: a page's full screen stays in the window
         webView.allowsLinkPreview = true
         webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = true
@@ -611,12 +611,20 @@ public final class PageSession: NSObject, Identifiable {
 
     // MARK: - Navigation
 
-    /// Loads a URL into a specific view. File URLs get read access to their directory so local
-    /// subresources load. Uses the protocol cache policy: restoring an evicted page with
+    /// Only the selected regular file is readable. A directory is never a document.
+    static func localDocument(_ url: URL) -> URL? {
+        guard url.isFileURL, (url.host ?? "").isEmpty || url.host?.lowercased() == "localhost",
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
+        return url
+    }
+
+    /// Uses the protocol cache policy: restoring an evicted page with
     /// returnCacheDataElseLoad served the stale cached document without revalidation.
     public static func loadPage(_ url: URL, in webView: WKWebView) {
         if url.isFileURL {
-            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            guard let file = localDocument(url) else { return }
+            webView.loadFileURL(file, allowingReadAccessTo: file)
         } else {
             var request = URLRequest(url: url)
             request.timeoutInterval = 30.0
@@ -851,6 +859,7 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Memory then disk cache, synchronously. Gives restored rows their favicon at once.
     func restoreFaviconFromCache() {
+        guard !isPrivate else { return }
         guard url.scheme == "http" || url.scheme == "https", let host = FaviconCache.key(for: url) else { return }
         if let cached = FaviconCache.shared.image(for: host) ?? FaviconCache.shared.imageFromDiskSync(for: host) {
             favicon = SwiftUI.Image(platformImage: cached)
@@ -869,7 +878,7 @@ public final class PageSession: NSObject, Identifiable {
         let cacheKey = FaviconCache.key(for: url) ?? url.absoluteString
 
         // Show the cached icon at once, and refetch it once a day so a site's new icon replaces the old one.
-        let cached = await FaviconCache.shared.cachedImage(for: cacheKey)
+        let cached = isPrivate ? nil : await FaviconCache.shared.cachedImage(for: cacheKey)
         if let cached {
             favicon = SwiftUI.Image(platformImage: cached)
             hasFavicon = true
@@ -883,8 +892,8 @@ public final class PageSession: NSObject, Identifiable {
         // came out as Google's "G"), with a tab-sized icon chosen over the big home-screen
         // tile (Netflix came out as its wordmark on a grey square).
         if let nsImage = await homePageFavicon(for: url) {
-            FaviconCache.shared.store(nsImage, for: cacheKey, toDisk: !isPrivate)
-            favicon = SwiftUI.Image(platformImage: FaviconCache.shared.image(for: cacheKey) ?? nsImage)
+            if !isPrivate { FaviconCache.shared.store(nsImage, for: cacheKey) }
+            favicon = SwiftUI.Image(platformImage: nsImage)
             hasFavicon = true
             return
         }
@@ -903,8 +912,8 @@ public final class PageSession: NSObject, Identifiable {
         if let rootFaviconURL = URL(string: "/favicon.ico", relativeTo: url)?.absoluteURL,
            let nsImage = await Self.downloadImage(from: rootFaviconURL, isPrivate: isPrivate) {
             // A private page's host must not reach ~/Library/Caches/FaviconCache.
-            FaviconCache.shared.store(nsImage, for: cacheKey, toDisk: !isPrivate)
-            favicon = SwiftUI.Image(platformImage: FaviconCache.shared.image(for: cacheKey) ?? nsImage)
+            if !isPrivate { FaviconCache.shared.store(nsImage, for: cacheKey) }
+            favicon = SwiftUI.Image(platformImage: nsImage)
             hasFavicon = true
             return
         }

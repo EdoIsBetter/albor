@@ -514,7 +514,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         do {
             try data.write(to: tempURL, options: .atomic)
             // Same quarantine as a network download; the move below carries the attribute along.
-            DownloadManager.setQuarantineAttribute(on: tempURL)
+            guard DownloadManager.setQuarantineAttribute(on: tempURL) else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 switch destinationPreference {

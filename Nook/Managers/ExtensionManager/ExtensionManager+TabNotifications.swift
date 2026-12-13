@@ -143,42 +143,6 @@ extension ExtensionManager {
         extensionController?.didCloseWindow(adapter)
     }
 
-    /// Give each loaded extension explicit access to `url`, but only when that extension's
-    /// granted match patterns already cover it. Some WebKit builds did not treat a granted
-    /// pattern as access to a URL (content scripts skipped, `tabs.query` without URLs), so
-    /// this makes the implicit grant explicit. It never widens what an extension may reach, and
-    /// a private page's host never reaches an extension not allowed in private browsing.
-    func grantExtensionAccessToURL(_ url: URL, private isPrivate: Bool) {
-        guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-              let host = url.host
-        else { return }
-
-        let originPattern: WKWebExtension.MatchPattern? = {
-            let hostPort = url.port.map { "\(host):\($0)" } ?? host
-            return try? WKWebExtension.MatchPattern(string: "\(scheme)://\(hostPort)/*")
-        }()
-
-        for ctx in extensionContexts.values where ctx.isLoaded && (!isPrivate || ctx.hasAccessToPrivateData) {
-            switch ctx.permissionStatus(for: url) {
-            case .grantedExplicitly, .grantedImplicitly, .deniedExplicitly:
-                continue
-            default:
-                break
-            }
-            let covered = ctx.grantedPermissionMatchPatterns.keys.contains { pattern in
-                if pattern.matchesAllURLs { return true }
-                // `<all_urls>`-style host wildcards did not always match IP-address hosts.
-                if pattern.matchesAllHosts, let s = pattern.scheme, s == "*" || s == scheme { return true }
-                return pattern.matches(url)
-            }
-            guard covered else { continue }
-            ctx.setPermissionStatus(.grantedExplicitly, for: url)
-            if let originPattern {
-                ctx.setPermissionStatus(.grantedExplicitly, for: originPattern)
-            }
-        }
-    }
-
     // MARK: - Extension Command Forwarding
 
     /// Forward a keyboard event to all extension contexts to handle chrome.commands shortcuts.

@@ -13,6 +13,7 @@ struct BrowserColdLaunchCheck {
     static func main() {
         precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true,
                      "Run through check-browser-windows.py to isolate application data")
+        AlborKeychainGate.isHeld = true
 
         let defaults = UserDefaults.standard
         let report = URL(fileURLWithPath: defaults.string(forKey: "NookColdCheckReport")!)

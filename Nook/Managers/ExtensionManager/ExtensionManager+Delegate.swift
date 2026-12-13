@@ -48,7 +48,7 @@ extension ExtensionManager {
         popover.behavior = .transient
 
         if let webView = action.popupWebView {
-            webView.isInspectable = true
+            AlborInspection.register(webView)
             // Only set uiDelegate — do NOT override navigationDelegate as Apple's
             // WKWebExtension framework uses its own internal delegate to load
             // webkit-extension:// URLs. Overriding it breaks popup loading.
@@ -758,7 +758,7 @@ extension ExtensionManager {
         }
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.allowsBackForwardNavigationGestures = true
-        webView.isInspectable = true
+        AlborInspection.register(webView)
         // No navigation delegate needed for options page
 
         // WebKit exposes both `browser` and `chrome` in extension pages; no alias script needed.

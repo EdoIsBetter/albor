@@ -92,8 +92,6 @@ extension ExtensionManager {
         // newly active tab.
         wakeBackgroundWorkers()
 
-        grantExtensionAccessToURL(new.url, private: new.isPrivate)
-
         // Background workers re-evaluate the page (autofill detection, badge text,
         // declarativeContent rules).
         controller.didChangeTabProperties([.URL, .title], for: newAdapter)

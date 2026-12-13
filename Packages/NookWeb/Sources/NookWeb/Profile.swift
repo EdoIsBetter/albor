@@ -117,6 +117,9 @@ public final class Profile: NSObject, Identifiable {
     public func clearAllData() async {
         // Everything WebKit supports, not a hand-written list: the old one missed session
         // storage, WebSQL and the origin-private filesystem, which survived "clear all data".
+        #if os(macOS)
+        AlborStorageAccess.clear(in: dataStore)
+        #endif
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             self.dataStore.removeData(ofTypes: allTypes, modifiedSince: .distantPast) {
@@ -136,6 +139,9 @@ public final class Profile: NSObject, Identifiable {
             return
         }
         
+        #if os(macOS)
+        AlborStorageAccess.clear(in: dataStore)
+        #endif
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
         
         // Clear all data from the store

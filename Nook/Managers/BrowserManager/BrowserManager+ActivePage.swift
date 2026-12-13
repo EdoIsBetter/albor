@@ -169,6 +169,7 @@ extension BrowserManager {
 
     // MARK: - Web Inspector
     func openWebInspector() {
+        guard nookSettings?.developerModeEnabled == true else { return }
         guard let currentTab = tabs.activeWindowSession else {
             #if DEBUG
             print("No current tab to inspect")

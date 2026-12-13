@@ -1,55 +1,111 @@
 #!/bin/zsh
 # Albor release: build, DMG, Sparkle-signed update, GitHub release, appcast on GitHub Pages.
 #
-#   scripts/albor/release [version] [notes-file]
-#
-# version: e.g. 0.2.0 (default: bump the last number of the current version). The build number
-# (CFBundleVersion, what Sparkle compares) always goes up by one. Needs: a clean tree on branch
-# `albor`, the `origin` remote (EdoIsBetter/albor), `gh` signed in, and the Sparkle key in the
-# login keychain (made once with Sparkle's generate_keys; keep a backup with `generate_keys -x`).
-#
-# Signing: the self-made "Albor Release Signing" certificate (scripts/albor/sign), no Apple Developer ID. First install: right-click > Open, or System
-# Settings > Privacy & Security > Open Anyway. Updates after that install normally.
+#   scripts/albor/release [--prepare] [--legacy] [version] [notes-file]
+#   scripts/albor/release --security-checks
+# The checks-only mode never signs a release, submits to Apple or publishes.
+# Default production mode requires Developer ID. The explicit legacy option keeps
+# the existing Albor update path available until migration. No automatic fallback.
+# --prepare performs all signing and verification, including real Apple submissions
+# in Developer ID mode, but never changes Git history, GitHub or the appcast.
 set -e
+export ALBOR_SIGNING_MODE=developer-id
+prepare=0
+checks_only=0
+while [[ "$1" == --* ]]; do
+  case "$1" in
+    --security-checks)
+      [[ $# == 1 && $prepare == 0 && $ALBOR_SIGNING_MODE == developer-id ]] ||
+        { echo "Use --security-checks alone." >&2; exit 1; }
+      checks_only=1 ;;
+    --prepare) prepare=1 ;;
+    --legacy) export ALBOR_SIGNING_MODE=legacy ;;
+    *) echo "Unknown release option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+(( $# <= 2 )) || { echo "Too many release arguments" >&2; exit 1; }
 root=${0:A:h:h:h}; cd "$root"
 repo=EdoIsBetter/albor
 pbx=Nook.xcodeproj/project.pbxproj
-sparkle=build/dd/SourcePackages/artifacts/sparkle/Sparkle/bin
+sparkle=build/release-dd/SourcePackages/artifacts/sparkle/Sparkle/bin
 out=build/release
+# Use the same Debug harness in CI and for both release modes. A failed
+# check must stop the script before any distribution build or signing.
+security_checks() {
+  local derived=build/security-dd
+  [[ -s Nook.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ]] ||
+    { echo "Missing SwiftPM lockfile." >&2; exit 1; }
+  python3 -I scripts/tests/check-albor-release.py
+  python3 -I scripts/tests/check-nook-merge.py
+  xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Debug -destination 'platform=macOS,arch=arm64' \
+    -disableAutomaticPackageResolution -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile \
+    -derivedDataPath "$derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+    COMPILER_INDEX_STORE_ENABLE=NO build
+  python3 -I scripts/tests/check-browser-windows.py "$derived"
+}
+
+if (( checks_only )); then
+  security_checks
+  exit 0
+fi
+scripts/albor/sign --check-release
+if [[ "$ALBOR_SIGNING_MODE" == developer-id ]]; then
+  scripts/albor/notarize --preflight
+else
+  echo "Explicit legacy release. No Apple notarization or main app Hardened Runtime." >&2
+fi
+start=$(git rev-parse HEAD)
 
 [[ "$(git branch --show-current)" == albor ]] || { echo "Switch to the albor branch first."; exit 1 }
 [[ -z "$(git status --porcelain)" ]] || { echo "Commit or stash your changes first."; exit 1 }
-[[ -x $sparkle/sign_update ]] || { echo "Sparkle tools missing: run scripts/albor/run once to fetch packages."; exit 1 }
 
 current=$(grep -m1 -o 'MARKETING_VERSION = [0-9.]*' $pbx | awk '{print $3}')
 build=$(grep -m1 -o 'CURRENT_PROJECT_VERSION = [0-9]*' $pbx | awk '{print $3}')
 if [[ -n "$1" ]]; then version=$1; else version=${current%.*}.$(( ${current##*.} + 1 )); fi
 next=$(( build + 1 ))
 notes=${2:-}
+[[ "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { echo "Invalid version."; exit 1; }
+[[ -z "$notes" || -f "$notes" ]] || { echo "Release notes missing."; exit 1; }
+if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "Version already tagged."; exit 1; fi
 echo "Albor $current ($build) -> $version ($next)"
 
-sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = $version;/; s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $next;/" $pbx
-git commit -qam "release: Albor $version ($next)"
-
+security_checks
+[[ "$(git rev-parse HEAD)" == "$start" && "$(git branch --show-current)" == albor &&
+   -z "$(git status --porcelain)" ]] || { echo "Checkout changed during security checks."; exit 1; }
 echo "Building..."
-rm -rf $out; mkdir -p $out
+mkdir -p "$out"
+out=$(mktemp -d "$out/candidate.XXXXXXXX")
 xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Release -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath build/release-dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build \
+  -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
+  -derivedDataPath build/release-dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+  MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$next" build \
   > $out/xcodebuild.log 2>&1 || { grep -E 'error:' $out/xcodebuild.log | sort -u | head -20; echo "BUILD FAILED"; exit 1 }
+[[ -x $sparkle/sign_update ]] || { echo "No Sparkle signer in the resolved Release build."; exit 1; }
 app=build/release-dd/Build/Products/Release/Albor.app
-scripts/albor/sign "$app"   # stable certificate, so permissions survive updates
+[[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == org.alborbrowser.albor ]] || exit 1
+[[ "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" == "$next" &&
+   "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$version" ]] ||
+  { echo "Release version mismatch"; exit 1; }
+scripts/albor/sign "$app"
 
 echo "Making the DMG..."
 dmg=$out/Albor-$version.dmg
-# Albor: the window shows how to install, and how to allow Albor the first time (macOS blocks it
-# once, since builds aren't signed with a Developer ID). See scripts/albor/dmg/.
-scripts/albor/dmg/make-dmg "$app" "Albor $version" "$dmg" >/dev/null
+scripts/albor/package "$app" "$dmg"
 cp "$dmg" $out/Albor.dmg   # a stable name, for the latest-download link
 
-sig=$($sparkle/sign_update "$dmg")   # sparkle:edSignature="..." length="..."
+cmp "$dmg" "$out/Albor.dmg"
+signature=$("$sparkle/sign_update" -p "$dmg")
+sig=$(xcrun swift scripts/albor/verify-update.swift "$app" "$dmg" "$signature")
 echo "Signed update: $sig"
 
+echo "Verified $dmg"
+if (( prepare )); then exit 0; fi
+[[ "$(git rev-parse HEAD)" == "$start" && "$(git branch --show-current)" == albor &&
+   -z "$(git status --porcelain)" ]] || { echo "Checkout changed during preparation."; exit 1; }
 echo "Publishing..."
+sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = $version;/; s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $next;/" "$pbx"
+git commit -qm "release: Albor $version ($next)" -- "$pbx"
 git tag "v$version"
 git push -q origin albor:main "v$version"
 args=(--title "Albor $version")
@@ -58,7 +114,6 @@ gh release create "v$version" "$dmg" $out/Albor.dmg --repo $repo "${args[@]}"
 
 # The feed: one <item> per release, newest first, on the gh-pages branch.
 pages=$out/pages
-git worktree remove --force $pages 2>/dev/null || true
 git fetch -q origin gh-pages
 git worktree add -q $pages origin/gh-pages
 url="https://github.com/$repo/releases/download/v$version/Albor-$version.dmg"
@@ -77,9 +132,14 @@ item = f"""    <item>
 """
 xml = open(path).read()
 marker = "<!-- items -->"
+if xml.count(marker) != 1:
+    raise SystemExit("Expected exactly one appcast insertion point.")
 xml = xml.replace(marker, marker + "\n" + item, 1)
+from xml.etree import ElementTree
+ElementTree.fromstring(xml)
 open(path, "w").write(xml)
 PY
+python3 -I scripts/albor/verify-feed.py "$app" "$pages/appcast.xml" "$dmg" "$version" "$next"
 (cd $pages && git add appcast.xml && git commit -qm "appcast: Albor $version" && git push -q origin HEAD:gh-pages)
 git worktree remove --force $pages
 echo "Done: https://github.com/$repo/releases/tag/v$version"

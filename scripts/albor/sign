@@ -1,15 +1,123 @@
 #!/bin/zsh
-# Signs an Albor .app with the "Albor Release Signing" certificate (login keychain), so macOS sees
-# every build as the same app and keeps its permissions (other apps' data, Keychain) across updates.
-# Falls back to ad-hoc when the certificate isn't on this Mac. Backup and restore:
-# ~/Documents/Albor signing/README.txt.
-# Usage: scripts/albor/sign APP
-app=$1
-[[ -d "$app" ]] || { echo "usage: sign APP"; exit 1 }
-id="Albor Release Signing"
-if security find-identity -p codesigning 2>/dev/null | grep -q "\"$id\""; then
-  codesign --force --deep --timestamp=none -s "$id" "$app"
+# Debug stays independent of distribution credentials. Release selects its mode explicitly.
+set -eu
+here=${0:A:h}
+mode=${ALBOR_SIGNING_MODE:-legacy}
+identity=A0932B19CA33F531F022A66F58650ADD7B551F90
+stamp=--timestamp=none
+fail() { print -ru2 -- "$*"; exit 1; }
+
+configure() {
+  case "$mode" in
+    legacy) requirement="certificate leaf = H\"$identity\"" ;;
+    developer-id)
+      identity=${ALBOR_DEVELOPER_ID:-}
+      team=${ALBOR_TEAM_ID:-}
+      [[ "$identity" =~ '^[0-9A-F]{40}$' && "$team" =~ '^[A-Z0-9]{10}$' ]] ||
+        fail "Set ALBOR_DEVELOPER_ID (Developer ID Application SHA-1 fingerprint) and ALBOR_TEAM_ID."
+      stamp=--timestamp
+      requirement="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\" and certificate leaf = H\"$identity\""
+      ;;
+    *) fail "Unknown signing mode." ;;
+  esac
+}
+
+require_identity() {
+  configure
+  if [[ "$mode" == developer-id ]]; then
+    security find-identity -v -p codesigning | awk -v id="$identity" -v team="$team" '
+      $2 == id && /"Developer ID Application: / && index($0, "(" team ")\"") { found = 1 }
+      END { exit !found }' || fail "No valid Developer ID Application identity for this fingerprint and team."
+  else
+    security find-identity -p codesigning | awk -v id="$identity" '$2 == id { found = 1 } END { exit !found }' ||
+      fail "Albor release certificate missing. Refusing ad hoc release signing."
+  fi
+}
+
+sparkle_parts() {
+  framework="$1/Contents/Frameworks/Sparkle.framework"
+  local version="$framework/Versions/B"
+  helpers=("$version/XPCServices/Installer.xpc" "$version/XPCServices/Downloader.xpc"
+           "$version/Autoupdate" "$version/Updater.app")
+}
+
+verify_part() {
+  local part="$1" kind="$2" details
+  codesign --verify --strict --all-architectures -R="$requirement" "$part"
+  details=$(codesign --display --verbose=4 "$part" 2>&1)
+  if [[ "$mode" == developer-id ]]; then
+    [[ "$details" == *"Timestamp="* && "$details" == *"TeamIdentifier=$team"* ]] ||
+      fail "Missing secure timestamp or wrong team on $part"
+  fi
+  if [[ "$kind" != dmg && ( "$kind" != app || "$mode" == developer-id ) ]]; then
+    [[ "$details" == *"(runtime)"* ]] || fail "Missing Hardened Runtime on $part"
+  fi
+}
+
+check_release_layout() {
+  local app="$1"
+  [[ ! -e "$app/Contents/MacOS/Albor.debug.dylib" && ! -e "$app/Contents/MacOS/__preview.dylib" ]] ||
+      fail "Refusing to distribute a Debug build."
+}
+
+verify_release() {
+  local app="$1" part
+  check_release_layout "$app"
+  configure
+  sparkle_parts "$app"
+  codesign --verify --deep --strict --all-architectures -R="identifier \"org.alborbrowser.albor\" and $requirement" "$app"
+  verify_part "$app" app
+  verify_part "$framework" framework
+  for part in "${helpers[@]}"; do verify_part "$part" helper; done
+  python3 "$here/verify-entitlements.py" "$mode" "$app" "$framework" "${helpers[@]}"
+}
+
+case "${1:-}" in
+  --check-release) require_identity; exit 0 ;;
+  --verify-release) verify_release "${2:?expected app path}"; exit 0 ;;
+  --sign-dmg|--verify-dmg)
+    [[ "$mode" == developer-id ]] || fail "Disk image signing requires Developer ID."
+    configure
+    if [[ "$1" == --sign-dmg ]]; then
+      require_identity
+      codesign --sign "$identity" --timestamp --identifier org.alborbrowser.albor.dmg "$2"
+    fi
+    verify_part "${2:?expected DMG}" dmg
+    exit 0 ;;
+esac
+app=${1:?expected app path}
+bundle=$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")
+case "$bundle" in
+  org.alborbrowser.albor.debug)
+    [[ "$mode" == legacy ]] || fail "Developer ID signing requires a Release build."
+    if ! security find-identity -p codesigning | grep -q "$identity"; then identity=-; fi ;;
+  org.alborbrowser.albor)
+    check_release_layout "$app"
+    require_identity ;;
+  *) fail "Unexpected bundle identifier. Refusing to sign." ;;
+esac
+
+sparkle_parts "$app"
+sign_part() { codesign --force "$stamp" --sign "$identity" "$@"; }
+for part in "${helpers[@]}"; do
+  if [[ "$part" == */Downloader.xpc ]]; then
+    sign_part --options runtime --preserve-metadata=entitlements "$part"
+  else
+    sign_part --options runtime "$part"
+  fi
+done
+sign_part --options runtime "$framework"
+if [[ "$bundle" == org.alborbrowser.albor.debug ]]; then
+  for dylib in "$app"/Contents/MacOS/*.dylib(N); do sign_part "$dylib"; done
+fi
+if [[ "$mode" == developer-id ]]; then
+  sign_part --options runtime --entitlements "$here/Release.entitlements" "$app"
 else
-  echo "warning: '$id' not found, signing ad-hoc (permissions won't carry across updates)" >&2
-  codesign --force --deep -s - "$app"
+  # The legacy identity lacks a Team ID. Full library validation prevents loading Sparkle.
+  sign_part "$app"
+fi
+if [[ "$bundle" == org.alborbrowser.albor ]]; then
+  verify_release "$app"
+else
+  codesign --verify --deep --strict "$app"
 fi

@@ -546,7 +546,9 @@ final class DevMCPServer {
                 } else {
                     try data.write(to: saveURL)
                 }
-                DownloadManager.setQuarantineAttribute(on: saveURL)
+                guard DownloadManager.setQuarantineAttribute(on: saveURL) else {
+                    return text("Could not verify quarantine on the saved file.", error: true)
+                }
                 return text("Saved \(data.count) bytes to \(saveURL.path)")
 
             case "download":

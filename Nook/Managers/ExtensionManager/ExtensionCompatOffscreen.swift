@@ -18,12 +18,12 @@ final class ExtensionCompatOffscreen: NSObject, ExtensionCompatAPI, WKNavigation
     // reaches for the Keychain item that asks for the Mac's password after every update.
     @objc(_webCryptoMasterKeyForWebView:completionHandler:)
     func alborWebCryptoMasterKey(_ webView: WKWebView, completionHandler: @escaping (Data?) -> Void) {
-        completionHandler(AlborWebCryptoKey.masterKey())
+        completionHandler(AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore))
     }
 
     @objc(_webCryptoMasterKeyForWebView:)
     func alborWebCryptoMasterKey(_ webView: WKWebView) -> Data? {
-        AlborWebCryptoKey.masterKey()
+        AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore)
     }
     let name = "offscreen"
     let permission: String? = "offscreen"
@@ -130,7 +130,7 @@ final class ExtensionCompatOffscreen: NSObject, ExtensionCompatAPI, WKNavigation
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1024, height: 768), configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
-        view.isInspectable = true
+        AlborInspection.register(view)
         let document = Document(view: view, url: url, context: context)
         document.loaded = reply
         documents[id] = document

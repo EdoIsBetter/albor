@@ -75,10 +75,11 @@ extension BrowserManager: PageSessionDelegate {
     func handleAuthenticationChallenge(
         _ challenge: URLAuthenticationChallenge,
         for session: PageSession,
+        in webView: WKWebView,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) -> Bool {
         authenticationManager.handleAuthenticationChallenge(
-            challenge, for: session, completionHandler: completionHandler)
+            challenge, for: session, in: webView, completionHandler: completionHandler)
     }
 
     func loadZoom(for itemID: UUID) { loadZoomForTab(itemID) }
@@ -168,9 +169,9 @@ extension BrowserManager: TabEventObserver {
         ExtensionSetRegistry.shared.manager(for: session)?.notifySameDocumentNavigation(session, from: old)
     }
 
-    func grantAccess(to url: URL, for session: PageSession) {
-        ExtensionSetRegistry.shared.manager(for: session)?.grantExtensionAccessToURL(url, private: session.isPrivate)
-    }
+    // Keep Nook's tab hook, but leave match patterns and expiry to WebKit. Visiting a URL
+    // must never turn a temporary, path-limited or private permission into a saved host grant.
+    func grantAccess(to url: URL, for session: PageSession) {}
 
     func wakeBackgroundWorkers(for session: PageSession) {
         ExtensionSetRegistry.shared.manager(for: session)?.wakeBackgroundWorkers()

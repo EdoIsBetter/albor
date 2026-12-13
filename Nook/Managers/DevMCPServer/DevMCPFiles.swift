@@ -168,9 +168,8 @@ final class DevMCPDownload: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
                 if FileManager.default.fileExists(atPath: file.path) {
                     row["status"] = "exists"
                 } else {
-                    try data.write(to: file)
-                    setQuarantineAttribute(on: file)
-                    row["status"] = "ok"
+                    try data.write(to: file, options: .withoutOverwriting)
+                    row["status"] = setQuarantineAttribute(on: file) ? "ok" : "quarantineFailed"
                     row["bytes"] = data.count
                 }
                 row["file"] = file.lastPathComponent

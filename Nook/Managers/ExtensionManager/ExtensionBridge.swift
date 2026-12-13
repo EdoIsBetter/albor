@@ -38,35 +38,46 @@ final class ExtensionWindowAdapter: NSObject, WKWebExtensionWindow {
 
     override var hash: Int { windowID.hashValue }
 
-    private var nsWindow: NSWindow? { state?.window }
+    // WebKit can retain an adapter across a permission change or space switch.
+    private func permits(_ context: WKWebExtensionContext) -> Bool {
+        guard let state, let manager, ExtensionSetRegistry.shared.setID(for: state) == manager.setID else { return false }
+        if let agent = browserManager.tabs.agentSpaceID, state.spaceID == agent { return false }
+        return !(isPrivate || state.isIncognito || state.privateTree != nil) || context.hasAccessToPrivateData
+    }
+
+    private func accessibleWindow(_ context: WKWebExtensionContext) -> NSWindow? {
+        permits(context) ? state?.window : nil
+    }
 
     // The order comes from `ExtensionManager.tabOrder(in:)`, kept per space: one query reads it
     // several times per tab, and Observation drops it when the trees, open folders or device
     // state change.
     func activeTab(for extensionContext: WKWebExtensionContext) -> (any WKWebExtensionTab)? {
-        guard let state, let manager else { return nil }
+        guard permits(extensionContext), let state, let manager else { return nil }
         if let front = manager.detachedAdapters(in: state).first(where: { $0.isInFront }) {
-            return front
+            return front.permits(extensionContext) ? front : nil
         }
         guard let itemID = browserManager.tabs.selectedItemID(in: state) ?? manager.tabOrder(in: state).ids.first else { return nil }
-        return manager.adapter(for: itemID)
+        return manager.adapter(for: itemID).flatMap { $0.permits(extensionContext) ? $0 : nil }
     }
 
     func tabs(for extensionContext: WKWebExtensionContext) -> [any WKWebExtensionTab] {
-        guard let state, let manager else { return [] }
-        return manager.adapters(in: state) + manager.detachedAdapters(in: state)
+        guard permits(extensionContext), let state, let manager else { return [] }
+        let tabs = manager.adapters(in: state) + manager.detachedAdapters(in: state)
+        return tabs.filter { $0.permits(extensionContext) }
     }
 
     func frame(for extensionContext: WKWebExtensionContext) -> CGRect {
-        nsWindow?.frame ?? .zero
+        accessibleWindow(extensionContext)?.frame ?? .zero
     }
 
     func screenFrame(for extensionContext: WKWebExtensionContext) -> CGRect {
-        (nsWindow?.screen ?? NSScreen.main)?.frame ?? .zero
+        guard permits(extensionContext) else { return .zero }
+        return (state?.window?.screen ?? NSScreen.main)?.frame ?? .zero
     }
 
     func focus(for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
-        guard let window = nsWindow else {
+        guard let window = accessibleWindow(extensionContext) else {
             completionHandler(Self.error(1, "No window to focus"))
             return
         }
@@ -85,14 +96,14 @@ final class ExtensionWindowAdapter: NSObject, WKWebExtensionWindow {
     }
 
     func windowState(for extensionContext: WKWebExtensionContext) -> WKWebExtension.WindowState {
-        guard let window = nsWindow else { return .normal }
+        guard let window = accessibleWindow(extensionContext) else { return .normal }
         if window.isMiniaturized { return .minimized }
         if window.styleMask.contains(.fullScreen) { return .fullscreen }
         return .normal
     }
 
     func setWindowState(_ windowState: WKWebExtension.WindowState, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
-        guard let window = nsWindow else {
+        guard let window = accessibleWindow(extensionContext) else {
             completionHandler(Self.error(4, "No window available"))
             return
         }
@@ -123,7 +134,7 @@ final class ExtensionWindowAdapter: NSObject, WKWebExtensionWindow {
     }
 
     func setFrame(_ frame: CGRect, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
-        guard let window = nsWindow else {
+        guard let window = accessibleWindow(extensionContext) else {
             completionHandler(Self.error(2, "No window to set frame on"))
             return
         }
@@ -132,7 +143,7 @@ final class ExtensionWindowAdapter: NSObject, WKWebExtensionWindow {
     }
 
     func close(for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
-        guard let window = nsWindow else {
+        guard let window = accessibleWindow(extensionContext) else {
             completionHandler(Self.error(3, "No window to close"))
             return
         }
@@ -209,38 +220,55 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
         return candidates.first { manager?.tabOrder(in: $0).contains(itemID) == true } ?? active ?? regular.first
     }
 
+    // Re-check on every read and action, including adapters retained before revocation.
+    fileprivate func permits(_ context: WKWebExtensionContext) -> Bool {
+        guard let manager, !isPrivate || context.hasAccessToPrivateData else { return false }
+        if let session {
+            // The registry returns nil for agent and quiet pages.
+            return ExtensionSetRegistry.shared.setID(for: session) == manager.setID
+        }
+        guard tabs.item(itemID) != nil, !tabs.isInAgentSpace(itemID) else { return false }
+        return ExtensionSetRegistry.shared.setID(forItem: itemID) == manager.setID
+    }
+
     private func error(_ code: Int, _ message: String) -> NSError {
         NSError(domain: "ExtensionTabAdapter", code: code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
     func url(for extensionContext: WKWebExtensionContext) -> URL? {
+        guard permits(extensionContext) else { return nil }
         if let session { return session.url }
         if case .tab(let url, _)? = tabs.item(itemID)?.kind { return url }
         return nil
     }
 
     func title(for extensionContext: WKWebExtensionContext) -> String? {
+        guard permits(extensionContext) else { return nil }
         if let session { return session.title }
         if case .tab(_, let title)? = tabs.item(itemID)?.kind { return title }
         return nil
     }
 
     func isSelected(for extensionContext: WKWebExtensionContext) -> Bool {
+        guard permits(extensionContext) else { return false }
         if detached != nil { return isInFront }
         return tabs.activeWindowSession?.itemID == itemID
     }
 
     func indexInWindow(for extensionContext: WKWebExtensionContext) -> Int {
+        guard permits(extensionContext) else { return 0 }
         guard let window = hostWindow else { return 0 }
         let order = manager?.tabOrder(in: window) ?? .empty
         return order.index(of: itemID) ?? (detached != nil ? order.count : 0)
     }
 
     func isLoadingComplete(for extensionContext: WKWebExtensionContext) -> Bool {
-        !(session?.isLoading ?? false)
+        guard permits(extensionContext) else { return true }
+        return !(session?.isLoading ?? false)
     }
 
     func isPinned(for extensionContext: WKWebExtensionContext) -> Bool {
+        guard permits(extensionContext) else { return false }
         switch tabs.section(of: itemID) {
         case .pinned?, .favorites?: return true
         default: return false
@@ -248,11 +276,13 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     }
 
     func isMuted(for extensionContext: WKWebExtensionContext) -> Bool {
-        session?.isAudioMuted ?? false
+        guard permits(extensionContext) else { return false }
+        return session?.isAudioMuted ?? false
     }
 
     func isPlayingAudio(for extensionContext: WKWebExtensionContext) -> Bool {
-        session?.hasPlayingAudio ?? false
+        guard permits(extensionContext) else { return false }
+        return session?.hasPlayingAudio ?? false
     }
 
     func isReaderModeActive(for extensionContext: WKWebExtensionContext) -> Bool {
@@ -260,13 +290,15 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     }
 
     func webView(for extensionContext: WKWebExtensionContext) -> WKWebView? {
+        guard permits(extensionContext) else { return nil }
         // The existing view only, never lazy creation. Tabs are registered with the controller
         // before the compositor assigns a window, so `assignedWebView` would be nil here and
         // WebKit could not match content script messages to this adapter.
-        session?.webView
+        return session?.webView
     }
 
     func activate(for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         if let page = detached {
             page.webView?.window?.makeKeyAndOrderFront(nil)
             completionHandler(nil)
@@ -281,11 +313,13 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     }
 
     func close(for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         if let page = detached { page.onClose?() } else { tabs.close(itemID, archive: false) }
         completionHandler(nil)
     }
 
     func reload(fromOrigin: Bool, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         // An unloaded page reloads by loading its saved URL, without selecting the tab.
         guard let webView = session?.webView else {
             guard let page = tabs.ensureSession(for: itemID) else {
@@ -305,6 +339,7 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     }
 
     func loadURL(_ url: URL, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         guard ExtensionManager.extensionMayOpen(url, for: extensionContext) else {
             completionHandler(error(4, "Extensions cannot open \(url.scheme ?? "this") URLs"))
             return
@@ -324,24 +359,28 @@ final class ExtensionTabAdapter: NSObject, WKWebExtensionTab {
     }
 
     func setMuted(_ muted: Bool, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         session?.setMuted(muted)
         completionHandler(nil)
     }
 
     func setZoomFactor(_ zoomFactor: Double, for extensionContext: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
+        guard permits(extensionContext) else { return completionHandler(error(5, "Tab unavailable")) }
         session?.webView?.pageZoom = zoomFactor
         completionHandler(nil)
     }
 
     func zoomFactor(for extensionContext: WKWebExtensionContext) -> Double {
-        Double(session?.webView?.pageZoom ?? 1.0)
+        guard permits(extensionContext) else { return 1.0 }
+        return Double(session?.webView?.pageZoom ?? 1.0)
     }
 
     func shouldGrantPermissionsOnUserGesture(for extensionContext: WKWebExtensionContext) -> Bool {
-        return true
+        permits(extensionContext)
     }
 
     func window(for extensionContext: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
-        hostWindow.flatMap { manager?.windowAdapter(for: $0) }
+        guard permits(extensionContext) else { return nil }
+        return hostWindow.flatMap { manager?.windowAdapter(for: $0) }
     }
 }

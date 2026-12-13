@@ -1,0 +1,40 @@
+#!/bin/zsh
+# Credentials stay in the macOS Keychain. Apple receives only the explicitly submitted artifact.
+set -eu
+here=${0:A:h}
+[[ "${ALBOR_SIGNING_MODE:-}" == developer-id ]] || { echo "Developer ID mode required." >&2; exit 1; }
+"$here/sign" --check-release
+profile=${ALBOR_NOTARY_PROFILE:?Set ALBOR_NOTARY_PROFILE to the notarytool Keychain profile name}
+if [[ "${1:-}" == --preflight ]]; then
+  xcrun --find stapler >/dev/null
+  command -v syspolicy_check >/dev/null
+  xcrun notarytool history --keychain-profile "$profile" --output-format json >/dev/null
+  exit 0
+fi
+target=${1:?expected app or DMG}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+case "$target" in
+  *.app)
+    "$here/sign" --verify-release "$target"
+    upload="$tmp/Albor.zip"
+    ditto -c -k --keepParent "$target" "$upload" ;;
+  *.dmg)
+    "$here/sign" --verify-dmg "$target"
+    upload="$target" ;;
+  *) echo "Expected .app or .dmg" >&2; exit 1 ;;
+esac
+xcrun notarytool submit "$upload" --keychain-profile "$profile" --wait --timeout 45m \
+  --output-format json > "$tmp/result.json" || { cat "$tmp/result.json" >&2; exit 1; }
+cat "$tmp/result.json"
+[[ "$(plutil -extract status raw "$tmp/result.json")" == Accepted ]] ||
+  { echo "Apple did not accept the submission. Stopping." >&2; exit 1; }
+xcrun stapler staple "$target"
+xcrun stapler validate "$target"
+if [[ "$target" == *.app ]]; then
+  "$here/sign" --verify-release "$target"
+  syspolicy_check distribution "$target"
+else
+  "$here/sign" --verify-dmg "$target"
+  spctl --assess --type open --context context:primary-signature --verbose=2 "$target"
+fi

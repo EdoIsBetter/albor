@@ -13,19 +13,25 @@ permissions:
   pull-requests: write
   issues: write
 
+concurrency:
+  group: albor-nook-merge
+  cancel-in-progress: false
+
 jobs:
   merge:
     if: github.repository == 'EdoIsBetter/albor'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           fetch-depth: 0
       - name: Merge nook-browser/Nook main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
           git config user.name "albor-bot"
           git config user.email "albor-bot@users.noreply.github.com"
           git remote add upstream https://github.com/nook-browser/Nook.git
@@ -33,24 +39,42 @@ jobs:
           if git merge-base --is-ancestor upstream/main HEAD; then
             echo "Already up to date with Nook."; exit 0
           fi
-          branch="nook-merge/$(date -u +%Y-%m-%d)"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-            echo "This week's merge branch already exists."; exit 0
-          fi
-          git checkout -b "$branch"
-          if git merge --no-edit upstream/main; then
-            git push origin "$branch"
-            gh pr create --base main --head "$branch" \
-              --title "Merge Nook updates ($(date -u +%Y-%m-%d))" \
-              --body "Nook's latest main, merged cleanly. Build and try it before merging, then cut a release with scripts/albor/release."
+          # Stable across days, distinct for urgent updates on the same day.
+          revision=$(git rev-parse upstream/main)
+          branch="nook-merge/$revision"
+          state=$(gh pr list --base main --head "$branch" --state all --json state,isCrossRepository \
+            --jq 'map(select(.isCrossRepository == false)) | .[0].state // ""')
+          case "$state" in
+            OPEN) echo "Nook update already awaiting review."; exit 0 ;;
+            CLOSED|MERGED) echo "::warning::Review of $revision already ended ($state). Check main manually."; exit 0 ;;
+            "") ;;
+            *) echo "Unexpected PR state: $state"; exit 1 ;;
+          esac
+
+          remote=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [[ -n "$remote" ]]; then
+            # A prior run may have pushed successfully before PR creation failed.
+            git fetch origin "refs/heads/$branch"
+            git merge-base --is-ancestor "$revision" FETCH_HEAD || {
+              echo "Existing branch does not include the expected Nook revision."; exit 1
+            }
           else
-            files=$(git diff --name-only --diff-filter=U | sed 's/^/- /')
-            git merge --abort
-            gh issue create \
-              --title "Nook updates need a hand merge ($(date -u +%Y-%m-%d))" \
-              --body "Merging nook-browser/Nook main into Albor hit conflicts in:
+            git checkout -b "$branch"
+            if ! git merge --no-edit "$revision"; then
+              files=$(git diff --name-only --diff-filter=U | sed 's/^/- /')
+              git merge --abort
+              [[ -n "$files" ]] || exit 1
+              gh issue create \
+                --title "Nook updates need a hand merge ($(date -u +%Y-%m-%d))" \
+                --body "Merging nook-browser/Nook $revision into Albor hit conflicts in:
 
           $files
 
-          Locally: git fetch upstream && git merge upstream/main, resolve, build, then release."
+          Locally, fetch upstream, merge $revision, resolve conflicts and test before release."
+              exit 0
+            fi
+            git push origin "$branch"
           fi
+          gh pr create --base main --head "$branch" \
+            --title "Merge Nook updates ($(date -u +%Y-%m-%d))" \
+            --body "Nook revision $revision. Review the diff and verify the build and checks on the latest commit before merging."

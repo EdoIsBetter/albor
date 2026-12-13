@@ -7,6 +7,8 @@ on:
 
 jobs:
   build-sign-notarize:
+    # Only upstream publishes Nook. Albor tags belong to scripts/albor/release.
+    if: github.repository == 'nook-browser/Nook'
     runs-on: macos-26
     permissions:
       contents: write

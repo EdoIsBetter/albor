@@ -386,7 +386,7 @@ struct AlborSyncSettings: View {
         } header: {
             Text("Sync")
         } footer: {
-            Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favorites, pinned tabs and Albor's settings stay alike; open tabs, passwords and this Mac's downloads folder stay on each Mac. The newest change wins.")
+            Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favorites, pinned tabs, bookmarks and selected appearance settings sync. Passwords, permissions and security settings stay on each Mac. The newest change wins.")
         }
     }
 

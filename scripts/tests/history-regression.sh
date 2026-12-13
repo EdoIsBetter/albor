@@ -3,9 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
+web=Packages/NookWeb/Sources/NookWeb
+compile_history() {
+  xcrun swiftc -parse-as-library -module-name HistoryRegression "$1" \
+    "$web/HistoryManager.swift" "$web/HistoryTextIndex.swift" "$web/AutofillRanking.swift" \
+    "$web/BrowserPerformance.swift" "$web/AlborSiteSearchLearner.swift" "$web/AlborQueryMemory.swift" \
+    scripts/tests/history-regression.swift -o "$test_dir/$2"
+}
 # Compile the same model without the new indexes to seed an actual old store.
-sed '/#Index<HistoryEntity>/d' Packages/NookWeb/Sources/NookWeb/HistoryEntity.swift > "$test_dir/HistoryEntity.swift"
-xcrun swiftc -parse-as-library -module-name HistoryRegression "$test_dir/HistoryEntity.swift" Packages/NookWeb/Sources/NookWeb/HistoryManager.swift Packages/NookWeb/Sources/NookWeb/HistoryTextIndex.swift Packages/NookWeb/Sources/NookWeb/AutofillRanking.swift Packages/NookWeb/Sources/NookWeb/BrowserPerformance.swift scripts/tests/history-regression.swift -o "$test_dir/old"
+sed '/#Index<HistoryEntity>/d' "$web/HistoryEntity.swift" > "$test_dir/HistoryEntity.swift"
+compile_history "$test_dir/HistoryEntity.swift" old
 "$test_dir/old" "$test_dir/history.store" seed
-xcrun swiftc -parse-as-library -module-name HistoryRegression Packages/NookWeb/Sources/NookWeb/HistoryEntity.swift Packages/NookWeb/Sources/NookWeb/HistoryManager.swift Packages/NookWeb/Sources/NookWeb/HistoryTextIndex.swift Packages/NookWeb/Sources/NookWeb/AutofillRanking.swift Packages/NookWeb/Sources/NookWeb/BrowserPerformance.swift scripts/tests/history-regression.swift -o "$test_dir/new"
+compile_history "$web/HistoryEntity.swift" new
 "$test_dir/new" "$test_dir/history.store"

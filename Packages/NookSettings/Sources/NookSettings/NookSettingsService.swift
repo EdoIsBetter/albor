@@ -109,11 +109,25 @@ public final class NookSettingsService {
 
     /// The stored answer for `host`, or `.ask` when the site has none.
     public func permission(_ permission: SitePermission, for host: String) -> SitePermissionPolicy {
-        sitePermissions[SitePermissionRecord.key(for: host)]?.policies[permission] ?? .ask
+        guard let record = sitePermissions[SitePermissionRecord.key(for: host)] else { return .ask }
+        if record.policies[permission] == .block { return .block }
+        return record.captureGrants?[permission]?.contains(host.lowercased()) == true ? .allow : .ask
     }
 
     public func setPermission(_ permission: SitePermission, to policy: SitePermissionPolicy, for host: String) {
-        sitePermissions.update(host) { $0.policies[permission] = policy == .ask ? nil : policy }
+        sitePermissions.update(host) { record in
+            var grants = record.captureGrants ?? [:]
+            // Keep a shared block effective across both host spellings. Never share a grant.
+            record.policies[permission] = policy == .block ? .block : nil
+            switch policy {
+            case .block: grants[permission] = nil
+            case .allow: grants[permission, default: []].insert(host.lowercased())
+            case .ask:
+                grants[permission]?.remove(host.lowercased())
+                if grants[permission]?.isEmpty == true { grants[permission] = nil }
+            }
+            record.captureGrants = grants.isEmpty ? nil : grants
+        }
     }
 
     public func autoplay(for host: String?) -> SiteAutoplay { sitePermissions.autoplay(for: host) }
@@ -723,7 +737,7 @@ public final class NookSettingsService {
         self.removeTrackingFromLinks = ProtectionScope(
             rawValue: userDefaults.string(forKey: removeTrackingFromLinksKey) ?? ""
         ) ?? .privateWindows
-        self.warnBeforeHTTP = userDefaults.bool(forKey: warnBeforeHTTPKey)
+        self.warnBeforeHTTP = userDefaults.object(forKey: warnBeforeHTTPKey) as? Bool ?? true
         if let wlData = userDefaults.data(forKey: adBlockerWhitelistKey),
            let decoded = try? JSONDecoder().decode([String].self, from: wlData) {
             self.adBlockerWhitelist = decoded

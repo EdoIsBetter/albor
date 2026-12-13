@@ -9,6 +9,7 @@
 import AppKit
 import Foundation
 import WebKit
+import NookWeb
 
 /// One extension page in its own small window, the shape `chrome.windows.create({type: "popup"})`
 /// asks for. Bitwarden's locked-vault autofill opens its unlock UI this way; mapping it onto a tab
@@ -46,7 +47,7 @@ final class ExtensionPopupWindow: NSObject, WKWebExtensionWindow, NSWindowDelega
         self.onClose = onClose
         super.init()
 
-        webView.isInspectable = true
+        AlborInspection.register(webView)
         let delegate = PopupUIDelegate(webView: webView)
         uiDelegate = delegate
         webView.uiDelegate = delegate

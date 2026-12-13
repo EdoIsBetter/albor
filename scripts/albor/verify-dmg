@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Check the actual packaged app, including its helpers, before signing the update.
+set -eu
+app=${1:?expected signed app}
+dmg=${2:?expected disk image}
+here=${0:A:h}
+"$here/sign" --verify-release "$app"
+hdiutil verify "$dmg" >/dev/null
+mountpoint=$(mktemp -d)
+trap 'rmdir "$mountpoint"' EXIT
+hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mountpoint" "$dmg" >/dev/null
+trap 'hdiutil detach -quiet "$mountpoint" && rmdir "$mountpoint"' EXIT
+packaged="$mountpoint/Albor.app"
+[[ -d "$packaged" && ! -L "$packaged" ]] || { echo "Missing Albor.app in DMG" >&2; exit 1; }
+"$here/sign" --verify-release "$packaged"
+diff -qr --no-dereference "$app/Contents" "$packaged/Contents"
+if [[ "${ALBOR_SIGNING_MODE:-legacy}" == developer-id ]]; then
+  "$here/sign" --verify-dmg "$dmg"
+  xcrun stapler validate "$dmg"
+  xcrun stapler validate "$packaged"
+  syspolicy_check distribution "$packaged"
+fi

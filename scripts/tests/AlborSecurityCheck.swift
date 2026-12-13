@@ -1,0 +1,407 @@
+// Licensed under GPL-3.0. See LICENSE.
+// Linked to Albor Debug by check-browser-windows.py. Never uses the user's passwords.
+import AppKit
+import WebKit
+import NookSettings
+@testable import NookWeb
+@testable import Nook
+
+@main @MainActor
+struct AlborSecurityCheck {
+    static func main() async throws {
+        precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true)
+        AlborKeychainGate.isHeld = true
+        _ = NSApplication.shared
+        let settings = NookSettingsService()
+        let manager = BrowserManager(settings: settings, windowRegistry: WindowRegistry())
+        try webCryptoKeys()
+        try await extensionIsolation(manager: manager)
+        try formAndFilePolicy()
+        try await isolatedForm()
+        try downloadSafety()
+        permissions(settings: settings, tabs: manager.tabs)
+        await verifyAuthentication()
+        browsing(settings: settings, tabs: manager.tabs)
+        try syncSettings(tabs: manager.tabs)
+        await storage()
+        print("PASS Albor Debug security checks")
+    }
+
+    @MainActor static func extensionIsolation(manager: BrowserManager) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = #"{"manifest_version":3,"name":"Isolation fixture","version":"1.0"}"#
+        try Data(manifest.utf8).write(to: folder.appendingPathComponent("manifest.json"))
+        let fixture = try await WKWebExtension(resourceBaseURL: folder)
+        let context = WKWebExtensionContext(for: fixture)
+        let url = URL(string: "https://private.invalid/path")!
+        let page = PageSession(itemID: UUID(), url: url, title: "Test", isPrivate: true, controller: manager.tabs)
+        page.detachedProfile = .createEphemeral()
+        let tab = ExtensionTabAdapter(itemID: page.itemID, browserManager: manager, manager: .shared, detachedPage: page)
+        let state = BrowserWindowState()
+        state.isIncognito = true
+        let window = ExtensionWindowAdapter(window: state, browserManager: manager, manager: .shared)
+        context.hasAccessToPrivateData = true
+        precondition(tab.url(for: context) == url && tab.shouldGrantPermissionsOnUserGesture(for: context))
+        context.hasAccessToPrivateData = false
+        precondition(tab.url(for: context) == nil && tab.title(for: context) == nil)
+        precondition(!tab.shouldGrantPermissionsOnUserGesture(for: context))
+        precondition(window.tabs(for: context).isEmpty && window.screenFrame(for: context) == .zero)
+        var denied = 0
+        tab.activate(for: context) { if $0 != nil { denied += 1 } }
+        tab.setMuted(true, for: context) { if $0 != nil { denied += 1 } }
+        tab.close(for: context) { if $0 != nil { denied += 1 } }
+        precondition(denied == 3)
+        context.hasAccessToPrivateData = true
+        page.isQuiet = true
+        precondition(tab.url(for: context) == nil && !tab.shouldGrantPermissionsOnUserGesture(for: context))
+        print("PASS extension adapter private access, revocation and quiet pages")
+    }
+
+    static func webCryptoKeys() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: root) }
+        let file = root.appendingPathComponent("key")
+        let fixture = Data(repeating: 0x37, count: 16)
+        func existing(_ path: URL) -> Data? {
+            AlborWebCryptoKey.loadOrCreate(at: path) { fatalError("must not replace existing key") }
+        }
+        precondition(AlborWebCryptoKey.loadOrCreate(at: file, candidate: { nil }) == nil)
+        precondition(!fm.fileExists(atPath: file.path))
+        precondition(AlborWebCryptoKey.loadOrCreate(at: file, candidate: { fixture }) == fixture)
+        precondition(existing(file) == fixture)
+        let alias = root.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: alias, withDestinationURL: file)
+        precondition(existing(alias) == nil)
+        try fm.removeItem(at: alias)
+        try fm.linkItem(at: file, to: alias)
+        precondition(existing(file) == nil)
+        try fm.removeItem(at: alias)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        precondition(existing(file) == nil)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try Data([1]).write(to: file)
+        precondition(existing(file) == nil)
+        let unchanged = try Data(contentsOf: file)
+        precondition(unchanged == Data([1]))
+        let race = root.appendingPathComponent("concurrent")
+        let loser = AlborWebCryptoKey.loadOrCreate(at: race) {
+            precondition(AlborWebCryptoKey.loadOrCreate(at: race, candidate: { fixture }) == fixture)
+            return Data(repeating: 0x53, count: 16)
+        }
+        precondition(loser == nil && existing(race) == fixture)
+        let a = WKWebsiteDataStore.nonPersistent()
+        let b = WKWebsiteDataStore.nonPersistent()
+        let first = AlborWebCryptoKey.masterKey(for: a)
+        let second = AlborWebCryptoKey.masterKey(for: b)
+        precondition(first?.count == 16 && second?.count == 16 && first != second)
+        precondition(AlborWebCryptoKey.masterKey(for: a) == first)
+        print("PASS WebCrypto key persistence, no replacement, link and mode rejection, private stores")
+    }
+
+    @MainActor final class FocusReceiver: NSObject, WKScriptMessageHandler {
+        var token: String?
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any], body["kind"] as? String == "focus" else { return }
+            token = body["token"] as? String
+        }
+    }
+
+    static func isolatedForm() async throws {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let receiver = FocusReceiver()
+        let world = AlborFormsBridge.world
+        let controller = config.userContentController
+        controller.add(receiver, contentWorld: world, name: "alborForms")
+        controller.addUserScript(WKUserScript(source: AlborFormsBridge.script, injectionTime: .atDocumentEnd,
+                                              forMainFrameOnly: true, in: world))
+        let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 600, height: 300), configuration: config)
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        view.loadHTMLString("""
+            <title>Form fixture</title><form action="/signin">
+            <input id="user" autocomplete="username"><input id="pass" type="password"></form>
+            """, baseURL: URL(string: "https://login.invalid/")!)
+        for _ in 0..<100 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if !view.isLoading && view.title == "Form fixture" { break }
+        }
+        let hidden = try await view.evaluateJavaScript("typeof window.__alborFill === 'undefined'")
+        precondition(hidden as? Bool == true)
+        _ = try await view.evaluateJavaScript("document.getElementById('user').focus()")
+        for _ in 0..<60 where receiver.token == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        guard let token = receiver.token else { throw CocoaError(.coderValueNotFound) }
+        func fill(_ value: String) async throws -> Bool {
+            let result = try await view.callAsyncJavaScript("return window.__alborFill('test','synthetic',token)",
+                arguments: ["token": value], in: nil, contentWorld: world)
+            return result as? Bool == true
+        }
+        let stale = try await fill("old")
+        _ = try await view.evaluateJavaScript("document.forms[0].action='https://other.invalid/'")
+        let foreign = try await fill(token)
+        _ = try await view.evaluateJavaScript("document.forms[0].action='/signin'")
+        let allowed = try await fill(token)
+        let replay = try await fill(token)
+        let value = try await view.evaluateJavaScript("document.getElementById('pass').value")
+        precondition(!stale && !foreign && allowed && !replay && value as? String == "synthetic")
+        print("PASS isolated WebKit form, stale focus, external form action, successful fill and replay rejection")
+    }
+
+    static func formAndFilePolicy() throws {
+        for value in ["https://www.example.invalid/path", "https://WWW.example.invalid:443/"] {
+            precondition(AlborPasswordStore.secureHost(URL(string: value)) == "www.example.invalid")
+        }
+        for value in ["http://example.invalid", "https://name@example.invalid", "https://example.invalid:8443", "file:///test"] {
+            precondition(AlborPasswordStore.secureHost(URL(string: value)) == nil)
+        }
+        precondition(AlborPasswordStore.site("www.example.invalid") != AlborPasswordStore.site("example.invalid"))
+        let old = AlborLogin(host: "example.invalid", account: "fixture", modified: nil)
+        precondition(!old.exactOrigin)
+        let controller = WKUserContentController()
+        AlborFormsBridge.install(on: controller)
+        precondition(controller.userScripts.count == 1 && controller.userScripts[0].isForMainFrameOnly)
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: folder) }
+        let doc = folder.appendingPathComponent("document.html")
+        let alias = folder.appendingPathComponent("alias.html")
+        try Data("<p>Test</p>".utf8).write(to: doc)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: doc)
+        precondition(PageSession.localDocument(doc) == doc)
+        precondition(PageSession.localDocument(alias) == nil)
+        precondition(PageSession.localDocument(folder) == nil)
+        print("PASS exact login scope, isolated main frame script, single file and symlink rejection")
+    }
+
+    static func downloadSafety() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("sample.txt")
+        let alias = folder.appendingPathComponent("alias")
+        precondition(!DownloadManager.setQuarantineAttribute(on: folder))
+        precondition(!DownloadManager.setQuarantineAttribute(on: file))
+        try Data("fixture".utf8).write(to: file)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: file)
+        precondition(!DownloadManager.setQuarantineAttribute(on: alias))
+        precondition(getxattr(file.path, "com.apple.quarantine", nil, 0, 0, 0) < 0)
+        precondition(DownloadManager.setQuarantineAttribute(on: file))
+        let moved = folder.appendingPathComponent("moved.txt")
+        try fm.moveItem(at: file, to: moved)
+        precondition(getxattr(moved.path, "com.apple.quarantine", nil, 0, 0, 0) > 0)
+        let site = URL(string: "https://media.invalid/photo")!
+        precondition(DownloadManager.sameMediaOrigin(site, URL(string: "https://media.invalid:443/other")))
+        for other in ["http://media.invalid", "https://media.invalid:8080", "https://cdn.media.invalid"] {
+            precondition(!DownloadManager.sameMediaOrigin(site, URL(string: other)))
+        }
+        for address in ["https://account.invalid@site.invalid", "http://name:pass@site.invalid"] {
+            precondition(PageSession.hasEmbeddedWebCredentials(URL(string: address)!))
+        }
+        for address in ["https://site.invalid/@name", "https://site.invalid/?q=name@host", "mailto:a@site.invalid"] {
+            precondition(!PageSession.hasEmbeddedWebCredentials(URL(string: address)!))
+        }
+        print("PASS quarantine readback, file move, symlink rejection, media origin and URL credentials")
+    }
+
+    static func permissions(settings: NookSettingsService, tabs: TabsController) {
+        let host = "meet.invalid"
+        let url = URL(string: "https://meet.invalid/")!
+        let previous = settings.sitePermissions
+        defer { settings.sitePermissions = previous }
+        settings.sitePermissions.update(host) { $0.policies[.camera] = .allow }
+        precondition(settings.permission(.camera, for: host) == .ask)
+        settings.setPermission(.camera, to: .allow, for: host)
+        precondition(settings.permission(.camera, for: "www.meet.invalid") == .ask)
+        let base = WKWebViewConfiguration()
+        base.preferences.isFraudulentWebsiteWarningEnabled = false
+        let config = BrowserConfiguration.shared.webViewConfiguration(for: .createEphemeral(), base: base)
+        precondition(config.preferences.isFraudulentWebsiteWarningEnabled)
+        for isPrivate in [false, true] {
+            let session = PageSession(itemID: UUID(), url: url, title: "", isPrivate: isPrivate, controller: tabs)
+            let view = WKWebView(frame: .zero, configuration: config)
+            session.installPopupWebView(view)
+            let selector = NSSelectorFromString("webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:")
+            precondition(view.uiDelegate === session && session.responds(to: selector))
+            func decision(_ type: WKMediaCaptureType, frame: Bool = true, port: Int = 0,
+                          address: String = "https://meet.invalid/") -> WKPermissionDecision {
+                session.captureDecision(type, host: host, scheme: "https", port: port,
+                                        mainFrame: frame, page: URL(string: address))
+            }
+            settings.setPermission(.microphone, to: .ask, for: host)
+            precondition(decision(.camera) == (isPrivate ? .prompt : .grant))
+            precondition(decision(.cameraAndMicrophone) == .prompt)
+            precondition(decision(.camera, frame: false) == .deny)
+            precondition(decision(.camera, address: "https://other.invalid") == .deny)
+            precondition(decision(.camera, address: "http://meet.invalid") == .deny)
+            precondition(decision(.camera, port: 8443, address: "https://meet.invalid:8443") == .prompt)
+            settings.setPermission(.microphone, to: .block, for: host)
+            precondition(decision(.cameraAndMicrophone) == .deny)
+            settings.setPermission(.microphone, to: .allow, for: host)
+            precondition(decision(.cameraAndMicrophone) == (isPrivate ? .prompt : .grant))
+            var answers = [Bool]()
+            session.allowDownload(clicked: true, in: view) { answers.append($0) }
+            session.downloadDecisionsWaiting.append { answers.append($0) }
+            session.clickedRequestURLs = [url]
+            session.moreDownloadsAllowed = true
+            let old = session.downloadPageID
+            session.resetDownloadPermissions()
+            precondition(session.downloadPageID != old && session.moreDownloadsAllowed == nil)
+            precondition(session.clickedRequestURLs.isEmpty && answers == [true, false])
+            session.isQuiet = true
+            precondition(decision(.camera) == .deny)
+            session.allowDownload(clicked: true, in: view) { answers.append($0) }
+            precondition(answers == [true, false, false])
+        }
+        settings.setPermission(.camera, to: .ask, for: host)
+        precondition(settings.permission(.camera, for: host) == .ask)
+        print("PASS capture callback, exact grants, private prompts, automatic download reset and fraud warnings")
+    }
+
+    static func verifyAuthentication() async {
+        let unavailable = await AlborFormsState.verifyOwner(available: false) { fatalError("unexpected prompt") }
+        let cancelled = await AlborFormsState.verifyOwner(available: true) { throw CancellationError() }
+        let error = await AlborFormsState.verifyOwner(available: true) { throw CocoaError(.fileReadUnknown) }
+        let failed = await AlborFormsState.verifyOwner(available: true) { false }
+        let success = await AlborFormsState.verifyOwner(available: true) { true }
+        precondition(!unavailable && !cancelled && !error && !failed && success)
+        print("PASS authentication unavailable, cancelled, error, denied and successful")
+    }
+
+    static func syncSettings(tabs: TabsController) throws {
+        let defaults = UserDefaults.standard
+        let folder = TabsController.defaultDirectory.appendingPathComponent("sync")
+        let safe = AlborPrefs.Key.showNotesButton
+        let local = [AlborPrefs.Key.touchIDBeforeFilling, AlborPrefs.Key.fillSignIns,
+                     "albor.storageAccess.files.invalid|class.invalid", "albor.storageAccess.v2.default",
+                     "albor.futureSetting", "settings.warnBeforeHTTP"]
+        for key in local + [safe] { defaults.set(true, forKey: key) }
+        defaults.set(folder.path, forKey: AlborFolderSync.Key.folder)
+        defaults.set(true, forKey: AlborFolderSync.Key.enabled)
+        defer { defaults.removeObject(forKey: AlborFolderSync.Key.enabled) }
+        let sync = AlborFolderSync.shared
+        sync.start(tabs: tabs)
+        sync.syncNow()
+        let url = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .first { $0.pathExtension == "albor-sync" }!
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var file = try decoder.decode(AlborFolderSync.SyncFile.self, from: Data(contentsOf: url))
+        precondition(file.settings[safe] != nil && local.allSatisfy { file.settings[$0] == nil })
+        let off = try PropertyListSerialization.data(fromPropertyList: false, format: .binary, options: 0)
+        let badType = try PropertyListSerialization.data(fromPropertyList: "true", format: .binary, options: 0)
+        for key in local + [safe] { file.settings[key] = .init(value: off, changedAt: Date().addingTimeInterval(60)) }
+        file.settings[AlborPrefs.Key.showLoadingLine] = .init(value: badType, changedAt: Date())
+        file.device = UUID().uuidString
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(file).write(to: folder.appendingPathComponent(file.device + ".albor-sync"))
+        sync.syncNow()
+        precondition(sync.problem == nil && !defaults.bool(forKey: safe))
+        precondition(local.allSatisfy { defaults.bool(forKey: $0) })
+        precondition(!(defaults.object(forKey: AlborPrefs.Key.showLoadingLine) is String))
+        precondition(!AlborFolderSync.accepts(1, for: safe) && !AlborFolderSync.accepts(5000, for: AlborPrefs.Key.addressWidth))
+        print("PASS sync export, legacy import, type checks and safe preference propagation")
+    }
+
+    static func storage() async {
+        let a = NookWeb.Profile(), b = NookWeb.Profile()
+        let p = NookWeb.Profile.createEphemeral(), q = NookWeb.Profile.createEphemeral()
+        let defaults = UserDefaults.standard
+        let legacy = "albor.storageAccess.files.invalid|class.invalid"
+        defaults.set(true, forKey: legacy)
+        func answer(_ profile: NookWeb.Profile) -> Bool? {
+            AlborStorageAccess.remembered("files.invalid", under: "class.invalid", in: profile.dataStore)
+        }
+        precondition(answer(a) == nil)
+        AlborStorageAccess.remember(true, "Files.invalid", under: "class.invalid", in: a.dataStore)
+        precondition(answer(a) == true && answer(b) == nil && answer(p) == nil)
+        precondition(AlborStorageAccess.remembered("class.invalid", under: "files.invalid", in: a.dataStore) == nil)
+        AlborStorageAccess.remember(false, "files.invalid", under: "class.invalid", in: b.dataStore)
+        let before = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("albor.storageAccess.") }
+        AlborStorageAccess.remember(true, "files.invalid", under: "class.invalid", in: p.dataStore)
+        precondition(answer(p) == true && answer(q) == nil && answer(b) == false)
+        let after = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("albor.storageAccess.") }
+        precondition(NSDictionary(dictionary: before).isEqual(to: after))
+        await withCheckedContinuation { done in p.destroyEphemeralDataStore { done.resume() } }
+        precondition(answer(p) == nil)
+        await CacheManager.clearSiteData(host: "www.files.invalid", in: a.dataStore)
+        precondition(answer(a) == nil && answer(b) == false)
+        AlborStorageAccess.remember(true, "files.invalid", under: "class.invalid", in: a.dataStore)
+        AlborStorageAccess.clear(in: a.dataStore, domain: "class.invalid")
+        precondition(answer(a) == nil)
+        await b.clearAllData()
+        precondition(answer(b) == nil)
+        AlborStorageAccess.remember(true, "files.invalid", under: "class.invalid", in: a.dataStore)
+        AlborStorageAccess.clearAll()
+        precondition(answer(a) == nil && defaults.object(forKey: legacy) == nil)
+        print("PASS isolated stores, private lifetime, legacy decisions and data clearing")
+    }
+
+    static func browsing(settings: NookSettingsService, tabs: TabsController) {
+        precondition(settings.warnBeforeHTTP && !settings.developerModeEnabled)
+        for isPrivate in [false, true] {
+            let url = URL(string: "http://example.invalid/")!
+            let session = PageSession(itemID: UUID(), url: url, title: "", isPrivate: isPrivate, controller: tabs)
+            let config = BrowserConfiguration.shared.webViewConfiguration(for: .createEphemeral())
+            let view = WKWebView(frame: .zero, configuration: config)
+            session.configure(view)
+            let preferences = WKWebpagePreferences()
+            session.applyProtection(to: preferences, for: url)
+            precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
+            session.applyProtection(to: preferences, for: URL(string: "http://localhost/")!)
+            precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
+            precondition(!view.isInspectable && view.configuration.preferences.isFraudulentWebsiteWarningEnabled)
+            tabs.setDeveloperMode(true)
+            precondition(view.isInspectable)
+            let popup = WKWebView(frame: .zero, configuration: config)
+            AlborInspection.register(popup)
+            precondition(popup.isInspectable)
+            tabs.setDeveloperMode(false)
+            precondition(!view.isInspectable && !popup.isInspectable)
+        }
+        let local = URL(string: "https://router.local:8443/")!
+        let device = URLProtectionSpace(host: "router.local", port: 8443, protocol: "https",
+                                        realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)
+        precondition(AuthenticationManager.isLocalEndpoint(device, page: local))
+        for other in ["https://router.local/", "https://other.local:8443/", "http://router.local:8443/"] {
+            precondition(!AuthenticationManager.isLocalEndpoint(device, page: URL(string: other)))
+        }
+        let remote = URLProtectionSpace(host: "remote.invalid", port: 443, protocol: "https",
+                                        realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)
+        precondition(!AuthenticationManager.isLocalEndpoint(remote, page: URL(string: "https://remote.invalid/")))
+        for value in ["http://[::1]/", "http://router.home.arpa/", "http://169.254.1.1/"] {
+            precondition(PageSession.requiresLocalHTTPPrompt(URL(string: value)!))
+        }
+        precondition(!PageSession.requiresLocalHTTPPrompt(local))
+        precondition(!PageSession.requiresLocalHTTPPrompt(URL(string: "http://example.invalid/")!))
+        let session = PageSession(itemID: UUID(), url: local, title: "", isPrivate: false, controller: tabs)
+        let view = WKWebView(frame: .zero, configuration: BrowserConfiguration.shared.webViewConfiguration(for: .createEphemeral()))
+        view.navigationDelegate = session
+        precondition(session.canCompleteHandoff(from: view.url, in: view))
+        precondition(!session.canCompleteHandoff(from: local, in: view))
+        view.navigationDelegate = nil
+        precondition(!session.canCompleteHandoff(from: view.url, in: view))
+        view.navigationDelegate = session
+        session.isQuiet = true
+        precondition(!session.canCompleteHandoff(from: view.url, in: view))
+        let preferences = WKWebpagePreferences()
+        for warn in [false, true] {
+            settings.warnBeforeHTTP = warn
+            session.applyProtection(to: preferences, for: local)
+            precondition(preferences.preferredHTTPSNavigationPolicy == .errorOnFailure)
+        }
+        print("PASS local endpoint scope, private addresses, stale handoffs and automated HTTPS policy")
+        settings.warnBeforeHTTP = false
+        precondition(!NookSettingsService().warnBeforeHTTP)
+        settings.warnBeforeHTTP = true
+        print("PASS HTTP warning policy, fraud warnings and live Developer Mode transitions")
+    }
+}

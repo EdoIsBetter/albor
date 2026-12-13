@@ -1,0 +1,25 @@
+#!/bin/zsh
+# Input is a signed Release build. The final bytes must be sealed before Sparkle signs them.
+set -eu
+here=${0:A:h}
+app=${1:?expected app}
+dmg=${2:?expected destination DMG}
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+[[ "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { echo "Invalid version." >&2; exit 1; }
+"$here/sign" --verify-release "$app"
+case "${ALBOR_SIGNING_MODE:?missing signing mode}" in
+  developer-id)
+    "$here/notarize" "$app"
+    # The legacy installer background gives instructions for a non-Apple certificate.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    ditto "$app" "$tmp/Albor.app"
+    ln -s /Applications "$tmp/Applications"
+    hdiutil create -quiet -volname "Albor $version" -srcfolder "$tmp" -format UDZO "$dmg"
+    "$here/sign" --sign-dmg "$dmg"
+    "$here/notarize" "$dmg" ;;
+  legacy)
+    "$here/dmg/make-dmg" "$app" "Albor $version" "$dmg" >/dev/null ;;
+  *) echo "Unknown signing mode." >&2; exit 1 ;;
+esac
+"$here/verify-dmg" "$app" "$dmg"

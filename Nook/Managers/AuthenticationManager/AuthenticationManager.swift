@@ -18,12 +18,15 @@ final class AuthenticationManager: NSObject {
     private weak var browserManager: BrowserManager?
     private let credentialStore = BasicAuthCredentialStore()
 
-    /// UserDefaults dictionary of accepted untrusted certificates: "host:port" to the leaf's SHA-256.
-    private static let certificateExceptionsKey = "security.acceptedCertificateExceptions"
-    /// Exceptions accepted in private windows; gone at quit.
-    private var privateCertificateExceptions: [String: String] = [:]
-    /// Connections waiting on a certificate alert that is already up, so one page load asks once.
-    private var pendingCertificateDecisions: [String: [(Bool) -> Void]] = [:]
+    // A local device exception belongs to the requesting view only. Ignore legacy
+    // global exceptions, including when a private window opens the same device.
+    private final class DeviceTrust {
+        var endpoint: String?
+        var fingerprint: String?
+        var expires = ContinuousClock.now
+        var waiting: [String: [(Bool) -> Void]] = [:]
+    }
+    private let deviceTrust = NSMapTable<WKWebView, DeviceTrust>.weakToStrongObjects()
 
     func attach(browserManager: BrowserManager) {
         self.browserManager = browserManager
@@ -32,6 +35,7 @@ final class AuthenticationManager: NSObject {
     func handleAuthenticationChallenge(
         _ challenge: URLAuthenticationChallenge,
         for tab: PageSession,
+        in webView: WKWebView,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) -> Bool {
         switch challenge.protectionSpace.authenticationMethod {
@@ -64,7 +68,8 @@ final class AuthenticationManager: NSObject {
                 if let credential {
                     completionHandler(.useCredential, credential)
                 } else {
-                    completionHandler(.performDefaultHandling, nil)
+                    // A cancelled prompt must not trigger a retry with system credentials.
+                    completionHandler(.rejectProtectionSpace, nil)
                 }
             }
             return true
@@ -76,7 +81,7 @@ final class AuthenticationManager: NSObject {
                 } else if LocalNetworkHost.contains(challenge.protectionSpace.host) {
                     // Local network hosts (routers, NAS devices, IoT, etc.) are usually
                     // self-signed: accept once the user has confirmed this certificate
-                    confirmUntrustedCertificate(trust, for: challenge.protectionSpace, tab: tab) { accepted in
+                    confirmUntrustedCertificate(trust, for: challenge.protectionSpace, tab: tab, in: webView) { accepted in
                         if accepted {
                             completionHandler(.useCredential, URLCredential(trust: trust))
                         } else {
@@ -110,69 +115,72 @@ final class AuthenticationManager: NSObject {
     /// Keychain account for this challenge, or nil when nothing may be read or saved: private
     /// sessions leave no trace, and a proxy's password is never replayed without asking.
     private func credentialAccount(for space: URLProtectionSpace, tab: PageSession) -> String? {
-        guard !tab.isPrivate, !space.isProxy(), let scope = tab.profile?.id else { return nil }
+        guard !tab.isPrivate, !space.isProxy(), space.protocol?.lowercased() == "https",
+              let scope = tab.profile?.id else { return nil }
         return BasicAuthCredentialStore.account(for: space, scope: scope)
     }
 
     // MARK: - Untrusted Certificates
 
-    /// Trust on first use: a certificate the user accepted for `host:port` is accepted again,
-    /// anything else asks, and a certificate that replaced an accepted one says so.
+    static func isLocalEndpoint(_ space: URLProtectionSpace, page: URL?) -> Bool {
+        guard !space.isProxy(), LocalNetworkHost.contains(space.host),
+              let page, page.scheme?.lowercased() == "https", let host = page.host else { return false }
+        let brackets = CharacterSet(charactersIn: "[]")
+        return host.lowercased().trimmingCharacters(in: brackets) == space.host.lowercased().trimmingCharacters(in: brackets)
+            && (page.port ?? 443) == space.port
+    }
+
     private func confirmUntrustedCertificate(
         _ trust: SecTrust,
         for space: URLProtectionSpace,
         tab: PageSession,
+        in view: WKWebView,
         completion: @escaping (Bool) -> Void
     ) {
+        let page = view.url ?? tab.url
+        guard !tab.isAgentPage, Self.isLocalEndpoint(space, page: page),
+              let window = view.window else { return completion(false) }
         guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else {
             return completion(false)
         }
         let fingerprint = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
             .map { String(format: "%02x", $0) }.joined()
         let key = "\(space.host.lowercased()):\(space.port)"
-        let isPrivate = tab.isPrivate
+        let state = deviceTrust.object(forKey: view) ?? DeviceTrust()
+        deviceTrust.setObject(state, forKey: view)
+        let known = state.endpoint == key ? state.fingerprint : nil
+        if known == fingerprint && ContinuousClock.now < state.expires { return completion(true) }
 
-        let persisted = UserDefaults.standard.dictionary(forKey: Self.certificateExceptionsKey) as? [String: String]
-        let known = (isPrivate ? privateCertificateExceptions[key] : nil) ?? persisted?[key]
-        if known == fingerprint { return completion(true) }
-
-        // Same rule as credential prompts: no alert over a page for another host's resource.
-        guard Self.isPageHost(space.host, of: tab) else { return completion(false) }
-
-        let pendingKey = "\(key) \(fingerprint) \(isPrivate)"
-        if pendingCertificateDecisions[pendingKey] != nil {
-            pendingCertificateDecisions[pendingKey]?.append(completion)
+        let pendingKey = "\(key) \(fingerprint)"
+        if state.waiting[pendingKey] != nil {
+            state.waiting[pendingKey]?.append(completion)
             return
         }
-        pendingCertificateDecisions[pendingKey] = [completion]
+        guard window.attachedSheet == nil else { return completion(false) }
+        state.waiting[pendingKey] = [completion]
 
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "The certificate for \(key) cannot be verified"
-        alert.informativeText = known == nil
+        alert.informativeText = known == nil || known == fingerprint
             ? "Albor cannot confirm that this is really \(space.host). Someone on your network could be answering in its place. Continue only if you expect this device to use a self-signed certificate."
             : "The certificate has CHANGED since it was last accepted. A reset or replaced device does that, and so does someone intercepting the connection."
+        alert.informativeText += " Continuing trusts this certificate in this tab for 10 minutes."
         // Cancel first, so Return takes the safe choice.
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Continue")
 
-        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            guard let self else { return completion(false) }
-            let accepted = response == .alertSecondButtonReturn
-            if accepted, isPrivate {
-                self.privateCertificateExceptions[key] = fingerprint
-            } else if accepted {
-                var exceptions = UserDefaults.standard.dictionary(forKey: Self.certificateExceptionsKey) as? [String: String] ?? [:]
-                exceptions[key] = fingerprint
-                UserDefaults.standard.set(exceptions, forKey: Self.certificateExceptionsKey)
+        alert.beginSheetModal(for: window) { [weak view, weak tab] response in
+            let callbacks = state.waiting.removeValue(forKey: pendingKey) ?? []
+            guard response == .alertSecondButtonReturn, let view, let tab,
+                  view.window === window, !tab.isAgentPage, (view.url ?? tab.url) == page else {
+                callbacks.forEach { $0(false) }
+                return
             }
-            self.pendingCertificateDecisions.removeValue(forKey: pendingKey)?.forEach { $0(accepted) }
-        }
-
-        if let window = tab.activeWebView.window {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+            state.endpoint = key
+            state.fingerprint = fingerprint
+            state.expires = ContinuousClock.now.advanced(by: .seconds(600))
+            callbacks.forEach { $0(true) }
         }
     }
 

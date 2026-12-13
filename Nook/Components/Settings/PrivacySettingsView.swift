@@ -49,7 +49,7 @@ struct PrivacySettingsView: View {
             Section("Security") {
                 settingToggle(
                     "Warn before opening a site over HTTP",
-                    detail: "Albor always tries HTTPS first. Ask before opening a site that only works over HTTP.",
+                    detail: "Albor tries HTTPS first on public sites. Ask before using unencrypted HTTP, including on local networks.",
                     isOn: $settings.warnBeforeHTTP
                 )
             }
@@ -285,6 +285,7 @@ struct PrivacySettingsView: View {
     private func clearAllWebsiteData() {
         isClearing = true
         Task {
+            AlborStorageAccess.clearAll()
             await removeWebsiteData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
             await cookieManager.loadCookies()
             await cacheManager.loadCacheData()

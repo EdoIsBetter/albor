@@ -4,9 +4,8 @@
 //  Albor
 //
 //  The master key WebKit wraps websites' stored WebCrypto keys with. WebKit's default keeps it in
-//  the login Keychain ("Albor WebCrypto Master Key"), tied to the app's signature; Albor builds are
-//  ad-hoc signed afresh each release, so macOS asked for the Mac's password after every update, even
-//  over the first-run intro. The owner chose (2026-12-04) to keep it in Albor's own data folder
+//  the login Keychain ("Albor WebCrypto Master Key"), tied to the app's signature. Earlier builds
+//  could trigger repeated prompts during startup. The owner chose (2026-12-04) to keep it in the app folder
 //  instead, readable only by this user (where the sites' stored data already lives).
 //
 //  First use copies WebKit's existing Keychain key (one last prompt, held back while the intro
@@ -14,9 +13,11 @@
 //  Keychain read is refused, nothing is saved, so the old key isn't replaced by mistake.
 //
 
+import Darwin
 import Foundation
 import NookSettings
 import Security
+import WebKit
 
 public enum AlborWebCryptoKey {
     /// WebKit's own size for this key.
@@ -30,30 +31,89 @@ public enum AlborWebCryptoKey {
             .appendingPathComponent("WebCryptoMasterKey")
     }
 
-    /// The key for WebKit, or nil for now (Keychain held back or refused): that page's
-    /// key wrapping fails this once rather than a wrong key being made.
+    @MainActor private static let privateKeys = NSMapTable<WKWebsiteDataStore, NSData>(
+        keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
+
+    @MainActor public static func masterKey(for store: WKWebsiteDataStore) -> Data? {
+        store.isPersistent ? masterKey() : ephemeralKey(for: store)
+    }
+
+    /// The store owns the lifetime of private data. Never consult the disk or Keychain here.
+    @MainActor static func ephemeralKey(for store: WKWebsiteDataStore) -> Data? {
+        guard !store.isPersistent else { return nil }
+        if let key = privateKeys.object(forKey: store) { return key as Data }
+        guard let key = randomKey() else { return nil }
+        privateKeys.setObject(key as NSData, forKey: store)
+        return key
+    }
+
+    private static func randomKey() -> Data? {
+        var bytes = [UInt8](repeating: 0, count: length)
+        guard SecRandomCopyBytes(kSecRandomDefault, length, &bytes) == errSecSuccess else { return nil }
+        return Data(bytes)
+    }
+
     public static func masterKey() -> Data? {
         lock.lock()
         defer { lock.unlock() }
         if let cached { return cached }
-        if let url = fileURL, let data = try? Data(contentsOf: url), data.count == length {
-            cached = data
-            return data
+        guard let url = fileURL else { return nil }
+        let key = loadOrCreate(at: url) {
+            guard !AlborKeychainGate.isHeld else { return nil }
+            switch keychainKey() {
+            case .found(let key): return key
+            case .none: return randomKey()
+            case .refused: return nil
+            }
         }
-        guard !AlborKeychainGate.isHeld else { return nil }
-        switch keychainKey() {
-        case .found(let key):
-            save(key)
-            return key
-        case .none:
-            var bytes = [UInt8](repeating: 0, count: length)
-            guard SecRandomCopyBytes(kSecRandomDefault, length, &bytes) == errSecSuccess else { return nil }
-            let key = Data(bytes)
-            save(key)
-            return key
-        case .refused:
-            return nil
+        cached = key
+        return key
+    }
+
+    /// Only a missing file permits creation. Refuse corruption, permission errors and links.
+    /// Pin the enclosing directory for both the initial lookup and the atomic publication.
+    static func loadOrCreate(at url: URL, candidate: () -> Data?) -> Data? {
+        guard url.isFileURL, !url.lastPathComponent.isEmpty else { return nil }
+        let folder = url.deletingLastPathComponent().path
+        let name = url.lastPathComponent
+        guard mkdir(folder, 0o700) == 0 || errno == EEXIST else { return nil }
+        let dir = open(folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard dir >= 0 else { return nil }
+        defer { close(dir) }
+        var parent = stat()
+        guard fstat(dir, &parent) == 0, parent.st_uid == geteuid(), parent.st_mode & 0o022 == 0 else { return nil }
+        let flags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
+        let existing = openat(dir, name, flags)
+        if existing >= 0 { return readKey(existing) }
+        guard errno == ENOENT, let key = candidate(), key.count == length else { return nil }
+
+        let temp = ".webcrypto-" + UUID().uuidString
+        let fd = openat(dir, temp, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return nil }
+        var published = false
+        defer {
+            close(fd)
+            if !published { unlinkat(dir, temp, 0) }
         }
+        guard key.withUnsafeBytes({ Darwin.write(fd, $0.baseAddress, $0.count) }) == length,
+              fsync(fd) == 0,
+              renameatx_np(dir, temp, dir, name, UInt32(RENAME_EXCL)) == 0 else { return nil }
+        published = true
+        guard fsync(dir) == 0 else { return nil }
+        let final = openat(dir, name, flags)
+        guard final >= 0, readKey(final) == key else { return nil }
+        return key
+    }
+
+    private static func readKey(_ fd: Int32) -> Data? {
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_uid == geteuid(), info.st_nlink == 1,
+              info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o7777 == 0o600,
+              info.st_size == length else { return nil }
+        var value = Data(count: length)
+        let count = value.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
+        return count == length ? value : nil
     }
 
     private enum Lookup { case found(Data), none, refused }
@@ -75,14 +135,5 @@ public enum AlborWebCryptoKey {
             return .found(decoded)
         }
         return data.count == length ? .found(data) : .refused
-    }
-
-    private static func save(_ key: Data) {
-        cached = key
-        guard let url = fileURL else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if (try? key.write(to: url, options: [.atomic])) != nil {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        }
     }
 }

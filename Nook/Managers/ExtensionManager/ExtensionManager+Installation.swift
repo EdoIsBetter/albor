@@ -558,7 +558,7 @@ extension ExtensionManager {
             extensionContext.hasAccessToPrivateData = entity.allowsPrivateBrowsing
         }
 
-        extensionContext.isInspectable = true
+        AlborInspection.register(extensionContext)
         extensionContexts[entity.id] = extensionContext
         loadCompatState(for: extensionContext, entity: entity)
 
@@ -588,11 +588,7 @@ extension ExtensionManager {
             Self.logErrors(of: extensionContext, name: extensionName)
         }
 
-        // Tabs that navigated before this extension loaded missed their URL grants.
         if let bm = browserManagerRef {
-            for session in bm.tabs.sessions where openedTabIDs.contains(session.itemID) {
-                grantExtensionAccessToURL(session.url, private: session.isPrivate)
-            }
             // A restored tab on one of this extension's pages was built before the context
             // existed, so its view cannot show the page. Loading again gives it the right one.
             if let origin = PageSession.extensionOrigin(of: extensionContext.baseURL) {

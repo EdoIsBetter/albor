@@ -326,7 +326,7 @@ struct NookCommands: Commands {
                 browserManager.openWebInspector()
             }
             .modifier(dynamicShortcut(.openDevTools))
-            .disabled(browserManager.tabs.activeWindowSession == nil)
+            .disabled(!nookSettings.developerModeEnabled || browserManager.tabs.activeWindowSession == nil)
 
             if nookSettings.developerModeEnabled {
                 Button("Developer Panel") {
@@ -478,6 +478,7 @@ struct NookCommands: Commands {
                         let tabs = browserManager.tabs
                         let dataStores: [WKWebsiteDataStore] = tabs.orderedSpaces.compactMap { tabs.profile(forSpace: $0.id)?.dataStore }
                             + [WKWebsiteDataStore.default()]
+                        AlborStorageAccess.clearAll()
                         let dataTypes = WKWebsiteDataStore.allWebsiteDataTypes()
                         for dataStore in dataStores {
                             await dataStore.removeData(ofTypes: dataTypes, modifiedSince: Date.distantPast)

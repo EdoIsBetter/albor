@@ -171,7 +171,7 @@ enum AlborChromeImport {
               let passIndex = header.firstIndex(of: "password") else { return 0 }
         var saved = 0
         for row in rows.dropFirst() where row.count > max(urlIndex, userIndex, passIndex) {
-            guard let host = URL(string: row[urlIndex])?.host, !row[passIndex].isEmpty else { continue }
+            guard let host = AlborPasswordStore.secureHost(URL(string: row[urlIndex])), !row[passIndex].isEmpty else { continue }
             switch AlborPasswordStore.save(host: host, account: row[userIndex], password: row[passIndex]) {
             case .saved, .updated, .unchanged: saved += 1
             case .failed: break

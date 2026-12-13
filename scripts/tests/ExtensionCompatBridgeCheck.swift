@@ -5,9 +5,7 @@
 //
 //  The rules of the extension bridge that need no running extension. Compiles the shipped sources:
 //
-//    swiftc Nook/Managers/ExtensionManager/ExtensionCompat[A-Z]*.swift \
-//           scripts/tests/ExtensionCompatBridgeCheck.swift \
-//           -o /tmp/extension-bridge-check && /tmp/extension-bridge-check
+//    bash scripts/tests/extension-bridge.sh
 //
 
 import Foundation

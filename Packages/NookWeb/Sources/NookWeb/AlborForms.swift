@@ -39,8 +39,9 @@ public final class AlborFormsState {
         public let anchor: CGRect
         public weak var window: NSWindow?
         weak var webView: WKWebView?
-        let frame: WKFrameInfo?
-        public static func == (a: Self, b: Self) -> Bool { a.host == b.host && a.anchor == b.anchor && a.logins == b.logins }
+        let frame: WKFrameInfo
+        let token: String
+        public static func == (a: Self, b: Self) -> Bool { a.token == b.token && a.host == b.host && a.anchor == b.anchor && a.logins == b.logins }
     }
 
     public var pendingSave: PendingSave?
@@ -71,26 +72,36 @@ public final class AlborFormsState {
 
     /// Fills the focused sign-in form with a saved login.
     public func fill(_ login: AlborLogin) {
-        guard let picker, let webView = picker.webView else { return }
+        guard let picker, let webView = picker.webView, picker.logins.contains(login),
+              login.exactOrigin, login.host == picker.host else { return }
         dismissPicker()
         Task { @MainActor in
             if AlborPrefs.touchIDBeforeFilling {
                 guard await Self.authenticate(reason: "fill your password for \(login.host)") else { return }
             }
+            guard AlborPrefs.fillSignIns, let window = picker.window, webView.window === window,
+                  window.isKeyWindow, !webView.isHiddenOrHasHiddenAncestor,
+                  AlborFormsBridge.eligibleHost(in: webView, frame: picker.frame) == login.host else { return }
             guard let password = AlborPasswordStore.password(for: login) else { NSSound.beep(); return }
             _ = try? await webView.callAsyncJavaScript(
-                "return window.__alborFill ? window.__alborFill(u, p) : false",
-                arguments: ["u": login.account, "p": password],
+                "return window.__alborFill ? window.__alborFill(u, p, token) : false",
+                arguments: ["u": login.account, "p": password, "token": picker.token],
                 in: picker.frame, contentWorld: AlborFormsBridge.world)
         }
     }
 
-    /// Touch ID (or the Mac's password). True when it passed or the Mac can't ask.
+    /// Only a successful Touch ID or Mac password check authorizes access.
     public static func authenticate(reason: String) async -> Bool {
         let context = LAContext()
-        var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return true }
-        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+        return await verifyOwner(available: context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)) {
+            try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        }
+    }
+
+    static func verifyOwner(available: Bool, evaluate: () async throws -> Bool) async -> Bool {
+        guard available, !Task.isCancelled else { return false }
+        let verified = (try? await evaluate()) == true
+        return verified && !Task.isCancelled
     }
 }
 
@@ -105,7 +116,7 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
     @MainActor public static func install(on controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: handlerName, contentWorld: world)
         controller.add(shared, contentWorld: world, name: handlerName)
-        controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: world))
+        controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
     }
 
     @MainActor private var lastSubmit: (key: String, at: Date)?
@@ -114,11 +125,21 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated { handle(message) }
     }
 
+    @MainActor static func eligibleHost(in view: WKWebView, frame: WKFrameInfo) -> String? {
+        guard let session = view.navigationDelegate as? PageSession, !session.isPrivate, !session.isAgentPage,
+              view.configuration.websiteDataStore.isPersistent, frame.webView === view, frame.isMainFrame,
+              let host = AlborPasswordStore.secureHost(view.url) else { return nil }
+        let origin = frame.securityOrigin
+        guard origin.protocol == "https", origin.host.lowercased() == host,
+              origin.port == 0 || origin.port == 443 else { return nil }
+        return host
+    }
+
     @MainActor private func handle(_ message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let kind = body["kind"] as? String,
               let webView = message.webView else { return }
-        let host = message.frameInfo.securityOrigin.host
-        guard !host.isEmpty else { return }
+        guard let host = Self.eligibleHost(in: webView, frame: message.frameInfo),
+              let token = body["token"] as? String, !token.isEmpty else { return }
         let state = AlborFormsState.shared
         switch kind {
         case "submit":
@@ -126,7 +147,8 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
             let password = body["pass"] as? String ?? ""
             guard AlborPrefs.offerToSavePasswords, !password.isEmpty,
                   webView.configuration.websiteDataStore.isPersistent,   // never from a private window
-                  !AlborPrefs.neverSaveSites.contains(AlborPasswordStore.site(host)),
+                  !AlborPrefs.neverSaveSites.contains(host),
+                  !(host.hasPrefix("www.") && AlborPrefs.neverSaveSites.contains(String(host.dropFirst(4)))),
                   !AlborPasswordStore.isSaved(host: host, account: account, password: password) else { return }
             // A click and the form's submit report the same sign-in twice.
             let key = "\(host)|\(account)|\(password.hashValue)"
@@ -136,7 +158,7 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
                                       isUpdate: AlborPasswordStore.hasAccount(host: host, account: account),
                                       window: webView.window)
         case "focus":
-            guard AlborPrefs.fillSignIns, message.frameInfo.isMainFrame, let window = webView.window,
+            guard AlborPrefs.fillSignIns, let window = webView.window,
                   let content = window.contentView else { return }
             let logins = AlborPasswordStore.logins(for: host)
             guard !logins.isEmpty else { return }
@@ -148,11 +170,11 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
             let top = content.bounds.height - inWindow.maxY
             state.picker = .init(host: host, logins: logins,
                                  anchor: CGRect(x: inWindow.minX, y: top, width: inWindow.width, height: inWindow.height),
-                                 window: window, webView: webView, frame: message.frameInfo)
+                                 window: window, webView: webView, frame: message.frameInfo, token: token)
         case "blur":
             // A click on the list blurs the field first; let the click land.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                if !state.pickerHovered { state.picker = nil }
+                if state.picker?.token == token && !state.pickerHovered { state.dismissPicker() }
             }
         default:
             break
@@ -164,7 +186,17 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
     // Nook (Albor) forms: sign-in fields, submits, filling. Runs in its own content world.
     (function () {
       if (window.__alborForms) return; window.__alborForms = true;
-      function post(m) { try { webkit.messageHandlers.alborForms.postMessage(m); } catch (e) {} }
+      if (location.protocol !== 'https:' || location.port || window !== window.top) return;
+      var token = crypto.randomUUID(), target = null;
+      function safeForm(el, submitter) {
+        try {
+          var action = submitter && submitter.hasAttribute('formaction') ? submitter.formAction :
+            (el && el.form ? el.form.action : location.href);
+          var url = new URL(action, location.href);
+          return url.protocol === 'https:' && url.origin === location.origin && !url.username && !url.password;
+        } catch (_) { return false; }
+      }
+      function post(m) { try { m.token = token; webkit.messageHandlers.alborForms.postMessage(m); } catch (e) {} }
       function visible(el) {
         var r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -191,32 +223,38 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
         var named = el.autocomplete === 'username' || el.type === 'email' || /user|e-?mail|login|account/i.test(hint(el));
         return named && (passIn(scope(el)).length || el.autocomplete === 'username' || el.type === 'email') ? 'user' : null;
       }
-      function rememberUser(v) { try { if (v) sessionStorage.setItem('__alborUser', v); } catch (e) {} }
-      function recalledUser() { try { return sessionStorage.getItem('__alborUser') || ''; } catch (e) { return ''; } }
+      // Never write login identifiers to page-readable sessionStorage.
+      var lastUser = '';
+      function rememberUser(v) { if (v) lastUser = v; }
+      function recalledUser() { return lastUser; }
 
       document.addEventListener('focusin', function (e) {
-        var kind = field(e.target); if (!kind) return;
+        token = crypto.randomUUID();
+        target = null;
+        var kind = field(e.target); if (!kind || !safeForm(e.target) || !visible(e.target)) return;
+        target = e.target;
         var r = e.target.getBoundingClientRect();
         post({ kind: 'focus', field: kind, x: r.left, y: r.top, w: r.width, h: r.height });
       }, true);
       document.addEventListener('focusout', function (e) { if (field(e.target)) post({ kind: 'blur' }); }, true);
       document.addEventListener('change', function (e) { if (field(e.target) === 'user') rememberUser(e.target.value); }, true);
 
-      function capture(root) {
+      function capture(root, button) {
         var ps = passIn(root || document).filter(function (p) { return p.value; });
         if (!ps.length) return;
         // A sign-up or change form repeats the new password last.
         var p = ps[ps.length - 1];
+        if (!safeForm(p, button)) return;
         var u = userFor(p);
         var user = (u && u.value) || recalledUser();
         post({ kind: 'submit', user: user, pass: p.value });
       }
-      document.addEventListener('submit', function (e) { capture(e.target); }, true);
+      document.addEventListener('submit', function (e) { capture(e.target, e.submitter); }, true);
       document.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('button,input[type=submit],[role=button]');
         if (!b) return;
         var f = b.form || b.closest('form');
-        if (passIn(f || document).some(function (p) { return p.value; })) capture(f || document);
+        if (passIn(f || document).some(function (p) { return p.value; })) capture(f || document, b);
         else { var u = (f || document).querySelector('input[autocomplete=username],input[type=email]'); if (u) rememberUser(u.value); }
       }, true);
       document.addEventListener('keydown', function (e) {
@@ -225,7 +263,11 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
         else if (field(e.target) === 'user') rememberUser(e.target.value);
       }, true);
 
-      window.__alborFill = function (u, p) {
+      window.addEventListener('pagehide', function () { token = crypto.randomUUID(); target = null; lastUser = ''; });
+      window.__alborFill = function (u, p, expected) {
+        if (token !== expected || !target || !target.isConnected || !visible(target) ||
+            document.activeElement !== target || !safeForm(target) || !field(target)) return false;
+        target = null;
         function set(el, v) {
           if (!el || v == null) return;
           var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
@@ -234,9 +276,11 @@ public final class AlborFormsBridge: NSObject, WKScriptMessageHandler {
           el.dispatchEvent(new Event('change', { bubbles: true }));
         }
         var active = document.activeElement;
-        var pass = isPass(active) ? active : passIn(scope(active || document))[0] || passIn(document)[0];
+        var pass = isPass(active) ? active : (active.form ? passIn(active.form)[0] : null);
         var user = field(active) === 'user' ? active : (pass ? userFor(pass) : null);
-        set(user, u); set(pass, p);
+        if (user && scope(user) === scope(active)) set(user, u);
+        if (pass && token === expected && isPass(pass) && pass.isConnected && visible(pass) &&
+            scope(pass) === scope(active) && document.activeElement === active && safeForm(pass)) set(pass, p);
         return !!(user || pass);
       };
     })();

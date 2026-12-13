@@ -103,6 +103,7 @@ extension BrowserModel: PageSessionDelegate {
 
     func handleAuthenticationChallenge(
         _ challenge: URLAuthenticationChallenge, for session: PageSession,
+        in webView: WKWebView,
         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) -> Bool { false }
 

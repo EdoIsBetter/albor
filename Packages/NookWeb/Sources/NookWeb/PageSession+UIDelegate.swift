@@ -86,6 +86,7 @@ extension PageSession: WKUIDelegate {
         guard let delegate = controller?.sessionDelegate, !isQuiet else { return nil }
         let url = navigationAction.request.url
         if url?.scheme?.lowercased() == "nook" { return nil }
+        if let url, Self.hasEmbeddedWebCredentials(url) { return nil }
         // Extensions manage their own auth flows, and never get Peek.
         let sourceScheme = navigationAction.sourceFrame.request.url?.scheme?.lowercased() ?? ""
         let isFromExtension = sourceScheme == "webkit-extension" || sourceScheme == "safari-web-extension"
@@ -296,40 +297,39 @@ extension PageSession: WKUIDelegate {
 
     // MARK: - Media Capture Authorization
 
-    /// Handle requests for camera/microphone capture authorization
     public func webView(
         _ webView: WKWebView,
-        requestMediaCaptureAuthorization type: WKMediaCaptureType,
-        for origin: WKSecurityOrigin,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
         initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
-        // A reader page is one nobody sees. It gets no camera or microphone, whatever the person
-        // allowed the same site in a tab.
-        if isQuiet { return decisionHandler(.deny) }
+        let source = frame.securityOrigin
+        guard frame.webView === webView, source.protocol == origin.protocol,
+              source.host == origin.host, source.port == origin.port else {
+            return decisionHandler(.deny)
+        }
+        decisionHandler(captureDecision(type, host: origin.host, scheme: origin.protocol,
+                                        port: origin.port, mainFrame: frame.isMainFrame, page: webView.url))
+    }
 
-        // A stored answer for this host short-circuits the prompt; otherwise WebKit asks, and a
-        // page never gets capture on its own say-so.
+    func captureDecision(_ type: WKMediaCaptureType, host: String, scheme: String, port: Int,
+                         mainFrame: Bool, page: URL?) -> WKPermissionDecision {
+        guard !isAgentPage, mainFrame, !host.isEmpty, scheme == "https",
+              let page, page.scheme?.lowercased() == scheme, page.host?.lowercased() == host.lowercased(),
+              (page.port ?? 443) == (port == 0 ? 443 : port) else { return .deny }
         let needed: [SitePermission]
         switch type {
         case .camera: needed = [.camera]
         case .microphone: needed = [.microphone]
         case .cameraAndMicrophone: needed = [.camera, .microphone]
-        @unknown default: needed = [.camera, .microphone]
+        @unknown default: return .deny
         }
-        guard let settings = controller?.settings else {
-            decisionHandler(.prompt)
-            return
-        }
-        let policies = needed.map { settings.permission($0, for: origin.host) }
-        // A combined request needs every part allowed, and one block denies the whole thing.
-        // No capture prompt for an agent page: nobody may be watching it.
-        if policies.contains(.block) || (isAgentPage && !policies.allSatisfy({ $0 == .allow })) {
-            decisionHandler(.deny)
-        } else if policies.allSatisfy({ $0 == .allow }) {
-            decisionHandler(.grant)
-        } else {
-            decisionHandler(.prompt)
-        }
+        guard let settings = controller?.settings else { return .deny }
+        let policies = needed.map { settings.permission($0, for: host) }
+        if policies.contains(.block) { return .deny }
+        // The saved key includes no port. Other HTTPS ports and private windows ask WebKit.
+        guard !isPrivate, (page.port ?? 443) == 443 else { return .prompt }
+        return policies.allSatisfy { $0 == .allow } ? .grant : .prompt
     }
 }

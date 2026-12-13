@@ -7,7 +7,7 @@
 //  General › Sync). Each Mac writes only its own file there (`<this Mac's id>.albor-sync`), so two
 //  Macs never write the same file and the folder's service never makes conflict copies; each
 //  reads the others' files and merges them in. What travels: spaces, favorites and pinned tabs
-//  with their folders (see TabTree+AlborSync), and Albor's settings, each with the time it was
+//  with their folders (see TabTree+AlborSync), and selected appearance settings, each with the time it was
 //  last changed. The newer change wins; deletions travel as markers, so nothing disappears
 //  unless it was deleted on a Mac.
 //
@@ -145,17 +145,43 @@ public final class AlborFolderSync {
 
     // MARK: Settings
 
-    /// Albor's own settings, minus what belongs to this Mac (its downloads folder, the sync
-    /// setup itself) and the new tab photo (the picture stays on its Mac).
-    private static func isSynced(_ key: String) -> Bool {
-        guard key.hasPrefix("albor.") else { return false }
-        let local = ["albor.sync.", "albor.downloadsFolder", "albor.newTab.photoVersion"]
-        return !local.contains { key.hasPrefix($0) }
+    // Only reviewed presentation preferences may travel. Apply the same schema to
+    // old sync files, new exports and merges before accepting a remote timestamp.
+    private typealias KeyName = AlborPrefs.Key
+    private static let switches: Set<String> = [
+        KeyName.darkenLightPages, KeyName.highContrastTabTitles, KeyName.showLoadingLine,
+        KeyName.showChatButton, KeyName.showNotesButton, KeyName.showSiteControlsButton,
+        KeyName.addressOnCurrentTab, KeyName.tabNumbers, KeyName.pageCard, KeyName.pageCardFullScreen,
+        KeyName.shortTabBar, KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.showBackButton,
+        KeyName.showForwardButton, KeyName.showReloadButton, KeyName.showSidebarButton,
+        KeyName.showLibraryButton, KeyName.showSpaceIcons, KeyName.showNewSpaceButton,
+        KeyName.commandSIconsOnly, KeyName.slideColumn, KeyName.tabsShowLetter, KeyName.pinCounts,
+        KeyName.bookmarksBarAbovePage, KeyName.bookmarksIconsOnly, KeyName.bookmarksNewTabsOnly,
+        KeyName.reduceAnimations, KeyName.lowPowerSimple, "albor.favoritesBar", "albor.roomierTabs",
+        "albor.bookmarks.barHidden"
+    ]
+
+    static func accepts(_ value: Any, for key: String) -> Bool {
+        if switches.contains(key) { return CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() }
+        if let text = value as? String {
+            switch key {
+            case KeyName.glassStyle: return ["frosted", "liquid"].contains(text)
+            case "albor.tabLayout": return ["sidebar", "top"].contains(text)
+            default: return false
+            }
+        }
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+        switch key {
+        case KeyName.glassClear, KeyName.glassGrain: return (0...1).contains(number.doubleValue)
+        case KeyName.addressWidth: return (160...420).contains(number.doubleValue)
+        case KeyName.defaultPageZoom: return AlborPrefs.zoomSteps.contains(number.doubleValue)
+        default: return false
+        }
     }
 
     private static func currentSettings() -> [String: Data] {
         UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?
-            .filter { isSynced($0.key) }
+            .filter { accepts($0.value, for: $0.key) }
             .compactMapValues { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) } ?? [:]
     }
 
@@ -181,9 +207,11 @@ public final class AlborFolderSync {
         var applied = false
         applyingSettings = true
         defer { applyingSettings = false }
-        for (key, setting) in remote where Self.isSynced(key) {
+        for (key, setting) in remote {
             guard setting.changedAt > (times[key] ?? .distantPast),
-                  let value = try? PropertyListSerialization.propertyList(from: setting.value, format: nil) else { continue }
+                  setting.value.count <= 1024,
+                  let value = try? PropertyListSerialization.propertyList(from: setting.value, format: nil),
+                  Self.accepts(value, for: key) else { continue }
             UserDefaults.standard.set(value, forKey: key)
             times[key] = setting.changedAt
             applied = true

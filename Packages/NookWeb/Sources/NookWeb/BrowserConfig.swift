@@ -33,6 +33,7 @@ public class BrowserConfiguration {
 
         // Core WebKit preferences for extensions
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.preferences.isFraudulentWebsiteWarningEnabled = true
 
         // Media settings — use macOS default (no restrictions, matching Safari behavior).
         // [.audio] blocks programmatic play() for media with audio tracks, which breaks
@@ -133,6 +134,7 @@ public class BrowserConfiguration {
         // Private pages keep the controller; WebKit runs only extensions with
         // `hasAccessToPrivateData` in a non-persistent store's pages.
         config.websiteDataStore = profile.dataStore
+        config.preferences.isFraudulentWebsiteWarningEnabled = true
 
         return config
     }

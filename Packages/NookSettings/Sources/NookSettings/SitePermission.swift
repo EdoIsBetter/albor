@@ -11,7 +11,7 @@ import Foundation
 /// A capability a page can ask for and Nook can answer without prompting.
 ///
 /// Only camera and microphone are here. WebKit routes those through
-/// `requestMediaCaptureAuthorization`, so a stored answer can be applied. Geolocation and web
+/// `requestMediaCapturePermissionFor`, so a stored answer can be applied. Geolocation and web
 /// notifications have no per-origin delegate on macOS, so there is nothing to store an answer
 /// for; those stay app-level and the menu says so rather than implying otherwise.
 public enum SitePermission: String, Codable, CaseIterable, Sendable {
@@ -54,6 +54,8 @@ public enum SiteAutoplay: String, Codable, CaseIterable, Sendable {
 public struct SitePermissionRecord: Codable, Equatable, Sendable {
     public var host: String
     public var policies: [SitePermission: SitePermissionPolicy]
+    /// Only a new, exact-host choice can grant capture. Older shared allows require a fresh choice.
+    public var captureGrants: [SitePermission: Set<String>]?
     /// Nil is `.allowAll`. An older build ignores this and the next field, and drops them on save.
     public var autoplay: SiteAutoplay?
     /// Whether leaving a tab moves its playing video to the sidebar. Nil follows Settings.
@@ -64,7 +66,7 @@ public struct SitePermissionRecord: Codable, Equatable, Sendable {
         self.policies = policies
     }
 
-    public var isEmpty: Bool { policies.isEmpty && autoplay == nil && autoPictureInPicture == nil }
+    public var isEmpty: Bool { policies.isEmpty && (captureGrants?.isEmpty ?? true) && autoplay == nil && autoPictureInPicture == nil }
 
     /// The canonical key for a host, so one site has one record.
     public static func key(for host: String) -> String {

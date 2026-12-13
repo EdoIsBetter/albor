@@ -120,12 +120,12 @@ final class ExtensionCompatSilentPage: NSObject, WKNavigationDelegate, WKUIDeleg
     // reaches for the Keychain item that asks for the Mac's password after every update.
     @objc(_webCryptoMasterKeyForWebView:completionHandler:)
     func alborWebCryptoMasterKey(_ webView: WKWebView, completionHandler: @escaping (Data?) -> Void) {
-        completionHandler(AlborWebCryptoKey.masterKey())
+        completionHandler(AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore))
     }
 
     @objc(_webCryptoMasterKeyForWebView:)
     func alborWebCryptoMasterKey(_ webView: WKWebView) -> Data? {
-        AlborWebCryptoKey.masterKey()
+        AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore)
     }
     private static let needsPerson = ExtensionCompatError("User interaction required.")
     private static let notLoaded = ExtensionCompatError("Authorization page could not be loaded.")

@@ -11,13 +11,17 @@ import tempfile
 import uuid
 
 root = pathlib.Path(__file__).resolve().parents[2]
-derived = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else root / "build-prototype").resolve()
+derived = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else root / "build/dd").resolve()
 products = derived / "Build/Products/Debug"
+sandbox = sys.argv[2:] == ["--sandbox"]
 bundle_id = "com.nook.window-check." + uuid.uuid4().hex
 
 
 def cleanup_application(identifier):
-    shutil.rmtree(pathlib.Path.home() / "Library/Application Support" / identifier, ignore_errors=True)
+    if not re.fullmatch(r"com\.nook\.window-check\.[0-9a-f]{32}(?:\.[a-z-]+)?", identifier):
+        raise ValueError("Unexpected test identifier")
+    for parent in ("Application Support", "Caches", "WebKit", "HTTPStorages"):
+        shutil.rmtree(pathlib.Path.home() / "Library" / parent / identifier, ignore_errors=True)
     shutil.rmtree(pathlib.Path.home() / "Library/Saved Application State" / (identifier + ".savedState"), ignore_errors=True)
     subprocess.run(["defaults", "delete", identifier], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -27,36 +31,61 @@ with tempfile.TemporaryDirectory(prefix="nook-window-check-") as temporary:
     contents = folder / "WindowCheck.app/Contents"
     binaries = contents / "MacOS"
     binaries.mkdir(parents=True)
-    (contents / "Resources").symlink_to(products / "Nook.app/Contents/Resources")
-    (contents / "Frameworks").symlink_to(products / "Nook.app/Contents/Frameworks")
+    for part in ("Resources", "Frameworks"):
+        source = products / "Albor.app/Contents" / part
+        if sandbox:
+            shutil.copytree(source, contents / part, symlinks=True)
+        else:
+            (contents / part).symlink_to(source)
     with (contents / "Info.plist").open("wb") as stream:
         plistlib.dump({"CFBundleIdentifier": bundle_id, "CFBundleExecutable": "WindowCheck",
-                      "CFBundlePackageType": "APPL", "CFBundleName": "Nook Window Check"}, stream)
-    library = binaries / "Nook.debug.dylib"
-    shutil.copy2(products / "Nook.app/Contents/MacOS/Nook.debug.dylib", library)
+                      "CFBundlePackageType": "APPL", "CFBundleName": "Albor Debug Check"}, stream)
+    library = binaries / "Albor.debug.dylib"
+    shutil.copy2(products / "Albor.app/Contents/MacOS/Albor.debug.dylib", library)
     command = [
         "swiftc", "-parse-as-library", "-I", str(products), "-I", str(products / "include"),
         "-I", str(derived / "SourcePackages/checkouts/swift-atomics/Sources/_AtomicsShims/include"),
         "-Xcc", "-fmodule-map-file=" + str(derived / "Build/Intermediates.noindex/GeneratedModuleMaps/MuteableWKWebView.modulemap"),
         "-F", str(products), "-F", str(contents / "Frameworks"),
-        str(root / "scripts/tests/BrowserWindowOpeningCheck.swift"), str(library),
+        str(library),
         "-Xlinker", "-rpath", "-Xlinker", "@executable_path",
         "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
         "-o", str(binaries / "WindowCheck"),
     ]
+
+    def compile_check(filename):
+        subprocess.run(command + [str(root / "scripts/tests" / filename)], check=True)
+        subprocess.run(["codesign", "--force", "--sign", "-", str(binaries / "WindowCheck")], check=True)
+
     try:
-        subprocess.run(command, check=True)
-        for executable in (library, binaries / "WindowCheck"):
-            subprocess.run(["codesign", "--force", "--sign", "-", str(executable)], check=True)
-        subprocess.run([str(binaries / "WindowCheck"), "-NookStateDir", str(folder / "state")], check=True, timeout=60)
+        subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
+        if sandbox:
+            # Sign only the temporary test app and use a harmless fixture outside its container.
+            compile_check("SandboxCheck.swift")
+            policy = folder / "Sandbox.entitlements"
+            policy.write_bytes(plistlib.dumps({
+                "com.apple.security.app-sandbox": True,
+                "com.apple.security.network.client": True,
+                "com.apple.security.files.user-selected.read-write": True,
+            }))
+            subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements", str(policy),
+                            str(contents.parent)], check=True)
+            external = folder / "external.txt"
+            external.write_text("test data")
+            subprocess.run([str(binaries / "WindowCheck"), str(external)], check=True, timeout=40)
+            sys.exit(0)
+
+        for filename in ("AlborSecurityCheck.swift", "BrowserWindowOpeningCheck.swift"):
+            compile_check(filename)
+            subprocess.run([str(binaries / "WindowCheck"), "-NookStateDir", str(folder / filename[:-6])],
+                           check=True, timeout=60)
+            cleanup_application(bundle_id)
 
         # Use the real SwiftUI App entry point and macOS URL delivery for cold launches.
-        command[command.index(str(root / "scripts/tests/BrowserWindowOpeningCheck.swift"))] = str(root / "scripts/tests/BrowserColdLaunchCheck.swift")
-        subprocess.run(command, check=True)
-        subprocess.run(["codesign", "--force", "--sign", "-", str(binaries / "WindowCheck")], check=True)
-        with (products / "Nook.app/Contents/Info.plist").open("rb") as stream:
+        compile_check("BrowserColdLaunchCheck.swift")
+        with (products / "Albor.app/Contents/Info.plist").open("rb") as stream:
             info = plistlib.load(stream)
-        info.update(CFBundleIdentifier=bundle_id, CFBundleExecutable="WindowCheck", CFBundleName="Nook Window Check")
+        info.update(CFBundleDisplayName="Albor Debug Check", CFBundleIdentifier=bundle_id, CFBundleExecutable="WindowCheck", CFBundleName="Albor Debug Check")
         with (contents / "Info.plist").open("wb") as stream:
             plistlib.dump(info, stream)
 
@@ -70,6 +99,7 @@ with tempfile.TemporaryDirectory(prefix="nook-window-check-") as temporary:
                 plistlib.dump(info, stream)
             report = folder / (scenario + ".json")
             try:
+                subprocess.run(["codesign", "--force", "--sign", "-", str(scenario_app / "Contents/MacOS/WindowCheck")], check=True)
                 subprocess.run([
                     "open", "-W", "-n", "-a", str(scenario_app),
                     "--stdout", str(folder / (scenario + ".log")), "--stderr", str(folder / (scenario + ".log")),

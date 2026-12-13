@@ -543,7 +543,7 @@ public class DownloadManager: NSObject {
         } catch {
             return nil
         }
-        Self.setQuarantineAttribute(on: destination)
+        guard Self.setQuarantineAttribute(on: destination) else { return nil }
 
         let saved = Download(download: nil, originalURL: originalURL, suggestedFilename: destination.lastPathComponent, origin: origin)
         saved.destinationURL = destination
@@ -637,8 +637,17 @@ public class DownloadManager: NSObject {
         download.destinationURL = destination
     }
 
+    /// Save Image supplies cookies manually. A redirect cannot re-scope that header.
+    nonisolated static func sameMediaOrigin(_ from: URL?, _ to: URL?) -> Bool {
+        guard let from, let to, let scheme = from.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              scheme == to.scheme?.lowercased(), let host = from.host?.lowercased(), !host.isEmpty,
+              host == to.host?.lowercased(), to.user == nil, to.password == nil else { return false }
+        let port = scheme == "https" ? 443 : 80
+        return (from.port ?? port) == (to.port ?? port)
+    }
+
     /// Sets the `com.apple.quarantine` extended attribute on a downloaded file.
-    nonisolated static func setQuarantineAttribute(on fileURL: URL) {
+    nonisolated static func setQuarantineAttribute(on fileURL: URL) -> Bool {
         NookWeb.setQuarantineAttribute(on: fileURL)
     }
 }
@@ -782,12 +791,6 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
         startProgressObservation()
     }
 
-    /// Same host, or one a subdomain of the other, as the cookie selection that made the request.
-    private static func sameSite(_ lhs: String?, _ rhs: String?) -> Bool {
-        guard let lhs = lhs?.lowercased(), let rhs = rhs?.lowercased() else { return false }
-        return lhs == rhs || lhs.hasSuffix("." + rhs) || rhs.hasSuffix("." + lhs)
-    }
-
     private func startProgressObservation() {
         stopProgressObservation()
         let progress = wkDownload.progress
@@ -845,9 +848,12 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
 
         publishProgress()
 
-        // Set quarantine attribute so Gatekeeper warns about downloaded executables
-        if let destinationURL = download.destinationURL {
-            DownloadManager.setQuarantineAttribute(on: destinationURL)
+        guard let file = download.destinationURL, DownloadManager.setQuarantineAttribute(on: file) else {
+            let error = NSError(domain: "Albor.Download", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Couldn’t verify macOS quarantine. The file may still be on disk."
+            ])
+            downloadManager?.updateDownloadState(download.id, state: .failed, error: error)
+            return
         }
 
         downloadManager?.updateDownloadState(download.id, state: .completed)
@@ -861,12 +867,12 @@ private class DownloadDelegate: NSObject, WKDownloadDelegate {
     }
 
     /// Save Image adds the site's cookies to its request by hand. This API can only allow or cancel
-    /// a redirect, not strip that header, so a cookie-carrying save that leaves the site is refused.
+    /// a redirect, not strip that header, so a cookie-carrying save that leaves the original origin is refused.
     /// The old handler had a selector WebKit never calls, so those cookies followed any redirect.
     func download(_ wkDownload: WKDownload, willPerformHTTPRedirection _: HTTPURLResponse, newRequest request: URLRequest, decisionHandler: @escaping (WKDownload.RedirectPolicy) -> Void) {
         let original = wkDownload.originalRequest
         let carriesCookies = original?.value(forHTTPHeaderField: "Cookie") != nil
-        if download.mediaOnly && carriesCookies && !Self.sameSite(original?.url?.host, request.url?.host) {
+        if download.mediaOnly && carriesCookies && !DownloadManager.sameMediaOrigin(original?.url, request.url) {
             downloadManager?.updateDownloadState(download.id, state: .cancelled)
             decisionHandler(.cancel)
         } else {

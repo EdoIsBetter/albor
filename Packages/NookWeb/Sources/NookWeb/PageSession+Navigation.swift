@@ -18,12 +18,21 @@ extension PageSession: WKNavigationDelegate {
     // reaches for the Keychain item that asks for the Mac's password after every update.
     @objc(_webCryptoMasterKeyForWebView:completionHandler:)
     public func alborWebCryptoMasterKey(_ webView: WKWebView, completionHandler: @escaping (Data?) -> Void) {
-        completionHandler(AlborWebCryptoKey.masterKey())
+        completionHandler(AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore))
     }
 
     @objc(_webCryptoMasterKeyForWebView:)
     public func alborWebCryptoMasterKey(_ webView: WKWebView) -> Data? {
-        AlborWebCryptoKey.masterKey()
+        AlborWebCryptoKey.masterKey(for: webView.configuration.websiteDataStore)
+    }
+
+    static func requiresLocalHTTPPrompt(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "http", let host = url.host else { return false }
+        return LocalNetworkHost.contains(host) || DevHosts.isDevHost(url)
+    }
+
+    func canCompleteHandoff(from source: URL?, in view: WKWebView) -> Bool {
+        !isAgentPage && view.url == source && view.navigationDelegate === self
     }
 
     // MARK: - Loading Start
@@ -31,6 +40,9 @@ extension PageSession: WKNavigationDelegate {
         _ webView: WKWebView,
         didStartProvisionalNavigation navigation: WKNavigation!
     ) {
+        #if os(macOS)
+        if AlborFormsState.shared.picker?.webView === webView { AlborFormsState.shared.dismissPicker() }
+        #endif
         loadingState = .didStartProvisionalNavigation
         blockedURL = nil
         // A refresh or redirect the page under the error page starts leaves it up until that commits.
@@ -82,8 +94,7 @@ extension PageSession: WKNavigationDelegate {
         // A new page gets its dialogs back, and asks again before downloading more than once.
         jsDialogCount = 0
         jsDialogsSuppressed = false
-        downloadsThisPage = 0
-        moreDownloadsAllowed = nil
+        resetDownloadPermissions()
         resetTranslation()
 
         if let newURL = webView.url {
@@ -320,7 +331,7 @@ extension PageSession: WKNavigationDelegate {
         // An agent page gets no sign-in dialog over the person's window.
         if !isAgentPage, controller?.sessionDelegate?.handleAuthenticationChallenge(
             challenge,
-            for: self,
+            for: self, in: webView,
             completionHandler: completionHandler
         ) == true {
             return
@@ -338,7 +349,35 @@ extension PageSession: WKNavigationDelegate {
         if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url {
             applyProtection(to: preferences, for: url)
         }
-        self.webView(webView, decidePolicyFor: navigationAction) { decisionHandler($0, preferences) }
+        self.webView(webView, decidePolicyFor: navigationAction) { policy in
+            #if os(macOS)
+            // WebKit can show a blank warning page on loopback and LAN hosts. Confirm
+            // an explicitly requested local HTTP load here, after routing and rewrites.
+            if policy == .allow, navigationAction.targetFrame?.isMainFrame == true,
+               let url = navigationAction.request.url, Self.requiresLocalHTTPPrompt(url),
+               preferences.preferredHTTPSNavigationPolicy != .automaticFallbackToHTTP {
+                guard !self.isAgentPage, let window = webView.window, window.attachedSheet == nil,
+                      let host = url.host else { decisionHandler(.cancel, preferences); return }
+                let alert = NSAlert()
+                let source = webView.url
+                alert.messageText = "Open “\(host)” over HTTP?"
+                alert.informativeText = "This connection is unencrypted. Others on the network may see or change data you send."
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "Open over HTTP")
+                alert.beginSheetModal(for: window) { response in
+                    guard response == .alertSecondButtonReturn, webView.window === window,
+                          webView.url == source, !self.isAgentPage else {
+                        decisionHandler(.cancel, preferences)
+                        return
+                    }
+                    preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
+                    decisionHandler(.allow, preferences)
+                }
+                return
+            }
+            #endif
+            decisionHandler(policy, preferences)
+        }
     }
 
     public func webView(
@@ -346,9 +385,10 @@ extension PageSession: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        // mailto:, tel: and app schemes go to the system. Only a real click on a link opens one
-        // straight away; a scripted `a.click()` is also `.linkActivated`, so the gesture decides.
-        // A subframe needs that click too, and everything else asks, one sheet at a time.
+        if let url = navigationAction.request.url, Self.hasEmbeddedWebCredentials(url) {
+            return decisionHandler(.cancel)
+        }
+        // System app handoffs are handled after sign-in callbacks and routing checks.
         // nook:// is for other apps. A page never triggers it, in any frame.
         if navigationAction.request.url?.scheme?.lowercased() == "nook" {
             decisionHandler(.cancel)
@@ -401,26 +441,57 @@ extension PageSession: WKNavigationDelegate {
            !WKWebView.handlesURLScheme(scheme), scheme != "webkit-extension", scheme != "safari-web-extension"
         {
             decisionHandler(.cancel)
-            // An agent page never opens another app or asks the person to.
-            if isAgentPage { return }
-            let gesture = navigationAction.nookIsUserInitiated
-            let clicked = gesture && navigationAction.navigationType == .linkActivated
-            guard navigationAction.targetFrame?.isMainFrame != false || clicked, canOpenWithSystem(url) else { return }
-            if clicked || (gesture && (scheme == "mailto" || scheme == "tel")) {
-                openWithSystem(url)
-            } else if !externalAppConfirmPending, !jsDialogsSuppressed, let alerts = controller?.alerts {
-                externalAppConfirmPending = true
-                let message = systemAppName(for: url).map { "Open this link in \($0)?" } ?? "Open this link in another app?"
-                // The target frame, not `sourceFrame`, which is nil for loads the app started.
-                let host = navigationAction.targetFrame?.securityOrigin.host ?? ""
-                alerts.presentConfirm(
-                    message: message, host: host.isEmpty ? (webView.url?.host ?? "") : host, over: webView,
-                    onSuppress: nextDialogSuppressor()
-                ) { [weak self] in
-                    self?.externalAppConfirmPending = false
-                    if $0 { openWithSystem(url) }
+            let clicked = navigationAction.nookIsUserInitiated && navigationAction.navigationType == .linkActivated
+            guard !isAgentPage, !externalAppConfirmPending, !jsDialogsSuppressed,
+                  navigationAction.targetFrame?.isMainFrame != false || clicked,
+                  canOpenWithSystem(url) else { return }
+            #if os(macOS)
+            // A configured webmail composer stays inside Albor.
+            let composer = AlborWebmail.composeURL(for: url)
+            if clicked, let composer {
+                NotificationCenter.default.post(name: .alborOpenInNewTab, object: composer)
+                return
+            }
+            guard let window = webView.window, window.attachedSheet == nil else { return }
+            let source = webView.url
+            let handler = NSWorkspace.shared.urlForApplication(toOpen: url)
+            let alert = NSAlert()
+            if let composer {
+                alert.messageText = "Compose an email in \(composer.host ?? "webmail")?"
+                alert.informativeText = "\(source?.host ?? "This page") wants to open your webmail in a new tab."
+            } else {
+                guard let handler, handler != Bundle.main.bundleURL else { return }
+                let name = handler.deletingPathExtension().lastPathComponent
+                alert.messageText = "Open this link in \(name)?"
+                alert.informativeText = "\(source?.host ?? "This page") wants to open a \(scheme) link outside Albor."
+            }
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Open")
+            externalAppConfirmPending = true
+            alert.beginSheetModal(for: window) { [weak self, weak webView] response in
+                guard let self else { return }
+                self.externalAppConfirmPending = false
+                guard response == .alertSecondButtonReturn, let webView, webView.window === window,
+                      self.canCompleteHandoff(from: source, in: webView) else { return }
+                if let composer {
+                    NotificationCenter.default.post(name: .alborOpenInNewTab, object: composer)
+                } else if let handler, NSWorkspace.shared.urlForApplication(toOpen: url) == handler {
+                    NSWorkspace.shared.open([url], withApplicationAt: handler, configuration: NSWorkspace.OpenConfiguration())
                 }
             }
+            #else
+            if clicked || (navigationAction.nookIsUserInitiated && (scheme == "mailto" || scheme == "tel")) {
+                openWithSystem(url)
+            } else if let alerts = controller?.alerts {
+                externalAppConfirmPending = true
+                let source = webView.url
+                alerts.presentConfirm(message: "Open this link in another app?", host: source?.host ?? "",
+                                      over: webView, onSuppress: nextDialogSuppressor()) { [weak self] accepted in
+                    self?.externalAppConfirmPending = false
+                    if accepted, self?.canCompleteHandoff(from: source, in: webView) == true { openWithSystem(url) }
+                }
+            }
+            #endif
             return
         }
 
@@ -499,7 +570,8 @@ extension PageSession: WKNavigationDelegate {
             return
         }
 
-        if navigationAction.nookIsUserInitiated, let url = navigationAction.request.url {
+        if !navigationAction.shouldPerformDownload, navigationAction.nookIsUserInitiated,
+           let url = navigationAction.request.url {
             clickedRequestURLs = Array((clickedRequestURLs + [url]).suffix(8))
         }
 
@@ -546,13 +618,16 @@ extension PageSession: WKNavigationDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
+        if let url = navigationResponse.response.url, Self.hasEmbeddedWebCredentials(url) {
+            return decisionHandler(.cancel)
+        }
         let http = navigationResponse.response as? HTTPURLResponse
         let attachment = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().contains("attachment") == true
+        // Consume a gesture once, even if the response ends up being a regular page.
+        let url = navigationResponse.response.url
+        let clicked = url.map { clickedRequestURLs.contains($0) } ?? false
+        if let url { clickedRequestURLs.removeAll { $0 == url } }
         if attachment || (navigationResponse.isForMainFrame && !navigationResponse.canShowMIMEType) {
-            // A redirected click loses its URL here and counts as unclicked: the first still goes.
-            let url = navigationResponse.response.url
-            let clicked = url.map { clickedRequestURLs.contains($0) } ?? false
-            if let url { clickedRequestURLs.removeAll { $0 == url } }
             allowDownload(clicked: clicked, in: webView) { decisionHandler($0 ? .download : .cancel) }
             return
         }
@@ -563,22 +638,37 @@ extension PageSession: WKNavigationDelegate {
         decisionHandler(.allow)
     }
 
-    /// A clicked download goes, and so does a page's first. Further ones nobody clicked ask once per
-    /// page, so an ad frame or script cannot fill the Downloads folder.
+    /// Text before the @ can resemble the intended site. Keep it out of HTTP(S) navigations.
+    static func hasEmbeddedWebCredentials(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
+        return url.user != nil || url.password != nil
+    }
+
+    func resetDownloadPermissions() {
+        downloadPageID = UUID()
+        moreDownloadsAllowed = nil
+        clickedRequestURLs.removeAll()
+        let pending = downloadDecisionsWaiting
+        downloadDecisionsWaiting.removeAll()
+        pending.forEach { $0(false) }
+    }
+
+    /// The first automatic download needs consent too. A click authorizes just that file.
     func allowDownload(clicked: Bool, in webView: WKWebView, _ decide: @escaping (Bool) -> Void) {
         if isQuiet { return decide(false) }
-        downloadsThisPage += 1
-        if clicked || downloadsThisPage == 1 || moreDownloadsAllowed == true { return decide(true) }
+        if clicked || moreDownloadsAllowed == true { return decide(true) }
         guard moreDownloadsAllowed == nil, !isAgentPage, let alerts = controller?.alerts else { return decide(false) }
         downloadDecisionsWaiting.append(decide)
         guard downloadDecisionsWaiting.count == 1 else { return }
         let host = webView.url?.host ?? "this page"
+        let pageID = downloadPageID
         // Holds self until the sheet closes: WebKit throws if a decision handler is never called.
         alerts.presentQuestion(
-            "Allow \(host) to download multiple files?",
-            detail: "The page is downloading another file you didn't click.",
+            "Allow \(host) to download files automatically?",
+            detail: "This lets the page download files without another click until you leave it.",
             allowTitle: "Allow", denyTitle: "Don't Allow", over: webView
         ) { allowed in
+            guard self.downloadPageID == pageID else { return }
             self.moreDownloadsAllowed = allowed
             let waiting = self.downloadDecisionsWaiting
             self.downloadDecisionsWaiting = []

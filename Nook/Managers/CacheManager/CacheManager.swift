@@ -63,6 +63,7 @@ class CacheManager: ObservableObject {
     }
     
     func clearCacheForDomain(_ domain: String) async {
+        AlborStorageAccess.clear(in: dataStore, domain: domain)
         let records = await dataStore.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
         let domainRecords = records.filter { 
             $0.displayName == domain || $0.displayName == ".\(domain)" 
@@ -90,6 +91,7 @@ class CacheManager: ObservableObject {
 
     /// Removes everything a store holds for the site `host` belongs to.
     static func clearSiteData(host: String, in store: WKWebsiteDataStore) async {
+        AlborStorageAccess.clear(in: store, domain: host)
         let records = await siteRecords(host: host, in: store)
         if !records.isEmpty { await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records) }
     }
@@ -193,6 +195,7 @@ class CacheManager: ObservableObject {
     }
     
     func clearAllCache() async {
+        AlborStorageAccess.clear(in: dataStore)
         let allTypes = WKWebsiteDataStore.allWebsiteDataTypes()
         await dataStore.removeData(ofTypes: allTypes, modifiedSince: Date.distantPast)
         await loadCacheData() // Refresh the list
@@ -202,6 +205,7 @@ class CacheManager: ObservableObject {
     }
     
     func clearSpecificCache(_ cache: CacheInfo) async {
+        AlborStorageAccess.clear(in: dataStore, domain: cache.domain)
         let records = await dataStore.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
         let targetRecord = records.first { $0.displayName == cache.domain }
         

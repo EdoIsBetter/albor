@@ -32,6 +32,13 @@ extension PageSession {
     }
 
     func applyProtection(to preferences: WKWebpagePreferences, for url: URL) {
+        // A background agent cannot consent to a downgrade for the user.
+        if isAgentPage {
+            preferences.preferredHTTPSNavigationPolicy = .errorOnFailure
+        } else {
+            preferences.preferredHTTPSNavigationPolicy = controller?.settings.warnBeforeHTTP == false
+                ? .automaticFallbackToHTTP : .userMediatedFallbackToHTTP
+        }
         guard let settings = controller?.settings else { return }
         if let host = enhancedFingerprintingProtectionOffHost, host != url.host { enhancedFingerprintingProtectionOffHost = nil }
         preferences.setAdvancedPrivacyProtections(
@@ -45,10 +52,6 @@ extension PageSession {
                 url.host().map({ settings.sitePermissions[SitePermissionRecord.key(for: $0)]?.autoplay }) ?? nil == nil {
             preferences.setAutoplayPolicy(SiteAutoplay.never.albor_webKitPolicy)
         }
-        // WebKit loads a blank page instead of its warning for loopback and private addresses.
-        preferences.preferredHTTPSNavigationPolicy = settings.warnBeforeHTTP && !DevHosts.isDevHost(url)
-            ? .userMediatedFallbackToHTTP
-            : .automaticFallbackToHTTP
     }
 }
 

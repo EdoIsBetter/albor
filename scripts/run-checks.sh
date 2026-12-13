@@ -173,10 +173,13 @@ extra "Nook/ThirdParty/AdblockRustFFI cargo test" 900 cargo \
 for s in check-redirects check-scriptlet-globals check-extension-compat; do
   extra "scripts/$s.mjs" 120 node node "scripts/$s.mjs"
 done
+extra "scripts/tests/check-albor-release.py" 120 python3 python3 scripts/tests/check-albor-release.py
+extra "scripts/tests/check-nook-merge.py" 120 python3 python3 scripts/tests/check-nook-merge.py
+extra "scripts/tests/ExtensionCompatBridgeCheck.swift" 300 xcrun /bin/bash scripts/tests/extension-bridge.sh
 extra "scripts/tests/history-regression.sh" 300 xcrun /bin/bash scripts/tests/history-regression.sh
 local_only "scripts/tests/check-browser-windows.py" \
-  "needs a Debug build in build-prototype and launches app copies through LaunchServices" \
-  python3 python3 scripts/tests/check-browser-windows.py build-prototype
+  "needs a Debug build in build/dd and launches app copies through LaunchServices" \
+  python3 python3 scripts/tests/check-browser-windows.py "${ALBOR_DERIVED_DATA:-build/dd}"
 
 echo
 echo "$pass passed, $fail failed, $skip skipped in $(($(date +%s) - started)) s"

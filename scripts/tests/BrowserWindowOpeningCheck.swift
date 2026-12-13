@@ -1,5 +1,5 @@
 // Licensed under GPL-3.0. See LICENSE.
-// Run with: python3 scripts/tests/check-browser-windows.py build-prototype
+// Run with: python3 scripts/tests/check-browser-windows.py build/dd
 // Links the actual Debug app module and runs in a disposable app bundle and data directory.
 
 import AppKit
@@ -13,6 +13,7 @@ struct BrowserWindowOpeningCheck {
     static func main() async throws {
         precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true,
                      "Run through check-browser-windows.py to isolate application data")
+        AlborKeychainGate.isHeld = true
 
         let app = NSApplication.shared
         let settings = NookSettingsService()

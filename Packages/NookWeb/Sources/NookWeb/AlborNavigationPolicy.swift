@@ -14,7 +14,9 @@ public enum AlborNavigationPolicy {
     }
 
     public static func setStrict(_ value: Bool, for space: UUID) {
+        guard strict(space) != value else { return }
         UserDefaults.standard.set(value, forKey: "albor.strict." + space.uuidString)
+        AlborStrictReload.shared.changed(space: space)
     }
 
     static func needsHTTPS(_ url: URL) -> Bool {
@@ -32,7 +34,7 @@ extension PageSession {
         controller?.spaceID(of: itemID) ?? inheritedProtectionSpace ?? detachedWindow?.spaceID
     }
 
-    var strictProtection: Bool {
+    public var strictProtection: Bool {
         guard let id = protectionSpace else { return false }
         return AlborNavigationPolicy.strict(id)
     }

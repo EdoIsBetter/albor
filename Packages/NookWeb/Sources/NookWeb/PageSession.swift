@@ -501,6 +501,7 @@ public final class PageSession: NSObject, Identifiable {
         webView.setDrawsPageBackground(true)
         if developerModeOn { attachDevCaptureHandler(to: webView) }
         AlborInspection.register(webView)
+        AlborStrictReload.shared.install(webView, session: self)
         AlborFullScreenBridge.install(on: webView)   // Albor: a page's full screen stays in the window
         webView.allowsLinkPreview = true
         webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = true
@@ -580,6 +581,7 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Detaches a view from this session: handlers, observers, delegates, superview.
     public func cleanupClone(_ webView: WKWebView) {
+        AlborStrictReload.shared.remove(webView)
         webView.stopLoading()
         // Stop playback through WebKit; releasing the view tears down its document.
         webView.pauseAllMediaPlayback(completionHandler: nil)

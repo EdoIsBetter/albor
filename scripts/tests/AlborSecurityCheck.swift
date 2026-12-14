@@ -19,6 +19,7 @@ struct AlborSecurityCheck {
         try await extensionIsolation(manager: manager)
         try formAndFilePolicy()
         try await isolatedForm()
+        try await strictReload(tabs: manager.tabs)
         try downloadSafety()
         permissions(settings: settings, tabs: manager.tabs)
         await verifyAuthentication()
@@ -170,6 +171,97 @@ struct AlborSecurityCheck {
             guard let body = message.body as? [String: Any], body["kind"] as? String == "focus" else { return }
             token = body["token"] as? String
         }
+    }
+
+    static func strictReload(tabs: TabsController) async throws {
+        let space = UUID(), other = UUID()
+        let html = """
+        <!doctype html><title>Protection test</title>
+        <input id="field"><iframe srcdoc="<textarea></textarea>"></iframe>
+        <script>window.loadID = Math.random().toString();</script>
+        """
+        let fixture = URL(string: "data:text/html;base64," + Data(html.utf8).base64EncodedString())!
+
+        let page = PageSession(itemID: UUID(), url: fixture, title: "", isPrivate: true, controller: tabs)
+        let outside = PageSession(itemID: UUID(), url: fixture, title: "", isPrivate: true, controller: tabs)
+        page.inheritedProtectionSpace = space
+        page.detachedProfile = .createEphemeral()
+        outside.inheritedProtectionSpace = other
+        func make(_ session: PageSession) -> WKWebView {
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 440, height: 280), configuration: config)
+            view.navigationDelegate = session
+            session.configure(view)
+            view.load(URLRequest(url: fixture))
+            return view
+        }
+        let clean = make(page), edited = make(page), child = make(page), untouched = make(outside)
+        let popupConfig = WKWebViewConfiguration()
+        popupConfig.websiteDataStore = .nonPersistent()
+        guard let popup = tabs.openDetachedPopup(configuration: popupConfig, url: fixture, opener: page),
+              let popupView = popup.webView else { fatalError("Missing popup") }
+        precondition(popup.protectionSpace == space)
+        popupView.load(URLRequest(url: fixture))
+        let views = [clean, edited, child, untouched, popupView]
+        defer {
+            for view in views { (view.navigationDelegate as? PageSession)?.cleanupClone(view) }
+            AlborNavigationPolicy.setStrict(false, for: space)
+        }
+        func loaded(_ view: WKWebView, replacing old: String? = nil, line: Int = #line) async throws -> String {
+            for _ in 0..<160 {
+                try await Task.sleep(nanoseconds: 50_000_000)
+                if !view.isLoading, let id = try? await view.evaluateJavaScript("window.loadID") as? String,
+                   id != old { return id }
+            }
+            let state = try? await view.evaluateJavaScript("JSON.stringify([document.readyState,document.title,window.loadID])")
+            fatalError("Timed out at line \(line), loading \(view.isLoading), \(String(describing: state)), replacement \(old != nil)")
+        }
+        let before = try await loaded(clean)
+        let typed = try await loaded(edited)
+        let embedded = try await loaded(child)
+        let otherID = try await loaded(untouched)
+        let popupID = try await loaded(popupView)
+        let invisible = try await clean.evaluateJavaScript("typeof window.webkit?.messageHandlers?.alborEditedField")
+        precondition(invisible as? String == "undefined")
+        let manual = try await edited.evaluateJavaScript("""
+            document.getElementById('field').focus();
+            document.execCommand('insertText', false, 'test')
+            """)
+        precondition(manual as? Bool == true)
+        let frameEdit = try await child.evaluateJavaScript("""
+            const editor = document.querySelector('iframe').contentDocument;
+            editor.querySelector('textarea').focus();
+            editor.execCommand('insertText', false, 'test')
+            """)
+        precondition(frameEdit as? Bool == true)
+        try await Task.sleep(nanoseconds: 250_000_000)
+        AlborNavigationPolicy.setStrict(true, for: space)
+        if WKWebpagePreferences().isLockdownModeEnabled {
+            precondition(!AlborStrictReload.shared.needsReload(edited))
+            return
+        }
+        let after = try await loaded(clean, replacing: before)
+        let popupAfter = try await loaded(popupView, replacing: popupID)
+        for view in [clean, popupView] {
+            let strict = try await view.evaluateJavaScript("""
+                typeof WebAssembly === 'undefined' && !document.createElement('canvas').getContext('webgl')
+                """)
+            precondition(strict as? Bool == true)
+        }
+        for (view, id) in [(edited, typed), (child, embedded), (untouched, otherID)] {
+            let kept = try await loaded(view)
+            precondition(kept == id && AlborStrictReload.shared.needsReload(view) == (view !== untouched))
+        }
+        AlborNavigationPolicy.setStrict(false, for: space)
+        _ = try await loaded(clean, replacing: after)
+        _ = try await loaded(popupView, replacing: popupAfter)
+        let restored = try await popupView.evaluateJavaScript("typeof WebAssembly === 'object'")
+        precondition(restored as? Bool == true)
+        precondition(!AlborStrictReload.shared.needsReload(edited) && !AlborStrictReload.shared.needsReload(child))
+        let preserved = try await edited.evaluateJavaScript("document.getElementById('field').value === 'test'")
+        precondition(preserved as? Bool == true)
+        print("PASS strict reload, popup, detached views, independent edits, embedded editors and space isolation")
     }
 
     static func isolatedForm() async throws {

@@ -54,6 +54,10 @@ enum AlborPageFullScreen {
         if AlborWindowUI.of(state.id).pageFullScreen { exit(state, tellPage: true) }
     }
 
+    static func windowUI(for window: NSWindow?) -> AlborWindowUI? {
+        state(for: window).map { AlborWindowUI.of($0.id) }
+    }
+
     private static func state(for window: NSWindow?) -> BrowserWindowState? {
         guard let window else { return nil }
         return registry?.windows.values.first { $0.window === window }

@@ -75,6 +75,7 @@ extension PageSession: WKNavigationDelegate {
         _ webView: WKWebView,
         didCommit navigation: WKNavigation!
     ) {
+        AlborStrictReload.shared.committed(webView)
         loadingState = .didCommit
         pendingHTTP = nil
         loadError = nil
@@ -349,6 +350,7 @@ extension PageSession: WKNavigationDelegate {
     ) {
         if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url {
             applyProtection(to: preferences, for: url)
+            AlborStrictReload.shared.willNavigate(webView, strict: preferences.isLockdownModeEnabled)
             rememberUpgrade(navigationAction.request, direct: navigationAction.navigationType == .other)
         }
         self.webView(webView, decidePolicyFor: navigationAction) { policy in

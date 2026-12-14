@@ -33,7 +33,8 @@ extension PageSession {
 
     func applyProtection(to preferences: WKWebpagePreferences, for url: URL) {
         // Never disable device-wide Lockdown Mode.
-        if strictProtection { preferences.isLockdownModeEnabled = true }
+        // Pop-ups can inherit a strict configuration even after it was switched off.
+        preferences.isLockdownModeEnabled = strictProtection || WKWebpagePreferences().isLockdownModeEnabled
         // A background agent cannot consent to a downgrade for the user.
         if isAgentPage || AlborNavigationPolicy.needsHTTPS(url) {
             preferences.preferredHTTPSNavigationPolicy = .errorOnFailure

@@ -33,7 +33,11 @@ with tempfile.TemporaryDirectory() as directory:
     gh.write_text("""#!/bin/bash
 case "$1 $2" in
   "pr list")
-    case "$*" in *"--state open"*) ;; *) exit 98 ;; esac
+    case "$*" in *"--state all"*"number,state,isCrossRepository"*"CLOSED"*"MERGED"*) ;; *) exit 98 ;; esac
+    case "$STATE" in
+      CLOSED|MERGED) echo finished; exit 0 ;;
+      LATE) if [ -f "$EVENTS.seen" ]; then echo finished; fi; touch "$EVENTS.seen"; exit 0 ;;
+    esac
     if [ -f "$EVENTS" ] && [ "$MISSING" != true ]; then echo 42; else echo "$STATE"; fi
     exit 0 ;;
   "pr edit"|"pr create"|"issue create") echo "$1 $2" >> "$EVENTS"; exit "$FAIL" ;;
@@ -59,16 +63,22 @@ esac
                                 text=True, capture_output=True)
         assert result.returncode == (fail if rc is None else rc), (name, result.stderr, result.stdout)
         assert (events.read_text().strip() if events.exists() else "") == expected, name
+        if state in ("CLOSED", "MERGED", "LATE"):
+            assert "::warning::" in result.stdout, name
         assert git(fork, "ls-remote", "origin", "refs/heads/main").split()[0] == main
         print("PASS", name)
 
     run("current")
     commit(upstream, "update", "new code")
+    run("closed", state="CLOSED")
+    run("merged", state="MERGED")
     run("dry-run", dry=True)
     assert "nook-merge/" not in git(fork, "ls-remote", "--heads", "origin")
     run("interrupted", "pr create", fail=7)
     before = git(fork, "ls-remote", "--heads", "origin")
     assert "nook-merge/" + git(upstream, "rev-parse", "HEAD") in before
+    run("closed-existing-branch", state="CLOSED")
+    run("closed-before-create", state="LATE")
     run("retry", "pr create")
     assert before == git(fork, "ls-remote", "--heads", "origin")
     run("existing", "pr edit", state="42")

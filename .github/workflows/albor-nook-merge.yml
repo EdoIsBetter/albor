@@ -66,11 +66,20 @@ jobs:
           # Stable across days, distinct for urgent updates on the same day.
           revision=$(git rev-parse upstream/main)
           branch="nook-merge/$revision"
-          open_pr() {
-            gh pr list --head "$branch" --state open --base main --json number,isCrossRepository \
-              --jq '.[] | select(.isCrossRepository == false) | .number'
+          review() {
+            gh pr list --head "$branch" --state all --base main --json number,state,isCrossRepository \
+              --jq 'map(select(.isCrossRepository == false)) |
+                if any(.state == "CLOSED" or .state == "MERGED") then "finished"
+                else .[] | select(.state == "OPEN") | .number end'
           }
-          pr=$(open_pr)
+          check_review() {
+            pr=$(review)
+            if [[ "$pr" == finished ]]; then
+              echo "::warning::Review for $branch was closed or merged. Leaving it alone."
+              exit 0
+            fi
+          }
+          check_review
           [[ -z "$pr" || "$pr" =~ ^[0-9]+$ ]] || { echo "::error::Ambiguous review state."; exit 1; }
           remote=$(git ls-remote --heads origin "refs/heads/$branch")
           if [[ -n "$remote" ]]; then
@@ -106,9 +115,12 @@ jobs:
           if [[ -n "$pr" ]]; then
             gh pr edit "$pr" --title "$title" --body "$body"
           else
+            # Recheck after merging and pushing in case the owner finished a review meanwhile.
+            check_review
+            [[ -z "$pr" ]] || { echo "A review already exists for $branch."; exit 0; }
             gh pr create --base main --head "$branch" --title "$title" --body "$body"
           fi
-          current=$(open_pr)
+          current=$(review)
           [[ "$current" =~ ^[0-9]+$ && ( -z "$pr" || "$pr" == "$current" ) ]] || {
             echo "::error::Open review could not be confirmed."; exit 1
           }

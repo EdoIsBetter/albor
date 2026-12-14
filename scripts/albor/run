@@ -1,18 +1,21 @@
 #!/bin/zsh
-# Builds Albor (Debug, unsigned + ad-hoc signed) and relaunches it with snapshots enabled.
+# Builds Albor (Debug, unsigned + ad-hoc signed) and opens it with snapshots enabled.
 # Usage: scripts/albor/run [--no-build]
 set -e
 root=${0:A:h:h:h}; cd "$root"
 app=build/dd/Build/Products/Debug/Albor.app
+[[ "${app:A}" == "$root/$app" ]] || { echo "Refusing redirected Debug build path"; exit 1; }
 if [[ "$1" != "--no-build" ]]; then
+  if [[ -e "$app" ]]; then python3 -I scripts/albor/check-debug.py "$app"; fi
   mkdir -p build
   xcodebuild -project Nook.xcodeproj -scheme Nook -configuration Debug -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build > build/xcodebuild.log 2>&1 \
     || { grep -E 'error:' build/xcodebuild.log | sort -u | head -20; echo BUILD FAILED; exit 1 }
   echo BUILD SUCCEEDED
+  python3 -I scripts/albor/check-debug.py "$app"
   # The app menu, About and Quit read CFBundleName; Xcode's generated Info.plist keeps it at PRODUCT_NAME.
   /usr/libexec/PlistBuddy -c "Set :CFBundleName Albor Debug" "$app/Contents/Info.plist"
   scripts/albor/sign "$app" >/dev/null 2>&1
 fi
-pkill -f "$app/Contents/MacOS/Albor" 2>/dev/null && sleep 1 || true
-open --env ALBOR_SNAPSHOT_DIR="$root/build/snap" "$app"
+python3 -I scripts/albor/check-debug.py "$app"
+open --env ALBOR_SNAPSHOT_DIR="$root/build/snap" "$root/$app"

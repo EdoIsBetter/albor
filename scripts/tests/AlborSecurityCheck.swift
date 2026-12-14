@@ -9,7 +9,7 @@ import NookSettings
 @main @MainActor
 struct AlborSecurityCheck {
     static func main() async throws {
-        precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true)
+        requireDebugProfile()
         AlborKeychainGate.isHeld = true
         _ = NSApplication.shared
         let settings = NookSettingsService()

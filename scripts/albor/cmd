@@ -5,6 +5,7 @@
 root=${0:A:h:h:h}
 dir=${2:-$root/build/snap}
 if [[ "$1" == new-window ]]; then
+  python3 -I "$root/scripts/albor/check-debug.py" "$root/build/dd/Build/Products/Debug/Albor.app" || exit 1
   open --env ALBOR_SNAPSHOT_DIR="$root/build/snap" "$root/build/dd/Build/Products/Debug/Albor.app"; sleep 2; exit
 fi
 print -n "$1" > "$dir/command"; sleep 1.2

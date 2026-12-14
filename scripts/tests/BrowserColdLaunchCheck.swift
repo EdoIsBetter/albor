@@ -11,8 +11,7 @@ import NookWeb
 struct BrowserColdLaunchCheck {
     @MainActor
     static func main() {
-        precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true,
-                     "Run through check-browser-windows.py to isolate application data")
+        requireDebugProfile()
         AlborKeychainGate.isHeld = true
 
         let defaults = UserDefaults.standard

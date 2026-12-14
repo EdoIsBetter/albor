@@ -11,8 +11,7 @@ import NookWeb
 struct BrowserWindowOpeningCheck {
     @MainActor
     static func main() async throws {
-        precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true,
-                     "Run through check-browser-windows.py to isolate application data")
+        requireDebugProfile()
         AlborKeychainGate.isHeld = true
 
         let app = NSApplication.shared
@@ -248,7 +247,6 @@ struct BrowserWindowOpeningCheck {
             restoredRegistry.unregister(window.id)
         }
 
-        UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
         print("Browser window opening checks passed: readiness, reuse, distinct windows, registration, external bursts, mini promotion, routing, private exclusion, regular-window recency, and saved-window restoration")
         exit(0)
     }

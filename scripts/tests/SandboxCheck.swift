@@ -9,7 +9,7 @@ import NookSettings
 @main @MainActor
 struct SandboxCheck {
     static func main() async throws {
-        precondition(Bundle.main.bundleIdentifier?.hasPrefix("com.nook.window-check.") == true)
+        precondition(Bundle.main.bundleIdentifier == "org.alborbrowser.albor.debug")
         AlborKeychainGate.isHeld = true
         _ = NSApplication.shared
         let home = URL(fileURLWithPath: NSHomeDirectory())

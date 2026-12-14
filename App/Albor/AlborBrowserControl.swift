@@ -12,6 +12,7 @@ import SwiftUI
 final class AlborBrowserControlStatus {
     static let shared = AlborBrowserControlStatus()
     var running = false
+    var failed = false
 }
 
 /// One listener lifetime. Only CryptoKit compares the fixed-size authenticators.

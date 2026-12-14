@@ -75,11 +75,18 @@ struct AlborSecurityCheck {
         server.configure(browserManager: manager, enabled: false)
         precondition(!status.running && !FileManager.default.fileExists(atPath: file.path))
         defer { server.stop() }
+        precondition(DevMCPServer.localParameters().allowLocalEndpointReuse)
         var previous: String?
+        var stopped: ContinuousClock.Instant?
         for _ in 0..<2 {
             server.applyEnabledSetting(true)
             for _ in 0..<100 where !status.running { try await Task.sleep(nanoseconds: 30_000_000) }
-            precondition(status.running)
+            precondition(status.running && !status.failed)
+            if let stopped {
+                let elapsed = stopped.duration(to: .now)
+                precondition(elapsed < .seconds(5))
+                print("PASS loopback restart reached ready in", elapsed)
+            }
             let token = try String(contentsOf: file, encoding: .utf8)
             precondition(!token.isEmpty && token != previous)
             previous = token
@@ -92,9 +99,17 @@ struct AlborSecurityCheck {
             defer { client.invalidateAndCancel() }
             let (_, response) = try await client.data(for: request)
             precondition((response as? HTTPURLResponse)?.statusCode == 200)
-            server.stop()
+            stopped = .now
+            server.applyEnabledSetting(false)
             precondition(!status.running && !FileManager.default.fileExists(atPath: file.path))
         }
+        // A directory in place of the token file forces a startup failure.
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        server.applyEnabledSetting(true)
+        precondition(status.failed && !status.running)
+        server.applyEnabledSetting(false)
+        precondition(!status.failed)
+        try FileManager.default.removeItem(at: file)
         let testFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         var access = try AlborControlAccess(file: testFile, port: 47823)
         defer { try? access.invalidate() }

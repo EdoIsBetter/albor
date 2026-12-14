@@ -54,6 +54,7 @@ final class DevMCPServer {
 
     static func localParameters() -> NWParameters {
         let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
         params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port)
         return params
     }
@@ -79,6 +80,7 @@ final class DevMCPServer {
     func stop() {
         generation = UUID()
         AlborBrowserControlStatus.shared.running = false
+        AlborBrowserControlStatus.shared.failed = false
         do { try access?.invalidate() } catch { Self.log.error("Unable to remove the expired control token") }
         access = nil
         listener?.cancel()
@@ -89,8 +91,15 @@ final class DevMCPServer {
         Self.log.notice("listener stopped")
     }
 
+    private func startFailed() {
+        stop()
+        AlborBrowserControlStatus.shared.failed = true
+        Self.log.error("Browser control could not start")
+    }
+
     func start(browserManager: BrowserManager) {
         guard listener == nil else { return }
+        AlborBrowserControlStatus.shared.failed = false
         self.browserManager = browserManager
         do {
             let listener = try NWListener(using: Self.localParameters())
@@ -107,7 +116,7 @@ final class DevMCPServer {
                     guard let self, self.generation == current else { return }
                     switch state {
                     case .ready: AlborBrowserControlStatus.shared.running = true
-                    case .failed, .cancelled: self.stop()
+                    case .failed, .cancelled: self.startFailed()
                     default: break
                     }
                 }
@@ -115,8 +124,7 @@ final class DevMCPServer {
             self.listener = listener
             listener.start(queue: queue)
         } catch {
-            stop()
-            Self.log.error("Browser control could not start")
+            startFailed()
         }
     }
 

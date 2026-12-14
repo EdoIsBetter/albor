@@ -37,6 +37,12 @@ struct SettingsDeveloperTab: View {
                         Text("Serves MCP on 127.0.0.1:47823 so a coding agent can drive Albor")
                             .font(NookDesign.Font.caption)
                             .foregroundStyle(.secondary)
+                        if AlborBrowserControlStatus.shared.failed {
+                            Text("Browser control couldn’t start. Another app may be using the port. Turn it off and on to try again.")
+                                .font(NookDesign.Font.caption)
+                                .foregroundStyle(NookDesign.Surface.caution)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .disabled(!settings.developerModeEnabled)

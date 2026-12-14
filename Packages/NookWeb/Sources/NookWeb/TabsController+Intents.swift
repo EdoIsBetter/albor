@@ -117,6 +117,7 @@ extension TabsController {
         session.detachedProfile = profile
         session.detachedWindow = window(for: opener)
         session.popupOpenerID = opener.itemID
+        session.inheritedProtectionSpace = opener.protectionSpace
         // A sign-in flow run for an extension may end in this window. It then closes too.
         if let ends = opener.navigationInterceptor {
             session.navigationInterceptor = { [weak session] url in

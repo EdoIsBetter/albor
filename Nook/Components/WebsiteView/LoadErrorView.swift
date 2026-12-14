@@ -20,7 +20,10 @@ struct LoadErrorView: View {
     var body: some View {
         if let error = session.loadError {
             let host = error.url.host ?? error.url.absoluteString
-            let copy = Self.copy(for: error, host: host)
+            let warning = session.httpWarningHost
+            let copy = warning.map { (title: "\($0) doesn't support a secure connection",
+                                      body: "Over HTTP, others on your network could see or change what you send and receive.") }
+                ?? Self.copy(for: error, host: host)
             VStack(spacing: NookDesign.Spacing.xxxl) {
                 NookCornerScene(lampLit: error.kind != .offline)
                     .frame(maxWidth: Self.sceneWidth)
@@ -34,8 +37,16 @@ struct LoadErrorView: View {
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: Self.textWidth)
-                DialogFooter(rightButtons: buttons)
-                    .fixedSize()
+                if warning != nil {
+                    HStack(spacing: NookDesign.Spacing.md) {
+                        Button("Continue over HTTP") { session.continueOverHTTP() }
+                        Button("Go back") { session.leaveFailedLoad() }
+                            .keyboardShortcut(.defaultAction)
+                    }
+                } else {
+                    DialogFooter(rightButtons: buttons)
+                        .fixedSize()
+                }
             }
             .padding(Self.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -490,6 +490,7 @@ struct AlborSecurityCheck {
             precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
             session.applyProtection(to: preferences, for: URL(string: "http://localhost/")!)
             precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
+            precondition(config.upgradeKnownHostsToHTTPS)
             precondition(!view.isInspectable && view.configuration.preferences.isFraudulentWebsiteWarningEnabled)
             tabs.setDeveloperMode(true)
             precondition(view.isInspectable)
@@ -499,6 +500,40 @@ struct AlborSecurityCheck {
             tabs.setDeveloperMode(false)
             precondition(!view.isInspectable && !popup.isInspectable)
         }
+        let a = UUID(), b = UUID()
+        let url = URL(string: "http://example.invalid/path")!
+        let protected = PageSession(itemID: UUID(), url: url, title: "", isPrivate: false, controller: tabs)
+        protected.inheritedProtectionSpace = a
+        AlborNavigationPolicy.setStrict(true, for: a)
+        UserDefaults.standard.set(true, forKey: AlborNavigationPolicy.httpsKey)
+        let prefs = WKWebpagePreferences()
+        protected.applyProtection(to: prefs, for: url)
+        precondition(prefs.isLockdownModeEnabled && prefs.preferredHTTPSNavigationPolicy == .errorOnFailure)
+        protected.inheritedProtectionSpace = b
+        precondition(!protected.strictProtection)
+        for host in ["localhost", "127.0.0.1", "printer.local", "10.1.1.2", "172.16.0.1", "172.31.0.1", "192.168.1.1"] {
+            precondition(!AlborNavigationPolicy.needsHTTPS(URL(string: "http://" + host)!))
+        }
+        for host in ["172.15.0.1", "172.32.0.1", "10.1.2.3.invalid", "router.local.invalid"] {
+            precondition(AlborNavigationPolicy.needsHTTPS(URL(string: "http://" + host)!))
+        }
+        protected.rememberUpgrade(URLRequest(url: URL(string: "https://example.invalid/")!), direct: true)
+        precondition(protected.pendingHTTP?.scheme == "http")
+        var form = URLRequest(url: url)
+        form.httpMethod = "POST"
+        protected.rememberUpgrade(form)
+        precondition(protected.pendingHTTP == nil)
+        protected.rememberUpgrade(URLRequest(url: url))
+        protected.loadError = PageLoadError(error: URLError(.serverCertificateUntrusted), attempted: url)
+        precondition(protected.httpWarningHost == nil)
+        protected.loadError = PageLoadError(error: URLError(.cannotConnectToHost), attempted: url)
+        precondition(protected.httpWarningHost == url.host)
+        AlborNavigationPolicy.allow(url.host!)
+        protected.applyProtection(to: prefs, for: url)
+        precondition(prefs.preferredHTTPSNavigationPolicy == .keepAsRequested)
+        precondition(AlborNavigationPolicy.needsHTTPS(URL(string: "http://other.example.invalid")!))
+        UserDefaults.standard.removeObject(forKey: AlborNavigationPolicy.httpsKey)
+        print("PASS HTTPS only, exact exceptions, private addresses and per-space WebKit preferences")
         let local = URL(string: "https://router.local:8443/")!
         let device = URLProtectionSpace(host: "router.local", port: 8443, protocol: "https",
                                         realm: nil, authenticationMethod: NSURLAuthenticationMethodServerTrust)

@@ -33,6 +33,7 @@ public class BrowserConfiguration {
 
         // Core WebKit preferences for extensions
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.upgradeKnownHostsToHTTPS = true
         config.preferences.isFraudulentWebsiteWarningEnabled = true
 
         // Media settings — use macOS default (no restrictions, matching Safari behavior).
@@ -134,6 +135,7 @@ public class BrowserConfiguration {
         // Private pages keep the controller; WebKit runs only extensions with
         // `hasAccessToPrivateData` in a non-persistent store's pages.
         config.websiteDataStore = profile.dataStore
+        config.upgradeKnownHostsToHTTPS = true
         config.preferences.isFraudulentWebsiteWarningEnabled = true
 
         return config

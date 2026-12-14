@@ -14,6 +14,7 @@ import NookSettings
 import NookWeb
 
 struct PrivacySettingsView: View {
+    @AppStorage(AlborNavigationPolicy.httpsKey) private var httpsOnly = false
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(\.nookSettings) var nookSettings
     @Environment(\.showSettingsSubPane) private var showSettingsSubPane
@@ -51,6 +52,11 @@ struct PrivacySettingsView: View {
                     "Warn before opening a site over HTTP",
                     detail: "Albor tries HTTPS first on public sites. Ask before using unencrypted HTTP, including on local networks.",
                     isOn: $settings.warnBeforeHTTP
+                )
+                settingToggle(
+                    "HTTPS only",
+                    detail: "Always use a secure connection, and ask before opening a site that doesn't have one. Doesn't apply to local addresses, like your router.",
+                    isOn: $httpsOnly
                 )
             }
 

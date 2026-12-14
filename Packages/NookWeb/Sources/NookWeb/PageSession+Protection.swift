@@ -32,9 +32,13 @@ extension PageSession {
     }
 
     func applyProtection(to preferences: WKWebpagePreferences, for url: URL) {
+        // Never disable device-wide Lockdown Mode.
+        if strictProtection { preferences.isLockdownModeEnabled = true }
         // A background agent cannot consent to a downgrade for the user.
-        if isAgentPage {
+        if isAgentPage || AlborNavigationPolicy.needsHTTPS(url) {
             preferences.preferredHTTPSNavigationPolicy = .errorOnFailure
+        } else if AlborNavigationPolicy.httpsOnly && url.scheme == "http" {
+            preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
         } else {
             preferences.preferredHTTPSNavigationPolicy = controller?.settings.warnBeforeHTTP == false
                 ? .automaticFallbackToHTTP : .userMediatedFallbackToHTTP

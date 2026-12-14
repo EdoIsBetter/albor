@@ -76,6 +76,7 @@ extension PageSession: WKNavigationDelegate {
         didCommit navigation: WKNavigation!
     ) {
         loadingState = .didCommit
+        pendingHTTP = nil
         loadError = nil
         nookBeganNavigation = false
         navigationRewrites = 0
@@ -348,6 +349,7 @@ extension PageSession: WKNavigationDelegate {
     ) {
         if navigationAction.targetFrame?.isMainFrame == true, let url = navigationAction.request.url {
             applyProtection(to: preferences, for: url)
+            rememberUpgrade(navigationAction.request, direct: navigationAction.navigationType == .other)
         }
         self.webView(webView, decidePolicyFor: navigationAction) { policy in
             #if os(macOS)
@@ -355,6 +357,7 @@ extension PageSession: WKNavigationDelegate {
             // an explicitly requested local HTTP load here, after routing and rewrites.
             if policy == .allow, navigationAction.targetFrame?.isMainFrame == true,
                let url = navigationAction.request.url, Self.requiresLocalHTTPPrompt(url),
+               preferences.preferredHTTPSNavigationPolicy != .keepAsRequested,
                preferences.preferredHTTPSNavigationPolicy != .automaticFallbackToHTTP {
                 guard !self.isAgentPage, let window = webView.window, window.attachedSheet == nil,
                       let host = url.host else { decisionHandler(.cancel, preferences); return }

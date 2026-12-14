@@ -1,0 +1,71 @@
+// Licensed under GPL-3.0. See LICENSE.
+import Foundation
+import WebKit
+
+@MainActor
+public enum AlborNavigationPolicy {
+    public static let httpsKey = "albor.httpsOnly"
+    static var httpsOnly: Bool { UserDefaults.standard.bool(forKey: httpsKey) }
+    // A site exception stays in this process only. No wildcard or subdomain matching.
+    private static var allowed = Set<String>()
+
+    public static func strict(_ space: UUID) -> Bool {
+        UserDefaults.standard.bool(forKey: "albor.strict." + space.uuidString)
+    }
+
+    public static func setStrict(_ value: Bool, for space: UUID) {
+        UserDefaults.standard.set(value, forKey: "albor.strict." + space.uuidString)
+    }
+
+    static func needsHTTPS(_ url: URL) -> Bool {
+        guard httpsOnly, let host = url.host?.lowercased(), !host.isEmpty else { return false }
+        return !LocalNetworkHost.contains(host) && !allowed.contains(host)
+    }
+
+    static func allow(_ host: String) {
+        allowed.insert(host.lowercased())
+    }
+}
+
+extension PageSession {
+    var protectionSpace: UUID? {
+        controller?.spaceID(of: itemID) ?? inheritedProtectionSpace ?? detachedWindow?.spaceID
+    }
+
+    var strictProtection: Bool {
+        guard let id = protectionSpace else { return false }
+        return AlborNavigationPolicy.strict(id)
+    }
+
+    // Only keep the original safe-to-repeat GET. Never resend a form or credentials.
+    func rememberUpgrade(_ request: URLRequest, direct: Bool = false) {
+        pendingHTTP = nil
+        guard let url = request.url, request.httpMethod == "GET",
+              url.user == nil, url.password == nil, request.httpBody == nil, request.httpBodyStream == nil,
+              !isAgentPage, AlborNavigationPolicy.needsHTTPS(url) else { return }
+        if url.scheme == "http" {
+            pendingHTTP = url
+        } else if direct, url.scheme == "https", url.query == nil, url.fragment == nil,
+                  url.port == nil, url.path.isEmpty || url.path == "/" {
+            // Bare addresses normalize to HTTPS before WebKit sees the request.
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.scheme = "http"
+            pendingHTTP = components?.url
+        }
+    }
+
+    public var httpWarningHost: String? {
+        guard !isAgentPage, let error = loadError, let original = pendingHTTP,
+              let host = original.host, error.url.host?.lowercased() == host.lowercased(),
+              error.kind != .offline, error.kind != .hostNotFound, error.kind != .certificate,
+              AlborNavigationPolicy.needsHTTPS(original) else { return nil }
+        return host
+    }
+
+    public func continueOverHTTP() {
+        guard let host = httpWarningHost, let original = pendingHTTP else { return }
+        AlborNavigationPolicy.allow(host)
+        pendingHTTP = nil
+        load(original)
+    }
+}

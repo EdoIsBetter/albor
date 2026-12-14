@@ -168,20 +168,18 @@ private struct SpaceColumn: View {
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .help("Move this space")
                 Spacer()
-                Menu {
-                    Button("Open") { onOpen() }
-                    Button("Rename…") { draftName = space.name; renaming = true }
-                    Button("Edit Theme Colour…") { showThemeEditor = true }
-                    Button("Change Icon…") { draftIcon = space.icon; showIconPicker = true }
-                    Divider()
-                    Button("Delete Space…", role: .destructive) { confirmDelete = true }
-                        .disabled(order.count <= 1)
+                Button {
+                    AlborSpaceMenu(space: space.id, canDelete: order.count > 1, open: onOpen,
+                        rename: { draftName = space.name; renaming = true },
+                        theme: { showThemeEditor = true },
+                        icon: { draftIcon = space.icon; showIconPicker = true },
+                        delete: { confirmDelete = true }).show(at: NSEvent.mouseLocation)
                 } label: {
                     AlborIcon(.more)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .buttonStyle(.plain).fixedSize()
                 .help("More for this space")
                 .popover(isPresented: $showIconPicker) {
                     SpaceIconPicker(icon: $draftIcon) {

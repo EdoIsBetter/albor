@@ -42,10 +42,12 @@ extension PageSession {
     // Only keep the original safe-to-repeat GET. Never resend a form or credentials.
     func rememberUpgrade(_ request: URLRequest, direct: Bool = false) {
         pendingHTTP = nil
+        requestedHTTP = false
         guard let url = request.url, request.httpMethod == "GET",
               url.user == nil, url.password == nil, request.httpBody == nil, request.httpBodyStream == nil,
               !isAgentPage, AlborNavigationPolicy.needsHTTPS(url) else { return }
         if url.scheme == "http" {
+            requestedHTTP = true
             pendingHTTP = url
         } else if direct, url.scheme == "https", url.query == nil, url.fragment == nil,
                   url.port == nil, url.path.isEmpty || url.path == "/" {
@@ -59,7 +61,9 @@ extension PageSession {
     public var httpWarningHost: String? {
         guard !isAgentPage, let error = loadError, let original = pendingHTTP,
               let host = original.host, error.url.host?.lowercased() == host.lowercased(),
-              error.kind != .offline, error.kind != .hostNotFound, error.kind != .certificate,
+              error.kind != .offline, error.kind != .hostNotFound,
+              // Never suggest a downgrade for a certificate failure on an HTTPS address.
+              error.kind != .certificate || requestedHTTP,
               AlborNavigationPolicy.needsHTTPS(original) else { return nil }
         return host
     }

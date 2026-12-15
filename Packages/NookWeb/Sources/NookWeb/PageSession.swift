@@ -46,6 +46,7 @@ public final class PageSession: NSObject, Identifiable {
     @ObservationIgnored var popupOpenerID: UUID?
     @ObservationIgnored var inheritedProtectionSpace: UUID?
     var pendingHTTP: URL?
+    var requestedHTTP = false
     /// Runs when the page calls `window.close()`, so Peek or the mini window can close.
     @ObservationIgnored public var onClose: (() -> Void)?
     /// Asked about each main-frame address before it loads. True ends the navigation there:

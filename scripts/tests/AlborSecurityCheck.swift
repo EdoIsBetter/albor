@@ -626,13 +626,24 @@ struct AlborSecurityCheck {
         }
         protected.rememberUpgrade(URLRequest(url: URL(string: "https://example.invalid/")!), direct: true)
         precondition(protected.pendingHTTP?.scheme == "http")
+        let untrusted = URLError(.serverCertificateUntrusted)
+        let secure = URL(string: "https://example.invalid/")!
+        protected.loadError = PageLoadError(error: untrusted, attempted: secure)
+        precondition(protected.httpWarningHost == nil)
         var form = URLRequest(url: url)
         form.httpMethod = "POST"
         protected.rememberUpgrade(form)
         precondition(protected.pendingHTTP == nil)
         protected.rememberUpgrade(URLRequest(url: url))
-        protected.loadError = PageLoadError(error: URLError(.serverCertificateUntrusted), attempted: url)
+        let upgraded = URL(string: "https://example.invalid/path")!
+        protected.loadError = PageLoadError(error: untrusted, attempted: upgraded)
+        precondition(protected.loadError?.kind == .certificate && protected.httpWarningHost == url.host)
+        precondition(protected.pendingHTTP == url && AlborNavigationPolicy.needsHTTPS(url))
+        protected.loadError = PageLoadError(error: untrusted, attempted: URL(string: "https://other.invalid/")!)
         precondition(protected.httpWarningHost == nil)
+        protected.loadError = PageLoadError(error: URLError(.notConnectedToInternet), attempted: upgraded)
+        precondition(protected.httpWarningHost == nil)
+        print("PASS HTTPS certificate warning only for an explicit HTTP request to the same host")
         protected.loadError = PageLoadError(error: URLError(.cannotConnectToHost), attempted: url)
         precondition(protected.httpWarningHost == url.host)
         AlborNavigationPolicy.allow(url.host!)

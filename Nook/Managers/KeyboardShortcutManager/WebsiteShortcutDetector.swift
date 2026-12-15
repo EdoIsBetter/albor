@@ -74,9 +74,9 @@ class WebsiteShortcutDetector {
 
     func configure(webView: WKWebView) {
         instrumentedWebViews.add(webView)
-        let script = WebsiteShortcutProfile.isFeatureEnabled
-            ? Self.jsDetectionScript
-            : "window.__nookStopShortcutDetection?.();"
+        // Albor (13 Dec 2026): pages get shortcuts first (KeyboardShortcutManager), so their
+        // listeners are no longer watched; the script only stops any detection already running.
+        let script = "window.__nookStopShortcutDetection?.();"
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
     

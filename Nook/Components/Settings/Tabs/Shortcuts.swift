@@ -25,12 +25,12 @@ struct ShortcutsSettingsView: View {
             Section {
                 SidebarMenuSearchField(prompt: "Search shortcuts...", text: $searchText)
 
-                Toggle("Detect Website Shortcuts", isOn: Binding(
+                Toggle("Websites Use Their Own Shortcuts First", isOn: Binding(
                     get: { WebsiteShortcutProfile.isFeatureEnabled },
                     set: { WebsiteShortcutProfile.isFeatureEnabled = $0 }
                 ))
             } footer: {
-                Text("When a website uses the same shortcut, press once for the website, twice for Albor.")
+                Text("As in Safari and Chrome, a website that has its own shortcut keeps it. Opening, closing and switching tabs and windows always stay with Albor.")
             }
 
             ForEach(ShortcutCategory.allCases, id: \.self) { category in

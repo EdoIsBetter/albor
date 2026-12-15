@@ -44,14 +44,17 @@ class KeyboardShortcutManager {
     /// Detector for website keyboard shortcut conflicts
     let websiteShortcutDetector = WebsiteShortcutDetector()
 
-    /// Actions a page's self-reported shortcuts never take the first press of. The report
-    /// comes from the page, so a site could otherwise swallow the keys that leave it.
-    /// Keyed by action so a rebound shortcut stays covered; built-in site profiles are
-    /// not affected.
+    /// Actions that never go to the page first (Albor, 13 Dec 2026: as Chrome's reserved keys), so
+    /// a site can't swallow the keys that open, close or leave it. Keyed by action so a rebound
+    /// shortcut stays covered.
     private static let neverYieldedToPageReports: Set<ShortcutAction> = [
         .closeTab, .closeWindow, .closeBrowser, .newTab, .newWindow,
         .focusAddressBar, .openCommandPalette, .toggleFullScreen,
+        .nextTab, .previousTab, .undoCloseTab,
     ]
+
+    /// The shortcut last given to the page, to know it when WebKit sends it back unclaimed.
+    private var keySentToPage: (time: TimeInterval, code: UInt16)?
 
     init() {
         loadShortcuts()
@@ -270,26 +273,21 @@ class KeyboardShortcutManager {
               shortcut.isEnabled else {
             return false
         }
-        
 
-        // MARK: - Website Shortcut Conflict Resolution
-        // Check if this shortcut conflicts with a website shortcut
-        // Peek covers the tab the detector would look at, so its keys never yield to the site below.
-        if let windowId = windowRegistry?.activeWindow?.id,
-           browserManager?.peekManager.windowId != windowId || browserManager?.peekManager.page == nil {
-            let shouldPass = websiteShortcutDetector.shouldPassToWebsite(
-                keyCombination,
-                windowId: windowId,
-                nookActionName: shortcut.action.displayName,
-                allowPageReports: !Self.neverYieldedToPageReports.contains(shortcut.action)
-            )
-            
-            if shouldPass {
-                // First press: Forward event directly to the WebView
-                forwardEventToWebView(event)
-                return true // We handled it (by forwarding)
+        // Albor (owner, 13 Dec 2026): as in Safari and Chrome, the page gets a shortcut first. A page
+        // with its own (Google Docs' Find) claims the key by cancelling it, and keeps it. A key the page
+        // leaves, WebKit sends again; that second pass, the same event, runs Albor's action. Keys that
+        // open, close or leave tabs and windows never go to the page (Chrome's reserved keys). No list of sites.
+        if WebsiteShortcutProfile.isFeatureEnabled, !Self.neverYieldedToPageReports.contains(shortcut.action),
+           (event.window ?? NSApp.keyWindow)?.firstResponder is WKWebView {
+            if let sent = keySentToPage, sent.time == event.timestamp, sent.code == event.keyCode {
+                keySentToPage = nil
+            } else {
+                keySentToPage = (event.timestamp, event.keyCode)
+                return false
             }
         }
+        
 
         // Read now: the action runs on the next turn of the run loop, when this event is gone.
         lastShortcutWasControlTab = Self.isControlTab(event)

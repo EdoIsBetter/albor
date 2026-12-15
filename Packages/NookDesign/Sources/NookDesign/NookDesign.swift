@@ -423,11 +423,11 @@ public enum NookDesign {
                 return white >= 4.5 || white >= black ? .white : .black
             })
         }
-        /// The warm grey as a main action: OKLCH 0.55 in light (white text 4.9:1), the plain tint in dark.
+        /// The neutral grey as a main action: #6E6E6E in light (white text 5.1:1), the plain tint in dark (owner, 13 Dec 2026; was warm #797065).
         static let alborActionNeutral = NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 ? alborNeutralTint
-                : NSColor(srgbRed: 0x79 / 255, green: 0x70 / 255, blue: 0x65 / 255, alpha: 1)
+                : NSColor(srgbRed: 0x6E / 255, green: 0x6E / 255, blue: 0x6E / 255, alpha: 1)
         }
         /// A status colour as a button fill: muted toward the window neutral, as `primary` is.
         public static func status(_ color: Color) -> Color { mix(alborWin, color, light: 0.82, dark: 0.72) }

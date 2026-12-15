@@ -623,7 +623,7 @@ struct WindowView: View {
     // MARK: - Layout Components
 
     /// The current space's colour: its theme's first colour, else its accent; nil for a private
-    /// window (the warm grey).
+    /// window (the neutral grey).
     /// The space colour made readable for accents (WCAG 3:1 for graphics).
     private var alborSpaceInk: Color? {
         alborSpaceTint.map { NookDesign.Surface.readable($0, minimum: 3) }
@@ -639,7 +639,7 @@ struct WindowView: View {
     }
 
     /// The current space's main-action colour: its theme's first colour, else its accent, deepened
-    /// in light mode (`SpaceTheme.alborActionColor`); nil for a private window (the deep warm grey).
+    /// in light mode (`SpaceTheme.alborActionColor`); nil for a private window (the neutral grey).
     private var alborSpaceAccent: Color? {
         guard !windowState.isIncognito, let id = windowState.spaceID, let space = tabs.space(id) else { return nil }
         return space.alborKeyPoint(draft: windowState.spaceDraftTheme).map { .alborAction($0) }

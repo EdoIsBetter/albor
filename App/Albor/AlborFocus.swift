@@ -324,7 +324,7 @@ final class AlborFocus {
         <!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>You're focusing</title>
         <style>
         :root{--bg:#FFFFFF;--ink:#1C1C1C;--ink2:rgba(28,28,28,.58);--ctl:rgba(28,28,28,.05);--edge:rgba(28,28,28,.08);--track:rgba(28,28,28,.09)}
-        @media (prefers-color-scheme:dark){:root{--bg:#1F1D1B;--ink:rgba(255,250,242,.94);--ink2:rgba(255,250,242,.58);--ctl:rgba(255,255,255,.07);--edge:rgba(255,255,255,.08);--track:rgba(255,250,242,.10)}}
+        @media (prefers-color-scheme:dark){:root{--bg:#1C1C1C;--ink:rgba(255,255,255,.94);--ink2:rgba(255,255,255,.58);--ctl:rgba(255,255,255,.07);--edge:rgba(255,255,255,.08);--track:rgba(255,255,255,.10)}}
         html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:500 13px/18px -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
         main{height:100%;display:grid;place-items:center}
         .c{width:380px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}

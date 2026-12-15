@@ -37,7 +37,7 @@ public enum AlborFolderColor: String, CaseIterable, Codable, Sendable {
         case .blue: NSColor(srgbRed: 0x55 / 255, green: 0x89 / 255, blue: 0xEA / 255, alpha: 1)
         case .purple: NSColor(srgbRed: 0x98 / 255, green: 0x78 / 255, blue: 0xDE / 255, alpha: 1)
         case .pink: NSColor(srgbRed: 0xDE / 255, green: 0x74 / 255, blue: 0xA6 / 255, alpha: 1)
-        case .graphite: NSColor(srgbRed: 0x8C / 255, green: 0x88 / 255, blue: 0x82 / 255, alpha: 1)
+        case .graphite: NSColor(srgbRed: 0x8A / 255, green: 0x8A / 255, blue: 0x8A / 255, alpha: 1)  // neutral (owner, 13 Dec 2026; was warm #8C8882)
         }
     }
 

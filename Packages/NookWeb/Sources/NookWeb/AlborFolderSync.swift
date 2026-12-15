@@ -287,6 +287,11 @@ public final class AlborFolderSync {
                 let (data, counter) = try seal.open(bytes, mac: mac, after: previous)
                 let file = try decoder.decode(SyncFile.self, from: data)
                 guard file.device == mac else { throw AlborSyncSeal.Failure.invalid }
+                if counter == previous {
+                    lastRead[mac] = digest
+                    count += 1
+                    continue
+                }
                 merge(file.tree, into: tabs)
                 merge(file.settings)
                 if let marks = file.bookmarks { AlborBookmarkStore.shared.merge(marks) }

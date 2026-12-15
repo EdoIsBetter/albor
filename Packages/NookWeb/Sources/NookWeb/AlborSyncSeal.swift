@@ -73,7 +73,7 @@ struct AlborSyncSeal: Codable {
         let bytes = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: data.dropFirst(9)),
                                        using: key(mac), authenticating: aad)
         let counter = header.dropFirst().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-        guard counter > after else { throw Failure.replay }
+        guard counter > 0, counter >= after else { throw Failure.replay }
         return (bytes, counter)
     }
 

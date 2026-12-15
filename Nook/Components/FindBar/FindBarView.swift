@@ -32,11 +32,14 @@ struct FindBarView: View {
                     HStack(spacing: 8) {
                         // Search icon + text field - integrated without sub-box
                         HStack(spacing: 6) {
+                            // Albor (owner, 13 Dec 2026): the soft system grey vanished on the bar's
+                            // mid-grey glass. The icon, hint and count use the arrows' full text colour.
                             Image(systemName: "magnifyingglass")
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.primary)
                                 .font(NookDesign.Font.body)
 
-                            TextField("Find in page", text: $findManager.searchText)
+                            TextField("Find in page", text: $findManager.searchText,
+                                      prompt: Text("Find in page").foregroundStyle(.primary))
                                 .textFieldStyle(.plain)
                                 .font(NookDesign.Font.body)
                                 .frame(width: 160)
@@ -54,11 +57,11 @@ struct FindBarView: View {
                             if findManager.matchCount > 0 {
                                 Text("\(findManager.currentMatchIndex) of \(findManager.matchCount)")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.primary)
                             } else if !findManager.searchText.isEmpty {
                                 Text("0/0")
                                     .font(.caption)
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.primary)
                             } else {
                                 // Placeholder to maintain width when empty
                                 Text("0/0")

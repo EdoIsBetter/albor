@@ -23,7 +23,7 @@ final class ExtensionPopupWindow: NSObject, WKWebExtensionWindow, NSWindowDelega
 
     private weak var controller: WKWebExtensionController?
     private let onClose: (ExtensionPopupWindow) -> Void
-    private var uiDelegate: PopupUIDelegate?
+    private(set) var uiDelegate: PopupUIDelegate?
 
     private static let defaultSize = CGSize(width: 380, height: 630)
 
@@ -49,6 +49,7 @@ final class ExtensionPopupWindow: NSObject, WKWebExtensionWindow, NSWindowDelega
 
         AlborInspection.register(webView)
         let delegate = PopupUIDelegate(webView: webView)
+        delegate.closePopup = { [weak window] in window?.performClose(nil) }
         uiDelegate = delegate
         webView.uiDelegate = delegate
         PopupClipboardHandler.install(on: webView, retainedBy: .shared)

@@ -53,6 +53,11 @@ extension ExtensionManager {
             // WKWebExtension framework uses its own internal delegate to load
             // webkit-extension:// URLs. Overriding it breaks popup loading.
             let delegate = PopupUIDelegate(webView: webView)
+            delegate.openLink = { [weak self, weak extensionContext] url in
+                guard let extensionContext else { return }
+                self?.openPopupLink(url, for: extensionContext)
+            }
+            delegate.closePopup = { [weak popover] in popover?.performClose(nil) }
             self.popupUIDelegate = delegate
             webView.uiDelegate = delegate
 
@@ -360,6 +365,14 @@ extension ExtensionManager {
         browserManagerRef?.tabs.open(url: url, in: window, placement: placement, parent: parent)
     }
 
+    /// Albor: a popup's `window.open` or new-window link, as a tab in front, like `tabs.create`.
+    private func openPopupLink(_ url: URL, for extensionContext: WKWebExtensionContext) {
+        guard Self.extensionMayOpen(url, for: extensionContext), let window = targetWindow(nil) else { return }
+        let id = openExtensionTab(url, in: window, placement: .newTab)
+        // `window.open` opened it, so the page may close it (a sign-in tab once it is done).
+        id.flatMap { browserManagerRef?.tabs.session(for: $0) }?.mayCloseItself = true
+    }
+
     /// One extension page in its own window, for `chrome.windows.create({type: "popup"})`.
     private func openExtensionPopupWindow(
         _ url: URL, configuration: WKWebExtension.WindowConfiguration,
@@ -385,6 +398,10 @@ extension ExtensionManager {
                 self?.extensionPopupWindows.removeAll { $0 === window }
                 closed?()
             })
+        popup.uiDelegate?.openLink = { [weak self, weak extensionContext] url in
+            guard let extensionContext else { return }
+            self?.openPopupLink(url, for: extensionContext)
+        }
         extensionPopupWindows.append(popup)
         controller.didOpenWindow(popup)
         controller.didOpenTab(popup.tab)
@@ -964,6 +981,7 @@ extension ExtensionManager {
             extensionDisplayName: displayName,
             isRuntimeRequest: true,
             onDecision: { [weak self] _, grantedMatches in
+                AlborExtensionSites.settle(extensionContext, adding: grantedMatches)
                 for m in matchPatterns {
                     extensionContext.setPermissionStatus(
                         grantedMatches.contains(m)
@@ -972,6 +990,7 @@ extension ExtensionManager {
                     )
                 }
                 completionHandler(grantedMatches, nil)
+                AlborExtensionSites.settle(extensionContext)
                 self?.persistGrantedOptionalPermissions(
                     for: extensionContext,
                     matchPatterns: grantedMatches
@@ -1032,7 +1051,10 @@ extension ExtensionManager {
         }
 
         let urlStrings = needsPrompt.map { $0.absoluteString }.sorted()
-        let decide = ResumeOnce(fallback: false) { completionHandler($0 ? urls : granted, nil) }
+        let decide = ResumeOnce(fallback: false) {
+            completionHandler($0 ? urls : granted, nil)
+            AlborExtensionSites.settle(extensionContext)
+        }
 
         bm.showDialog {
             StandardDialog(

@@ -94,7 +94,7 @@ extension PageSession: WKUIDelegate {
         // The view WebKit would make for this popup carries the extension's configuration, which
         // is for its own pages. A web link out of an extension page opens as an ordinary tab.
         if viewExtensionOrigin != nil, let url, Self.extensionOrigin(of: url) == nil {
-            openInNewTab(url, foreground: true)
+            openInNewTab(url, foreground: true, mayCloseItself: true)
             return nil
         }
 
@@ -241,7 +241,7 @@ extension PageSession: WKUIDelegate {
 
     /// A popup that finished (a sign-in window) closes itself; only detached pages act on it.
     public func webViewDidClose(_ webView: WKWebView) {
-        onClose?()
+        closeFromPage()
     }
 
     // MARK: - File Upload Support

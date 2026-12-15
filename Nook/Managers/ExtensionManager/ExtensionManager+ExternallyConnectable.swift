@@ -29,7 +29,10 @@ extension ExtensionManager {
     /// extension is disabled or removed. Verified for MV2 and MV3: MAIN world -> ISOLATED world
     /// -> background -> reply round trip works.
     ///
-    /// Trust note: the background receives these on `runtime.onMessage` as if from its own
+    /// Albor: a message that names the extension by its Chrome id goes through WebKit's own external
+    /// messaging first, so `onMessageExternal` and `onConnectExternal` hear it as in Chrome.
+    ///
+    /// Trust note: the background receives relayed ones on `runtime.onMessage` as if from its own
     /// content script, not on `onMessageExternal`. Any script on a listed origin can therefore
     /// send them. Exposure is limited to the sane scheme and host patterns the extension itself
     /// declared as externally connectable.
@@ -407,6 +410,41 @@ extension ExtensionManager {
                 return port;
             }
 
+            // Albor: WebKit itself hands a listed page's message to runtime.onMessageExternal, with the
+            // page as the sender, when the page names the extension by its id. Sign-ins that finish on the
+            // extension's website need that: the relay below reaches only runtime.onMessage. Approach from
+            // Search's ExtensionExternal.swift (github.com/driceroland/Search, MIT, (c) 2026 Office Commun).
+            var nativeRuntime = window.browser && window.browser.runtime;
+            var nativeSendMessage = nativeRuntime && typeof nativeRuntime.sendMessage === 'function' ? nativeRuntime.sendMessage : null;
+            var nativeConnect = nativeRuntime && typeof nativeRuntime.connect === 'function' ? nativeRuntime.connect : null;
+
+            // A Chrome extension id. Safari builds are named otherwise and keep to the relay.
+            function isChromeId(id) { return typeof id === 'string' && /^[a-p]{32}$/.test(id); }
+
+            function requestExternal(parsed, requestType) {
+                if (!nativeSendMessage || !isChromeId(parsed.extensionId)) return requestViaBridge(parsed, requestType);
+                var sent;
+                try {
+                    sent = typeof parsed.options === 'undefined'
+                        ? nativeSendMessage.call(nativeRuntime, parsed.extensionId, parsed.message)
+                        : nativeSendMessage.call(nativeRuntime, parsed.extensionId, parsed.message, parsed.options);
+                } catch (error) {
+                    sent = Promise.reject(error);
+                }
+                return Promise.resolve(sent).then(function(response) {
+                    // WebKit answers with nothing when no external listener took the message.
+                    if (typeof response === 'undefined' || response === null) {
+                        throw new Error('Could not establish connection. Receiving end does not exist.');
+                    }
+                    return response;
+                }).catch(function(error) {
+                    // An extension that listens only on runtime.onMessage still gets it through the relay.
+                    // A message for another extension must not reach this one.
+                    if (parsed.extensionId === _configuredRuntimeId) return requestViaBridge(parsed, requestType);
+                    throw error;
+                });
+            }
+
             function makeSendMessageWrapper(originalSendMessage, runtimeKind, runtimeObject) {
                 return function() {
                     var parsed = normalizeSendMessageArgs(arguments);
@@ -419,7 +457,7 @@ extension ExtensionManager {
 
                     var promise;
                     if (shouldBridge) {
-                        promise = requestViaBridge(parsed, requestType);
+                        promise = requestExternal(parsed, requestType);
                     } else {
                         try {
                             promise = Promise.resolve(originalSendMessage.apply(runtimeObject, arguments));
@@ -459,6 +497,9 @@ extension ExtensionManager {
                     console.log('[NOOK-EC] connect called via ' + runtimeKind + ' ext=' + (parsed.extensionId || '(none)') + ' mode=' + (shouldBridge ? 'bridge' : 'native'));
 
                     if (shouldBridge) {
+                        if (nativeConnect && isChromeId(parsed.extensionId)) {
+                            return nativeConnect.call(nativeRuntime, parsed.extensionId, parsed.connectInfo);
+                        }
                         return createBridgePort(parsed);
                     }
 
@@ -1007,6 +1048,9 @@ extension ExtensionManager {
                manifest: &manifest, packageAt: manifestURL.deletingLastPathComponent(), shim: shim, identity: identity) {
             changed = true
         }
+
+        // Albor: after everything that adds scripts (see AlborExtensionScripts).
+        if AlborExtensionScripts.dropRepeats(in: &manifest) { changed = true }
 
         if changed {
             if let updatedData = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]) {

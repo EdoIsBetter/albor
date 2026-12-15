@@ -542,9 +542,8 @@ extension ExtensionManager {
             extensionContext.setPermissionStatus(.grantedExplicitly, for: p)
         }
         let optionalMatches = webExtension.optionalPermissionMatchPatterns
-        for m in webExtension.allRequestedMatchPatterns where !optionalMatches.contains(m) {
-            extensionContext.setPermissionStatus(.grantedExplicitly, for: m)
-        }
+        // Albor: gathered first and granted together, so no two overlap (see AlborExtensionSites).
+        var grantedMatches = webExtension.allRequestedMatchPatterns.subtracting(optionalMatches)
 
         if restoringGrants {
             let savedPerms = Set(entity.grantedOptionalPermissions ?? [])
@@ -552,11 +551,10 @@ extension ExtensionManager {
                 extensionContext.setPermissionStatus(.grantedExplicitly, for: p)
             }
             let savedMatches = Set(entity.grantedOptionalMatchPatterns ?? [])
-            for m in optionalMatches where savedMatches.contains(String(describing: m)) {
-                extensionContext.setPermissionStatus(.grantedExplicitly, for: m)
-            }
+            grantedMatches.formUnion(optionalMatches.filter { savedMatches.contains(String(describing: $0)) })
             extensionContext.hasAccessToPrivateData = entity.allowsPrivateBrowsing
         }
+        AlborExtensionSites.grant(grantedMatches, to: extensionContext)
 
         AlborInspection.register(extensionContext)
         extensionContexts[entity.id] = extensionContext

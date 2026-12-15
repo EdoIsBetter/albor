@@ -316,6 +316,9 @@ extension PageSession: WKScriptMessageHandler {
             let href = message.body as? String
             self.onLinkHover?(href)
 
+        case Self.pageCloseHandlerName:
+            if mayCloseItself { closeFromPage() }
+
         case "commandHover":
             let href = message.body as? String
             self.onCommandHover?(href)

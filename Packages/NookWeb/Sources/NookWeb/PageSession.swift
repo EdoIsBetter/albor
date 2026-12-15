@@ -49,6 +49,10 @@ public final class PageSession: NSObject, Identifiable {
     var requestedHTTP = false
     /// Runs when the page calls `window.close()`, so Peek or the mini window can close.
     @ObservationIgnored public var onClose: (() -> Void)?
+    /// Albor: an extension page's `window.open` opened this tab (see PageSession+AlborPageClose).
+    @ObservationIgnored public var mayCloseItself = false {
+        didSet { if mayCloseItself, !oldValue, let primaryWebView { installPageClose(in: primaryWebView) } }
+    }
     /// Asked about each main-frame address before it loads. True ends the navigation there:
     /// an extension's sign-in flow stops at its redirect address, which is never loaded.
     @ObservationIgnored public var navigationInterceptor: ((URL) -> Bool)?
@@ -496,6 +500,7 @@ public final class PageSession: NSObject, Identifiable {
         }
         controller.removeScriptMessageHandler(forName: Self.translateHandlerName, contentWorld: Self.translateWorld)
         controller.add(self, contentWorld: Self.translateWorld, name: Self.translateHandlerName)
+        if mayCloseItself { installPageClose(in: webView) }
         webView.customUserAgent = PlatformUserAgent.custom
         // Let the web content control its own background so extension styles (like Dark
         // Reader) can paint dark backgrounds. The themed background shows only while loading.
@@ -590,6 +595,7 @@ public final class PageSession: NSObject, Identifiable {
         for handlerName in messageHandlerNames {
             controller.removeScriptMessageHandler(forName: handlerName)
         }
+        controller.removeScriptMessageHandler(forName: Self.pageCloseHandlerName)
         controller.removeScriptMessageHandler(forName: "pipStateChange", contentWorld: Self.pipStateWorld)
         for name in Self.linkHoverHandlerNames {
             controller.removeScriptMessageHandler(forName: name, contentWorld: Self.linkHoverWorld)
@@ -1071,10 +1077,11 @@ public final class PageSession: NSObject, Identifiable {
     /// than at each caller: a page must not be able to talk Nook into opening a tab on
     /// `javascript:`, `data:` or `file:`.
     /// ponytail: http(s) only. Widen if someone reports a legitimate scheme.
-    public func openInNewTab(_ url: URL, title: String? = nil, foreground: Bool = false) {
+    public func openInNewTab(_ url: URL, title: String? = nil, foreground: Bool = false, mayCloseItself: Bool = false) {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
         guard let tabs = controller, let window = tabs.window(for: self) else { return }
-        tabs.open(url: url, in: window, placement: foreground ? .newTab : .background, from: itemID, title: title)
+        let id = tabs.open(url: url, in: window, placement: foreground ? .newTab : .background, from: itemID, title: title)
+        if mayCloseItself { id.flatMap { tabs.session(for: $0) }?.mayCloseItself = true }
     }
 
     // MARK: - Equality

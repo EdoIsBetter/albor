@@ -112,11 +112,26 @@ class PopupClipboardHandler: NSObject, WKScriptMessageHandler {
 
 class PopupUIDelegate: NSObject, WKUIDelegate {
     weak var webView: WKWebView?
+    /// Albor: opens a link the popup sends to a new window. Without it `window.open` does nothing,
+    /// and an extension's "Sign in with Google" button (Revision History) looks dead.
+    var openLink: ((URL) -> Void)?
+    /// Albor: the popup asked to close itself (`window.close()`).
+    var closePopup: (() -> Void)?
 
     init(webView: WKWebView) {
         self.webView = webView
         super.init()
     }
+
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url { openLink?(url) }
+        return nil
+    }
+
+    func webViewDidClose(_ webView: WKWebView) { closePopup?() }
 
     #if os(macOS)
     func webView(_ webView: WKWebView, contextMenu: NSMenu) -> NSMenu {

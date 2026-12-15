@@ -503,7 +503,6 @@ public final class PageSession: NSObject, Identifiable {
         if developerModeOn { attachDevCaptureHandler(to: webView) }
         AlborInspection.register(webView)
         AlborStrictReload.shared.install(webView, session: self)
-        AlborFullScreenBridge.install(on: webView)   // Albor: a page's full screen stays in the window
         webView.allowsLinkPreview = true
         webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = true
     }

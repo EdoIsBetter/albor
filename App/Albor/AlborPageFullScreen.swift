@@ -3,11 +3,12 @@
 //  AlborPageFullScreen.swift
 //  Albor
 //
-//  A page's own full screen (YouTube's player, with YouTube's controls) inside Albor's window
-//  (owner, 12 Dec 2026). The page script (NookWeb/AlborFullScreen.swift) answers the Fullscreen
-//  API and stretches the element over the page; here the window hides everything but the page
-//  (`AlborWindowUI.pageFullScreen`) and goes full screen. The web view never moves: the 5 Dec
-//  version lifted it into a cover view, and the page lost its mouse moves (no hover controls).
+//  A page's own full screen is WebKit's (owner, 14 Dec 2026): WebKit moves the page into a
+//  full-screen window of its own, in a new Space, as Safari and other WebKit browsers do, and
+//  handles Esc. Albor adds the "Press Esc" notice on that window and lets ⌘T leave it.
+//  Albor's in-window versions came first: the 5 Dec one lifted the web view into a cover view and
+//  the page lost its mouse moves; the 12 Dec one (a page script answering the Fullscreen API)
+//  broke on players and games inside iframes (CrazyGames, a video in Google Slides).
 //
 
 import AppKit
@@ -18,75 +19,50 @@ import SwiftUI
 
 @MainActor
 enum AlborPageFullScreen {
-    /// Windows this put into macOS full screen, so leaving puts them back.
-    private static var tookFullScreen = Set<ObjectIdentifier>()
-    private static weak var registry: WindowRegistry?
     private static var started = false
 
     static func start(registry: WindowRegistry) {
-        self.registry = registry
         guard !started else { return }
         started = true
-        AlborFullScreenBridge.shared.onRequest = { webView, entering in
-            guard let state = state(for: webView.window) else { return }
-            entering ? enter(state) : exit(state, tellPage: false)
-        }
-        // The notice waits for the window to land in full screen, so it shows at the screen's top.
+        // The notice waits for WebKit's window to land in full screen, so it shows at the screen's top.
         NotificationCenter.default.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
-                guard let window = note.object as? NSWindow, let state = state(for: window),
-                      AlborWindowUI.of(state.id).pageFullScreen else { return }
+                guard let window = note.object as? NSWindow, isPageFullScreen(window) else { return }
                 showNotice(in: window)
             }
         }
-        // Leaving macOS full screen (green button, ⌃⌘F) leaves the page's full screen too.
-        NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main) { note in
-            MainActor.assumeIsolated {
-                guard let window = note.object as? NSWindow, let state = state(for: window) else { return }
-                tookFullScreen.remove(ObjectIdentifier(window))
-                if AlborWindowUI.of(state.id).pageFullScreen { exit(state, tellPage: true) }
-            }
+    }
+
+    /// New Tab / ⌘T: a page in full screen leaves it, so the new tab shows.
+    static func leave(_ state: BrowserWindowState) {
+        for window in NSApp.windows where isPageFullScreen(window) {
+            webView(in: window.contentView)?.closeAllMediaPresentations {}
         }
     }
 
-    /// New Tab / ⌘T: the page leaves full screen and the window comes back.
-    static func leave(_ state: BrowserWindowState) {
-        if AlborWindowUI.of(state.id).pageFullScreen { exit(state, tellPage: true) }
+    /// Notices drawn on a page stay out of its full screen.
+    static func hidesPageNotices(in window: NSWindow?) -> Bool {
+        window.map { NSStringFromClass(type(of: $0)).contains("FullScreen") } ?? false
     }
 
-    static func windowUI(for window: NSWindow?) -> AlborWindowUI? {
-        state(for: window).map { AlborWindowUI.of($0.id) }
+    /// WebKit's full-screen window for a page: not a browser window, and holding a web view.
+    private static func isPageFullScreen(_ window: NSWindow) -> Bool {
+        NSStringFromClass(type(of: window)).contains("FullScreen") && webView(in: window.contentView) != nil
     }
 
-    private static func state(for window: NSWindow?) -> BrowserWindowState? {
-        guard let window else { return nil }
-        return registry?.windows.values.first { $0.window === window }
-    }
-
-    private static func enter(_ state: BrowserWindowState) {
-        AlborWindowUI.of(state.id).pageFullScreen = true
-        guard let window = state.window else { return }
-        // Already full screen: no move to wait for.
-        if window.styleMask.contains(.fullScreen) { showNotice(in: window); return }
-        tookFullScreen.insert(ObjectIdentifier(window))
-        window.toggleFullScreen(nil)
-    }
-
-    private static func exit(_ state: BrowserWindowState, tellPage: Bool) {
-        if tellPage { AlborFullScreenBridge.leaveAll() }
-        AlborWindowUI.of(state.id).pageFullScreen = false
-        state.window?.contentView?.superview?.subviews.filter { $0 is NoticeView }.forEach { $0.removeFromSuperview() }
-        guard let window = state.window, tookFullScreen.remove(ObjectIdentifier(window)) != nil,
-              window.styleMask.contains(.fullScreen) else { return }
-        window.toggleFullScreen(nil)
+    private static func webView(in view: NSView?) -> WKWebView? {
+        guard let view else { return nil }
+        if let web = view as? WKWebView { return web }
+        for sub in view.subviews { if let web = webView(in: sub) { return web } }
+        return nil
     }
 
     // MARK: The exit notice
 
     /// Albor (owner, 13 Dec 2026): "Press Esc to exit full screen" for a moment, as Chrome and
-    /// Safari show, so a page that hid all of Albor can't pass itself off as the browser or the
-    /// system. The 5 Dec notice (FullScreenExitToast), on the window's top layer: top centre, 24
-    /// from the top, 3 seconds. It never takes the mouse.
+    /// Safari show, so a full-screen page can't pass itself off as the browser or the system. The
+    /// 5 Dec notice (FullScreenExitToast), on the window's top layer: top centre, 24 from the top,
+    /// 3 seconds. It never takes the mouse. Kept for WebKit's full screen (owner, 14 Dec 2026).
     private static let noticeSeconds: TimeInterval = 3
 
     private final class NoticeView: NSHostingView<FullScreenExitToast> {

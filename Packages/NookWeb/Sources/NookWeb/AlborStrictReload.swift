@@ -1,5 +1,5 @@
 // Licensed under GPL-3.0. See LICENSE.
-// Uses AlborFullScreenBridge's isolated-world pattern and WebKit's native reload.
+// Uses an isolated content world and WebKit's native reload.
 import WebKit
 
 /// The app presents this on the individual view, including a detached window.

@@ -44,9 +44,10 @@ public class BrowserConfiguration {
         // "mediaDevicesEnabled" stays unset: it crashes WebContent (sandbox-denied AudioComponentRegistrar).
         // Pages still get mic and camera from the Info.plist usage strings and device entitlements.
 
-        // Albor (owner, 5 and 12 Dec 2026): WebKit's element full screen opens a window of its own in a
-        // new Space. AlborFullScreenBridge answers the Fullscreen API inside Albor's window instead.
-        config.preferences.isElementFullscreenEnabled = false
+        // CRITICAL: Enable HTML5 Fullscreen API. Albor (owner, 14 Dec 2026): WebKit's own full screen,
+        // in a window of its own, as Safari and other WebKit browsers do. Albor's in-window version
+        // (5 and 12 Dec) broke on players and games inside iframes (CrazyGames, Google Slides).
+        config.preferences.isElementFullscreenEnabled = true
 
         // Enable background media playback
         config.allowsAirPlayForMediaPlayback = true

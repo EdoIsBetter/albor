@@ -29,8 +29,8 @@ extension FocusableWKWebView: AlborStrictReloadPresenting {
 private final class StrictReloadHost: NSHostingView<StrictReloadNotice> {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        // A tab can be moved to another window while the notice is showing.
-        rootView.ui = AlborPageFullScreen.windowUI(for: window)
+        // WebKit moves the page into a window of its own for full screen, and back.
+        rootView.hidden = AlborPageFullScreen.hidesPageNotices(in: window)
     }
 }
 
@@ -38,10 +38,10 @@ private struct StrictReloadNotice: View {
     let enabling: Bool
     let reload: () -> Void
     let dismiss: () -> Void
-    var ui: AlborWindowUI?
+    var hidden = false
 
     var body: some View {
-        if ui?.pageFullScreen != true {
+        if !hidden {
             HStack(spacing: 0) {
                 Button(action: reload) {
                     HStack(spacing: 6) {

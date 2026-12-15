@@ -192,8 +192,8 @@ public enum AlborAgent {
                     return name.replacingOccurrences(of: "models/", with: "")
                 }
             }
-            let usable = ids.filter { usable($0, kind) }.sorted(by: >)
-            return .ok(models: usable, suggested: suggest(from: usable, kind) ?? usable.first ?? "")
+            let models = ids.filter { usable($0, kind) }.sorted(by: >)
+            return .ok(models: models, suggested: suggest(from: models, kind) ?? models.first ?? "")
         } catch {
             return .failed("Couldn't reach \(kind.company). Check your internet connection.")
         }

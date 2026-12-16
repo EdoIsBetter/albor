@@ -13,6 +13,7 @@ import NookDesign
 import NookUI
 
 struct SidebarMenuDownloadsTab: View {
+    var floatingHeader = true
     @EnvironmentObject var browserManager: BrowserManager
     @State private var text: String = ""
     @State private var profileID: UUID?
@@ -61,7 +62,7 @@ struct SidebarMenuDownloadsTab: View {
             .padding(.bottom, NookDesign.Spacing.md)
         }
         // Rows scroll under the floating search field, as in the history tab.
-        .nookScrollHeader {
+        .nookScrollHeader(floating: floatingHeader) {
             HStack(spacing: NookDesign.Spacing.sm) {
                 SidebarMenuSearchField(prompt: "Search downloads...", text: $text)
                 filterMenu

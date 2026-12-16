@@ -19,7 +19,7 @@ extension ExtensionManager {
     /// Check store-installed extensions for new versions at most once a day. Runs after
     /// extensions load and when the app becomes active; there is no timer. Updates that
     /// request new permissions are skipped until the user reinstalls from the store.
-    func checkForExtensionUpdatesIfDue() {
+    func checkForExtensionUpdatesIfDue(force: Bool = false) {
         let defaults = UserDefaults.standard
         let lastCheck = defaults.double(forKey: lastUpdateCheckKey)
         let entities = (try? context.fetch(FetchDescriptor<ExtensionEntity>())) ?? []
@@ -27,7 +27,7 @@ extension ExtensionManager {
         let legacyWaiting = isDefaultSet && !defaults.bool(forKey: Self.migrationTriedKey)
             && entities.contains { Self.isLegacy(id: $0.id, sourceStore: $0.sourceStore) }
         guard !isIdle, !isCheckingForUpdates,
-              legacyWaiting || Date().timeIntervalSince1970 - lastCheck > Self.updateInterval
+              force || legacyWaiting || Date().timeIntervalSince1970 - lastCheck > Self.updateInterval
         else { return }
 
         let candidates: [(id: String, store: ExtensionStore, version: String, name: String)] =
@@ -42,7 +42,7 @@ extension ExtensionManager {
 
         Task(priority: .utility) { @MainActor [weak self] in
             // Stay clear of launch and activation work.
-            try? await Task.sleep(for: .seconds(30))
+            if !force { try? await Task.sleep(for: .seconds(30)) }
             // Marked once the pass starts, so a quit during the wait leaves it due.
             defaults.set(Date().timeIntervalSince1970, forKey: checkKey)
             defaults.set(true, forKey: Self.migrationTriedKey)
@@ -54,7 +54,7 @@ extension ExtensionManager {
                 ) else { continue }
                 Self.logger.info("Updating '\(candidate.name, privacy: .public)' \(candidate.version, privacy: .public) -> \(newVersion, privacy: .public)")
                 await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    guard let self else { return continuation.resume() }
+                    guard let self, self.installedExtensions.contains(where: { $0.id == candidate.id && $0.version == candidate.version }) else { return continuation.resume() }
                     self.installFromWebStore(
                         extensionId: candidate.id, store: candidate.store,
                         presenter: { _ in

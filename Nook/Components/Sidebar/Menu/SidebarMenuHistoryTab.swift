@@ -36,6 +36,7 @@ enum TimeRange: String, CaseIterable {
 }
 
 struct SidebarMenuHistoryTab: View {
+    var floatingHeader = true
     @EnvironmentObject var browserManager: BrowserManager
     @State private var text: String = ""
 
@@ -61,7 +62,7 @@ struct SidebarMenuHistoryTab: View {
         }
         // The rows scroll under the search field and filters, which float as filled controls with the
         // system's soft blur at the edge behind them, the way a macOS 26 toolbar does.
-        .nookScrollHeader {
+        .nookScrollHeader(floating: floatingHeader) {
             header
                 .padding(NookDesign.Spacing.md)
         }

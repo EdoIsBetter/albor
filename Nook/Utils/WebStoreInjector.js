@@ -44,10 +44,14 @@
     return null;
   }
 
-  function createNookButton(extensionId, store) {
+  let nextRequest = 0;
+
+  function createNookButton(extensionId) {
     const button = document.createElement("button");
     button.className = "nook-install-button";
-    button.textContent = "Add to Albor";
+    button.textContent = "Checking Albor…";
+    button.disabled = true;
+    button.dataset.extensionId = extensionId;
     button.style.cssText = `
             background-color: #0A57D0;
             color: white;
@@ -78,30 +82,14 @@
     button.addEventListener("click", (event) => {
       // Ignore clicks synthesized by page scripts; Nook also confirms natively.
       if (!event.isTrusted) return;
+      const installed = button.dataset.installed === "true";
       button.disabled = true;
-      button.textContent = "Installing...";
-      button.style.opacity = "0.7";
-
-      // Send message to native app
-      if (
-        window.webkit &&
-        window.webkit.messageHandlers &&
-        window.webkit.messageHandlers.nookWebStore
-      ) {
-        window.webkit.messageHandlers.nookWebStore.postMessage({
-          action: "installExtension",
-          extensionId: extensionId,
-          store: store,
-          url: window.location.href,
-        });
-      } else {
-        button.disabled = false;
-        button.textContent = "Add to Albor";
-        button.style.opacity = "1";
-        alert("Unable to install extension. Please try again.");
-      }
+      button.dataset.busy = "true";
+      button.textContent = installed ? "Removing…" : "Installing…";
+      send(button, installed ? "removeExtension" : "installExtension");
     });
 
+    send(button, "status");
     return button;
   }
 
@@ -116,7 +104,7 @@
       const cta = document.querySelector(".GetFirefoxButton-button");
       if (cta && cta.parentElement) {
         cta.parentElement.insertBefore(
-          createNookButton(extensionInfo.id, extensionInfo.store),
+          createNookButton(extensionInfo.id),
           cta
         );
         cta.style.display = "none";
@@ -150,10 +138,7 @@
           button.hasAttribute("disabled")
         ) {
           // Found the Chrome button - replace it
-          const nookButton = createNookButton(
-            extensionInfo.id,
-            extensionInfo.store
-          );
+          const nookButton = createNookButton(extensionInfo.id);
 
           // Try to maintain the same parent structure
           if (button.parentElement) {
@@ -175,10 +160,7 @@
     for (const selector of headerSelectors) {
       const container = document.querySelector(selector);
       if (container) {
-        const nookButton = createNookButton(
-          extensionInfo.id,
-          extensionInfo.store
-        );
+        const nookButton = createNookButton(extensionInfo.id);
         const wrapper = document.createElement("div");
         wrapper.style.cssText = "display: inline-block; margin: 12px;";
         wrapper.appendChild(nookButton);
@@ -188,53 +170,40 @@
     }
   }
 
-  // Handle installation completion from native app
-  window.addEventListener("nookInstallComplete", (event) => {
-    const button = document.querySelector(".nook-install-button");
-    if (button) {
-      if (event.detail?.success) {
-        // Keep the blue look, just update text
-        button.textContent = "Added to Albor";
-        button.disabled = true;
-        button.style.opacity = "1";
-        button.style.cursor = "default";
-      } else {
-        // Show error briefly, then reset
-        button.textContent = "Installation Failed";
-        button.style.opacity = "0.7";
-        setTimeout(() => {
-          button.disabled = false;
-          button.textContent = "Add to Albor";
-          button.style.opacity = "1";
-          button.style.cursor = "pointer";
-        }, 2000);
-      }
-    }
-  });
-
-  // Run on page load
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", replaceInstallButton);
-  } else {
-    replaceInstallButton();
+  function send(button, action) {
+    button.dataset.request = String(++nextRequest);
+    window.webkit.messageHandlers.nookWebStore.postMessage({
+      action, extensionId: button.dataset.extensionId, request: button.dataset.request,
+    });
   }
 
-  // Watch for dynamic changes (SPA navigation)
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      if (mutation.addedNodes.length > 0) {
-        // Check if we're on a new extension page
-        const extensionInfo = getExtensionId();
-        if (extensionInfo && !document.querySelector(".nook-install-button")) {
-          replaceInstallButton();
-          break;
-        }
-      }
-    }
+  window.addEventListener("nookStoreState", (event) => {
+    const button = document.querySelector(".nook-install-button");
+    const state = event.detail;
+    if (!button || state?.extensionId !== button.dataset.extensionId ||
+        state.extensionId !== getExtensionId()?.id || state.request !== button.dataset.request) return;
+    if (state.installed !== null) button.dataset.installed = String(state.installed);
+    delete button.dataset.busy;
+    button.disabled = false;
+    button.textContent = button.dataset.installed === "true" ? "Remove from Albor" : "Add to Albor";
   });
 
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
+  function reconcile() {
+    const button = document.querySelector(".nook-install-button");
+    const info = getExtensionId();
+    if (button && button.dataset.extensionId !== info?.id) button.remove();
+    if (info && !document.querySelector(".nook-install-button")) replaceInstallButton();
+  }
+
+  function refresh() {
+    reconcile();
+    const button = document.querySelector(".nook-install-button");
+    if (button && !button.dataset.busy) send(button, "status");
+  }
+
+  reconcile();
+  new MutationObserver(reconcile).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("focus", refresh);
+  window.addEventListener("pageshow", refresh);
+  window.addEventListener("popstate", refresh);
 })();

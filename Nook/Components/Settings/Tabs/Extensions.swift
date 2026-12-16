@@ -8,6 +8,7 @@
 
 import AppKit
 import SwiftUI
+import WebKit
 import NookDesign
 import NookWeb
 import NookSettings
@@ -35,6 +36,15 @@ struct ExtensionsSettingsView: View {
                 }
             }
 
+            Section {
+                ViewThatFits(in: .horizontal) {
+                    HStack { extensionActions }
+                    VStack(alignment: .leading) { extensionActions }
+                }
+                .buttonBorderShape(.capsule)
+                .buttonStyle(.bordered)
+            }
+
             Section("Installed") {
                 if extensionManager.installedExtensions.isEmpty {
                     emptyState
@@ -46,6 +56,10 @@ struct ExtensionsSettingsView: View {
                             extension: ext,
                             appName: ext.source.appName
                                 ?? extensionManager.safariExtension(id: ext.id)?.appPath.lastPathComponent,
+                            commands: extensionManager.extensionContexts[ext.id]?.commands ?? [],
+                            onShortcutChange: { command, key, flags in
+                                extensionManager.setShortcut(for: command, extensionID: ext.id, key: key, modifiers: flags)
+                            },
                             hasOptionsPage: extensionManager.hasOptionsPage(ext.id),
                             onEnabledChange: { isEnabled in
                                 if isEnabled {
@@ -85,23 +99,8 @@ struct ExtensionsSettingsView: View {
                         onAction: { install(info) }
                     )
                 }
-                AddExtensionRow(
-                    title: "Chrome Web Store",
-                    subtitle: "Install from an extension's page in the store",
-                    action: "Open",
-                    actionSymbol: "arrow.up.right",
-                    icon: { SymbolTile(systemName: "storefront") },
-                    onAction: openWebStore
-                )
-                AddExtensionRow(
-                    title: "From a File",
-                    subtitle: "A folder, or a ZIP, CRX or XPI file",
-                    action: "Choose…",
-                    icon: { SymbolTile(systemName: "doc.zipper") },
-                    onAction: { extensionManager.showExtensionInstallDialog(presenter: presentConsent) }
-                )
             } header: {
-                Text("Add Extensions")
+                Text("Available Safari Extensions")
             } footer: {
                 Text("Safari extensions come with Mac apps. Install the app and its extension shows up here.")
                     .font(NookDesign.Font.caption)
@@ -142,7 +141,7 @@ struct ExtensionsSettingsView: View {
                 .foregroundStyle(.secondary)
             Text("No Extensions Installed")
                 .font(NookDesign.Font.titleLarge)
-            Text("Add extensions from the Chrome Web Store or from apps on this Mac.")
+            Text("Get extensions from a store or install from a file.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -181,9 +180,37 @@ struct ExtensionsSettingsView: View {
         consent = nil
     }
 
-    private func openWebStore() {
-        guard let window = browserManager.openBrowserWindow() else { return }
-        browserManager.tabs.open(url: ExtensionStore.chromeWebStoreURL, in: window, placement: .newTab)
+    @ViewBuilder
+    private var extensionActions: some View {
+        Button(extensionManager.isCheckingForUpdates ? "Checking for Updates…" : "Check for Updates") {
+            extensionManager.checkForExtensionUpdatesIfDue(force: true)
+        }
+        .disabled(extensionManager.isCheckingForUpdates || installed.isEmpty)
+
+        Button("Install from File…") {
+            extensionManager.showExtensionInstallDialog(presenter: presentConsent)
+        }
+
+        Menu("Get Extensions") {
+            Button("Chrome Web Store") { openWebStore(ExtensionStore.chromeWebStoreURL) }
+            Button("Firefox Add-ons") { openWebStore(URL(string: "https://addons.mozilla.org/firefox/extensions/")!) }
+            Button("Safari Extensions") { openWebStore(URL(string: "https://apps.apple.com/mac/grouping/183289")!) }
+        }
+    }
+
+    private func openWebStore(_ url: URL) {
+        let registry = ExtensionSetRegistry.shared
+        let window = browserManager.windowRegistry?.activeWindow
+        if let window, registry.manager(forSet: registry.setID(for: window)) === extensionManager {
+            browserManager.tabs.open(url: url, in: window, placement: .newTab)
+        } else if let window = browserManager.openBrowserWindow() {
+            if let space = tabs.spaces(visibleIn: window).first(where: { space in
+                registry.setID(forSpace: space.id) == shownSet?.wrappedValue
+            }) {
+                tabs.setSpace(space.id, in: window)
+            }
+            browserManager.tabs.open(url: url, in: window, placement: .newTab)
+        }
     }
 }
 
@@ -258,7 +285,10 @@ private extension View {
 private struct ExtensionRowView: View {
     let `extension`: InstalledExtension
     let appName: String?
+    let commands: [WKWebExtension.Command]
+    let onShortcutChange: (WKWebExtension.Command, String, NSEvent.ModifierFlags) -> Void
     let hasOptionsPage: Bool
+    @State private var changingShortcuts = false
     let onEnabledChange: (Bool) -> Void
     let onPrivateBrowsingChange: (Bool) -> Void
     let onUpdate: (() -> Void)?
@@ -267,6 +297,51 @@ private struct ExtensionRowView: View {
     let onRemove: () -> Void
 
     var body: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
+                Divider()
+                Toggle("Allow in private windows", isOn: Binding(
+                    get: { `extension`.allowsPrivateBrowsing }, set: onPrivateBrowsingChange
+                ))
+                .toggleStyle(.switch)
+                if !commands.isEmpty {
+                    Divider()
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("Keyboard Shortcuts")
+                            Text(commands.count == 1 ? "1 shortcut" : "\(commands.count) shortcuts")
+                                .font(NookDesign.Font.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Change…") { changingShortcuts = true }
+                    }
+                }
+                if hasOptionsPage { Button("Extension Settings…", action: onOpenOptions) }
+                if let onUpdate { Button("Update", action: onUpdate) }
+                if let onSwitch { Button("Switch to Safari Version…", action: onSwitch) }
+            }
+            .padding(.vertical, NookDesign.Spacing.sm)
+        } label: {
+            summary
+        }
+        .sheet(isPresented: $changingShortcuts) {
+            VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
+                Text("Keyboard Shortcuts").font(NookDesign.Font.title)
+                ForEach(commands, id: \.id) { command in
+                    ExtensionShortcutEditor(command: command) { key, flags in
+                        onShortcutChange(command, key, flags)
+                    }
+                }
+                Button("Done") { changingShortcuts = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding()
+            .frame(width: 440)
+        }
+    }
+
+    private var summary: some View {
         HStack(spacing: NookDesign.Spacing.lg) {
             Group {
                 if let iconPath = `extension`.iconPath,
@@ -295,55 +370,71 @@ private struct ExtensionRowView: View {
                 }
                 .help(`extension`.description ?? "")
 
-                Toggle(
-                    "Allow in Private Browsing",
-                    isOn: Binding(get: { `extension`.allowsPrivateBrowsing }, set: onPrivateBrowsingChange)
-                )
-                .toggleStyle(.checkbox)
-                .font(NookDesign.Font.caption)
+
             }
 
             Spacer()
 
-            if let onUpdate {
-                Button("Update", action: onUpdate)
-                    .buttonStyle(.bordered)
-            }
-            if let onSwitch {
-                Button("Switch…", action: onSwitch)
-                    .buttonStyle(.bordered)
-            }
-
-            Toggle(
-                "Enabled",
-                isOn: Binding(get: { `extension`.isEnabled }, set: onEnabledChange)
-            )
-            .labelsHidden()
-
-            Menu {
-                if hasOptionsPage {
-                    Button("Settings…", systemImage: "gearshape", action: onOpenOptions)
-                    Divider()
-                }
-                Button("Remove…", systemImage: "trash", role: .destructive, action: onRemove)
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            Button("Remove extension", systemImage: "trash", action: onRemove)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            Toggle("Enabled", isOn: Binding(get: { `extension`.isEnabled }, set: onEnabledChange))
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
+        .padding(.vertical, NookDesign.Spacing.xs)
     }
 
     private var subtitle: String {
         [
             `extension`.source.name,
             appName,
-            `extension`.version,
+            "Version \(`extension`.version)",
             onUpdate != nil ? "update available" : nil,
             onSwitch != nil ? "Safari version available" : nil,
         ]
         .compactMap { $0 }
         .joined(separator: " · ")
+    }
+}
+
+private struct ExtensionShortcutEditor: View {
+    let command: WKWebExtension.Command
+    let save: (String, NSEvent.ModifierFlags) -> Void
+    @State private var key = ""
+    @State private var modifiers: NSEvent.ModifierFlags = []
+    private let keys = Array("abcdefghijklmnopqrstuvwxyz0123456789").map(String.init)
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(command.title)
+            HStack {
+                Picker("Key", selection: $key) {
+                    Text("None").tag("")
+                    ForEach(keys, id: \.self) { Text($0.uppercased()).tag($0) }
+                    if !key.isEmpty && !keys.contains(key) { Text(key).tag(key) }
+                }
+                .fixedSize()
+                modifier("⌘", name: "Command", flag: .command)
+                modifier("⌥", name: "Option", flag: .option)
+                modifier("⌃", name: "Control", flag: .control)
+                modifier("⇧", name: "Shift", flag: .shift)
+                Button("Apply") { save(key, key.isEmpty ? [] : modifiers) }
+                    .disabled(!key.isEmpty && modifiers.intersection([.command, .option, .control]).isEmpty)
+            }
+        }
+        .onAppear {
+            key = command.activationKey ?? ""
+            modifiers = command.modifierFlags
+        }
+    }
+
+    private func modifier(_ symbol: String, name: String, flag: NSEvent.ModifierFlags) -> some View {
+        Toggle(symbol, isOn: Binding(
+            get: { modifiers.contains(flag) },
+            set: { if $0 { modifiers.insert(flag) } else { modifiers.remove(flag) } }
+        ))
+        .accessibilityLabel(name)
     }
 }
 

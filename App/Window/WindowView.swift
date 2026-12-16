@@ -759,6 +759,7 @@ struct WindowView: View {
                     AlborNotesPanel()
                 } else if let section = ui.libraryPanel {
                     AlborLibrarySidePanel(section: section)
+                        .zIndex(11)
                 }
             }
                 .onChange(of: ui.notesOpen) { _, open in if open { ui.libraryPanel = nil } }
@@ -770,6 +771,7 @@ struct WindowView: View {
                 .spaceThemeAppearance(spaceTheme)
                 .padding(.leading, AlborNotesMetrics.gap)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
+                .zIndex(11)
         }
     }
 

@@ -97,7 +97,7 @@ final class ExtensionManager: NSObject, ObservableObject,
         "Nook.Extensions.LastUpdateCheck" + (isDefaultSet ? "" : ".\(setID.uuidString)")
     }
     static let controllerIdentifierKey = "Nook.WKWebExtensionController.Identifier"
-    var isCheckingForUpdates = false
+    @Published var isCheckingForUpdates = false
     /// Ids with an install in flight.
     var installingIDs: Set<String> = []
 

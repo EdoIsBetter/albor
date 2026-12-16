@@ -219,9 +219,9 @@ struct AlborLibrarySidePanel: View {
                 Spacer()
                 Button {
                     withAnimation(NookDesign.Motion.standard) {
-                        AlborWindowUI.of(windowState.id).libraryPanel = nil
                         windowState.sidebarMenuSelectedTab = section.tab
                         windowState.isHistoryPageVisible = true
+                        AlborWindowUI.of(windowState.id).libraryPanel = nil
                     }
                 } label: { Label { Text("Open in Library") } icon: { AlborIcon(.expand) } }
                 .nookIconButtons()
@@ -235,15 +235,17 @@ struct AlborLibrarySidePanel: View {
             .frame(height: AlborNotesMetrics.header)
             Group {
                 switch section {
-                case .history: SidebarMenuHistoryTab()
-                case .bookmarks: SidebarMenuBookmarksTab(onOpen: close)
-                case .downloads: SidebarMenuDownloadsTab()
+                case .history: SidebarMenuHistoryTab(floatingHeader: false)
+                case .bookmarks: SidebarMenuBookmarksTab(floatingHeader: false, onOpen: close)
+                case .downloads: SidebarMenuDownloadsTab(floatingHeader: false)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
         }
         .padding(.top, AlborLayout.toolbarTop)
         .frame(width: 320)
+        .background(NookDesign.Surface.windowBackground, in: NookDesign.Radius.shape(NookDesign.Radius.page))
     }
 
     private func close() {

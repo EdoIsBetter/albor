@@ -536,6 +536,14 @@ extension ExtensionManager {
     ) throws {
         let extensionContext = WKWebExtensionContext(for: webExtension)
         configureContextIdentity(extensionContext, extensionId: entity.id)
+        let savedShortcuts = UserDefaults.standard.dictionary(forKey: shortcutKey(entity.id))
+        for command in extensionContext.commands {
+            guard let shortcut = savedShortcuts?[command.id] as? [String: Any],
+                  let key = shortcut["key"] as? String,
+                  let modifiers = shortcut["modifiers"] as? UInt else { continue }
+            command.activationKey = key.isEmpty ? nil : key
+            command.modifierFlags = NSEvent.ModifierFlags(rawValue: modifiers)
+        }
 
         // Required permissions and match patterns were approved at install time.
         for p in webExtension.requestedPermissions {
@@ -795,7 +803,24 @@ extension ExtensionManager {
         }
     }
 
+    private func shortcutKey(_ extensionId: String) -> String {
+        "Albor.ExtensionShortcuts.\(setID.uuidString).\(extensionId)"
+    }
+
+    func setShortcut(for command: WKWebExtension.Command, extensionID: String, key: String, modifiers: NSEvent.ModifierFlags) {
+        guard extensionContexts[extensionID]?.commands.contains(where: { $0.id == command.id }) == true else { return }
+        let storageKey = shortcutKey(extensionID)
+        var shortcuts = UserDefaults.standard.dictionary(forKey: storageKey) ?? [:]
+        shortcuts[command.id] = ["key": key, "modifiers": modifiers.rawValue]
+        UserDefaults.standard.set(shortcuts, forKey: storageKey)
+        if let current = extensionContexts[extensionID]?.commands.first(where: { $0.id == command.id }) {
+            current.activationKey = key.isEmpty ? nil : key
+            current.modifierFlags = modifiers
+        }
+    }
+
     func uninstallExtension(_ extensionId: String) {
+        UserDefaults.standard.removeObject(forKey: shortcutKey(extensionId))
         // Storage is keyed by ID, so anything left behind would be inherited by the next package
         // installed under this ID. The fetch starts before the context unloads; removal works on
         // an unloaded extension.

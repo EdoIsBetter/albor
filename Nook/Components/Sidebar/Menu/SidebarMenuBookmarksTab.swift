@@ -17,6 +17,7 @@ import NookWeb
 import SwiftUI
 
 struct SidebarMenuBookmarksTab: View {
+    var floatingHeader = true
     @Environment(BrowserWindowState.self) private var windowState
     @EnvironmentObject var browserManager: BrowserManager
     @AppStorage(AlborBookmarkStore.mergedKey) private var merged = false
@@ -56,7 +57,7 @@ struct SidebarMenuBookmarksTab: View {
             .padding(.horizontal, NookDesign.Spacing.md)
             .padding(.bottom, NookDesign.Spacing.md)
         }
-        .nookScrollHeader {
+        .nookScrollHeader(floating: floatingHeader) {
             HStack(spacing: NookDesign.Spacing.sm) {
                 SidebarMenuSearchField(prompt: "Search Bookmarks", text: $text)
                 Button { newFolder() } label: { Label { Text("New Folder") } icon: { AlborIcon(.folder) } }

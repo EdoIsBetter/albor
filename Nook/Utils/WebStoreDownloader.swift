@@ -155,6 +155,10 @@ struct WebStoreDownloader {
         return try JSONDecoder().decode(AMOAddon.self, from: data)
     }
 
+    static func firefoxStoreID(for slug: String) async throws -> String {
+        ExtensionStore.firefoxID(try await amoAddon(slug).id)
+    }
+
     /// Download an add-on's current .xpi from AMO and check it against the hash the API lists.
     private static func downloadFirefoxAddon(_ idOrSlug: String) async throws -> (file: URL, id: String) {
         let addon = try await amoAddon(idOrSlug)

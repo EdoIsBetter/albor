@@ -13,6 +13,10 @@ import NookSettings
 enum AlborPageScripts {
     static func scripts() -> [WKUserScript] {
         var out: [WKUserScript] = []
+        #if os(macOS)
+        out.append(WKUserScript(source: pickerRecovery, injectionTime: .atDocumentEnd,
+                                forMainFrameOnly: false, in: .defaultClient))
+        #endif
         if AlborPrefs.backspaceGoesBack {
             out.append(WKUserScript(source: backspace, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -27,6 +31,40 @@ enum AlborPageScripts {
         }
         return out
     }
+
+    #if os(macOS)
+    private static let pickerRecovery = """
+    // Nook (Albor) Google Drive picker storage access
+    (() => {
+      if (window === window.top || location.origin !== 'https://docs.google.com' ||
+          location.pathname !== '/picker') return;
+
+      // Google's cookie interstitial is already in the document at document end.
+      const root = document.querySelector('.document-root');
+      const errorHelp = root?.querySelector('.error a[href="https://support.google.com/drive?p=enable_storage_access"]');
+      const allow = root?.querySelector('.request-storage-access .accept-button');
+      if (!errorHelp || !allow) return;
+
+      // The host paints a white dialog, but this transparent frame inherits its text color.
+      root.style.backgroundColor = '#fff';
+      root.style.color = '#202124';
+      root.style.colorScheme = 'only light';
+
+      // WebKit can reject Google's permission preflight before Google shows its button.
+      // Keep the real button and click handler: WebKit decides the request on a user gesture,
+      // and Google handles the grant, including its POST-based picker reload.
+      const originalParent = allow.parentNode;
+      function placeButton() {
+        const parent = root.classList.contains('show-error') ? errorHelp.parentNode : originalParent;
+        if (allow.parentNode !== parent) parent.appendChild(allow);
+      }
+      if (typeof document.requestStorageAccess === 'function') {
+        placeButton();
+        new MutationObserver(placeButton).observe(root, {attributes:true, attributeFilter:['class']});
+      }
+    })();
+    """
+    #endif
 
     /// Settings › Browsing: ⌫ goes back a page and ⇧⌫ forward, unless typing.
     private static let backspace = """

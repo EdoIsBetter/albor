@@ -100,8 +100,7 @@ struct TopBarView: View {
 
                     // Albor (owner, 15 Dec 2026): Notes and Ask Albor moved to the page's right-edge chip
                     // (AlborEdgeChip); the bar ends in the application menu, 6 from its corner.
-                    AlborAppMenuButton(color: navButtonColor)
-                        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+                    AlborAppMenuButton(color: navButtonColor, buttonScheme: toolbarIsDark ? .dark : .light)
                         .padding(.leading, TopBarMetrics.toolGroupGap)
                         .padding(.trailing, TopBarMetrics.trailingMargin)
 

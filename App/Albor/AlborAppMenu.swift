@@ -15,6 +15,8 @@ import NookWeb
 
 struct AlborAppMenuButton: View {
     let color: Color
+    var buttonScheme: ColorScheme? = nil
+    @Environment(\.colorScheme) private var windowScheme
     @State private var open = false
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
@@ -26,6 +28,8 @@ struct AlborAppMenuButton: View {
         }
         .foregroundStyle(color)
         .buttonStyle(NookIconButtonStyleAlbor(on: open, radius: TopBarMetrics.buttonRadius))
+        // Only the toolbar button follows the page color. The popover follows the window.
+        .environment(\.colorScheme, buttonScheme ?? windowScheme)
         .alborHelp("Application menu")
         .popover(isPresented: $open, arrowEdge: .bottom) {
             AlborAppMenuPanel(close: { open = false })

@@ -38,5 +38,25 @@ let long = Array(repeating: "This is a sentence with several words in it.", coun
 let split = AlborRambleRules.clean(long, surface: .notes)
 if !split.contains("\n\n") { failures += 1; print("FAIL: a long note was not split into paragraphs") }
 
+// A pause that restarts the recogniser's transcript keeps what came before.
+func transcript(_ updates: [String], commitAfter: Set<Int> = [], line: Int = #line) -> String {
+    var t = AlborRambleTranscript()
+    for (i, u) in updates.enumerated() { t.update(u); if commitAfter.contains(i) { t.commitCurrent() } }
+    return t.text
+}
+func expect(_ got: String, _ want: String, line: Int = #line) {
+    if got != want { failures += 1; print("FAIL line \(line): transcript\n  got:  \(got)\n  want: \(want)") }
+}
+// Ordinary growth and a revised tail do not restart.
+expect(transcript(["I think", "I think we should", "I think we should go to the store"]), "I think we should go to the store")
+expect(transcript(["recognise speech today and", "recognise speech today and then"]), "recognise speech today and then")
+// A pause: the next partial is a fresh short transcript.
+expect(transcript(["I think we should go to the store", "and buy", "and buy some milk"]), "I think we should go to the store and buy some milk")
+// Two pauses.
+expect(transcript(["first part of the thing", "second part", "second part of it", "third", "third bit"]), "first part of the thing second part of it third bit")
+// The recogniser says an utterance is final, then goes on.
+expect(transcript(["hello there my friend", "how are you"], commitAfter: [0]), "hello there my friend how are you")
+// Short ones are revisions, not restarts.
+expect(transcript(["two", "to"]), "to")
 print(failures == 0 ? "ramble-check: all passed" : "ramble-check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

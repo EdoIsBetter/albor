@@ -42,6 +42,19 @@ final class AlborRamble {
 
     private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var recognizer: SFSpeechRecognizer?
+    private let requestBox = RequestBox()
+    private var transcript = AlborRambleTranscript()
+    private var restarts = 0
+    /// Stops Ramble by itself when you've gone quiet, or it was left on.
+    private var watchdog: Task<Void, Never>?
+    private var lastVoice = Date()
+    private var heardSomething = false
+    private var startedAt = Date()
+    /// How long a silence ends it once you have spoken, and how long it waits for a first word.
+    private static let silenceAfterSpeech: TimeInterval = 6
+    private static let silenceBeforeSpeech: TimeInterval = 10
+    private static let longest: TimeInterval = 300
     private var task: SFSpeechRecognitionTask?
     private var finalArrived = false
     private var finishTask: Task<Void, Never>?
@@ -108,9 +121,10 @@ final class AlborRamble {
     /// Stops listening and types what was said.
     func finish() {
         guard phase == .listening else { return }
+        watchdog?.cancel()
         phase = .tidying
         stopAudio()
-        request?.endAudio()
+        requestBox.endAudio()
         finishTask = Task { @MainActor in
             // The recogniser's last word usually follows within a moment.
             for _ in 0..<12 where !finalArrived { try? await Task.sleep(for: .milliseconds(100)) }
@@ -121,6 +135,7 @@ final class AlborRamble {
     /// Stops and throws away what was heard.
     func cancel() {
         generation += 1
+        watchdog?.cancel()
         finishTask?.cancel()
         task?.cancel()
         stopAudio()
@@ -141,39 +156,94 @@ final class AlborRamble {
     private func beginListening() throws {
         let recognizer = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
         guard let recognizer, recognizer.isAvailable else { throw RambleError.unavailable }
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-        // On this Mac when the language is supported there; otherwise Apple's server does it.
-        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
-        self.request = request
+        self.recognizer = recognizer
+        transcript = AlborRambleTranscript()
+        restarts = 0
         finalArrived = false
+        startTask()
 
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else { throw RambleError.noMicrophone }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] buffer, _ in
-            request?.append(buffer)
+        // The tap hands each buffer to whichever request is current, so the recogniser can be restarted under it.
+        let box = requestBox
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            box.append(buffer)
             let level = Self.level(of: buffer)
-            Task { @MainActor in AlborRamble.shared.level = max(level, AlborRamble.shared.level * 0.82) }
+            Task { @MainActor in AlborRamble.shared.heardLevel(level) }
         }
         engine.prepare()
         try engine.start()
         self.engine = engine
+        phase = .listening
+        lastVoice = Date()
+        startedAt = Date()
+        heardSomething = false
+        startWatchdog()
+    }
 
+    /// The meter, and whether there is a voice in it.
+    private func heardLevel(_ new: Float) {
+        level = max(new, level * 0.82)
+        if new > 0.07 { lastVoice = Date() }
+    }
+
+    /// Ends listening, and types what was said, once it has gone quiet for long enough.
+    private func startWatchdog() {
+        watchdog?.cancel()
+        watchdog = Task { @MainActor in
+            while !Task.isCancelled, phase == .listening {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard phase == .listening else { return }
+                let quiet = Date().timeIntervalSince(lastVoice)
+                let limit = heardSomething ? Self.silenceAfterSpeech : Self.silenceBeforeSpeech
+                if quiet >= limit || Date().timeIntervalSince(startedAt) >= Self.longest {
+                    if heardSomething { finish() } else { note = "Didn't hear anything."; cancel() }
+                    return
+                }
+            }
+        }
+    }
+
+    /// A recognition request on the current recogniser, fed by the tap.
+    private func startTask() {
+        guard let recognizer else { return }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.addsPunctuation = true
+        request.taskHint = .dictation
+        // On this Mac when the language is supported there; otherwise Apple's server does it.
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        self.request = request
+        requestBox.set(request)
         task = recognizer.recognitionTask(with: request) { result, error in
             let text = result?.bestTranscription.formattedString
             let isFinal = result?.isFinal ?? false
             let failed = error != nil
             Task { @MainActor in AlborRamble.shared.heard(text, isFinal: isFinal, failed: failed) }
         }
-        phase = .listening
     }
 
     private func heard(_ text: String?, isFinal: Bool, failed: Bool) {
-        if let text, !text.isEmpty { partial = text }
-        if isFinal || failed { finalArrived = true }
+        if let text, !text.isEmpty {
+            // Not a replacement: after a pause the recogniser may begin its transcript again.
+            transcript.update(text)
+            partial = transcript.text
+            restarts = 0
+            heardSomething = true
+            lastVoice = Date()
+        }
+        guard isFinal || failed else { return }
+        transcript.commitCurrent()
+        partial = transcript.text
+        if phase == .listening {
+            // The recogniser closed an utterance (a long pause) while you are still talking: carry on.
+            restarts += 1
+            if restarts <= 5 { startTask() } else { finalArrived = true }
+        } else {
+            finalArrived = true
+        }
     }
 
     private func stopAudio() {
@@ -260,6 +330,27 @@ final class AlborRamble {
         for i in 0..<Int(buffer.frameLength) { sum += data[i] * data[i] }
         let rms = (sum / Float(buffer.frameLength)).squareRoot()
         return min(1, rms * 14)
+    }
+}
+
+/// Hands the audio tap whichever recognition request is current, from the audio thread.
+private final class RequestBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+
+    func set(_ new: SFSpeechAudioBufferRecognitionRequest) {
+        lock.lock(); let old = request; request = new; lock.unlock()
+        old?.endAudio()
+    }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); let current = request; lock.unlock()
+        current?.append(buffer)
+    }
+
+    func endAudio() {
+        lock.lock(); let current = request; lock.unlock()
+        current?.endAudio()
     }
 }
 

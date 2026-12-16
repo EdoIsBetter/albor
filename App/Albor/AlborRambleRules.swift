@@ -183,3 +183,52 @@ enum AlborRambleRules {
         return sentences
     }
 }
+
+
+/// What has been heard across a whole press: the recogniser can end one utterance and begin the next after a
+/// pause, starting its transcript over; this keeps what came before instead of replacing it.
+struct AlborRambleTranscript {
+    private(set) var committed = ""
+    private(set) var current = ""
+
+    /// Everything so far.
+    var text: String { Self.join(committed, current) }
+
+    /// A new partial result. When it is not the continuation of the last one (the recogniser began a new
+    /// utterance), the last one is kept first.
+    mutating func update(_ new: String) {
+        if Self.startsAnew(old: current, new: new) { commitCurrent() }
+        current = new
+    }
+
+    /// The utterance is over (a final result, or the recogniser restarted): keep it.
+    mutating func commitCurrent() {
+        committed = Self.join(committed, current)
+        current = ""
+    }
+
+    /// A transcript only grows or has its tail revised, so a shorter one that does not share its start with the
+    /// last is a new utterance. Short ones are never judged: "two" becoming "to" is a revision.
+    static func startsAnew(old: String, new: String) -> Bool {
+        let before = words(old), after = words(new)
+        guard before.count >= 3, after.count < before.count else { return false }
+        var shared = 0
+        for (a, b) in zip(before, after) where a == b { shared += 1 }
+        // Only a run from the start counts.
+        var run = 0
+        for (a, b) in zip(before, after) { if a == b { run += 1 } else { break } }
+        _ = shared
+        return run < min(2, after.count)
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.split { $0.isWhitespace }.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+    }
+
+    private static func join(_ a: String, _ b: String) -> String {
+        let a = a.trimmingCharacters(in: .whitespaces), b = b.trimmingCharacters(in: .whitespaces)
+        if a.isEmpty { return b }
+        if b.isEmpty { return a }
+        return a + " " + b
+    }
+}

@@ -235,12 +235,23 @@ public final class PageSession: NSObject, Identifiable {
 
     // MARK: - OAuth Flow State
 
+    struct LoopbackTarget: Equatable {
+        let host: String
+        let port: Int
+    }
+
     /// Whether this page hosts an OAuth/sign-in flow popup.
     public var isOAuthFlow: Bool = false
     /// The item whose page started this OAuth flow.
     @ObservationIgnored var oauthParentItemID: UUID?
     /// The OAuth provider host (e.g., "accounts.google.com") for tracking protection exemption.
     @ObservationIgnored var oauthProviderHost: String?
+    /// Exact `(host, port)` loopback `redirect_uri` declared by an HTTPS OAuth flow on this
+    /// session, cleared once the callback commits or when the session navigates away from the flow.
+    @ObservationIgnored var oauthLoopbackTarget: LoopbackTarget?
+    @ObservationIgnored var oauthLoopbackProviderHost: String?
+    /// Loopback `(host, port)` initiated directly by browser chrome (`load(_:)`, `refresh()`).
+    @ObservationIgnored var browserInitiatedLoopbackTarget: LoopbackTarget?
 
     // MARK: - Internal State
 
@@ -338,6 +349,7 @@ public final class PageSession: NSObject, Identifiable {
         self.controller = controller
         self.favicon = SwiftUI.Image(systemName: "globe")
         super.init()
+        recordOAuthLoopbackIfPresent(from: url)
         restoreFaviconFromCache()
     }
 
@@ -664,6 +676,7 @@ public final class PageSession: NSObject, Identifiable {
         // A new page on an unloaded session starts fresh instead of restoring, then leaving, the old one.
         savedHistory = nil
         loadingState = .didStartProvisionalNavigation
+        updateLoopbackStateForDirectLoad(newURL)
 
         // Grant extension access before loading so content scripts inject at document_start.
         controller?.tabEvents?.grantAccess(to: newURL, for: self)
@@ -727,6 +740,9 @@ public final class PageSession: NSObject, Identifiable {
             return
         }
         loadingState = .didStartProvisionalNavigation
+        if let target = Self.loopbackTarget(for: url), !AlborNavigationPolicy.isReservedLocalPort(url) {
+            browserInitiatedLoopbackTarget = target
+        }
         // The primary view can also belong to the coordinator. Reload each view once.
         var views = controller?.webViews?.allWebViews(for: itemID) ?? []
         if let primary = primaryWebView { views.append(primary) }

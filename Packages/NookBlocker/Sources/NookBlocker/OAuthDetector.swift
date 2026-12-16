@@ -149,7 +149,11 @@ public enum OAuthDetector {
         return false
     }
 
-    // MARK: - Helpers (internal for testing)
+    // MARK: - Helpers
+
+    public static func isKnownProviderHost(_ host: String) -> Bool {
+        matchesKnownProvider(host: host.lowercased())
+    }
 
     static func matchesKnownProvider(host: String) -> Bool {
         for known in knownProviderHosts {

@@ -102,6 +102,7 @@ final class DevMCPServer {
         AlborBrowserControlStatus.shared.failed = false
         self.browserManager = browserManager
         do {
+            AlborNavigationPolicy.registerReservedLocalPort(Int(Self.port.rawValue))
             let listener = try NWListener(using: Self.localParameters())
             access = try AlborControlAccess(file: Self.tokenFile, port: Self.port.rawValue)
             let current = generation

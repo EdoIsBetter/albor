@@ -13,6 +13,37 @@ public enum LocalNetworkHost {
     /// Names reserved for local networks: mDNS, home routers (RFC 8375), ICANN's private TLD.
     private static let localSuffixes = [".local", ".lan", ".home.arpa", ".internal", ".localhost"]
 
+    /// True for loopback hosts whose traffic never leaves this device (`localhost`, `*.localhost`,
+    /// `127.0.0.0/8`, `::1`).
+    public static func isLoopback(_ host: String) -> Bool {
+        canonicalLoopbackHost(host) != nil
+    }
+
+    /// Normalizes a loopback host (`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`), returning nil
+    /// for LAN, public, or invalid hosts.
+    public static func canonicalLoopbackHost(_ host: String) -> String? {
+        var host = host.lowercased()
+        if host.hasSuffix(".") { host.removeLast() }
+        guard !host.isEmpty else { return nil }
+        if host == "localhost" || host.hasSuffix(".localhost") { return host }
+
+        let bare = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        if let v6 = IPv6Address(bare) {
+            if v6.isLoopback { return "::1" }
+            let bytes = Array(v6.rawValue)
+            if v6.isIPv4Mapped, bytes[12] == 127 {
+                return "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
+            }
+            return nil
+        }
+        if let v4 = IPv4Address(bare) {
+            let parts = Array(v4.rawValue)
+            guard parts[0] == 127 else { return nil }
+            return "\(parts[0]).\(parts[1]).\(parts[2]).\(parts[3])"
+        }
+        return nil
+    }
+
     /// Private, link-local and loopback address literals, local-only names and single-label names.
     ///
     /// Address literals must parse strictly. Splitting on "." and dropping the components that
@@ -21,7 +52,7 @@ public enum LocalNetworkHost {
         var host = host.lowercased()
         if host.hasSuffix(".") { host.removeLast() }
         guard !host.isEmpty else { return false }
-        if host == "localhost" { return true }
+        if isLoopback(host) { return true }
 
         // URLs carry IPv6 literals in brackets.
         let bare = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host

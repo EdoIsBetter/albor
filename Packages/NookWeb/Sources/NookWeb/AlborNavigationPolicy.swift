@@ -8,6 +8,20 @@ public enum AlborNavigationPolicy {
     static var httpsOnly: Bool { UserDefaults.standard.bool(forKey: httpsKey) }
     // A site exception stays in this process only. No wildcard or subdomain matching.
     private static var allowed = Set<String>()
+    /// Local loopback ports belonging to Albor's own listeners (e.g. DevMCPServer), which web
+    /// pages must never reach silently.
+    private static var reservedLocalPorts: Set<Int> = [47823]
+
+    public static func registerReservedLocalPort(_ port: Int) {
+        guard (1...65535).contains(port) else { return }
+        reservedLocalPorts.insert(port)
+    }
+
+    public static func isReservedLocalPort(_ url: URL) -> Bool {
+        guard let host = url.host, LocalNetworkHost.isLoopback(host),
+              let port = url.port else { return false }
+        return reservedLocalPorts.contains(port)
+    }
 
     public static func strict(_ space: UUID) -> Bool {
         UserDefaults.standard.bool(forKey: "albor.strict." + space.uuidString)

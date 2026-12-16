@@ -669,6 +669,47 @@ struct AlborSecurityCheck {
         }
         precondition(!PageSession.requiresLocalHTTPPrompt(local))
         precondition(!PageSession.requiresLocalHTTPPrompt(URL(string: "http://example.invalid/")!))
+        precondition(LocalNetworkHost.isLoopback("127.0.0.1") && LocalNetworkHost.isLoopback("localhost"))
+        precondition(!LocalNetworkHost.isLoopback("192.168.1.1") && !LocalNetworkHost.isLoopback("router.local"))
+        precondition(!LocalNetworkHost.isLoopback("localhost.example.invalid"))
+
+        // Google / OAuth loopback callback binding: exact (host, port) only, GET only, never reserved ports.
+        let googleAuth = URL(string: "https://accounts.google.com/o/oauth2/v2/auth?client_id=test&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&response_type=code")!
+        let oauthSession = PageSession(itemID: UUID(), url: googleAuth, title: "", isPrivate: false, controller: tabs)
+        let exactCallback = URL(string: "http://127.0.0.1:54321/callback?code=abc&state=xyz")!
+        let wrongPort = URL(string: "http://127.0.0.1:54322/callback?code=abc")!
+        let wrongHost = URL(string: "http://localhost:54321/callback?code=abc")!
+        let controlPort = URL(string: "http://127.0.0.1:47823/mcp")!
+        precondition(oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(exactCallback, method: "GET", navigationType: .other, currentURL: googleAuth))
+        precondition(!oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(exactCallback, method: "POST", navigationType: .formSubmitted, currentURL: googleAuth))
+        precondition(!oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(wrongPort, method: "GET", navigationType: .other, currentURL: googleAuth))
+        precondition(!oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(wrongHost, method: "GET", navigationType: .other, currentURL: googleAuth))
+        precondition(!oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(controlPort, method: "GET", navigationType: .other, currentURL: googleAuth))
+        // Wrapped continue= URL from Google Sign-In also binds the callback.
+        let wrappedAuth = URL(string: "https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Fconsent%3Fredirect_uri%3Dhttp%253A%252F%252Flocalhost%253A8085%252F%26client_id%3Dabc")!
+        let wrappedSession = PageSession(itemID: UUID(), url: wrappedAuth, title: "", isPrivate: false, controller: tabs)
+        precondition(wrappedSession.shouldAllowLoopbackHTTPWithoutPrompt(URL(string: "http://localhost:8085/?code=ok")!, method: "GET", navigationType: .other, currentURL: wrappedAuth))
+        // Non-OAuth or spoofed http:// auth URLs never bind a loopback callback, and leaving OAuth clears it.
+        let spoofedHTTP = URL(string: "http://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2F")!
+        let nonOAuth = URL(string: "https://evil.invalid/?redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2F")!
+        let spoofedProviderPath = URL(string: "https://evil.invalid/oauth2/authorize?client_id=1&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2F")!
+        precondition(PageSession.oauthLoopbackTarget(from: spoofedHTTP) == nil)
+        precondition(PageSession.oauthLoopbackTarget(from: nonOAuth) == nil)
+        precondition(PageSession.oauthLoopbackTarget(from: spoofedProviderPath) == nil)
+        let reservedAuth = URL(string: "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A47823%2Fmcp")!
+        precondition(PageSession.oauthLoopbackTarget(from: reservedAuth) == nil)
+        oauthSession.updateLoopbackStateOnCommit(URL(string: "https://unrelated.invalid/page")!)
+        precondition(!oauthSession.shouldAllowLoopbackHTTPWithoutPrompt(exactCallback, method: "GET", navigationType: .other, currentURL: URL(string: "https://unrelated.invalid/page")!))
+        // Agent pages never silently hit loopback; direct browser load & same-origin loopback work.
+        let agentSession = PageSession(itemID: UUID(), url: googleAuth, title: "", isPrivate: false, controller: tabs)
+        agentSession.isQuiet = true
+        precondition(agentSession.isAgentPage)
+        precondition(!agentSession.shouldAllowLoopbackHTTPWithoutPrompt(exactCallback, method: "GET", navigationType: .other, currentURL: googleAuth))
+        let devSession = PageSession(itemID: UUID(), url: URL(string: "about:blank")!, title: "", isPrivate: false, controller: tabs)
+        devSession.updateLoopbackStateForDirectLoad(URL(string: "http://localhost:3000")!)
+        precondition(devSession.shouldAllowLoopbackHTTPWithoutPrompt(URL(string: "http://localhost:3000/")!, method: "GET", navigationType: .other, currentURL: nil))
+        precondition(!devSession.shouldAllowLoopbackHTTPWithoutPrompt(URL(string: "http://192.168.1.10/")!, method: "GET", navigationType: .other, currentURL: nil))
+        print("PASS loopback OAuth callback binding, control-port guard, and LAN prompt isolation")
         let session = PageSession(itemID: UUID(), url: local, title: "", isPrivate: false, controller: tabs)
         let view = WKWebView(frame: .zero, configuration: BrowserConfiguration.shared.webViewConfiguration(for: .createEphemeral()))
         view.navigationDelegate = session

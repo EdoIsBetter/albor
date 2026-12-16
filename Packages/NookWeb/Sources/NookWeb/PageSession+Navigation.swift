@@ -31,6 +31,123 @@ extension PageSession: WKNavigationDelegate {
         return LocalNetworkHost.contains(host) || DevHosts.isDevHost(url)
     }
 
+    static func loopbackTarget(for url: URL) -> LoopbackTarget? {
+        guard url.scheme?.lowercased() == "http",
+              url.user == nil, url.password == nil,
+              let host = url.host.flatMap(LocalNetworkHost.canonicalLoopbackHost) else {
+            return nil
+        }
+        return LoopbackTarget(host: host, port: url.port ?? 80)
+    }
+
+    static func oauthLoopbackTarget(from url: URL) -> LoopbackTarget? {
+        oauthLoopbackTarget(from: url, depth: 0)
+    }
+
+    private static func oauthLoopbackTarget(from url: URL, depth: Int) -> LoopbackTarget? {
+        guard depth <= 1,
+              url.scheme?.lowercased() == "https",
+              let providerHost = url.host,
+              OAuthDetector.isKnownProviderHost(providerHost),
+              OAuthDetector.isLikelyOAuthURL(url),
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
+            return nil
+        }
+        if let rawRedirect = items.first(where: { $0.name == "redirect_uri" })?.value,
+           let redirectURL = URL(string: rawRedirect),
+           redirectURL.scheme?.lowercased() == "http",
+           redirectURL.user == nil, redirectURL.password == nil,
+           let host = redirectURL.host.flatMap(LocalNetworkHost.canonicalLoopbackHost),
+           let port = redirectURL.port, (1024...65535).contains(port),
+           !AlborNavigationPolicy.isReservedLocalPort(redirectURL) {
+            return LoopbackTarget(host: host, port: port)
+        }
+        if depth == 0,
+           let rawContinue = items.first(where: { $0.name == "continue" })?.value,
+           let continueURL = URL(string: rawContinue),
+           isSameSite(url.host, continueURL.host) {
+            return oauthLoopbackTarget(from: continueURL, depth: 1)
+        }
+        return nil
+    }
+
+    static func isSameLoopbackOrigin(_ lhs: URL?, destination rhs: URL) -> Bool {
+        guard let lhs, let left = loopbackTarget(for: lhs), let right = loopbackTarget(for: rhs) else {
+            return false
+        }
+        return left == right
+    }
+
+    func recordOAuthLoopbackIfPresent(from url: URL) {
+        guard !isAgentPage, let target = Self.oauthLoopbackTarget(from: url) else { return }
+        oauthLoopbackTarget = target
+        oauthLoopbackProviderHost = url.host?.lowercased()
+    }
+
+    func updateLoopbackStateForDirectLoad(_ url: URL) {
+        if let target = Self.loopbackTarget(for: url), !AlborNavigationPolicy.isReservedLocalPort(url) {
+            browserInitiatedLoopbackTarget = target
+        } else {
+            browserInitiatedLoopbackTarget = nil
+        }
+        if let oauthTarget = oauthLoopbackTarget,
+           Self.loopbackTarget(for: url) != oauthTarget,
+           !OAuthDetector.isLikelyOAuthPopupURL(url),
+           !Self.isSameSite(url.host, oauthLoopbackProviderHost) {
+            oauthLoopbackTarget = nil
+            oauthLoopbackProviderHost = nil
+        }
+        recordOAuthLoopbackIfPresent(from: url)
+    }
+
+    func updateLoopbackStateOnCommit(_ url: URL) {
+        browserInitiatedLoopbackTarget = nil
+        guard let oauthTarget = oauthLoopbackTarget else { return }
+        if Self.loopbackTarget(for: url) == oauthTarget ||
+            (!OAuthDetector.isLikelyOAuthPopupURL(url) && !Self.isSameSite(url.host, oauthLoopbackProviderHost)) {
+            oauthLoopbackTarget = nil
+            oauthLoopbackProviderHost = nil
+        }
+    }
+
+    func isAuthorizedOAuthLoopbackCallback(_ url: URL, method: String?) -> Bool {
+        guard !isAgentPage,
+              (method ?? "GET").uppercased() == "GET",
+              !AlborNavigationPolicy.isReservedLocalPort(url),
+              let expected = oauthLoopbackTarget,
+              let actual = Self.loopbackTarget(for: url),
+              url.port != nil else {
+            return false
+        }
+        return actual == expected
+    }
+
+    func shouldAllowLoopbackHTTPWithoutPrompt(
+        _ url: URL,
+        method: String?,
+        navigationType: WKNavigationType,
+        currentURL: URL?
+    ) -> Bool {
+        guard !isAgentPage,
+              let target = Self.loopbackTarget(for: url),
+              !AlborNavigationPolicy.isReservedLocalPort(url) else {
+            return false
+        }
+        if isAuthorizedOAuthLoopbackCallback(url, method: method) {
+            return true
+        }
+        if Self.isSameLoopbackOrigin(currentURL, destination: url) {
+            return true
+        }
+        if browserInitiatedLoopbackTarget == target {
+            return true
+        }
+        if navigationType == .backForward, (method ?? "GET").uppercased() == "GET" {
+            return true
+        }
+        return false
+    }
+
     func canCompleteHandoff(from source: URL?, in view: WKWebView) -> Bool {
         !isAgentPage && view.url == source && view.navigationDelegate === self
     }
@@ -102,6 +219,7 @@ extension PageSession: WKNavigationDelegate {
 
         if let newURL = webView.url {
             self.url = newURL
+            updateLoopbackStateOnCommit(newURL)
             controller?.pageCommitted(itemID: itemID, url: self.url)   // Albor: self.url keeps an Albor page's mark
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
             // At commit, before first paint, so a zoomed site never flashes at 100%.
@@ -308,6 +426,7 @@ extension PageSession: WKNavigationDelegate {
         if !webView.isLoading {
             if let failure = PageLoadError(error: error, attempted: attempted) { loadError = failure }
             nookBeganNavigation = false
+            browserInitiatedLoopbackTarget = nil
         }
 
         updateNavigationStateEnhanced(source: "didFailProvisional")
@@ -353,33 +472,57 @@ extension PageSession: WKNavigationDelegate {
             applyProtection(to: preferences, for: url)
             AlborStrictReload.shared.willNavigate(webView, strict: preferences.isLockdownModeEnabled)
             rememberUpgrade(navigationAction.request, direct: navigationAction.navigationType == .other)
+            recordOAuthLoopbackIfPresent(from: url)
         }
         self.webView(webView, decidePolicyFor: navigationAction) { policy in
             #if os(macOS)
-            // WebKit can show a blank warning page on loopback and LAN hosts. Confirm
-            // an explicitly requested local HTTP load here, after routing and rewrites.
+            // WebKit can show a blank warning page on loopback and LAN hosts. Loopback OAuth
+            // callbacks and user-initiated loopback loads skip the network-eavesdropping prompt,
+            // while LAN hosts and unsolicited remote redirects to loopback still ask.
             if policy == .allow, navigationAction.targetFrame?.isMainFrame == true,
-               let url = navigationAction.request.url, Self.requiresLocalHTTPPrompt(url),
-               preferences.preferredHTTPSNavigationPolicy != .keepAsRequested,
-               preferences.preferredHTTPSNavigationPolicy != .automaticFallbackToHTTP {
-                guard !self.isAgentPage, let window = webView.window, window.attachedSheet == nil,
-                      let host = url.host else { decisionHandler(.cancel, preferences); return }
-                let alert = NSAlert()
-                let source = webView.url
-                alert.messageText = "Open “\(host)” over HTTP?"
-                alert.informativeText = "This connection is unencrypted. Others on the network may see or change data you send."
-                alert.addButton(withTitle: "Cancel")
-                alert.addButton(withTitle: "Open over HTTP")
-                alert.beginSheetModal(for: window) { response in
-                    guard response == .alertSecondButtonReturn, webView.window === window,
-                          webView.url == source, !self.isAgentPage else {
-                        decisionHandler(.cancel, preferences)
-                        return
-                    }
+               let url = navigationAction.request.url, Self.requiresLocalHTTPPrompt(url) {
+                if self.shouldAllowLoopbackHTTPWithoutPrompt(
+                    url,
+                    method: navigationAction.request.httpMethod,
+                    navigationType: navigationAction.navigationType,
+                    currentURL: webView.url
+                ) {
                     preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
                     decisionHandler(.allow, preferences)
+                    return
                 }
-                return
+                let mustPromptForReservedPort = AlborNavigationPolicy.isReservedLocalPort(url)
+                if mustPromptForReservedPort || (
+                    preferences.preferredHTTPSNavigationPolicy != .keepAsRequested &&
+                    preferences.preferredHTTPSNavigationPolicy != .automaticFallbackToHTTP
+                ) {
+                    guard !self.isAgentPage, let window = webView.window, window.attachedSheet == nil,
+                          let host = url.host else { decisionHandler(.cancel, preferences); return }
+                    let alert = NSAlert()
+                    let source = webView.url
+                    if LocalNetworkHost.isLoopback(host) {
+                        alert.messageText = "Open local address “\(host)”?"
+                        let caller = source?.host.map { "\($0) wants" } ?? "This page wants"
+                        alert.informativeText = "\(caller) to connect to an app or service running on this Mac."
+                        alert.addButton(withTitle: "Cancel")
+                        alert.addButton(withTitle: "Open")
+                    } else {
+                        alert.messageText = "Open “\(host)” over HTTP?"
+                        alert.informativeText = "This connection is unencrypted. Others on the network may see or change data you send."
+                        alert.addButton(withTitle: "Cancel")
+                        alert.addButton(withTitle: "Open over HTTP")
+                    }
+                    alert.beginSheetModal(for: window) { response in
+                        guard response == .alertSecondButtonReturn, webView.window === window,
+                              webView.url == source, !self.isAgentPage else {
+                            decisionHandler(.cancel, preferences)
+                            return
+                        }
+                        preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
+                        decisionHandler(.allow, preferences)
+                    }
+                    return
+                }
             }
             #endif
             decisionHandler(policy, preferences)

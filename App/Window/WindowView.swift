@@ -712,7 +712,7 @@ struct WindowView: View {
                 SpacesSidebar()
                     .zIndex(10)
                 WebContent()
-                AlborNotesColumn()
+                AlborSideColumn()
                 if aiVisible {
                     AISidebar()
                 }
@@ -721,7 +721,7 @@ struct WindowView: View {
                     AISidebar()
                 }
                 WebContent()
-                AlborNotesColumn()
+                AlborSideColumn()
                 SpacesSidebar()
                     .zIndex(10)
             }
@@ -751,9 +751,19 @@ struct WindowView: View {
     }
 
     @ViewBuilder
-    private func AlborNotesColumn() -> some View {
-        if AlborWindowUI.of(windowState.id).notesOpen {
-            AlborNotesPanel()
+    private func AlborSideColumn() -> some View {
+        let ui = AlborWindowUI.of(windowState.id)
+        if ui.notesOpen || ui.libraryPanel != nil {
+            Group {
+                if ui.notesOpen {
+                    AlborNotesPanel()
+                } else if let section = ui.libraryPanel {
+                    AlborLibrarySidePanel(section: section)
+                }
+            }
+                .onChange(of: ui.notesOpen) { _, open in if open { ui.libraryPanel = nil } }
+                .onChange(of: windowState.isSidebarAIChatVisible) { _, open in if open { ui.libraryPanel = nil } }
+                .onChange(of: windowState.isHistoryPageVisible) { _, open in if open { ui.libraryPanel = nil } }
                 .environmentObject(browserManager)
                 .environment(windowState)
                 // It sits on the space's chrome, so it takes the theme's forced light or dark, as the sidebar does.

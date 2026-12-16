@@ -135,9 +135,14 @@ private struct AlborAppMenuPanel: View {
         return out + item.keyEquivalent.uppercased()
     }
 
-    private func library(_ tab: NookWeb.SidebarMenuTab) {
-        windowState.sidebarMenuSelectedTab = tab
-        withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }
+    private func library(_ section: AlborLibrarySection) {
+        let ui = AlborWindowUI.of(windowState.id)
+        withAnimation(NookDesign.Motion.standard) {
+            windowState.isHistoryPageVisible = false
+            windowState.isSidebarAIChatVisible = false
+            ui.notesOpen = false
+            ui.libraryPanel = section
+        }
     }
 
     /// Presses a command in the menu bar by its title, wherever it sits. Zoom keeps the panel up.
@@ -186,5 +191,62 @@ private struct AppMenuRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(NookDesign.Motion.hover(hovering), value: hovering)
+    }
+}
+
+enum AlborLibrarySection: String {
+    case history = "History"
+    case bookmarks = "Bookmarks"
+    case downloads = "Downloads"
+
+    var tab: NookWeb.SidebarMenuTab {
+        switch self {
+        case .history: .history
+        case .bookmarks: .bookmarks
+        case .downloads: .downloads
+        }
+    }
+}
+
+struct AlborLibrarySidePanel: View {
+    let section: AlborLibrarySection
+    @Environment(BrowserWindowState.self) private var windowState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(section.rawValue).font(NookDesign.Font.label)
+                Spacer()
+                Button {
+                    withAnimation(NookDesign.Motion.standard) {
+                        AlborWindowUI.of(windowState.id).libraryPanel = nil
+                        windowState.sidebarMenuSelectedTab = section.tab
+                        windowState.isHistoryPageVisible = true
+                    }
+                } label: { Label { Text("Open in Library") } icon: { AlborIcon(.expand) } }
+                .nookIconButtons()
+                .help("Open " + section.rawValue + " in Library")
+                Button(action: close) {
+                    Label { Text("Close " + section.rawValue) } icon: { AlborIcon(.close) }
+                }
+                .nookIconButtons()
+            }
+            .padding(.horizontal, AlborNotesMetrics.textInset)
+            .frame(height: AlborNotesMetrics.header)
+            Group {
+                switch section {
+                case .history: SidebarMenuHistoryTab()
+                case .bookmarks: SidebarMenuBookmarksTab(onOpen: close)
+                case .downloads: SidebarMenuDownloadsTab()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .padding(.top, AlborLayout.toolbarTop)
+        .frame(width: 320)
+    }
+
+    private func close() {
+        withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).libraryPanel = nil }
     }
 }

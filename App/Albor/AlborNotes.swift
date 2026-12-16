@@ -75,6 +75,7 @@ final class AlborWindowUI {
         return ui
     }
 
+    var libraryPanel: AlborLibrarySection?
     var notesOpen = false
     /// Albor (owner, 12 Dec 2026): a page's own full screen (YouTube's player) fills the window:
     /// no sidebar, toolbar or card, and the window goes full screen (AlborPageFullScreen).

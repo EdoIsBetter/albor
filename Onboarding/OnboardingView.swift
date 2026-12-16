@@ -27,6 +27,8 @@ struct OnboardingView: View {
     @State private var showChromeImportFlow = false
     @State private var importedFromArc = false
     @State private var spaceDraft = FirstSpaceDraft()
+    @State private var pinnedSites: Set<URL> = []
+    @State private var styledSpaceID: UUID?
 
     var body: some View {
         ZStack {
@@ -40,7 +42,7 @@ struct OnboardingView: View {
                 .ignoresSafeArea()
 
             VStack {
-                StageIndicator(stages: 7, activeStage: currentStage)
+                StageIndicator(stages: 8, activeStage: currentStage)
                 Spacer()
                 stageView
                     .transition(.slideAndBlur)
@@ -48,7 +50,7 @@ struct OnboardingView: View {
                 if !showsOwnButtons {
                     StageFooter(
                         currentStage: currentStage,
-                        totalStages: 7,
+                        totalStages: 8,
                         isLoading: isLoading,
                         canGoBack: !isInstallingExtensions,
                         onContinue: advance,
@@ -107,7 +109,7 @@ struct OnboardingView: View {
     }
 
     private var showsOwnButtons: Bool {
-        showSafariImportFlow || showChromeImportFlow || currentStage == 5
+        showSafariImportFlow || showChromeImportFlow || currentStage == 6
     }
 
     private var isInstallingExtensions: Bool {
@@ -140,41 +142,47 @@ struct OnboardingView: View {
             // Albor: after an import that brought several spaces, style those instead.
             case 2:
                 if hasSeveralSpaces { ImportedSpacesStage() } else { FirstSpaceStage(draft: $spaceDraft) }
-            case 3: LayoutAndSearchStage()
-            case 4: AgentStage()
-            case 5: ExtensionsStage(
+            case 3: FirstSpaceColorStage(name: hasSeveralSpaces ? firstSpace?.name : spaceDraft.name, theme: $spaceDraft.theme)
+            case 4: PinnedTabsStage(selected: $pinnedSites)
+            case 5: LayoutAndSearchStage()
+            case 6: ExtensionsStage(
                 choices: extensionChoices,
                 preview: { await extensionManager.consentPreview(of: $0) },
                 onDone: finishExtensions
             )
-            case 6: FinalStage(extensionManager: extensionManager)
+            case 7: FinalStage(extensionManager: extensionManager)
             default: EmptyView()
             }
         }
     }
 
     /// Albor: more than one space already (an import brought them), so step 2 is "Your spaces".
+    private var firstSpace: SpaceRecord? {
+        browserManager.tabs.orderedSpaces.first { !$0.isAgent }
+    }
+
     private var hasSeveralSpaces: Bool {
         browserManager.tabs.orderedSpaces.filter { !$0.isAgent }.count > 1
     }
 
     private func advance() {
-        guard currentStage < 7, !isFindingExtensions else { return }
-        if currentStage == 2 {
-            // The first-space draft would overwrite an imported space; "Your spaces" saves as you edit.
-            if !hasSeveralSpaces { spaceDraft.save(to: browserManager.tabs) }
-            withAnimation(.easeInOut(duration: 0.25)) { currentStage = 3 }
-            return
-        }
-        if currentStage == 3 {
-            withAnimation(.easeInOut(duration: 0.25)) { currentStage = 4 }
-            return
-        }
-        if currentStage == 4 {
+        guard currentStage < 8, !isFindingExtensions else { return }
+        if currentStage == 5 {
             showExtensions(includingArc: importedFromArc)
             return
         }
-        if currentStage == 6 {
+        if currentStage == 7 {
+            if let space = firstSpace {
+                if !hasSeveralSpaces {
+                    let name = spaceDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    browserManager.tabs.updateSpace(space.id, name: name.isEmpty ? "Personal" : name,
+                                                    icon: spaceDraft.icon, accentHex: nil)
+                }
+                browserManager.tabs.setTheme(spaceDraft.theme, forSpace: space.id)
+                for site in PinnedTabsStage.sites where pinnedSites.contains(site.url) {
+                    browserManager.tabs.addPinnedTab(url: site.url, title: site.name, to: space.id)
+                }
+            }
             nookSettings.didFinishOnboarding = true
             return
         }
@@ -225,16 +233,16 @@ struct OnboardingView: View {
                 showChromeImportFlow = false
                 isLoading = false
                 extensionChoices = choices
-                currentStage = choices.isEmpty ? 6 : 5
+                currentStage = choices.isEmpty ? 7 : 6
             }
         }
     }
 
     private func finishExtensions(_ chosen: [ExtensionOffer]) {
-        guard currentStage == 5 else { return }
+        guard currentStage == 6 else { return }
         extensionManager.install(chosen)
         withAnimation(.easeInOut(duration: 0.25)) {
-            currentStage = 6
+            currentStage = 7
         }
     }
 
@@ -246,12 +254,16 @@ struct OnboardingView: View {
     private func goBack() {
         guard currentStage > 0 else { return }
         withAnimation(.easeInOut(duration: 0.25)) {
-            currentStage = currentStage == 6 ? 4 : currentStage - 1
+            currentStage = currentStage == 7 ? 5 : currentStage - 1
         }
     }
 
     /// After the import (or skipping it): make the first space.
     private func goToSpace() {
+        if let space = firstSpace, styledSpaceID != space.id {
+            styledSpaceID = space.id
+            if let theme = space.theme { spaceDraft.theme = theme }
+        }
         withAnimation(.easeInOut(duration: 0.25)) {
             showSafariImportFlow = false
             showChromeImportFlow = false

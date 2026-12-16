@@ -44,14 +44,7 @@ struct FirstSpaceDraft {
         theme = next
     }
 
-    /// Writes the draft to the first regular space (the one imports went into).
-    @MainActor func save(to tabs: TabsController) {
-        guard let space = tabs.orderedSpaces.first(where: { !$0.isAgent }) else { return }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        tabs.updateSpace(space.id, name: trimmed.isEmpty ? "Personal" : trimmed, icon: icon,
-                         accentHex: SpaceTheme.accentColor(theme.points[0]).hex)
-        tabs.setTheme(theme, forSpace: space.id)
-    }
+
 }
 
 struct FirstSpaceStage: View {
@@ -104,10 +97,7 @@ struct FirstSpaceStage: View {
                 }
                 .frame(width: 280)
 
-                // The same editor as Settings › Spaces: colour, Colour strength (how much of the
-                // desktop shows through), grain and texture.
-                SpaceThemePanel(theme: $draft.theme)
-                    .background(.white.opacity(0.06), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+
             }
         }
     }
@@ -252,26 +242,68 @@ private struct LayoutSketch: View {
 }
 
 
-/// Onboarding: connect your own agent, or skip. Albor AI on the Mac works either way.
-struct AgentStage: View {
+struct FirstSpaceColorStage: View {
+    let name: String?
+    @Binding var theme: SpaceTheme
+
     var body: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 8) {
-                Text("Bring your own agent")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text("Albor AI already runs on this Mac for quick things. Connect Claude, ChatGPT or Gemini to search the web and take on bigger tasks. You can skip this and do it later in Settings › AI.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 480)
-            }
-            AlborAgentConnect()
-                .padding(20)
-                .frame(width: 560)
-                .background(.white.opacity(0.07), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-                .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg).strokeBorder(.white.opacity(0.1), lineWidth: 1))
+        VStack(spacing: 16) {
+            Text("Choose your space colors")
+                .font(.system(size: 22, weight: .semibold))
+            Text(name.flatMap { $0.isEmpty ? nil : $0 } ?? "First space")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            SpaceThemePanel(theme: $theme)
+                .background(.white.opacity(0.06), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
         }
+        .foregroundStyle(.white)
+    }
+}
+
+struct PinnedTabsStage: View {
+    struct Site: Identifiable {
+        let name: String
+        let address: String
+        let symbol: String
+        var id: String { address }
+        var url: URL { URL(string: address)! }
+    }
+
+    static let sites = [
+        Site(name: "Gmail", address: "https://mail.google.com/", symbol: "envelope"),
+        Site(name: "Calendar", address: "https://calendar.google.com/", symbol: "calendar"),
+        Site(name: "Drive", address: "https://drive.google.com/", symbol: "externaldrive"),
+        Site(name: "YouTube", address: "https://www.youtube.com/", symbol: "play.rectangle"),
+        Site(name: "Notion", address: "https://www.notion.so/", symbol: "doc.text"),
+        Site(name: "GitHub", address: "https://github.com/", symbol: "chevron.left.forwardslash.chevron.right"),
+    ]
+
+    @Binding var selected: Set<URL>
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Pick your pinned tabs")
+                .font(.system(size: 22, weight: .semibold))
+            Text("Choose sites to keep at the top of your first space.")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                ForEach(Self.sites) { site in
+                    Toggle(isOn: Binding(
+                        get: { selected.contains(site.url) },
+                        set: { if $0 { selected.insert(site.url) } else { selected.remove(site.url) } }
+                    )) {
+                        Label(site.name, systemImage: site.symbol)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .toggleStyle(.checkbox)
+                    .padding(12)
+                    .background(.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                }
+            }
+            .frame(width: 460)
+        }
+        .foregroundStyle(.white)
     }
 }
 

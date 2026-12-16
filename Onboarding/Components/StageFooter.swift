@@ -37,7 +37,6 @@ struct StageFooter: View {
             switch currentStage {
             case 0: return "Get Started"
             case 1: return "Move your data"
-            case 4: return AlborAgent.isConnected ? "Continue" : "Skip for now"
             default: return "Continue"
             }
         }

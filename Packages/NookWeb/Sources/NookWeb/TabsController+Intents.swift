@@ -41,6 +41,18 @@ extension TabsController {
         return id
     }
 
+    /// Stages onboarding pins without selecting or loading the pages.
+    public func addPinnedTab(url: URL, title: String, to spaceID: UUID) {
+        let parent = Parent.pinned(spaceID: spaceID)
+        let pins = tree.children(of: parent)
+        guard !items(inSpace: spaceID).contains(where: {
+            $0.url == url && tree.scope(of: $0.id) == .synced
+        }) else { return }
+        perform(.main, "addPinnedTab") {
+            try $0.createTab(url: url, title: title, in: parent, after: pins.last?.id)
+        }
+    }
+
     /// Feeds the "New tab" toast; gone after 2 s. Albor: with the sidebar shown too (owner, 5 Dec 2026).
     private func noteBackgroundOpen(_ id: UUID, opener: UUID, in window: BrowserWindowState) {
         guard !isInAgentSpace(opener), !isInAgentSpace(id) else { return }

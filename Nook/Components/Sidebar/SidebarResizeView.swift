@@ -18,6 +18,9 @@ struct SidebarResizeView: View {
     @State private var sessionID = UUID().uuidString
     /// Albor: the handle on the auto-hide card. It resizes the card and never hides the sidebar.
     var floating = false
+    /// The floating card's grip: this much of the card's edge, plus `floatingOutset` beyond it.
+    static let floatingWidth: CGFloat = 16
+    static let floatingOutset: CGFloat = 4
 
     private var indicatorColor: NSColor {
         if usesDefaultTheme {
@@ -88,7 +91,8 @@ struct SidebarResizeView: View {
                 browserManager.saveSidebarWidthToDefaults()
             }
         )
-        .frame(width: 8)
+        // Albor (owner, 16 Dec 2026): the floating card's grip is wider; 8 was hard to catch over a page.
+        .frame(width: floating ? Self.floatingWidth : 8)
         .padding(.vertical, 10)
         .onDisappear {
             windowState.isSidebarResizeHovered = false
@@ -140,7 +144,7 @@ private struct SidebarResizeHandle: NSViewRepresentable {
         func updateIndicator() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            indicator.frame = bounds.insetBy(dx: 2, dy: 0)
+            indicator.frame = bounds.insetBy(dx: max(2, (bounds.width - 4) / 2), dy: 0)
             indicator.backgroundColor = callbacks?.color.cgColor
             CATransaction.commit()
         }
@@ -215,6 +219,13 @@ private struct SidebarResizeHandle: NSViewRepresentable {
             guard !dragging else { return }
             waitsForPointerMovement = false
             setHovered(containsPointer(event))
+            // Albor: the page and the card below set their own cursor as the pointer moves; take it back each
+            // time, and once more after they have had their turn.
+            guard hovered else { return }
+            NSCursor.resizeLeftRight.set()
+            DispatchQueue.main.async { [weak self] in
+                if self?.hovered == true { NSCursor.resizeLeftRight.set() }
+            }
         }
         override func mouseDown(with event: NSEvent) {
             if event.clickCount == 2 { callbacks?.onReset(); return }

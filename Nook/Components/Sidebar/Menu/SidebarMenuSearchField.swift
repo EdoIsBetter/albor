@@ -44,3 +44,26 @@ struct SidebarMenuSearchField: View {
         .nookControlSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
     }
 }
+
+extension View {
+    /// Albor (owner, 16 Dec 2026): in the right side panel a list fades out as it reaches the search row, so
+    /// its text never meets the controls above it. Off (the full Library page) it is left alone.
+    @ViewBuilder
+    func alborTopFade(_ on: Bool) -> some View {
+        if on {
+            // The list starts as far down as the fade is tall, so at rest the first row is whole.
+            contentMargins(.top, 20, for: .scrollContent)
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.45),
+                                           .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20)
+                    Color.black
+                }
+            }
+        } else {
+            self
+        }
+    }
+}
+

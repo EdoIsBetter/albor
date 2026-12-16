@@ -61,6 +61,7 @@ struct SidebarMenuDownloadsTab: View {
             .padding(.horizontal, NookDesign.Spacing.md)
             .padding(.bottom, NookDesign.Spacing.md)
         }
+        .alborTopFade(!floatingHeader)
         // Rows scroll under the floating search field, as in the history tab.
         .nookScrollHeader(floating: floatingHeader) {
             HStack(spacing: NookDesign.Spacing.sm) {

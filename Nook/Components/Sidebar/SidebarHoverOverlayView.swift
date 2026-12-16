@@ -57,11 +57,14 @@ struct SidebarHoverOverlayView: View {
                             sidebarBackground
                                 .nookFloatingSurface(in: cardShape)
                         }
-                        .alwaysArrowCursor()
+                        .alwaysArrowCursor(except: nookSettings.sidebarPosition == .left ? .trailing : .leading,
+                                           width: SidebarResizeView.floatingWidth - SidebarResizeView.floatingOutset)
                         // Albor: the card resizes from its edge, like the pinned sidebar.
                         .overlay(alignment: nookSettings.sidebarPosition == .left ? .trailing : .leading) {
                             SidebarResizeView(floating: true)
                                 .frame(maxHeight: .infinity)
+                                // Straddles the edge, so reaching a little past the card still catches it.
+                                .offset(x: nookSettings.sidebarPosition == .left ? SidebarResizeView.floatingOutset : -SidebarResizeView.floatingOutset)
                                 .environmentObject(browserManager)
                                 .environment(windowState)
                         }

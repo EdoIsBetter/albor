@@ -231,7 +231,8 @@ struct AlborLibrarySidePanel: View {
                 }
                 .nookIconButtons()
             }
-            .padding(.horizontal, AlborNotesMetrics.textInset)
+            .padding(.leading, AlborNotesMetrics.textInset)
+            .padding(.trailing, AlborNotesMetrics.inset)
             .frame(height: AlborNotesMetrics.header)
             Group {
                 switch section {
@@ -243,9 +244,10 @@ struct AlborLibrarySidePanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
         }
+        // Albor (owner, 16 Dec 2026): like Notes and Ask Albor: no card, straight on the window's background,
+        // and the same column width, so switching between them doesn't move the page.
         .padding(.top, AlborLayout.toolbarTop)
-        .frame(width: 320)
-        .background(NookDesign.Surface.windowBackground, in: NookDesign.Radius.shape(NookDesign.Radius.page))
+        .frame(width: AlborWindowUI.of(windowState.id).notesWidth)
     }
 
     private func close() {

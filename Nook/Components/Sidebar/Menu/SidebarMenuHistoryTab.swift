@@ -60,6 +60,7 @@ struct SidebarMenuHistoryTab: View {
                 .padding(.horizontal, NookDesign.Spacing.md)
                 .padding(.bottom, NookDesign.Spacing.md)
         }
+        .alborTopFade(!floatingHeader)
         // The rows scroll under the search field and filters, which float as filled controls with the
         // system's soft blur at the edge behind them, the way a macOS 26 toolbar does.
         .nookScrollHeader(floating: floatingHeader) {

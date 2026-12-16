@@ -49,10 +49,6 @@ public struct AlborAppearancePage: View {
     @AppStorage(K.pageCardFullScreen) private var cardFullScreen = true
     @AppStorage(K.fadeScrollBars) private var fadeScrollBars = false
     @AppStorage(K.darkenLightPages) private var darken = false
-    // Glass
-    @AppStorage(K.glassStyle) private var glassStyle = "frosted"
-    @AppStorage(K.glassClear) private var glassClear = 0.4
-    @AppStorage(K.glassGrain) private var glassGrain = 0.0
     // Tabs
     @AppStorage("albor.tabLayout") private var tabLayout = "sidebar"
     @AppStorage(K.shortTabBar) private var shortBar = false
@@ -133,25 +129,6 @@ public struct AlborAppearancePage: View {
                                detail: "In dark mode, pages without a dark look of their own are darkened too", isOn: $darken)
                 AlborToggleRow("Preview link addresses", icon: "link.badge.plus",
                                detail: "A link's address shows at the foot of the page under the pointer", isOn: $settings.showLinkStatusBar)
-            }
-
-            AlborSettingsGroup("Glass", icon: "square.on.square.dashed") {
-                AlborToggleRow("Glass", icon: "square.on.square",
-                               detail: "What is behind the window shows through the tabs and the frame, blurred",
-                               info: "Not in full screen, where there is nothing behind the window.", isOn: $settings.themeTranslucency)
-                if settings.themeTranslucency {
-                    AlborSettingRow("Glass style", icon: "drop", detail: "Frosted, or the Mac's Liquid Glass") {
-                        AlborSegmented([("frosted", "Frosted"), ("liquid", "Liquid")], selection: $glassStyle)
-                    }
-                    AlborSettingRow("Transparency", icon: "circle.dotted.circle",
-                                    detail: "From the space's colour on the glass to clear glass",
-                                    info: "For spaces without a style of their own; a styled space has its own Glass to Tinted slider below.") {
-                        AlborEndsSlider("Tinted", "Clear", value: $glassClear)
-                    }
-                    AlborSettingRow("Grain", icon: "circle.grid.3x3", detail: "A still noise over the glass") {
-                        AlborEndsSlider("None", "More", value: $glassGrain)
-                    }
-                }
             }
 
             AlborSpaceStyleSettings()
@@ -263,7 +240,7 @@ struct AlborSpaceStyleSettings: View {
     var body: some View {
         AlborSettingsGroup("Space style", icon: "paintpalette") {
             if let space = spaces.first(where: { $0.id == spaceID }) ?? spaces.first {
-                AlborSettingRow("Space", icon: "square.stack", detail: "Colour, glass to tinted, grain and texture; the window changes as you go") {
+                AlborSettingRow("Space", icon: "square.stack", detail: "Colour, glass and texture; the window changes as you go") {
                     Picker("Space", selection: Binding(get: { space.id }, set: { spaceID = $0 })) {
                         ForEach(spaces) { item in
                             Label { Text(item.name) } icon: { SpaceIcon(item.icon) }.tag(item.id)
@@ -275,7 +252,7 @@ struct AlborSpaceStyleSettings: View {
                 HStack(alignment: .top, spacing: 24) {
                     let accent = Color(hex: space.theme.map { SpaceTheme.accentColor($0.points[0]).hex } ?? space.accentHex)
                     VStack(spacing: 8) {
-                        AlborWindowSketch(tabs: .side, glass: nookSettings.themeTranslucency, tint: accent)
+                        AlborWindowSketch(tabs: .side, glass: space.theme?.glassEnabled ?? nookSettings.themeTranslucency, tint: accent)
                             .frame(width: 200)
                         Text("How \(space.name) looks").font(.system(size: 11)).foregroundStyle(.secondary)
                     }

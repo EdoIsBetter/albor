@@ -110,7 +110,7 @@ final class AlborLookEditor: NSView {
         h += sliderHeight + gap                          // Shade
         h += dialSize + dividerHeight                    // Colors
         h += (sliderHeight + gap) * 3                    // Appearance, Transparency, Texture
-        if hasClearGlass { h += sliderHeight + gap }     // Glass
+        h += sliderHeight + gap                          // Glass
         h += sliderHeight + gap                          // Pattern
         h += 22                                          // Reset
         return h
@@ -129,8 +129,14 @@ final class AlborLookEditor: NSView {
     private let modeSwitch = SlidingSwitch([.text(String(localized: "Auto")), .text(String(localized: "Light")), .text(String(localized: "Dark"))])
     private let clearLabel = AlborLookEditor.rowLabel(SpaceLookEditor.transparencyTitle)
     private let clearSlider = LookSlider(.seeThrough)
-    private let glassLabel = AlborLookEditor.rowLabel(String(localized: "Glass", comment: "A row in the space editor, under Transparency: clear or frosted glass for a see-through space."))
-    private let glassSwitch = SlidingSwitch([.text(String(localized: "Clear")), .text(String(localized: "Frosted"))])
+    private let glassLabel = AlborLookEditor.rowLabel(String(localized: "Glass", comment: "A row in the space editor, under Transparency: choose clear glass, frosted glass or a solid window."))
+    private static let glassStyles = hasClearGlass
+        ? [String(localized: "Clear"), String(localized: "Frosted"), String(localized: "No Glass")]
+        : [String(localized: "Frosted"), String(localized: "No Glass")]
+    private let glassSwitch = SlidingSwitch(glassStyles.map { .text($0) })
+    private var legacyGlassEnabled: Bool {
+        UserDefaults.standard.object(forKey: "settings.themeTranslucency") as? Bool ?? true
+    }
     private let grainLabel = AlborLookEditor.rowLabel(SpaceLookEditor.textureTitle)
     private let grainSlider = LookSlider(.grain)
     private let patternLabel = AlborLookEditor.rowLabel(String(localized: "Pattern"))
@@ -151,9 +157,8 @@ final class AlborLookEditor: NSView {
         self.theme = theme
         self.original = theme
         super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: Self.height))
-        var views: [NSView] = swatches + [wheel, shadeLabel, shadeSlider, colorsLabel, addSlot, dial, divider, modeLabel, modeSwitch,
-                                           clearLabel, clearSlider, grainLabel, grainSlider, patternLabel, patternMenu, resetButton]
-        if Self.hasClearGlass { views += [glassLabel, glassSwitch] }
+        let views: [NSView] = swatches + [wheel, shadeLabel, shadeSlider, colorsLabel, addSlot, dial, divider, modeLabel, modeSwitch,
+                                           clearLabel, clearSlider, grainLabel, grainSlider, patternLabel, patternMenu, resetButton, glassLabel, glassSwitch]
         (views + chips).forEach(addSubview)
 
         patternMenu.addItems(withTitles: SpaceTheme.Overlay.allCases.map { $0.rawValue.capitalized })
@@ -219,7 +224,9 @@ final class AlborLookEditor: NSView {
         }
         glassSwitch.onChange = { [weak self] index in
             guard let self else { return }
-            self.theme.liquidGlass = index == 0
+            let enabled = index != Self.glassStyles.count - 1
+            self.theme.glassEnabled = enabled
+            if enabled { self.theme.liquidGlass = Self.hasClearGlass && index == 0 }
             self.refresh(animated: false)
             self.emit(true)
         }
@@ -402,8 +409,10 @@ final class AlborLookEditor: NSView {
         grainSlider.colors = [NSColor(white: 0.55, alpha: 1), NSColor(white: 0.3, alpha: 1)]
         patternMenu.selectItem(at: SpaceTheme.Overlay.allCases.firstIndex(of: theme.overlay) ?? 0)
         let liquid = theme.liquidGlass ?? (UserDefaults.standard.string(forKey: "albor.glass.style") == "liquid")
-        glassSwitch.selectedIndex = liquid ? 0 : 1
-        glassSwitch.isEnabled = theme.intensity < 0.995
+        let enabled = theme.glassEnabled ?? legacyGlassEnabled
+        glassSwitch.selectedIndex = enabled
+            ? (Self.hasClearGlass && !liquid ? 1 : 0)
+            : Self.glassStyles.count - 1
         for swatch in swatches { swatch.isSelected = swatch.preset.matches(theme) }
     }
 
@@ -438,7 +447,7 @@ final class AlborLookEditor: NSView {
         y += Tokens.Metric.hairline + Self.gap
         y = row(modeLabel, modeSwitch, y: y, height: Self.sliderHeight) + Self.gap
         y = row(clearLabel, clearSlider, y: y, height: Self.sliderHeight) + Self.gap
-        if Self.hasClearGlass { y = row(glassLabel, glassSwitch, y: y, height: Self.sliderHeight) + Self.gap }
+        y = row(glassLabel, glassSwitch, y: y, height: Self.sliderHeight) + Self.gap
         y = row(grainLabel, grainSlider, y: y, height: Self.sliderHeight) + Self.gap
         y = row(patternLabel, patternMenu, y: y, height: Self.sliderHeight) + Self.gap
         let size = resetButton.intrinsicContentSize

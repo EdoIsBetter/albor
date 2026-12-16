@@ -71,13 +71,15 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     /// right with two colors, top to bottom with one, as before.
     public var angle: Double?
     /// The glass behind a see-through chrome for this space: true is Liquid (clear) glass, false frosted.
-    /// Nil follows Settings › Appearance › Glass.
+    /// Nil preserves the legacy default.
     public var liquidGlass: Bool?
+    /// An explicit per-space choice. Nil preserves the legacy translucency preference.
+    public var glassEnabled: Bool?
 
     public init(
         points: [Point], mode: Mode = .auto, intensity: Double = 0.6, grain: Double = 0,
         wheel: Wheel = .analogous, overlay: Overlay = .grain, colorCount: Int? = nil, tone: Double? = nil,
-        second: Point? = nil, angle: Double? = nil, liquidGlass: Bool? = nil
+        second: Point? = nil, angle: Double? = nil, liquidGlass: Bool? = nil, glassEnabled: Bool? = nil
     ) {
         let key = points.first ?? .center
         self.points = [key]
@@ -91,6 +93,7 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         self.second = second
         self.angle = angle.map { Self.normalizedAngle($0) }
         self.liquidGlass = liquidGlass
+        self.glassEnabled = glassEnabled
         sync()
     }
 
@@ -170,7 +173,8 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
             tone: try? c.decode(Double.self, forKey: .tone),
             second: try? c.decode(Point.self, forKey: .second),
             angle: try? c.decode(Double.self, forKey: .angle),
-            liquidGlass: try? c.decode(Bool.self, forKey: .liquidGlass))
+            liquidGlass: try? c.decode(Bool.self, forKey: .liquidGlass),
+            glassEnabled: try? c.decode(Bool.self, forKey: .glassEnabled))
     }
 
     // MARK: - Resolving

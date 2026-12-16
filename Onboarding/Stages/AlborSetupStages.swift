@@ -62,43 +62,39 @@ struct FirstSpaceStage: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.65))
             }
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Start from").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(FirstSpaceDraft.presets) { preset in presetButton(preset) }
-                    }
-                    Text("Name and icon").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
-                        .padding(.top, 4)
-                    HStack(spacing: 10) {
-                        Button { showIcons = true } label: {
-                            SpaceIcon(draft.icon)
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.control))
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: "pencil.circle.fill").font(.system(size: 14))
-                                        .foregroundStyle(.white, .black.opacity(0.5)).offset(x: 4, y: 4)
-                                }
-                        }
-                        .buttonStyle(.plain)
-                        .help("Choose an icon")
-                        .popover(isPresented: $showIcons, arrowEdge: .bottom) {
-                            SpaceIconPicker(icon: $draft.icon) { showIcons = false }
-                        }
-                        TextField("Space name", text: $draft.name)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(height: 44)
-                            .background(.white.opacity(0.10), in: NookDesign.Radius.shape(NookDesign.Radius.control))
-                    }
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Start from").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(FirstSpaceDraft.presets) { preset in presetButton(preset) }
                 }
-                .frame(width: 280)
-
-
+                Text("Name and icon").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    .padding(.top, 4)
+                HStack(spacing: 10) {
+                    Button { showIcons = true } label: {
+                        SpaceIcon(draft.icon)
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.white.opacity(0.14), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "pencil.circle.fill").font(.system(size: 14))
+                                    .foregroundStyle(.white, .black.opacity(0.5)).offset(x: 4, y: 4)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .help("Choose an icon")
+                    .popover(isPresented: $showIcons, arrowEdge: .bottom) {
+                        SpaceIconPicker(icon: $draft.icon) { showIcons = false }
+                    }
+                    TextField("Space name", text: $draft.name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 44)
+                        .background(.white.opacity(0.10), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                }
             }
+            .frame(width: 280)
         }
     }
 
@@ -248,15 +244,24 @@ struct FirstSpaceColorStage: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Choose your space colors")
-                .font(.system(size: 22, weight: .semibold))
-            Text(name.flatMap { $0.isEmpty ? nil : $0 } ?? "First space")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-            SpaceThemePanel(theme: $theme)
-                .background(.white.opacity(0.06), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+            VStack(spacing: 6) {
+                Text("Choose your space colors")
+                    .font(.system(size: 22, weight: .semibold))
+                Text(name.flatMap { $0.isEmpty ? nil : $0 } ?? "First space")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+            ViewThatFits(in: .vertical) {
+                picker.fixedSize(horizontal: false, vertical: true)
+                ScrollView { picker }
+            }
+            .frame(width: 320)
         }
         .foregroundStyle(.white)
+    }
+    private var picker: some View {
+        SpaceThemePanel(theme: $theme)
+            .background(.white.opacity(0.06), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
     }
 }
 
@@ -279,6 +284,7 @@ struct PinnedTabsStage: View {
     ]
 
     @Binding var selected: Set<URL>
+    @Environment(\.alborSpaceTint) private var spaceTint
 
     var body: some View {
         VStack(spacing: 16) {
@@ -289,16 +295,15 @@ struct PinnedTabsStage: View {
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(Self.sites) { site in
-                    Toggle(isOn: Binding(
-                        get: { selected.contains(site.url) },
-                        set: { if $0 { selected.insert(site.url) } else { selected.remove(site.url) } }
-                    )) {
-                        Label(site.name, systemImage: site.symbol)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    let isSelected = selected.contains(site.url)
+                    AlborPreviewChoice(site.name, selected: isSelected, ring: spaceTint ?? .white, action: {
+                        if isSelected { selected.remove(site.url) } else { selected.insert(site.url) }
+                    }) {
+                        Image(systemName: site.symbol)
+                            .font(.system(size: 22, weight: .medium))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Radius.control))
                     }
-                    .toggleStyle(.checkbox)
-                    .padding(12)
-                    .background(.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Radius.control))
                 }
             }
             .frame(width: 460)

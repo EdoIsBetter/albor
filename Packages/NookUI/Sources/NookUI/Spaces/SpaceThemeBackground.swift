@@ -23,7 +23,7 @@ public struct SpaceChromeBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.nookSettings) private var settings
-    // Albor: Settings › Appearance › Glass (style, transparency and grain for spaces with no theme).
+    // Legacy defaults for spaces that have not chosen their own glass style.
     @AppStorage("albor.glass.style") private var glassStyle = "frosted"
     @AppStorage("albor.glass.clear") private var glassClear = 0.4
     @AppStorage("albor.glass.grain") private var glassGrain = 0.0
@@ -39,7 +39,7 @@ public struct SpaceChromeBackground: View {
     /// `SpaceFrameView.setGrain`). Its tile is harder than Arc's, which `themeGrainOpacity` was set for.
     static let zigzagGrainStrength = 0.18
 
-    private var translucent: Bool { blursBehind && settings.themeTranslucency && !reduceTransparency }
+    private var translucent: Bool { blursBehind && (theme?.glassEnabled ?? settings.themeTranslucency) && !reduceTransparency }
 
     /// Where the gradient starts and ends: along `angle` (0 left to right, 90 top to bottom) through the
     /// middle, or the old defaults when there is none.

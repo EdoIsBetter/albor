@@ -44,8 +44,11 @@ struct OnboardingView: View {
             VStack {
                 StageIndicator(stages: 8, activeStage: currentStage)
                 Spacer()
-                stageView
-                    .transition(.slideAndBlur)
+                ZStack {
+                    stageView
+                        .id(currentStage)
+                        .transition(.slideAndBlur)
+                }
                 Spacer()
                 if !showsOwnButtons {
                     StageFooter(

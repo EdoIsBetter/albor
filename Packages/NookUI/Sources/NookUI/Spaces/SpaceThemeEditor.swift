@@ -40,11 +40,13 @@ public struct SpaceThemePanel: View {
     @Environment(\.colorScheme) private var systemScheme
     @Binding var theme: SpaceTheme
 
-    private let width: CGFloat = 300
+    private let wide: Bool
+    private var width: CGFloat { wide ? 592 : 300 }
     private let canvasHeight: CGFloat = 300
 
-    public init(theme: Binding<SpaceTheme>) {
+    public init(theme: Binding<SpaceTheme>, wide: Bool = false) {
         self._theme = theme
+        self.wide = wide
     }
 
     private var isDark: Bool { theme.isDark(systemDark: systemScheme == .dark) }
@@ -55,8 +57,9 @@ public struct SpaceThemePanel: View {
             // presets, the dot wheel, Shade, a second color with the gradient's direction, and the window's
             // appearance, transparency, glass and texture. Albor's pattern and appearance are rows of it.
             #if os(macOS)
-            ZigzagLookControls(theme: $theme)
-                .frame(width: AlborLookEditor.width, height: AlborLookEditor.height)
+            ZigzagLookControls(theme: $theme, wide: wide)
+                .frame(width: wide ? AlborLookEditor.wideWidth : AlborLookEditor.width,
+                       height: wide ? AlborLookEditor.wideHeight : AlborLookEditor.height)
             #else
             ThemeCanvas(theme: $theme, isDark: isDark)
                 .frame(height: canvasHeight)

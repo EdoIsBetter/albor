@@ -251,40 +251,34 @@ struct FirstSpaceColorStage: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.65))
             }
-            ViewThatFits(in: .vertical) {
-                picker.fixedSize(horizontal: false, vertical: true)
-                ScrollView { picker }
-            }
-            .frame(width: 320)
+            SpaceThemePanel(theme: $theme, wide: true)
+                .background(.black.opacity(0.20), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
         }
         .foregroundStyle(.white)
     }
-    private var picker: some View {
-        SpaceThemePanel(theme: $theme)
-            .background(.white.opacity(0.06), in: NookDesign.Radius.shape(NookDesign.Radius.lg))
-    }
+
 }
 
 struct PinnedTabsStage: View {
     struct Site: Identifiable {
         let name: String
         let address: String
-        let symbol: String
+        let logo: String
         var id: String { address }
         var url: URL { URL(string: address)! }
     }
 
+    // Bundled site marks from https://github.com/gilbarbara/logos.
     static let sites = [
-        Site(name: "Gmail", address: "https://mail.google.com/", symbol: "envelope"),
-        Site(name: "Calendar", address: "https://calendar.google.com/", symbol: "calendar"),
-        Site(name: "Drive", address: "https://drive.google.com/", symbol: "externaldrive"),
-        Site(name: "YouTube", address: "https://www.youtube.com/", symbol: "play.rectangle"),
-        Site(name: "Notion", address: "https://www.notion.so/", symbol: "doc.text"),
-        Site(name: "GitHub", address: "https://github.com/", symbol: "chevron.left.forwardslash.chevron.right"),
+        Site(name: "Gmail", address: "https://mail.google.com/", logo: "gmail"),
+        Site(name: "Calendar", address: "https://calendar.google.com/", logo: "calendar"),
+        Site(name: "Drive", address: "https://drive.google.com/", logo: "drive"),
+        Site(name: "YouTube", address: "https://www.youtube.com/", logo: "youtube"),
+        Site(name: "Notion", address: "https://www.notion.so/", logo: "notion"),
+        Site(name: "GitHub", address: "https://github.com/", logo: "github"),
     ]
 
     @Binding var selected: Set<URL>
-    @Environment(\.alborSpaceTint) private var spaceTint
 
     var body: some View {
         VStack(spacing: 16) {
@@ -296,14 +290,30 @@ struct PinnedTabsStage: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(Self.sites) { site in
                     let isSelected = selected.contains(site.url)
-                    AlborPreviewChoice(site.name, selected: isSelected, ring: spaceTint ?? .white, action: {
-                        if isSelected { selected.remove(site.url) } else { selected.insert(site.url) }
-                    }) {
-                        Image(systemName: site.symbol)
-                            .font(.system(size: 22, weight: .medium))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(.white.opacity(0.09), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                    Button {
+                        withAnimation(NookDesign.Motion.quick) {
+                            if isSelected { selected.remove(site.url) } else { selected.insert(site.url) }
+                        }
+                    } label: {
+                        VStack(spacing: 8) {
+                            Image("OnboardingLogo-" + site.logo)
+                                .resizable()
+                                .renderingMode(site.logo == "github" ? .template : .original)
+                                .foregroundStyle(.white)
+                                .scaledToFit()
+                                .frame(width: 36, height: 36)
+                                .frame(maxWidth: .infinity, minHeight: 62)
+                                .background(.white.opacity(isSelected ? 0.16 : 0.08),
+                                            in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                                .modifier(AlborTileGlass(on: isSelected))
+                            Text(site.name)
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? .primary : .secondary)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
             .frame(width: 460)

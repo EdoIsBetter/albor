@@ -198,10 +198,12 @@ public struct PinnedTabView<Icon: View>: View {
 }
 
 /// Albor: the same interactive Liquid Glass pane the tab rows use (AlborTabSurface).
-private struct AlborTileGlass: ViewModifier {
+public struct AlborTileGlass: ViewModifier {
     let on: Bool
 
-    func body(content: Content) -> some View {
+    public init(on: Bool) { self.on = on }
+
+    public func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.lg)
         if on, #available(macOS 26, iOS 26, *) {
             content.glassEffect(.regular.interactive(), in: shape)

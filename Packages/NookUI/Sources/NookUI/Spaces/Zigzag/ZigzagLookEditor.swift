@@ -92,6 +92,9 @@ final class AlborLookSwatch: NSView {
 /// The editor, every control always in its place (Zigzag's rule), so nothing moves as you change it.
 final class AlborLookEditor: NSView {
     static let width: CGFloat = 268
+    private static let columnGap: CGFloat = 24
+    private static let wideWheelHeight: CGFloat = 164
+    static let wideWidth = width * 2 + columnGap
     private static let columns = 9
     private static let sliderHeight: CGFloat = 30
     private static let dialSize: CGFloat = 40
@@ -115,6 +118,18 @@ final class AlborLookEditor: NSView {
         h += 22                                          // Reset
         return h
     }
+
+    private static var colorsHeight: CGFloat {
+        CGFloat(presetRows) * SwatchRing.side + CGFloat(presetRows - 1) * Tokens.Space.x2
+            + wideWheelHeight + sliderHeight + gap * 3
+    }
+
+    static var wideHeight: CGFloat {
+        max(colorsHeight, dialSize + dividerHeight + (sliderHeight + gap) * 5 + 22)
+    }
+
+    private let wide: Bool
+
 
     private let swatches = ZigzagPreset.all.map(AlborLookSwatch.init)
     private let wheel = ColorWheel()
@@ -153,10 +168,11 @@ final class AlborLookEditor: NSView {
     /// The wheel hue each knob last had, kept for when it sits in the middle, where every hue is the same grey.
     private var lastHue = [0.0, 0.0]
 
-    init(theme: SpaceTheme) {
+    init(theme: SpaceTheme, wide: Bool = false) {
+        self.wide = wide
         self.theme = theme
         self.original = theme
-        super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: Self.height))
+        super.init(frame: NSRect(x: 0, y: 0, width: wide ? Self.wideWidth : Self.width, height: wide ? Self.wideHeight : Self.height))
         let views: [NSView] = swatches + [wheel, shadeLabel, shadeSlider, colorsLabel, addSlot, dial, divider, modeLabel, modeSwitch,
                                            clearLabel, clearSlider, grainLabel, grainSlider, patternLabel, patternMenu, resetButton, glassLabel, glassSwitch]
         (views + chips).forEach(addSubview)
@@ -249,7 +265,7 @@ final class AlborLookEditor: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
-    override var intrinsicContentSize: NSSize { NSSize(width: Self.width, height: Self.height) }
+    override var intrinsicContentSize: NSSize { NSSize(width: wide ? Self.wideWidth : Self.width, height: wide ? Self.wideHeight : Self.height) }
 
     #if DEBUG
     func debugPick(_ index: Int) { swatches[index].onPick?() }
@@ -420,7 +436,7 @@ final class AlborLookEditor: NSView {
 
     override func layout() {
         super.layout()
-        let width = bounds.width
+        let width = wide ? Self.width : bounds.width
         let side = SwatchRing.side
         let cols = CGFloat(Self.columns)
         let gap = (width - cols * side) / (cols - 1)
@@ -430,12 +446,15 @@ final class AlborLookEditor: NSView {
             swatch.frame = NSRect(x: (column * (side + gap)).rounded(), y: y + row * (side + Tokens.Space.x2), width: side, height: side)
         }
         y += CGFloat(Self.presetRows) * side + CGFloat(Self.presetRows - 1) * Tokens.Space.x2 + Self.gap
-        wheel.frame = NSRect(x: 0, y: y, width: width, height: ColorWheel.fullHeight)
-        y += ColorWheel.fullHeight + Self.gap
-        y = row(shadeLabel, shadeSlider, y: y, height: Self.sliderHeight) + Self.gap
+        let wheelHeight = wide ? Self.wideWheelHeight : ColorWheel.fullHeight
+        wheel.frame = NSRect(x: 0, y: y, width: width, height: wheelHeight)
+        y += wheelHeight + Self.gap
+        y = row(shadeLabel, shadeSlider, x: 0, width: width, y: y, height: Self.sliderHeight) + Self.gap
+        let optionsX = wide ? width + Self.columnGap : 0
+        if wide { y = 0 }
         // Colors: the space's own, then the slot for a second or the second itself, then which way they run.
-        y = name(colorsLabel, y: y, height: Self.dialSize)
-        var x = Self.labelWidth
+        y = name(colorsLabel, x: optionsX, y: y, height: Self.dialSize)
+        var x = optionsX + Self.labelWidth
         let chipY = y + (Self.dialSize - Self.chipSize) / 2
         chips[0].frame = NSRect(x: x, y: chipY, width: Self.chipSize, height: Self.chipSize)
         x += Self.chipSize + Tokens.Space.x2
@@ -443,25 +462,25 @@ final class AlborLookEditor: NSView {
         addSlot.frame = chips[1].frame
         dial.frame = NSRect(x: chips[1].frame.maxX + Tokens.Space.x3, y: y, width: Self.dialSize, height: Self.dialSize)
         y += Self.dialSize + Self.gap
-        divider.frame = NSRect(x: 0, y: y, width: width, height: Tokens.Metric.hairline)
+        divider.frame = NSRect(x: optionsX, y: y, width: width, height: Tokens.Metric.hairline)
         y += Tokens.Metric.hairline + Self.gap
-        y = row(modeLabel, modeSwitch, y: y, height: Self.sliderHeight) + Self.gap
-        y = row(clearLabel, clearSlider, y: y, height: Self.sliderHeight) + Self.gap
-        y = row(glassLabel, glassSwitch, y: y, height: Self.sliderHeight) + Self.gap
-        y = row(grainLabel, grainSlider, y: y, height: Self.sliderHeight) + Self.gap
-        y = row(patternLabel, patternMenu, y: y, height: Self.sliderHeight) + Self.gap
+        y = row(modeLabel, modeSwitch, x: optionsX, width: width, y: y, height: Self.sliderHeight) + Self.gap
+        y = row(clearLabel, clearSlider, x: optionsX, width: width, y: y, height: Self.sliderHeight) + Self.gap
+        y = row(glassLabel, glassSwitch, x: optionsX, width: width, y: y, height: Self.sliderHeight) + Self.gap
+        y = row(grainLabel, grainSlider, x: optionsX, width: width, y: y, height: Self.sliderHeight) + Self.gap
+        y = row(patternLabel, patternMenu, x: optionsX, width: width, y: y, height: Self.sliderHeight) + Self.gap
         let size = resetButton.intrinsicContentSize
-        resetButton.frame = NSRect(x: -4, y: y, width: size.width, height: 22)
+        resetButton.frame = NSRect(x: optionsX - 4, y: y, width: size.width, height: 22)
     }
 
-    private func name(_ label: ZigzagLabel, y: CGFloat, height: CGFloat) -> CGFloat {
-        label.frame = NSRect(x: 0, y: y + label.centeredY(in: height), width: Self.labelWidth, height: label.lineHeight)
+    private func name(_ label: ZigzagLabel, x: CGFloat, y: CGFloat, height: CGFloat) -> CGFloat {
+        label.frame = NSRect(x: x, y: y + label.centeredY(in: height), width: Self.labelWidth, height: label.lineHeight)
         return y
     }
 
-    private func row(_ label: ZigzagLabel, _ control: NSView, y: CGFloat, height: CGFloat) -> CGFloat {
-        let top = name(label, y: y, height: height)
-        control.frame = NSRect(x: Self.labelWidth, y: top, width: bounds.width - Self.labelWidth, height: height)
+    private func row(_ label: ZigzagLabel, _ control: NSView, x: CGFloat, width: CGFloat, y: CGFloat, height: CGFloat) -> CGFloat {
+        let top = name(label, x: x, y: y, height: height)
+        control.frame = NSRect(x: x + Self.labelWidth, y: top, width: width - Self.labelWidth, height: height)
         return top + height
     }
 }
@@ -469,9 +488,10 @@ final class AlborLookEditor: NSView {
 /// The editor in SwiftUI, over a theme it edits in place.
 struct ZigzagLookControls: NSViewRepresentable {
     @Binding var theme: SpaceTheme
+    var wide = false
 
     func makeNSView(context: Context) -> AlborLookEditor {
-        let editor = AlborLookEditor(theme: theme)
+        let editor = AlborLookEditor(theme: theme, wide: wide)
         editor.onChange = { newTheme, _ in context.coordinator.set(newTheme) }
         return editor
     }
@@ -484,7 +504,7 @@ struct ZigzagLookControls: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator($theme) }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: AlborLookEditor, context: Context) -> CGSize? {
-        CGSize(width: AlborLookEditor.width, height: AlborLookEditor.height)
+        nsView.intrinsicContentSize
     }
 
     final class Coordinator {

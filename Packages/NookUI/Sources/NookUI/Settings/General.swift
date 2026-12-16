@@ -17,6 +17,10 @@ import NookWeb
 
 public struct SettingsGeneralTab: View {
     @AppStorage("SUAutomaticallyUpdate") private var autoUpdate = true
+    // Ramble (16 Dec 2026): talk instead of typing. The keys are AlborRamble.Keys, in the app.
+    @AppStorage("albor.ramble.enabled") private var rambleOn = true
+    @AppStorage("albor.ramble.holdKey") private var rambleKey = "rightOption"
+    @AppStorage("albor.ramble.ai") private var rambleAI = true
     @Environment(TabsController.self) private var tabs
     @Environment(NookSettingsService.self) var nookSettings
     @State private var showingAddSite = false
@@ -42,6 +46,24 @@ public struct SettingsGeneralTab: View {
         @Bindable var settings = nookSettings
         Form {
             #if os(macOS)
+            // Ramble: talk and it is typed, cleaned up and, in the notes and Ask Albor, organised.
+            Section {
+                Toggle("Ramble", isOn: $rambleOn)
+                if rambleOn {
+                    Picker("Hold to talk", selection: $rambleKey) {
+                        Text("Right Option ⌥").tag("rightOption")
+                        Text("Right Command ⌘").tag("rightCommand")
+                        Text("Fn").tag("function")
+                        Text("Off").tag("off")
+                    }
+                    Toggle("Tidy with your AI", isOn: $rambleAI)
+                }
+            } header: {
+                Text("Voice")
+            } footer: {
+                Text("Press the mic in the search bar, the notes or Ask Albor, or hold the key and talk; let go and it's typed where the cursor is. Speech is recognised on this Mac where your language allows it. With Tidy on, your connected agent or provider cleans it up and, in the notes, sets out lists; without one, Albor does a plain clean.")
+            }
+
             // Quitting and Sparkle updates are both macOS-only concepts.
             Section {
                 Toggle("Warn before quitting Albor", isOn: $settings.askBeforeQuit)

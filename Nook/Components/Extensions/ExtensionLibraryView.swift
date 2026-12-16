@@ -107,8 +107,11 @@ struct ExtensionLibraryView: View {
 
     private var extensionsSection: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-            Text("Extensions")
-                .font(NookDesign.Font.title)
+            // Albor (owner, 15 Dec 2026, after Zen): "Manage" appears when the pointer is over the section.
+            HoverRevealHeader(title: "Extensions", action: "Manage", shown: hoverExtensions) {
+                browserManager.openSettings(tab: .extensions)
+                onDismiss()
+            }
 
             let extensions = browserManager.extensionManager(for: windowState)?.installedExtensions.filter { $0.isEnabled } ?? []
             LazyVGrid(columns: columns, spacing: NookDesign.Spacing.sm) {
@@ -128,16 +131,19 @@ struct ExtensionLibraryView: View {
                 .alborHelp("Add Extension…")
             }
         }
+        .contentShape(Rectangle())
+        .onHover { hoverExtensions = $0 }
     }
 
     // MARK: - Settings
 
     @State private var contentBlockerEnabled: Bool = true
+    @State private var hoverExtensions = false
+    @State private var hoverSettings = false
 
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-            Text("Settings")
-                .font(NookDesign.Font.title)
+            HoverRevealHeader(title: "Settings", action: "More", shown: hoverSettings, onAction: onShowMoreMenu)
                 .padding(.bottom, NookDesign.Spacing.xxs)
 
             if let host = currentHost {
@@ -206,7 +212,21 @@ struct ExtensionLibraryView: View {
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton + NookDesign.Spacing.xs))
                 }
             }
+
+            // Albor (owner, 15 Dec 2026): under Zoom, the way into permissions, cookies and site data.
+            Button(action: onShowMoreMenu) {
+                Label("All Site Settings", systemImage: "slider.horizontal.3")
+                    .font(NookDesign.Font.body)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: NookDesign.Size.row)
+                    .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+                    .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, NookDesign.Spacing.xs)
         }
+        .contentShape(Rectangle())
+        .onHover { hoverSettings = $0 }
     }
 
     // MARK: - Footer
@@ -501,5 +521,28 @@ private struct SiteSettingRow<Trailing: View>: View {
 extension SiteSettingRow where Trailing == EmptyView {
     init(icon: String, title: String, subtitle: String, isOn: Bool, action: @escaping () -> Void) {
         self.init(icon: icon, title: title, subtitle: subtitle, isOn: isOn, action: action) { EmptyView() }
+    }
+}
+
+
+/// A section title that shows a quiet button on its right while the pointer is over the section (Zen).
+private struct HoverRevealHeader: View {
+    let title: String
+    let action: String
+    let shown: Bool
+    let onAction: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title).font(NookDesign.Font.title)
+            Spacer(minLength: 0)
+            Button(action, action: onAction)
+                .buttonStyle(.plain)
+                .font(NookDesign.Font.body)
+                .foregroundStyle(.secondary)
+                .opacity(shown ? 1 : 0)
+                .allowsHitTesting(shown)
+        }
+        .animation(NookDesign.Motion.hover(shown), value: shown)
     }
 }

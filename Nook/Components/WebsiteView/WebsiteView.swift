@@ -302,13 +302,6 @@ struct WebsiteView: View {
 
             if let session = browserManager.tabs.controllableSession(in: windowState) {
                 TranslationTaskHost(session: session)
-                if let language = session.translationOffer, !session.isTranslated {
-                    VStack {
-                        TranslateOfferView(session: session, language: language)
-                            .padding(.top, NookDesign.Spacing.lg)
-                        Spacer()
-                    }
-                }
             }
 
             // History, as a page over the web content (Cmd-Y).

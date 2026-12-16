@@ -335,11 +335,11 @@ struct CommandPaletteView: View {
 
                                 ZStack(alignment: .trailing) {
                                     TextField(
-                                        commandPalette.alborAskMode
+                                        AlborRamble.shared.placeholder(commandPalette.alborAskMode
                                             ? "Ask Albor anything…"
                                             : activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
-                                            : isInline ? "Search or enter address" : "Search or enter URL...",
+                                            : isInline ? "Search or enter address" : "Search or enter URL..."),
                                         text: $text
                                     )
                                     .textFieldStyle(.plain)
@@ -463,6 +463,12 @@ struct CommandPaletteView: View {
                                         PaletteKeyHint(label: "Search \(match.name)", key: "Tab")
                                     }
                                 }
+
+                                // Owner, 16 Dec 2026: Ramble, talk instead of typing.
+                                AlborMicButton(surface: commandPalette.alborAskMode ? .ask : .search) { spoken in
+                                    text += (text.isEmpty || text.hasSuffix(" ") ? "" : " ") + spoken
+                                }
+                                .rambleSurface(commandPalette.alborAskMode ? .ask : .search)
                             }
                             .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
                             .padding(.vertical, isInline ? 0 : 8)

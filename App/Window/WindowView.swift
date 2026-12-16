@@ -131,6 +131,31 @@ struct WindowView: View {
                             let progress = note.object as? String == "swipe-half" ? 0.5 : 0.25
                             AlborSwipeCenter.update(window: windowState.id, swipe: SpaceSwipe(from: ids[i], to: ids[(i + 1) % ids.count], progress: progress))
                         }
+                    case "look-editor": ZigzagLookDebug.show()
+                    case "ramble-demo": AlborRamble.shared.debugDemo()
+                    case "look-editor-real":
+                        if let id = windowState.spaceID, let space = tabs.space(id) { ZigzagLookDebug.showReal(space: space, tabs: tabs) }
+                    case "look-drag": ZigzagLookDebug.dragWheel()
+                    case "grain-test": ZigzagLookDebug.grainTest()
+                    case let word? where word.hasPrefix("look-grain:"):
+                        // Sets this space's theme grain (and overlay name after a colon, e.g. look-grain:1:grain).
+                        let parts = word.dropFirst(11).split(separator: ":").map(String.init)
+                        if let g = Double(parts.first ?? ""), let id = windowState.spaceID, var theme = tabs.space(id)?.theme {
+                            theme.grain = g
+                            if parts.count > 1, let o = SpaceTheme.Overlay(rawValue: parts[1]) { theme.overlay = o }
+                            if parts.count > 2 { theme.liquidGlass = parts[2] == "1" }
+                            if parts.count > 3, let i = Double(parts[3]) { theme.intensity = i }
+                            tabs.setTheme(theme, forSpace: id)
+                        }
+                    case let word? where word.hasPrefix("look-click:"):
+                        if let n = Int(word.dropFirst(11)) { ZigzagLookDebug.click(n) }
+                    case let word? where word.hasPrefix("look-pick:"):
+                        if let n = Int(word.dropFirst(10)) { ZigzagLookDebug.pick(n) }
+                    case let word? where word.hasPrefix("look-preset:"):
+                        // Applies preset n to this window's space through the store, as the editor does.
+                        if let n = Int(word.dropFirst(12)), let theme = ZigzagLookDebug.preset(n), let id = windowState.spaceID {
+                            tabs.setTheme(theme, forSpace: id)
+                        }
                     case "new-tab": AlborNewTab.open(in: windowState, tabs: tabs)
                     case "palette": windowState.commandPalette?.open()
                     case "about": AlborAbout.show()
@@ -434,6 +459,11 @@ struct WindowView: View {
                         } else {
                             try? "renderer returned no image".write(to: out.appendingPathExtension("err"), atomically: true, encoding: .utf8)
                         }
+                    case let word? where word.hasPrefix("translate-card:"):   // Albor: holds the download card at 0...1; "off" clears it
+                        let value = String(word.dropFirst(15))
+                        tabs.selectedSession(in: windowState)?.debugShowDownloadCard(value == "off" ? nil : Double(value))
+                    case "translate":   // Albor: as the Translate Page menu item (toggles)
+                        tabs.selectedSession(in: windowState)?.toggleTranslation()
                     case let word? where word.hasPrefix("open:"):
                         if let url = URL(string: String(word.dropFirst(5))) {
                             _ = tabs.open(url: url, in: windowState, placement: .newTab)
@@ -471,6 +501,9 @@ struct WindowView: View {
         .onAppear {
             AlborAccent.shared.color = alborSpaceInk
             AlborPageFullScreen.start(registry: windowRegistry)
+            // Ramble: the model that tidies what is said, and the hold-to-talk key.
+            AlborRamble.shared.ai = browserManager.aiService
+            AlborRamble.installHoldKey()
         }
         .onChange(of: alborSpaceInk) { _, ink in AlborAccent.shared.color = ink }
 
@@ -697,6 +730,15 @@ struct WindowView: View {
         // When sidebar is on left, AI appears on right (trailing); when sidebar is on right, AI appears on left (leading)
         .padding(.trailing, !bordered || (sidebarVisible && sidebarOnRight) || (aiVisible && sidebarOnLeft) ? 0 : NookDesign.Chrome.pageInset)
         .padding(.leading, !bordered || (sidebarVisible && sidebarOnLeft) || (aiVisible && sidebarOnRight) ? 0 : NookDesign.Chrome.pageInset)
+        // Albor (owner, 15 Dec 2026): the pointer at the right edge brings up extensions, Notes and Ask Albor.
+        .overlay(alignment: .trailing) {
+            if !windowState.isIncognito && !pageFS {
+                AlborEdgeChip()
+                    .environmentObject(browserManager)
+                    .environment(windowState)
+                    .padding(.trailing, bordered ? NookDesign.Chrome.pageInset : 0)
+            }
+        }
     }
 
     /// Albor: the notes column beside the page (spacing plan §5), like the AI panel.

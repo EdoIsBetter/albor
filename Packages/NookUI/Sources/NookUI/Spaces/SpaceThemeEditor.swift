@@ -51,93 +51,21 @@ public struct SpaceThemePanel: View {
 
     public var body: some View {
         VStack(spacing: NookDesign.Spacing.lg) {
+            // Owner, 15 Dec 2026: Zigzag's controls for a space's look, copied into Spaces/Zigzag: its
+            // presets, the dot wheel, Shade, a second color with the gradient's direction, and the window's
+            // appearance, transparency, glass and texture. Albor's pattern and appearance are rows of it.
+            #if os(macOS)
+            ZigzagLookControls(theme: $theme)
+                .frame(width: AlborLookEditor.width, height: AlborLookEditor.height)
+            #else
             ThemeCanvas(theme: $theme, isDark: isDark)
                 .frame(height: canvasHeight)
-            ThemeSwatches(theme: $theme)
-            // Albor (28 Nov 2026): labelled controls instead of an unlabelled slider and a dial
-            // that seemed to do nothing (Search shows its strength and grain this plainly).
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-                // Albor: how see-through the window is, from clear glass to tinted glass.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Window").font(.system(size: 12)).foregroundStyle(.secondary)
-                    HStack(spacing: NookDesign.Spacing.md) {
-                        Text("Glass").font(.system(size: 11)).foregroundStyle(.secondary)
-                        Slider(value: $theme.intensity) { Text("Glass to tinted") }.labelsHidden()
-                            .accessibilityLabel("Glass to tinted")
-                        Text("Tinted").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                themeSlider("Grain", value: $theme.grain)
-                // Albor: the textures as swatches you can see, the label above them (beside a
-                // segmented picker it was squeezed to a letter a line, and the names alone said
-                // nothing about how each looks).
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Texture").font(.system(size: 12)).foregroundStyle(.secondary)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NookDesign.Spacing.sm), count: 3), spacing: NookDesign.Spacing.sm) {
-                        ForEach(SpaceTheme.Overlay.allCases, id: \.self) { overlay in
-                            TextureSwatch(overlay: overlay, selected: theme.overlay == overlay, theme: theme, isDark: isDark) {
-                                theme.overlay = overlay
-                                // Picking a texture with no grain would show nothing: give it some.
-                                if theme.grain < 0.05 { theme.grain = 0.6 }
-                            }
-                        }
-                    }
-                }
-                .padding(.top, 4)
-            }
+            #endif
         }
         .padding(NookDesign.Spacing.lg)
         .frame(width: width)
         // The panel takes the appearance it is choosing, as Arc's does.
         .preferredColorScheme(theme.mode == .auto ? nil : (isDark ? .dark : .light))
-    }
-}
-
-extension SpaceThemePanel {
-    fileprivate func themeSlider(_ title: String, value: Binding<Double>) -> some View {
-        HStack(spacing: NookDesign.Spacing.md) {
-            Text(title).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
-            Slider(value: value) { Text(title) }.labelsHidden().accessibilityLabel(title)
-            Text("\(Int((value.wrappedValue * 100).rounded()))%")
-                .font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
-                .frame(width: 34, alignment: .trailing)
-        }
-    }
-}
-
-/// One texture, drawn over the theme's own colour at full grain, with its name under it.
-private struct TextureSwatch: View {
-    let overlay: SpaceTheme.Overlay
-    let selected: Bool
-    let theme: SpaceTheme
-    let isDark: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        let resolved = theme.resolve(systemDark: isDark)
-        let shape = NookDesign.Radius.shape(10)
-        Button(action: action) {
-            VStack(spacing: 4) {
-                LinearGradient(colors: resolved.stops.map { Color(.sRGB, red: $0.r, green: $0.g, blue: $0.b) }, startPoint: .top, endPoint: .bottom)
-                    .overlay { FilmGrain(opacity: NookDesign.Surface.themeGrainOpacity * 1.6, overlay: overlay, blend: .normal) }
-                    .frame(height: 38)
-                    .clipShape(shape)
-                    .overlay {
-                        shape.strokeBorder(selected ? Color.accentColor : Color.primary.opacity(hovering ? 0.25 : 0.12),
-                                           lineWidth: selected ? 2 : 1)
-                    }
-                Text(overlay.rawValue.capitalized)
-                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? .primary : .secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel("\(overlay.rawValue.capitalized) texture")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -370,64 +298,6 @@ enum ThemePresets {
          (0.804, 0.8, 0.659), (0.518, 0.659, 0.522), (0.204, 0.376, 0.294), (0.176, 0.267, 0.408)].map { color($0.0, $0.1, $0.2) },
         [1.0, 0.9, 0.8, 0.7, 0.5, 0.4, 0.2, 0.1, 0.0].map(grey),
     ]
-}
-
-private struct ThemeSwatches: View {
-    @Binding var theme: SpaceTheme
-    @State private var page = 0
-
-    private let swatchSize: CGFloat = 22
-
-    var body: some View {
-        HStack(spacing: NookDesign.Spacing.xxs) {
-            arrow("chevron.left", to: page - 1)
-            HStack(spacing: NookDesign.Spacing.xs) {
-                ForEach(ThemePresets.pages[page].indices, id: \.self) { index in
-                    swatch(ThemePresets.pages[page][index])
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .id(page)
-            .transition(.opacity)
-            arrow("chevron.right", to: page + 1)
-        }
-    }
-
-    private func arrow(_ symbol: String, to target: Int) -> some View {
-        Button {
-            withAnimation(NookDesign.Motion.quick) { page = target }
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
-        }
-        .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton))
-        .foregroundStyle(.secondary)
-        .disabled(!ThemePresets.pages.indices.contains(target))
-        .accessibilityLabel(target < page ? "Previous presets" : "Next presets")
-    }
-
-    private func swatch(_ preset: ThemePresets.Preset) -> some View {
-        Button {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) {
-                theme.points[0] = preset.point
-                theme.tone = preset.tone
-            }
-        } label: {
-            Circle()
-                .fill(preset.swatch)
-                .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))
-                .frame(width: swatchSize, height: swatchSize)
-        }
-        .buttonStyle(PressScaleStyle())
-    }
-}
-
-private struct PressScaleStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(NookDesign.Motion.quick, value: configuration.isPressed)
-    }
 }
 
 // MARK: - Noise knob

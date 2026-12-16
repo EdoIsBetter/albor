@@ -46,6 +46,16 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     case bookmark
     case pin
     case chat
+    case window
+    case eyeOff
+    case undo
+    case printer
+    case zoomIn
+    case zoomOut
+    case scan
+    case translate
+    case mic
+    case command
 
     public var spec: AlborIconSpec {
         switch self {
@@ -88,6 +98,16 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         case .bookmark: Self.bookmarkSpec
         case .pin: Self.pinSpec
         case .chat: Self.chatSpec
+        case .window: Self.windowSpec
+        case .eyeOff: Self.eyeOffSpec
+        case .undo: Self.undoSpec
+        case .printer: Self.printerSpec
+        case .zoomIn: Self.zoomInSpec
+        case .zoomOut: Self.zoomOutSpec
+        case .scan: Self.scanSpec
+        case .translate: Self.translateSpec
+        case .mic: Self.micSpec
+        case .command: Self.commandSpec
         }
     }
 
@@ -358,5 +378,79 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     private static let chatSpec = AlborIconSpec(parts: [
         AlborIconPart("M7.9 20A9 9 0 1 0 4 16.1L2 22Z", role: .solid),
     ], whole: [.rotate: .keys([0, -8, 4, 0], duration: 0.5)])
+
+    // app-window (lucide)
+    private static let windowSpec = AlborIconSpec(parts: [
+        AlborIconPart("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"),
+        AlborIconPart("M10 4v4"),
+        AlborIconPart("M2 8h20"),
+        AlborIconPart("M6 4v4"),
+    ], whole: [.y: .keys([0, -1.5, 0], duration: 0.4)])
+
+    // eye-off (lucide)
+    private static let eyeOffSpec = AlborIconSpec(parts: [
+        AlborIconPart("M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"),
+        AlborIconPart("M14.084 14.158a3 3 0 0 1-4.242-4.242"),
+        AlborIconPart("M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"),
+        AlborIconPart("m2 2 20 20"),
+    ], whole: [:])
+
+    // undo-2 (lucide)
+    private static let undoSpec = AlborIconSpec(parts: [
+        AlborIconPart("M9 14 4 9l5-5", anim: [.x: .keys([0, -1.5, 0], duration: 0.4)]),
+        AlborIconPart("M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"),
+    ], whole: [:])
+
+    // printer (lucide)
+    private static let printerSpec = AlborIconSpec(parts: [
+        AlborIconPart("M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"),
+        AlborIconPart("M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"),
+        AlborIconPart("M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1z"),
+    ], whole: [.y: .keys([0, -1.5, 0], duration: 0.4)])
+
+    // zoom-in (lucide)
+    private static let zoomInSpec = AlborIconSpec(parts: [
+        AlborIconPart("M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"),
+        AlborIconPart("m21 21-4.3-4.3"),
+        AlborIconPart("M11 8v6"),
+        AlborIconPart("M8 11h6"),
+    ], whole: [.scale: .keys([1, 1.08, 1], duration: 0.4)])
+
+    // zoom-out (lucide)
+    private static let zoomOutSpec = AlborIconSpec(parts: [
+        AlborIconPart("M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"),
+        AlborIconPart("m21 21-4.3-4.3"),
+        AlborIconPart("M8 11h6"),
+    ], whole: [.scale: .keys([1, 0.92, 1], duration: 0.4)])
+
+    // scan (lucide)
+    private static let scanSpec = AlborIconSpec(parts: [
+        AlborIconPart("M3 7V5a2 2 0 0 1 2-2h2"),
+        AlborIconPart("M17 3h2a2 2 0 0 1 2 2v2"),
+        AlborIconPart("M21 17v2a2 2 0 0 1-2 2h-2"),
+        AlborIconPart("M7 21H5a2 2 0 0 1-2-2v-2"),
+    ], whole: [.scale: .keys([1, 0.92, 1], duration: 0.4)])
+
+    // languages (lucide)
+    private static let translateSpec = AlborIconSpec(parts: [
+        AlborIconPart("m5 8 6 6"),
+        AlborIconPart("m4 14 6-6 2-3"),
+        AlborIconPart("M2 5h12"),
+        AlborIconPart("M7 2h1"),
+        AlborIconPart("m22 22-5-10-5 10"),
+        AlborIconPart("M14 18h6"),
+    ], whole: [.scale: .keys([1, 1.08, 1], duration: 0.4)])
+
+    // mic (lucide)
+    private static let micSpec = AlborIconSpec(parts: [
+        AlborIconPart("M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3v-7a3 3 0 0 1 3 -3z", role: .solid),
+        AlborIconPart("M19 10v2a7 7 0 0 1-14 0v-2"),
+        AlborIconPart("M12 19v3"),
+    ], whole: [.scale: .keys([1, 1.08, 1], duration: 0.4)])
+
+    // command (lucide)
+    private static let commandSpec = AlborIconSpec(parts: [
+        AlborIconPart("M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"),
+    ], whole: [.rotate: .keys([0, -6, 4, 0], duration: 0.5)])
 
 }

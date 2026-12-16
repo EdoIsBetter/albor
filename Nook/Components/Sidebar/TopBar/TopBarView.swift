@@ -85,6 +85,10 @@ struct TopBarView: View {
                     // split its own buttons; 8 from the field like the other tools on the bar.
                     pinnedExtensionButtons
 
+                    // Albor (owner, 16 Dec 2026): translate, while the page is in a foreign language.
+                    AlborTranslateButton(color: navButtonColor)
+                        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+
                     // Albor: the update notice, first of the tools on the right.
                     // Albor: the focus timer while a session runs.
                     AlborGlanceChip(height: TopBarMetrics.buttonHeight)
@@ -92,32 +96,14 @@ struct TopBarView: View {
                     AlborControlIndicator()
                     // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
                     // With tabs across the top (no sidebar) it stays in the tab bar (AlborTopTabs).
-                    // Albor (owner, 12 Dec 2026): downloads, while one runs and a while after.
-                    AlborDownloadsButton(color: navButtonColor)
+                    // Albor (owner, 15 Dec 2026): downloads moved to the sidebar footer.
+
+                    // Albor (owner, 15 Dec 2026): Notes and Ask Albor moved to the page's right-edge chip
+                    // (AlborEdgeChip); the bar ends in the application menu, 6 from its corner.
+                    AlborAppMenuButton(color: navButtonColor)
                         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
-
-                    // Albor: tools on the bar (wireframe): notes, raised while open. Each can be
-                    // hidden in Settings › Appearance › Toolbar.
-                    if showNotesButton {
-                        AlborNotesButton(color: navButtonColor)
-                            .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its chip follows the bar
-                            // Owner, 6 Dec 2026: 16 from what comes before (8 more than the bar's spacing),
-                            // so Notes and Albor AI read as the bar's own tools, not one more extension.
-                            .padding(.leading, TopBarMetrics.toolGroupGap)
-                            .padding(.trailing, showsChat && showChatButton ? 0 : TopBarMetrics.trailingMargin)
-                    }
-
-                    if showsChat && showChatButton
-                    {
-                        // Albor: a 32 control in the bar's corner, 6 from its top and right edges,
-                        // its radius concentric with the corner's (20 − 6).
-                        // Owner, 12 Dec 2026: a pair with Notes, 2 apart (as the nav well's buttons),
-                        // the same 28 button, 6 from the bar's edge so its r14 is concentric (20 − 6).
-                        ChatButton(navButtonColor: navButtonColor)
-                            .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its fill follows the bar, as the nav well's does
-                            .padding(.leading, showNotesButton ? 2 - 8 : 0)
-                            .padding(.trailing, TopBarMetrics.trailingMargin)
-                    }
+                        .padding(.leading, TopBarMetrics.toolGroupGap)
+                        .padding(.trailing, TopBarMetrics.trailingMargin)
 
                 }
                 // Albor (owner, 12 Dec 2026): the toolbar's icons in a finer line, 1.0 pt at 16 pt.
@@ -604,7 +590,8 @@ struct ChatButton: View {
     var navButtonColor: Color
     /// Albor: concentric with the bar's corner it sits in.
     var radius: CGFloat = TopBarMetrics.controlRadius
-
+    /// The hover highlight's corner: concentric with whatever the button sits in.
+    var buttonRadius: CGFloat = TopBarMetrics.buttonRadius
 
     var body: some View {
         Button {
@@ -613,11 +600,12 @@ struct ChatButton: View {
             // Albor (polish, 12 Dec 2026): an icon like Notes beside it, not a labelled chip;
             // the name is in the hover hint.
             // Owner, 12 Dec 2026: the same 28 r14 hover background as Notes beside it.
-            Label { Text("Open Albor AI") } icon: { Image(systemName: "message").fontWeight(.light) }   // matches the bar's finer icons
+            // Owner, 15 Dec 2026: the brand's chat icon, drawn and highlighted like Notes beside it.
+            Label { Text("Open Albor AI") } icon: { AlborIcon(.chat, animated: false) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
         }
-        .buttonStyle(NookIconButtonStyleAlbor(radius: TopBarMetrics.buttonRadius))
+        .buttonStyle(NookIconButtonStyleAlbor(radius: buttonRadius))
         .alborHelp("Open Albor AI", .toggleAIAssistant)
 
     }
@@ -627,3 +615,4 @@ struct ChatButton: View {
     }
 
 }
+

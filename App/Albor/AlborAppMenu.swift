@@ -1,0 +1,186 @@
+// Licensed under GPL-3.0. See LICENSE.
+//
+//  AlborAppMenu.swift
+//  Albor
+//
+//  Owner, 15 Dec 2026: an application menu button at the toolbar's right end (after Opera and
+//  Zigzag), drawn as a panel: an icon, the name and the shortcut on every row, a Zoom row with
+//  its controls. Every row runs the real menu-bar command, so the two can never disagree.
+
+import SwiftUI
+import AppKit
+import NookDesign
+import NookUI
+import NookWeb
+
+struct AlborAppMenuButton: View {
+    let color: Color
+    @State private var open = false
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Label { Text("Application Menu") } icon: { AlborIcon(.more) }
+                .labelStyle(.iconOnly)
+        }
+        .foregroundStyle(color)
+        .buttonStyle(NookIconButtonStyleAlbor(on: open, radius: TopBarMetrics.buttonRadius))
+        .alborHelp("Application menu")
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            AlborAppMenuPanel(close: { open = false })
+                .environmentObject(browserManager)
+                .environment(windowState)
+        }
+    }
+}
+
+private struct AlborAppMenuPanel: View {
+    let close: () -> Void
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+
+    var body: some View {
+        VStack(spacing: 2) {
+            row("New Tab", .plus, command: "New Tab")
+            row("New Window", .window, command: "New Window")
+            row("New Private Window", .eyeOff, command: "New Incognito Window")
+            row("Reopen Closed Tab", .undo, command: "Reopen Closed Tab")
+            divider
+            row("History", .clock, "⌘Y") { library(.history) }
+            row("Bookmarks", .bookmark) { library(.bookmarks) }
+            row("Downloads", .download) { library(.downloads) }
+            row("Passwords", .key) { browserManager.openSettings(tab: .passwords) }
+            row("Extensions", .ext) { browserManager.openSettings(tab: .extensions) }
+            divider
+            row("Print…", .printer, command: "Print…")
+            row("Find in Page", .search, command: "Find in Page")
+            row("Copy Current URL", .link, command: "Copy Current URL")
+            row("Open Command Bar", .command, command: "Open Command Bar")
+            divider
+            zoomRow
+            divider
+            row("Settings…", .gear, command: "Settings…") { browserManager.openSettings(tab: SettingsNavigation.shared.currentSettingsTab) }
+            row("About Albor", .sparkle) { AlborAbout.show() }
+        }
+        .padding(8)
+        .frame(width: 300)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(NookDesign.Surface.hairline)
+            .frame(height: NookDesign.Size.hairlineWidth)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 6)
+    }
+
+    /// Zoom out, the level and zoom in, then full screen, as in the reference.
+    private var zoomRow: some View {
+        HStack(spacing: 4) {
+            Text("Zoom")
+                .font(NookDesign.Font.body)
+                .padding(.leading, 38)
+            Spacer(minLength: 0)
+            zoomButton(.zoomOut, "Zoom Out") { press("Zoom Out") }
+            Text("\(browserManager.zoomManager.currentZoomPercentage)%")
+                .font(NookDesign.Font.body)
+                .monospacedDigit()
+                .frame(width: 48)
+            zoomButton(.zoomIn, "Zoom In") { press("Zoom In") }
+            Rectangle().fill(NookDesign.Surface.hairline).frame(width: NookDesign.Size.hairlineWidth, height: 20)
+                .padding(.horizontal, 4)
+            zoomButton(.expand, "Enter Full Screen") { close(); NSApp.keyWindow?.toggleFullScreen(nil) }
+        }
+        .frame(height: 34)
+        .padding(.horizontal, 6)
+    }
+
+    private func zoomButton(_ icon: AlborIconName, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label { Text(label) } icon: { AlborIcon(icon, animated: false) }
+                .labelStyle(.iconOnly)
+        }
+        .buttonStyle(NookIconButtonStyleAlbor(radius: 10))
+        .alborHelp(label)
+    }
+
+    /// A row that is a menu-bar command: it presses that item, and shows its shortcut.
+    private func row(_ title: String, _ icon: AlborIconName, command: String,
+                     action: (() -> Void)? = nil) -> some View {
+        row(title, icon, Self.shortcut(of: command), action: action ?? { press(command) })
+    }
+
+    private func row(_ title: String, _ icon: AlborIconName, _ shortcut: String? = nil,
+                     action: @escaping () -> Void) -> some View {
+        AppMenuRow(title: title, icon: icon, shortcut: shortcut) {
+            close()
+            // After the panel has gone, so a command that opens a window or a sheet isn't swallowed by it.
+            DispatchQueue.main.async(execute: action)
+        }
+    }
+
+    /// The shortcut the menu bar shows for a command, as ⌃⌥⇧⌘ and the key.
+    private static func shortcut(of title: String) -> String? {
+        guard let main = NSApp.mainMenu, let item = find(title, in: main), !item.keyEquivalent.isEmpty else { return nil }
+        let m = item.keyEquivalentModifierMask
+        var out = ""
+        if m.contains(.control) { out += "⌃" }
+        if m.contains(.option) { out += "⌥" }
+        if m.contains(.shift) { out += "⇧" }
+        if m.contains(.command) { out += "⌘" }
+        return out + item.keyEquivalent.uppercased()
+    }
+
+    private func library(_ tab: NookWeb.SidebarMenuTab) {
+        windowState.sidebarMenuSelectedTab = tab
+        withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }
+    }
+
+    /// Presses a command in the menu bar by its title, wherever it sits. Zoom keeps the panel up.
+    private func press(_ title: String) {
+        guard let main = NSApp.mainMenu, let item = Self.find(title, in: main), let menu = item.menu else { return }
+        menu.performActionForItem(at: menu.index(of: item))
+    }
+
+    private static func find(_ title: String, in menu: NSMenu) -> NSMenuItem? {
+        for item in menu.items {
+            if item.title == title { return item }
+            if let sub = item.submenu, let found = find(title, in: sub) { return found }
+        }
+        return nil
+    }
+}
+
+/// One row: the brand icon (animating on hover, as the sidebar's rows do), the name, the shortcut.
+private struct AppMenuRow: View {
+    let title: String
+    let icon: AlborIconName
+    let shortcut: String?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                AlborIcon(icon)
+                    .environment(\.alborIconHover, hovering)
+                    .frame(width: 20, height: 20)
+                Text(title)
+                    .font(NookDesign.Font.body)
+                Spacer(minLength: 8)
+                if let shortcut {
+                    Text(shortcut)
+                        .font(NookDesign.Font.body)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .contentShape(NookDesign.Radius.shape(10))
+            .background(hovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(10))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(NookDesign.Motion.hover(hovering), value: hovering)
+    }
+}

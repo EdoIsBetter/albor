@@ -163,11 +163,14 @@ struct AlborAskPage: View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.control)
         return HStack(spacing: 10) {
             AlborIcon(.sparkle, size: 15).foregroundStyle(.secondary)
-            TextField(aiService.messages.isEmpty ? "Ask Albor anything…" : "Ask a follow-up…", text: $draft)
+            TextField(AlborRamble.shared.placeholder(aiService.messages.isEmpty ? "Ask Albor anything…" : "Ask a follow-up…"), text: $draft)
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .focused($fieldFocused)
                 .onSubmit(send)
+            // Owner, 16 Dec 2026: Ramble, talk and it's typed as a clean question.
+            AlborMicButton(surface: .ask) { spoken in draft += (draft.isEmpty || draft.hasSuffix(" ") ? "" : " ") + spoken }
+                .rambleSurface(.ask)
             Button(action: send) { Text("Ask") }
                 .buttonStyle(AlborPrimaryButtonStyle())
                 .fixedSize()

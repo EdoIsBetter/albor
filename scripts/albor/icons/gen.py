@@ -175,6 +175,33 @@ ICONS = {
         P("M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z")]),
     "chat": ("message-circle (lucide)", {"rotate": ".keys([0, -8, 4, 0], duration: 0.5)"}, [
         P("M7.9 20A9 9 0 1 0 4 16.1L2 22Z")]),
+    # Albor, the application menu (15 Dec 2026): plain Lucide, a small nudge each.
+    "window": ("app-window (lucide)", {"y": ".keys([0, -1.5, 0], duration: 0.4)"}, [
+        P(rect(2, 4, 20, 16, 2)), P("M10 4v4"), P("M2 8h20"), P("M6 4v4")]),
+    "eyeOff": ("eye-off (lucide)", {}, [
+        P("M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"),
+        P("M14.084 14.158a3 3 0 0 1-4.242-4.242"),
+        P("M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"),
+        P("m2 2 20 20")]),
+    "undo": ("undo-2 (lucide)", {}, [
+        P("M9 14 4 9l5-5", anim={"x": ".keys([0, -1.5, 0], duration: 0.4)"}),
+        P("M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11")]),
+    "printer": ("printer (lucide)", {"y": ".keys([0, -1.5, 0], duration: 0.4)"}, [
+        P("M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"),
+        P("M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"), P(rect(6, 14, 12, 8, 1))]),
+    "zoomIn": ("zoom-in (lucide)", {"scale": ".keys([1, 1.08, 1], duration: 0.4)"}, [
+        P(circle(11, 11, 8)), P("m21 21-4.3-4.3"), P("M11 8v6"), P("M8 11h6")]),
+    "zoomOut": ("zoom-out (lucide)", {"scale": ".keys([1, 0.92, 1], duration: 0.4)"}, [
+        P(circle(11, 11, 8)), P("m21 21-4.3-4.3"), P("M8 11h6")]),
+    "scan": ("scan (lucide)", {"scale": ".keys([1, 0.92, 1], duration: 0.4)"}, [
+        P("M3 7V5a2 2 0 0 1 2-2h2"), P("M17 3h2a2 2 0 0 1 2 2v2"),
+        P("M21 17v2a2 2 0 0 1-2 2h-2"), P("M7 21H5a2 2 0 0 1-2-2v-2")]),
+    "translate": ("languages (lucide)", {"scale": ".keys([1, 1.08, 1], duration: 0.4)"}, [
+        P("m5 8 6 6"), P("m4 14 6-6 2-3"), P("M2 5h12"), P("M7 2h1"), P("m22 22-5-10-5 10"), P("M14 18h6")]),
+    "mic": ("mic (lucide)", {"scale": ".keys([1, 1.08, 1], duration: 0.4)"}, [
+        P(rect(9, 2, 6, 13, 3)), P("M19 10v2a7 7 0 0 1-14 0v-2"), P("M12 19v3")]),
+    "command": ("command (lucide)", {"rotate": ".keys([0, -6, 4, 0], duration: 0.5)"}, [
+        P("M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3")]),
 }
 
 # The filled (selected) look: which parts go solid and which are cut out as holes.
@@ -204,6 +231,7 @@ ROLES = {
     "bookmark": {0: "solid"},
     "pin": {1: "solid"},
     "chat": {0: "solid"},
+    "mic": {0: "solid"},
     "users": {0: "solid", 1: "solid", 2: "solid", 3: "solid"},
     "palette": {0: "solid", 1: "hole", 2: "hole", 3: "hole", 4: "hole"},
 }

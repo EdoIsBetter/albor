@@ -85,4 +85,33 @@ struct SpaceThemeTests {
         #expect(space.theme == theme)
         #expect(space.accentHex == SpaceTheme.accentColor(theme.points[0]).hex)
     }
+
+    // A free second color, the gradient's angle and the glass style (15 Dec 2026).
+    @Test func freeSecondColorReplacesTheDerivedOnes() {
+        var theme = SpaceTheme(points: [.init(hue: 10, saturation: 0.8)], colorCount: 3)
+        #expect(theme.points.count == 3)
+        theme.second = .init(hue: 200, saturation: 0.6)
+        let stops = theme.resolve(systemDark: false).stops
+        #expect(stops.count == 2)
+        #expect(theme.hasSecondColor)
+        let derivedOnly = SpaceTheme(points: [.init(hue: 10, saturation: 0.8)], colorCount: 1)
+        #expect(!derivedOnly.hasSecondColor)
+        #expect(derivedOnly.resolve(systemDark: false).stops.count == 2)   // one color still reads as a gradient
+    }
+
+    @Test func newFieldsRoundTripAndOldThemesStillDecode() throws {
+        let theme = SpaceTheme(points: [.init(hue: 40, saturation: 0.5)], second: .init(hue: 220, saturation: 0.7),
+                               angle: 405, liquidGlass: true)
+        #expect(theme.angle == 45)   // normalized
+        let data = try JSONEncoder().encode(theme)
+        let back = try JSONDecoder().decode(SpaceTheme.self, from: data)
+        #expect(back == theme)
+        #expect(back.second != nil && back.liquidGlass == true)
+        // A theme saved before these fields has none of them.
+        let old = try JSONEncoder().encode(SpaceTheme(points: [.center]))
+        var json = try #require(JSONSerialization.jsonObject(with: old) as? [String: Any])
+        for key in ["second", "angle", "liquidGlass"] { json.removeValue(forKey: key) }
+        let decoded = try JSONDecoder().decode(SpaceTheme.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.second == nil && decoded.angle == nil && decoded.liquidGlass == nil)
+    }
 }

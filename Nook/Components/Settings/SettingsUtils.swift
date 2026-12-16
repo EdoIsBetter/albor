@@ -93,38 +93,62 @@ enum SettingsTabs: String, Hashable, CaseIterable {
         }
     }
 
-    func matches(_ query: String) -> Bool {
-        let term = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !term.isEmpty else { return true }
-        return name.lowercased().contains(term)
-            || searchKeywords.contains { $0.contains(term) }
-    }
-
-    var iconColor: Color {
+    /// Albor: the sidebar shows six tabs; the rest are segments inside one of them.
+    var host: SettingsTabs {
         switch self {
-        case .general: return .gray
-        case .appearance: return .pink
-        case .ai: return .purple
-        case .privacy: return .blue
-        case .passwords: return .yellow
-        case .adBlocker: return .green
-        case .tweaks: return .orange
-        case .links: return .mint
-        case .spaces: return .cyan
-        case .shortcuts: return .indigo
-        case .extensions: return .teal
-        case .developer: return .gray
+        case .links: return .general
+        case .tweaks: return .appearance
+        case .shortcuts: return .spaces
+        case .passwords, .adBlocker: return .privacy
+        case .developer: return .extensions
+        default: return self
         }
     }
 
-    /// Sidebar groups, separated by visual spacing. A titled group gets a section header.
+    /// The pages a sidebar tab holds, first the main one, rare options last under "Advanced".
+    static func members(of host: SettingsTabs) -> [SettingsTabs] {
+        switch host {
+        case .general: return [.general, .links]
+        case .appearance: return [.appearance, .tweaks]
+        case .spaces: return [.spaces, .shortcuts]
+        case .privacy: return [.privacy, .passwords, .adBlocker]
+        case .extensions: return [.extensions, .developer]
+        default: return [host]
+        }
+    }
+
+    /// The label in the segmented control inside a tab.
+    var segmentTitle: String {
+        switch self {
+        case .tweaks, .developer: return "Advanced"
+        default: return name
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !term.isEmpty else { return true }
+        return SettingsTabs.members(of: self).contains { member in
+            member.name.lowercased().contains(term)
+                || member.searchKeywords.contains { $0.contains(term) }
+        }
+    }
+
+    /// Albor: six tabs. Everything a person looks for stays visible; only the developer-level
+    /// and niche options sit behind each tab's "Advanced" segment.
     static var sidebarGroups: [(title: String?, tabs: [SettingsTabs])] {
         [
-            (nil, [.general, .appearance]),
-            (nil, [.ai]),
-            (nil, [.privacy, .passwords, .adBlocker, .links]),
-            (nil, [.spaces, .shortcuts, .extensions, .developer]),
-            (nil, [.tweaks]),
+            (nil, [.general, .appearance, .spaces]),
+            (nil, [.privacy, .ai]),
+            (nil, [.extensions]),
         ]
+    }
+
+    /// Where a page's cards start, so the title and the segmented control line up with them.
+    /// A grouped Form insets its cards 62 inside the 36 margin (measured); Appearance's own rows
+    /// are padded to match, so every page starts at the same edge.
+    static let pageInset: CGFloat = 36 + 62
+    static func pageInset(for tab: SettingsTabs) -> CGFloat {
+        pageInset
     }
 }

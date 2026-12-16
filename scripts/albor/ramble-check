@@ -1,0 +1,9 @@
+#!/bin/zsh
+# Checks Ramble's rule-based cleanup (App/Albor/AlborRambleRules.swift) with no microphone: compiles it with a
+# small harness and runs the cases. Usage: scripts/albor/ramble-check
+root=${0:A:h:h:h}
+tmp=$(mktemp -d)
+cp "$root/App/Albor/AlborRambleRules.swift" "$tmp/Rules.swift"
+cp "$root/scripts/albor/ramble-check.swift" "$tmp/main.swift"
+swiftc -O -o "$tmp/check" "$tmp/Rules.swift" "$tmp/main.swift" 2>&1 | grep -E "error" && exit 1
+"$tmp/check"

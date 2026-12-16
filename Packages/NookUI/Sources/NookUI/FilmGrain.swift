@@ -35,10 +35,12 @@ public struct FilmGrain: View {
 
     public var body: some View {
         Group {
-            if let tile = tile ?? Self.cache.tile(overlay) {
+            // Albor (15 Dec 2026, after Zigzag): the tile is made on first use, where it is drawn, not by a
+            // `.task`: the window chrome never ran the task, so its grain never appeared.
+            if let tile = tile ?? Self.cache.tileNow(overlay) {
                 // Albor: one texture pixel to two screen pixels on a Retina display. At one to one
                 // the four textures were the same faint fuzz, and picking one seemed to do nothing.
-                Image(decorative: tile, scale: scale ?? max(1, displayScale / 2))
+                Image(decorative: tile, scale: scale ?? (overlay == .grain ? displayScale : max(1, displayScale / 2)))
                     .resizable(resizingMode: .tile)
                     .blendMode(blend)
                     .opacity(opacity)
@@ -59,6 +61,14 @@ public struct FilmGrain: View {
             return tiles[overlay]
         }
 
+        /// The tile, made right here when it is not made yet (they are small, and made once).
+        func tileNow(_ overlay: SpaceTheme.Overlay) -> CGImage? {
+            if let cached = tile(overlay) { return cached }
+            guard let made = FilmGrain.make(overlay) else { return nil }
+            lock.lock(); tiles[overlay] = made; lock.unlock()
+            return made
+        }
+
         func load(_ overlay: SpaceTheme.Overlay) async -> CGImage? {
             if let cached = tile(overlay) { return cached }
             let made = await Task.detached(priority: .utility) { FilmGrain.make(overlay) }.value
@@ -74,7 +84,11 @@ public struct FilmGrain: View {
     public static func isReady(_ overlay: SpaceTheme.Overlay) -> Bool { cache.tile(overlay) != nil }
 
     // Texture sizes follow Arc's assets (grain 155, sand 96, denim 300, tweed 128) at 2x.
-    nonisolated private static func make(_ overlay: SpaceTheme.Overlay) -> CGImage? {
+    nonisolated fileprivate static func make(_ overlay: SpaceTheme.Overlay) -> CGImage? {
+        // Albor (15 Dec 2026, owner): the grain is Zigzag's (Spaces/Zigzag), in place of Arc's tile.
+        #if os(macOS)
+        if overlay == .grain, let tile = MaterialImages.grainImage { return tile }
+        #endif
         if let tile = fromAsset(overlay) { return tile }
         return generate(overlay)
     }

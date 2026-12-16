@@ -167,6 +167,13 @@ struct AlborNotesPanel: View {
             .menuIndicator(.hidden)
             .fixedSize()
             Spacer(minLength: 0)
+            // Owner, 16 Dec 2026: Ramble, talk and it's written here, tidied into paragraphs and lists.
+            AlborMicButton(surface: .notes) { spoken in
+                guard let key else { return }
+                let current = store.text(for: key)
+                store.set(current + (current.isEmpty || current.hasSuffix("\n") ? "" : "\n") + spoken, for: key)
+            }
+            .rambleSurface(.notes)
             Button {
                 withAnimation(NookDesign.Motion.standard) { ui.notesOpen = false }
             } label: { Label { Text("Close Notes") } icon: { AlborIcon(.close) } }
@@ -241,6 +248,7 @@ struct NookIconButtonStyleAlbor: ButtonStyle {
 struct AlborNotesButton: View {
     @Environment(BrowserWindowState.self) private var windowState
     let color: Color
+    var radius: CGFloat = TopBarMetrics.buttonRadius
 
     var body: some View {
         let ui = AlborWindowUI.of(windowState.id)
@@ -249,7 +257,7 @@ struct AlborNotesButton: View {
         } label: { Label { Text("Notes") } icon: { AlborIcon(.notes, filled: ui.notesOpen, animated: false) } }   // still (owner, 12 Dec 2026)
         .labelStyle(.iconOnly)
         .foregroundStyle(color)
-        .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen, radius: TopBarMetrics.buttonRadius))
+        .buttonStyle(NookIconButtonStyleAlbor(on: ui.notesOpen, radius: radius))
         .alborHelp("Notes")
     }
 }

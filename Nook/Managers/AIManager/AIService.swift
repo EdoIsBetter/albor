@@ -128,6 +128,42 @@ class AIService {
         }
     }
 
+    /// One plain request with no tools, no history and no page: the user's own agent first, then the
+    /// active provider. Nil when neither can answer or it takes longer than `timeout`. Ramble tidies what
+    /// was said with it; Look It Up and the chat have their own paths.
+    func oneShot(system: String, user: String, timeout: Duration = .seconds(8)) async -> String? {
+        var config = configService.generationConfig
+        config.webSearchEnabled = false
+        config.temperature = 0.2
+        config.maxTokens = 1500
+        config.streamingEnabled = false
+        let settings = config
+        let messages = [AIMessage(role: .system, content: system), AIMessage(role: .user, content: user)]
+        let picked: (AIProviderProtocol, String)?
+        if AlborAgent.isConnected, !AlborAgent.model.isEmpty, let agent = agentProvider() {
+            picked = (agent, AlborAgent.model)
+        } else if let plain = plainProvider() {
+            picked = (plain.provider, plain.model)
+        } else {
+            picked = nil
+        }
+        guard let (provider, model) = picked else { return nil }
+        struct Boxed: @unchecked Sendable { let provider: AIProviderProtocol }
+        let boxed = Boxed(provider: provider)
+        return await withTaskGroup(of: String?.self) { group in
+            group.addTask {
+                try? await boxed.provider.sendMessage(messages: messages, model: model, config: settings, tools: [], onStream: { _ in }).content
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
     // MARK: - Has API Key
 
     var hasApiKey: Bool {

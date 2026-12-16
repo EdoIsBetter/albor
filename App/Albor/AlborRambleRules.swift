@@ -1,0 +1,185 @@
+// Licensed under GPL-3.0. See LICENSE.
+//
+//  AlborRambleRules.swift
+//  Albor
+//
+//  Ramble (16 Dec 2026): what a spoken thought becomes with no AI at all. It is the whole cleanup when no
+//  agent or provider is connected, and what a slow or failed AI request falls back to. Pure text in, text
+//  out, so it is tested apart from the microphone (scripts/albor/ramble-check).
+
+import Foundation
+
+/// Where the words are going, which decides how they are shaped.
+enum AlborRambleSurface: String, Sendable {
+    /// The address / search bar: one clean line.
+    case search
+    /// The notes: paragraphs, and lists when the speaker lists things.
+    case notes
+    /// Ask Albor: a clear, well-formed question or request.
+    case ask
+}
+
+enum AlborRambleRules {
+    static func clean(_ raw: String, surface: AlborRambleSurface) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return "" }
+        text = applySelfCorrections(text)
+        text = removeFillers(text)
+        text = removeStutters(text)
+        text = applySpokenFormatting(text)
+        text = tidySpacing(text)
+        text = fixPronounI(text)
+        switch surface {
+        case .search: text = oneLine(text)
+        case .notes: text = paragraphs(text)
+        case .ask: text = question(text)
+        }
+        return capitaliseSentences(text).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: - Steps
+
+    /// "scratch that" drops what was just said: back to the sentence before.
+    private static func applySelfCorrections(_ text: String) -> String {
+        var result = text
+        let marker = try! NSRegularExpression(pattern: #"[,.]?\s*\b(scratch that|never mind that|ignore that)\b[,.]?\s*"#, options: .caseInsensitive)
+        while let match = marker.firstMatch(in: result, range: NSRange(result.startIndex..., in: result)),
+              let range = Range(match.range, in: result) {
+            let before = String(result[..<range.lowerBound])
+            let after = String(result[range.upperBound...])
+            // Keep everything up to the last sentence end in `before`.
+            let keep: String
+            if let end = before.lastIndex(where: { ".!?".contains($0) }) {
+                keep = String(before[...end]) + " "
+            } else {
+                keep = ""
+            }
+            result = keep + after
+        }
+        return result
+    }
+
+    private static func removeFillers(_ text: String) -> String {
+        var result = text
+        let patterns = [
+            #"(?<![\w'])(?:um+|uh+|uhm+|erm|er|ah+|hmm+|mm+)(?![\w'])[,.]?"#,
+            #",?\s*\byou know\b,?"#,
+            #"(?<![\w'])(?:sort of|kind of) (?=like\b)"#,
+        ]
+        for pattern in patterns {
+            result = result.replacingOccurrences(of: pattern, with: " ", options: [.regularExpression, .caseInsensitive])
+        }
+        return result
+    }
+
+    /// "the the" -> "the", except the pairs English really has.
+    private static func removeStutters(_ text: String) -> String {
+        let keep: Set<String> = ["had", "that", "is", "do", "can", "very", "bye", "no", "so"]
+        let regex = try! NSRegularExpression(pattern: #"\b([A-Za-z']+)([,]?\s+)\1\b"#, options: .caseInsensitive)
+        var result = text
+        var searchFrom = result.startIndex
+        while searchFrom < result.endIndex,
+              let match = regex.firstMatch(in: result, range: NSRange(searchFrom..., in: result)),
+              let range = Range(match.range, in: result), let word = Range(match.range(at: 1), in: result) {
+            if keep.contains(result[word].lowercased()) { searchFrom = range.upperBound; continue }
+            result.replaceSubrange(range, with: String(result[word]))
+            searchFrom = result.startIndex
+        }
+        return result
+    }
+
+    /// "new line" and "new paragraph" as the keys they name.
+    private static func applySpokenFormatting(_ text: String) -> String {
+        var result = text
+        result = result.replacingOccurrences(of: #"[,.]?\s*\bnew paragraph\b[,.]?\s*"#, with: "\n\n", options: [.regularExpression, .caseInsensitive])
+        result = result.replacingOccurrences(of: #"[,.]?\s*\bnew line\b[,.]?\s*"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+        return result
+    }
+
+    private static func tidySpacing(_ text: String) -> String {
+        var result = text
+        result = result.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
+        result = result.replacingOccurrences(of: #" ?\n ?"#, with: "\n", options: .regularExpression)
+        result = result.replacingOccurrences(of: #" +([,.!?;:])"#, with: "$1", options: .regularExpression)
+        result = result.replacingOccurrences(of: #"([,;:])(?=[A-Za-z])"#, with: "$1 ", options: .regularExpression)
+        result = result.replacingOccurrences(of: #",{2,}"#, with: ",", options: .regularExpression)
+        // A comma left at the start of a sentence by a removed filler.
+        result = result.replacingOccurrences(of: #"(^|[.!?]\s+|\n),\s*"#, with: "$1", options: .regularExpression)
+        return result.trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func fixPronounI(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\bi(?=\b|')"#, with: "I", options: .regularExpression)
+    }
+
+    private static func capitaliseSentences(_ text: String) -> String {
+        var out = ""
+        var capitalise = true
+        for character in text {
+            if capitalise, character.isLetter {
+                out.append(contentsOf: character.uppercased())
+                capitalise = false
+            } else {
+                out.append(character)
+                if ".!?\n".contains(character) { capitalise = true } else if !character.isWhitespace && !"\"'(".contains(character) { capitalise = false }
+            }
+        }
+        return out
+    }
+
+    // MARK: - Surfaces
+
+    /// One line, no closing full stop: a search, not a sentence.
+    private static func oneLine(_ text: String) -> String {
+        var result = text.replacingOccurrences(of: #"\s*\n+\s*"#, with: " ", options: .regularExpression)
+        while result.hasSuffix(".") { result.removeLast() }
+        return result
+    }
+
+    /// Paragraphs: spoken ones kept; a long unbroken run split every few sentences; a closing full stop.
+    private static func paragraphs(_ text: String) -> String {
+        var result = text
+        if !result.contains("\n"), wordCount(result) > 60 {
+            let sentences = splitSentences(result)
+            var paragraphs: [String] = []
+            var current: [String] = []
+            for sentence in sentences {
+                current.append(sentence)
+                if current.count == 3 { paragraphs.append(current.joined(separator: " ")); current = [] }
+            }
+            if !current.isEmpty { paragraphs.append(current.joined(separator: " ")) }
+            result = paragraphs.joined(separator: "\n\n")
+        }
+        if let last = result.last, last.isLetter || last.isNumber { result += "." }
+        return result
+    }
+
+    private static let questionOpeners: Set<String> = [
+        "who", "whom", "whose", "what", "when", "where", "why", "which", "how", "can", "could", "should", "would",
+        "will", "is", "are", "am", "do", "does", "did", "have", "has", "was", "were", "may", "might",
+    ]
+
+    /// A question ends in a question mark; anything else in a full stop.
+    private static func question(_ text: String) -> String {
+        var result = text.replacingOccurrences(of: #"\s*\n+\s*"#, with: " ", options: .regularExpression)
+        guard let last = result.last, !".!?".contains(last) else { return result }
+        // "what's", "how's", "where's": the word before the apostrophe.
+        let first = result.split(separator: " ").first.map { $0.lowercased().split(separator: "'").first.map(String.init)?.trimmingCharacters(in: .punctuationCharacters) ?? "" } ?? ""
+        result += questionOpeners.contains(first) ? "?" : "."
+        return result
+    }
+
+    static func wordCount(_ text: String) -> Int { text.split { $0.isWhitespace }.count }
+
+    private static func splitSentences(_ text: String) -> [String] {
+        var sentences: [String] = []
+        var current = ""
+        for character in text {
+            current.append(character)
+            if ".!?".contains(character) { sentences.append(current.trimmingCharacters(in: .whitespaces)); current = "" }
+        }
+        let rest = current.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty { sentences.append(rest) }
+        return sentences
+    }
+}

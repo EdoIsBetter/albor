@@ -100,23 +100,8 @@ struct AlborTopTabsBar: View {
             // Albor (owner, 12 Dec 2026): no Library button; downloads have their own while they run,
             // and the Library page is ⌘Y.
             AlborDownloadsButton(color: .primary)
-            AlborNotesButton(color: .primary)
-            // Ask Albor: the address panel in Ask mode (answers open as a full page). Hidden for now.
-            if AlborFeatures.askAlbor {
-            Button {
-                if AlborAgent.isConnected {
-                    commandPalette.openFromAddressField(nil)
-                    commandPalette.alborAskMode = true
-                } else {
-                    withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
-                }
-            } label: {
-                Label { Text("Ask Albor") } icon: { AlborIcon(.sparkle) }
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(NookIconButtonStyleAlbor())
-            .help("Ask Albor")
-            }
+            // Owner, 15 Dec 2026: Notes and Ask Albor are in the right-edge chip (AlborEdgeChip).
+            AlborAppMenuButton(color: .primary)
             spaceMenu
         }
         // Room for the window buttons, which sit at the bar's left end, except while the library

@@ -98,6 +98,7 @@ extension PageSession: WKNavigationDelegate {
         jsDialogsSuppressed = false
         resetDownloadPermissions()
         resetTranslation()
+        foreignLanguage = nil
 
         if let newURL = webView.url {
             self.url = newURL

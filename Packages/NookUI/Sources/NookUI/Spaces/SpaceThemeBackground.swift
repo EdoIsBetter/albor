@@ -35,28 +35,43 @@ public struct SpaceChromeBackground: View {
         self.blursBehind = blursBehind
     }
 
+    /// Zigzag's grain at the slider's end: 0.18, "as much as reads as texture without becoming noise" (its
+    /// `SpaceFrameView.setGrain`). Its tile is harder than Arc's, which `themeGrainOpacity` was set for.
+    static let zigzagGrainStrength = 0.18
+
     private var translucent: Bool { blursBehind && settings.themeTranslucency && !reduceTransparency }
+
+    /// Where the gradient starts and ends: along `angle` (0 left to right, 90 top to bottom) through the
+    /// middle, or the old defaults when there is none.
+    static func gradientEnds(angle: Double?, twoTone: Bool) -> (start: UnitPoint, end: UnitPoint) {
+        guard let angle else { return twoTone ? (.topLeading, .bottomTrailing) : (.top, .bottom) }
+        let a = angle * .pi / 180
+        let dx = cos(a) / 2, dy = sin(a) / 2
+        return (UnitPoint(x: 0.5 - dx, y: 0.5 - dy), UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
+    }
 
     public var body: some View {
         if let theme {
             let resolved = theme.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
-            let twoTone = theme.points.count > 1
+            let twoTone = theme.hasSecondColor
+            // Albor (15 Dec 2026, after Zigzag): the gradient runs along the theme's angle when it has one.
+            let ends = Self.gradientEnds(angle: theme.angle, twoTone: twoTone)
             LinearGradient(
                 colors: resolved.stops.map(Color.init),
-                startPoint: twoTone ? .topLeading : .top,
-                endPoint: twoTone ? .bottomTrailing : .bottom)
+                startPoint: ends.start,
+                endPoint: ends.end)
                 // Intensity is how much of the desktop shows through, as in Arc.
                 .opacity(!translucent ? 1 : NookDesign.Surface.themeTintOpacity(intensity: theme.intensity))
                 .background {
                     #if os(macOS)
-                    if translucent { BehindWindowBlur(isDark: resolved.isDark, liquid: glassStyle == "liquid") }
+                    if translucent { BehindWindowBlur(isDark: resolved.isDark, liquid: theme.liquidGlass ?? (glassStyle == "liquid")) }
                     #endif
                 }
                 .overlay {
                     // Only when there is grain: an overlay blend is its own compositing pass every
                     // frame the window redraws, invisible or not.
                     if resolved.grain > 0.001 {
-                        FilmGrain(opacity: resolved.grain * NookDesign.Surface.themeGrainOpacity, overlay: resolved.overlay, blend: .normal)
+                        FilmGrain(opacity: resolved.grain * (resolved.overlay == .grain ? Self.zigzagGrainStrength : NookDesign.Surface.themeGrainOpacity), overlay: resolved.overlay, blend: .normal)
                     }
                 }
         } else if translucent {

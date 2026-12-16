@@ -41,8 +41,14 @@ struct AlborPaletteFooter: View {
                 if !askMode, !AlborAgent.isConnected, let onNeedsAgent { onNeedsAgent(); return }
                 withAnimation(NookDesign.Motion.quick) { askMode.toggle() }
             } label: {
-                Label { Text("Ask Albor AI") } icon: {
-                    AlborIcon(.sparkle, size: 14, filled: askMode).environment(\.alborIconHover, askHover)
+                // The icon is drawn through a blend mode and, inheriting the dimmed `.secondary` style, came out
+                // as a grey box. It takes `.primary` itself and is dimmed with opacity.
+                HStack(spacing: 6) {
+                    AlborIcon(.sparkle, size: 14, filled: askMode)
+                        .environment(\.alborIconHover, askHover)
+                        .foregroundStyle(.primary)
+                        .opacity(askMode ? 1 : 0.6)
+                    Text("Ask Albor AI")
                 }
                     .font(NookDesign.Font.body)
                     .padding(.horizontal, NookDesign.Spacing.lg)

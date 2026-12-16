@@ -180,13 +180,20 @@ public final class PageSession: NSObject, Identifiable {
 
     /// The page's text is shown translated, or a translation is under way.
     public internal(set) var isTranslated = false
+    /// The language of the page when it is foreign to the reader and can be translated: the
+    /// toolbar's translate button shows while this is set, whether or not the offer toast does.
+    public internal(set) var foreignLanguage: Locale.Language?
     /// The detected language while the window offers to translate the page.
     public internal(set) var translationOffer: Locale.Language?
     /// Requests a view-hosted session for language downloads, or any translation on Sequoia.
     public internal(set) var translationRequest: TranslationSession.Configuration?
     @ObservationIgnored var translationSource: Locale.Language?
     @ObservationIgnored var translationGeneration = 0
-    @ObservationIgnored var translationFeed: AsyncStream<[[String: Any]]>.Continuation?
+    /// How much of a language download is done (0...1) while Albor fetches the models for a page; nil otherwise.
+    public internal(set) var translationDownload: Double?
+    /// The language being downloaded, for the card that shows the progress.
+    public internal(set) var translationDownloadLanguage: Locale.Language?
+    @ObservationIgnored var translationFeed: AsyncStream<Void>.Continuation?
     @ObservationIgnored var installedTranslation: Task<Void, Never>?
 
     // MARK: - Web Process Crash Tracking

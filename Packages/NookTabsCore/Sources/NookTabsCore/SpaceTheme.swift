@@ -64,10 +64,20 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
             if colorCount != oldValue { sync() }
         }
     }
+    /// A second color picked freely, which the gradient runs to from the key (15 Dec 2026, after Zigzag).
+    /// When set it replaces the colors `wheel` and `colorCount` derive; nil keeps the old rule.
+    public var second: Point?
+    /// Which way the gradient runs, in degrees: 0 left to right, 90 top to bottom. Nil: top left to bottom
+    /// right with two colors, top to bottom with one, as before.
+    public var angle: Double?
+    /// The glass behind a see-through chrome for this space: true is Liquid (clear) glass, false frosted.
+    /// Nil follows Settings › Appearance › Glass.
+    public var liquidGlass: Bool?
 
     public init(
         points: [Point], mode: Mode = .auto, intensity: Double = 0.6, grain: Double = 0,
-        wheel: Wheel = .analogous, overlay: Overlay = .grain, colorCount: Int? = nil, tone: Double? = nil
+        wheel: Wheel = .analogous, overlay: Overlay = .grain, colorCount: Int? = nil, tone: Double? = nil,
+        second: Point? = nil, angle: Double? = nil, liquidGlass: Bool? = nil
     ) {
         let key = points.first ?? .center
         self.points = [key]
@@ -78,8 +88,20 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         self.overlay = overlay
         self.tone = tone.map { min(1, max(0, $0)) }
         self.colorCount = min(Self.maxPoints, max(1, colorCount ?? points.count))
+        self.second = second
+        self.angle = angle.map { Self.normalizedAngle($0) }
+        self.liquidGlass = liquidGlass
         sync()
     }
+
+    /// 0..<360.
+    public static func normalizedAngle(_ degrees: Double) -> Double {
+        let a = degrees.truncatingRemainder(dividingBy: 360)
+        return a < 0 ? a + 360 : a
+    }
+
+    /// Whether the chrome runs from one color to another (a free second, or companions from the rule).
+    public var hasSecondColor: Bool { second != nil || points.count > 1 }
 
     // MARK: - Arc's color rules
 
@@ -145,7 +167,10 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
             wheel: (try? c.decode(Wheel.self, forKey: .wheel)) ?? .analogous,
             overlay: (try? c.decode(Overlay.self, forKey: .overlay)) ?? .grain,
             colorCount: try? c.decode(Int.self, forKey: .colorCount),
-            tone: try? c.decode(Double.self, forKey: .tone))
+            tone: try? c.decode(Double.self, forKey: .tone),
+            second: try? c.decode(Point.self, forKey: .second),
+            angle: try? c.decode(Double.self, forKey: .angle),
+            liquidGlass: try? c.decode(Bool.self, forKey: .liquidGlass))
     }
 
     // MARK: - Resolving
@@ -175,7 +200,8 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         let dark = isDark(systemDark: systemDark)
         // Some tint survives at zero intensity, as in Arc, so the slider never reads as off.
         let strength = (0.25 + 0.75 * intensity) * (dimmed ? 0.55 : 1)
-        var stops = points.map { Self.chromeColor($0, dark: dark, strength: strength, tone: tone) }
+        let colors = second.map { [points[0], $0] } ?? points
+        var stops = colors.map { Self.chromeColor($0, dark: dark, strength: strength, tone: tone) }
         if stops.count == 1 {
             // One color still reads as a gradient: a touch lighter at the top.
             let lch = stops[0]

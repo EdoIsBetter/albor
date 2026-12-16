@@ -52,6 +52,10 @@ struct AlborToast: Identifiable {
     var detailItem: UUID?
     var tone: Tone = .neutral
     var action: Action?
+    /// 0...1: a thin line under the title that fills as the work goes (a language download).
+    var progress: Double?
+    /// Runs when the toast's time runs out without the person acting on it or closing it.
+    var onExpire: (() -> Void)?
     /// A click anywhere on the toast; defaults to the action, then to dismissing.
     var onTap: (() -> Void)?
     var duration: TimeInterval = AlborToastCenter.infoSeconds
@@ -126,6 +130,7 @@ final class AlborToastCenter {
         timers[id] = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
+            self?.toasts.first { $0.id == id }?.onExpire?()
             self?.dismiss(id)
         }
     }
@@ -270,6 +275,8 @@ struct AlborToastWatchers: ViewModifier {
                 if let space = windowState.spaceID, entry.section.spaceID != space { return }
                 browserManager.alborToastTabClosed(entry, in: windowState)
             }
+            // Foreign-language page: offer to translate; while a language downloads, show how far.
+            .onChange(of: translateToastState) { _, _ in postTranslateToast() }
             .onReceive(NotificationCenter.default.publisher(for: .downloadDidStart)) { note in
                 guard let download = note.object as? Download, owns(download) else { return }
                 browserManager.alborToastDownloadStarted(download, in: windowState)
@@ -278,6 +285,51 @@ struct AlborToastWatchers: ViewModifier {
                 guard let download = note.object as? Download, owns(download) else { return }
                 browserManager.alborToastDownloadEnded(download, in: windowState)
             }
+    }
+
+    private struct TranslateToastState: Equatable {
+        var offer: String?
+        var download: Int?       // percent
+        var translated: Bool
+    }
+
+    private var translateSession: PageSession? { browserManager.tabs.controllableSession(in: windowState) }
+
+    private var translateToastState: TranslateToastState {
+        let session = translateSession
+        return TranslateToastState(
+            offer: session?.translationOffer?.minimalIdentifier,
+            download: session?.translationDownload.map { Int(($0 * 100).rounded()) },
+            translated: session?.isTranslated ?? false
+        )
+    }
+
+    private func languageName(_ language: Locale.Language) -> String {
+        let code = language.languageCode?.identifier ?? language.minimalIdentifier
+        return Locale.current.localizedString(forLanguageCode: code) ?? code
+    }
+
+    private func postTranslateToast() {
+        let center = AlborToastCenter.shared
+        guard let session = translateSession else { return center.dismiss(key: "translate", windowID: windowState.id) }
+        if let fraction = session.translationDownload, let language = session.translationDownloadLanguage {
+            // One toast for the whole download, updated in place; it goes when translating starts.
+            center.post(AlborToast(
+                key: "translate", windowID: windowState.id, leading: .icon(.translate),
+                title: "Downloading \(languageName(language)) for translation", progress: fraction,
+                duration: 600
+            ))
+        } else if let language = session.translationOffer, !session.isTranslated {
+            center.post(AlborToast(
+                key: "translate", windowID: windowState.id, leading: .icon(.translate),
+                title: "Translate from \(languageName(language))?",
+                action: .init(label: "Translate") { [weak session] in session?.toggleTranslation() },
+                onExpire: { [weak session] in session?.declineTranslationOffer() },
+                duration: AlborToastCenter.actionSeconds
+            ))
+        } else {
+            center.dismiss(key: "translate", windowID: windowState.id)
+        }
     }
 
     /// The window a download started from, else the active one.
@@ -364,6 +416,10 @@ struct AlborToastRow: View {
                 Text(toast.shownTitle)
                     .font(NookDesign.Font.body)
                     .foregroundStyle(.primary)
+                if let progress = toast.progress {
+                    AlborToastProgressLine(fraction: progress)
+                        .padding(.top, NookDesign.Spacing.xs)
+                }
                 if let detail, !detail.isEmpty {
                     Text(detail)
                         .font(NookDesign.Font.caption)
@@ -415,6 +471,26 @@ struct AlborToastRow: View {
     private func run(_ work: () -> Void) {
         work()
         AlborToastCenter.shared.dismiss(toast.id)
+    }
+}
+
+/// A thin line that fills from the left, as wide as the title above it. The fill is an overlay so
+/// the line never asks for more width than the words.
+struct AlborToastProgressLine: View {
+    let fraction: Double
+
+    var body: some View {
+        Capsule()
+            .fill(Color.primary.opacity(0.14))
+            .frame(height: 3)
+            .overlay(alignment: .leading) {
+                GeometryReader { geometry in
+                    Capsule()
+                        .fill(Color.primary.opacity(0.6))
+                        .frame(width: geometry.size.width * min(1, max(0.03, fraction)))
+                }
+            }
+            .animation(NookDesign.Motion.quick, value: fraction)
     }
 }
 

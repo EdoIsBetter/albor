@@ -3,8 +3,10 @@
 //  PageSession+Translate.swift
 //  Nook
 //
-//  Whole-page translation on the Mac with the Translation framework. The script and its
-//  handler live in the NookTranslate world, so a page can neither read nor feed them.
+//  Whole-page translation. Albor's own engine (Mozilla's Bergamot, see AlborTranslateEngine)
+//  handles the languages Mozilla publishes models for; the system's Translation framework takes
+//  the rest. The script and its handler live in the NookTranslate world, so a page can neither
+//  read nor feed them.
 //
 
 import Foundation
@@ -18,7 +20,8 @@ extension PageSession {
     /// Hosts that got "Not Now" this session.
     private static var declinedTranslationHosts: Set<String> = []
     private static let minimumTextForOffer = 200
-    private static let translationBatchSize = 40
+    private static let systemBatchSize = 40
+    private static let alborBatchSize = 6
 
     private static let translateScript: String = {
         guard let url = Bundle.module.url(forResource: "page-translate", withExtension: "js", subdirectory: "Resources"),
@@ -43,6 +46,14 @@ extension PageSession {
         Task { _ = await callTranslateScript("restore()") }
     }
 
+    #if DEBUG
+    /// DEBUG: holds the download card at a progress (nil clears it), to look at it.
+    public func debugShowDownloadCard(_ fraction: Double?) {
+        translationDownloadLanguage = fraction == nil ? nil : (translationSource ?? Locale.Language(identifier: "fr"))
+        translationDownload = fraction
+    }
+    #endif
+
     public func declineTranslationOffer() {
         if let host = url.host?.lowercased() { Self.declinedTranslationHosts.insert(host) }
         translationOffer = nil
@@ -58,17 +69,20 @@ extension PageSession {
         translationRequest = nil
         translationOffer = nil
         translationSource = nil
+        translationDownload = nil
+        translationDownloadLanguage = nil
         isTranslated = false
     }
 
     // MARK: - Offer
 
-    /// After a main-frame load: reads a 2 KB sample of what the page shows and offers translation
-    /// when it is in another language the system can translate.
+    /// After a main-frame load: reads a 2 KB sample of what the page shows and notes when it is in
+    /// another language the system can translate. That shows the toolbar's translate button; the
+    /// offer toast shows too, unless the person let this site's offer pass.
     func offerTranslationIfNeeded() {
-        guard canTranslate, !isTranslated,
-              let host = url.host?.lowercased(), !Self.declinedTranslationHosts.contains(host)
-        else { return }
+        foreignLanguage = nil
+        guard canTranslate, !isTranslated else { return }
+        let host = url.host?.lowercased()
         let generation = translationGeneration
         Task {
             var detected = await detectSourceLanguage(minimumLength: Self.minimumTextForOffer)
@@ -82,10 +96,16 @@ extension PageSession {
                   PageLanguage.needsTranslation(source, into: PageLanguage.reader)
             else { return }
             let status = await LanguageAvailability().status(from: source, to: PageLanguage.reader)
-            guard status != .unsupported, generation == translationGeneration, !isTranslated else { return }
-            Self.log.notice("Offering translation from \(source.minimalIdentifier, privacy: .public)")
+            // Albor's own models cover languages the system's translator does not.
+            var covered = status != .unsupported
+            if !covered {
+                covered = await AlborTranslateModels.shared.plan(from: source, to: PageLanguage.reader) != nil
+            }
+            guard covered, generation == translationGeneration, !isTranslated else { return }
+            Self.log.notice("Foreign language: \(source.minimalIdentifier, privacy: .public)")
             translationSource = source
-            translationOffer = source
+            foreignLanguage = source
+            if let host, !Self.declinedTranslationHosts.contains(host) { translationOffer = source }
         }
     }
 
@@ -100,6 +120,20 @@ extension PageSession {
         guard let source, generation == translationGeneration,
               PageLanguage.needsTranslation(source, into: target)
         else { return }
+        let found = await AlborTranslateModels.shared.plan(from: source, to: target)
+        AlborTranslateTrace.note("plan \(source.minimalIdentifier)->\(target.minimalIdentifier): \(found?.id ?? "none")")
+        if let plan = found {
+            guard generation == translationGeneration, !isTranslated else { return }
+            translationOffer = nil
+            isTranslated = true
+            installedTranslation = Task { await runAlborTranslation(plan, source: source, target: target, generation: generation) }
+            return
+        }
+        await translateWithSystem(source: source, target: target, generation: generation)
+    }
+
+    /// The system's Translation framework: for the languages Albor's models don't cover.
+    private func translateWithSystem(source: Locale.Language, target: Locale.Language, generation: Int) async {
         let status = await LanguageAvailability().status(from: source, to: target)
         guard generation == translationGeneration, !isTranslated else { return }
         translationOffer = nil
@@ -119,39 +153,103 @@ extension PageSession {
         }
     }
 
-    /// Translates the page's text, then whatever the page adds, until the translation is reset or
-    /// the caller's task ends. Safe to call again for the same page: only untranslated text is sent.
-    public func runTranslation(with translator: TranslationSession) async {
-        let generation = translationGeneration
-        guard isTranslated else { return }
-        let (stream, feed) = AsyncStream.makeStream(of: [[String: Any]].self)
-        translationFeed?.finish()
-        translationFeed = feed
-        if let first = await callTranslateScript("start()") as? [[String: Any]] { feed.yield(first) }
+    /// Albor's engine: fetch the models if needed, load them, then translate the page.
+    private func runAlborTranslation(_ plan: AlborTranslatePlan, source: Locale.Language, target: Locale.Language, generation: Int) async {
+        do {
+            if !(await AlborTranslateModels.shared.isDownloaded(plan)) {
+                translationDownloadLanguage = source
+                translationDownload = 0
+                try await AlborTranslateModels.shared.download(plan) { [weak self] fraction in
+                    Task { @MainActor in
+                        guard let self, self.translationGeneration == generation else { return }
+                        self.translationDownload = fraction
+                    }
+                }
+                guard generation == translationGeneration else { return }
+                translationDownload = nil
+                translationDownloadLanguage = nil
+            }
+            try await AlborTranslateEngine.shared.load(plan)
+        } catch {
+            translationDownload = nil
+            translationDownloadLanguage = nil
+            guard generation == translationGeneration, !Task.isCancelled else { return }
+            Self.log.error("Albor translation unavailable, using the system's: \(error.localizedDescription, privacy: .public)")
+            AlborTranslateTrace.note("albor failed: \(error.localizedDescription)")
+            isTranslated = false
+            installedTranslation = nil
+            await translateWithSystem(source: source, target: target, generation: generation)
+            return
+        }
+        guard generation == translationGeneration else { return }
+        AlborTranslateTrace.note("engine loaded, translating")
+        await runTranslationLoop(asHTML: true, batchSize: Self.alborBatchSize) { items in
+            let requests: [[String: Any]] = items.compactMap { item in
+                guard let id = item["id"] as? String, let text = item["text"] as? String else { return nil }
+                return ["id": id, "text": text, "html": (item["kind"] as? String) == "html"]
+            }
+            return try await AlborTranslateEngine.shared.translate(plan, items: requests)
+        }
+    }
 
-        for await nodes in stream {
-            guard generation == translationGeneration else { return }
-            let requests = nodes.compactMap { node -> TranslationSession.Request? in
-                guard let id = node["id"] as? String, let text = node["text"] as? String else { return nil }
+    /// Translates the page's text with the system's session, then whatever the page adds, until
+    /// the translation is reset or the caller's task ends. Safe to call again for the same page:
+    /// only untranslated text is sent.
+    public func runTranslation(with translator: TranslationSession) async {
+        guard isTranslated else { return }
+        await runTranslationLoop(asHTML: false, batchSize: Self.systemBatchSize) { items in
+            let requests = items.compactMap { item -> TranslationSession.Request? in
+                guard let id = item["id"] as? String, let text = item["text"] as? String else { return nil }
                 return TranslationSession.Request(sourceText: text, clientIdentifier: id)
             }
-            for start in stride(from: 0, to: requests.count, by: Self.translationBatchSize) {
-                let batch = Array(requests[start..<min(start + Self.translationBatchSize, requests.count)])
+            let responses = try await translator.translations(from: requests)
+            return responses.compactMap { response in
+                response.clientIdentifier.map { [$0, response.targetText] }
+            }
+        }
+    }
+
+    /// The loop both engines share. The page script wakes it when it has text; each round takes the
+    /// items nearest the viewport, translates them and writes them back, until none are left.
+    /// A batch that fails is left as it is; three failures in a row put the page back.
+    private func runTranslationLoop(asHTML: Bool, batchSize: Int,
+                                    translate: ([[String: Any]]) async throws -> [[String]]) async {
+        let generation = translationGeneration
+        guard isTranslated else { return }
+        let (stream, feed) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        translationFeed?.finish()
+        translationFeed = feed
+        _ = await callTranslateScript("start(asHTML)", arguments: ["asHTML": asHTML])
+        feed.yield(())
+
+        var failures = 0
+        var sent = 0
+        let began = ContinuousClock.now
+        for await _ in stream {
+            while generation == translationGeneration {
+                guard let items = await callTranslateScript("take(limit)", arguments: ["limit": batchSize]) as? [[String: Any]],
+                      !items.isEmpty
+                else { break }
                 do {
-                    let responses = try await translator.translations(from: batch)
+                    let pairs = try await translate(items)
                     guard generation == translationGeneration else { return }
-                    let pairs = responses.compactMap { response in
-                        response.clientIdentifier.map { [$0, response.targetText] }
-                    }
                     _ = await callTranslateScript("apply(pairs)", arguments: ["pairs": pairs])
+                    failures = 0
+                    sent += items.count
                 } catch {
-                    // Cancelled download sheet, missing model, or the task ended: put the page back.
+                    // Cancelled download sheet, missing model, or the task ended.
                     guard generation == translationGeneration, !Task.isCancelled else { return }
                     Self.log.error("Translation failed: \(error.localizedDescription, privacy: .public)")
-                    showOriginal()
-                    return
+                    _ = await callTranslateScript("skip(ids)", arguments: ["ids": items.compactMap { $0["id"] as? String }])
+                    failures += 1
+                    if failures >= 3 {
+                        showOriginal()
+                        return
+                    }
                 }
             }
+            guard generation == translationGeneration else { return }
+            AlborTranslateTrace.note("idle after \(sent) items, \(ContinuousClock.now - began)")
         }
     }
 

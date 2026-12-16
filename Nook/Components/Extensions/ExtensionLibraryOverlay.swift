@@ -46,37 +46,53 @@ struct ExtensionLibraryOverlay: View {
                         .contentShape(Rectangle())
                         .onTapGesture { close() }
 
-                    HStack(alignment: .top, spacing: gap) {
-                        ExtensionLibraryView(
-                            browserManager: browserManager,
-                            windowState: windowState,
-                            settings: settings,
-                            onDismiss: { close() },
-                            onShowMoreMenu: { isShowingMoreMenu.toggle() }
-                        )
-                        .frame(width: menuWidth)
-                        // Albor (owner, 6 Dec 2026): Liquid Glass, the notch (pointing at the
-                        // button) part of the same shape.
-                        .alborPanelSurface(notchX: buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size))
-                        // Grows out of the button rather than appearing whole.
-                        .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(
-                            x: (buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size)) / menuWidth, y: 0))
-                        .opacity(appeared ? 1 : 0)
-                        .onAppear {
-                            withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
-                        }
-                        .onDisappear { appeared = false }
-
+                    // Albor (owner, 15 Dec 2026): "All Site Settings" replaces the panel's content,
+                    // with a back button, instead of a second panel that ran off the window's edge.
+                    Group {
                         if isShowingMoreMenu {
-                            MoreMenuView(
+                            VStack(alignment: .leading, spacing: 0) {
+                                Button {
+                                    isShowingMoreMenu = false
+                                } label: {
+                                    Label("All Site Settings", systemImage: "chevron.left")
+                                        .font(NookDesign.Font.title)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.horizontal, NookDesign.Spacing.lg)
+                                .padding(.top, NookDesign.Spacing.lg)
+                                .padding(.bottom, NookDesign.Spacing.sm)
+                                MoreMenuView(
+                                    browserManager: browserManager,
+                                    windowState: windowState,
+                                    onDismiss: { isShowingMoreMenu = false }
+                                )
+                                .padding(.horizontal, NookDesign.Spacing.sm)
+                                .padding(.bottom, NookDesign.Spacing.sm)
+                            }
+                            .frame(width: menuWidth)
+                        } else {
+                            ExtensionLibraryView(
                                 browserManager: browserManager,
                                 windowState: windowState,
-                                onDismiss: { isShowingMoreMenu = false }
+                                settings: settings,
+                                onDismiss: { close() },
+                                onShowMoreMenu: { isShowingMoreMenu = true }
                             )
-                            .alborPanelSurface(notchX: nil)   // Albor: glass, as the menu beside it
-                            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+                            .frame(width: menuWidth)
                         }
                     }
+                    // Albor (owner, 6 Dec 2026): Liquid Glass, the notch (pointing at the
+                    // button) part of the same shape.
+                    .alborPanelSurface(notchX: buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size))
+                    // Grows out of the button rather than appearing whole.
+                    .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(
+                        x: (buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size)) / menuWidth, y: 0))
+                    .opacity(appeared ? 1 : 0)
+                    .onAppear {
+                        withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
+                    }
+                    .onDisappear { appeared = false }
                     .fixedSize()
                     .offset(x: originX(buttonFrame: buttonFrame, container: proxy.size),
                             y: buttonFrame.maxY + gap)

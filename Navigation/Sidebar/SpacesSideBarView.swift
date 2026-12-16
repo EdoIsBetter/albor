@@ -382,11 +382,22 @@ struct SpacesSideBarView: View {
     // MARK: - Helper Functions
 
     private func handleMenuTap() {
-        LibraryMotion.present(windowState)
+        // Albor (owner, 15 Dec 2026): with the Library panel off, the footer button is the
+        // downloads button, and a click brings the list up (or puts it away).
+        guard !AlborFeatures.libraryPanel else { LibraryMotion.present(windowState); return }
+        if animateDownloadsMenu {
+            animateDownloadsMenu = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showDownloadsMenu = false }
+        } else {
+            showDownloadsMenu = true
+            animateDownloadsMenu = true
+        }
     }
 
     private func handleMenuHover(_ isHovered: Bool) {
         if isHovered {
+            // Click opens the list now; hovering the button no longer does.
+            guard AlborFeatures.libraryPanel else { return }
             showDownloadsMenu = true
             animateDownloadsMenu = true
         } else {

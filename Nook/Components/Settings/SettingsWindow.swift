@@ -166,8 +166,7 @@ private struct SettingsSidebar: View {
                 VStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) {
                     ForEach(Array(SettingsTabs.sidebarGroups.enumerated()), id: \.offset) { _, group in
                         let tabs = group.tabs.filter { tab in
-                            guard tab.matches(query) else { return false }
-                            return tab != .extensions || browserManager.extensionManager != nil
+                            tab.matches(query)
                         }
                         if !tabs.isEmpty {
                             // A group header reads as a filter label while searching, so it goes.
@@ -179,7 +178,7 @@ private struct SettingsSidebar: View {
                                     .padding(.top, NookDesign.Spacing.sectionGap)
                             }
                             ForEach(tabs, id: \.self) { tab in
-                                SettingsSidebarRow(tab: tab, isSelected: selection == tab) {
+                                SettingsSidebarRow(tab: tab, isSelected: selection.host == tab) {
                                     selection = tab
                                 }
                             }
@@ -278,39 +277,9 @@ private struct SettingsDetailPane: View {
         }
     }
 
-    @ViewBuilder
     private var tabPage: some View {
-        switch tab {
-        case .general:
-            SettingsGeneralTab()
-        case .appearance:
-            SettingsAppearanceTab()
-        case .ai:
-            SettingsAITab()
-        case .privacy:
-            PrivacySettingsView(
-                cookieManager: browserManager.cookieManager,
-                cacheManager: browserManager.cacheManager
-            )
-        case .passwords:
-            AlborPasswordsSettingsView()
-        case .adBlocker:
-            SettingsAdBlockerTab()
-        case .tweaks:
-            SettingsTweaksTab()
-        case .links:
-            LinksSettingsView()
-        case .spaces:
-            SpacesSettingsView()
-        case .shortcuts:
-            ShortcutsSettingsView()
-        case .extensions:
-            if browserManager.extensionManager != nil {
-                ExtensionSetsSettingsView()
-            }
-        case .developer:
-            SettingsDeveloperTab()
-        }
+        SettingsTabPage(tab: tab)
+            .navigationTitle(tab.host.name)
     }
 }
 
@@ -391,10 +360,10 @@ struct AlborSettingsPage: View {
                         Button { path.removeLast() } label: { Image(systemName: "chevron.left") }
                             .buttonStyle(.plain).foregroundStyle(.secondary)
                     }
-                    AlborIcon(tab.alborIcon, size: 20)
-                    Text(tab.name).font(.system(size: 22, weight: .semibold))
+                    AlborIcon(tab.host.alborIcon, size: 20)
+                    Text(tab.host.name).font(.system(size: 22, weight: .semibold))
                 }
-                .padding(.horizontal, 36)
+                .padding(.horizontal, SettingsTabs.pageInset(for: tab))
                 .padding(.top, 28)
                 .padding(.bottom, 16)
                 .frame(maxWidth: 900, alignment: .leading)
@@ -405,13 +374,18 @@ struct AlborSettingsPage: View {
                         pane.view(browserManager)
                     } else if tab == .appearance {
                         // The new rows: a page that scrolls, centred and no wider than 900.
-                        ScrollView {
-                            AlborAppearancePage()
-                                .frame(maxWidth: 860)
-                                .padding(.horizontal, 36)
-                                .padding(.bottom, 40)
-                                .frame(maxWidth: .infinity)
+                        VStack(spacing: 0) {
+                            SettingsSegmentBar(tab: tab)
+                            ScrollView {
+                                AlborAppearancePage()
+                                    .frame(maxWidth: 860)
+                                    .padding(.horizontal, SettingsTabs.pageInset)
+                                    .padding(.bottom, 40)
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
+                        .frame(maxWidth: 900)
+                        .frame(maxWidth: .infinity)
                     } else {
                         SettingsTabPage(tab: tab)
                             .frame(maxWidth: 900)
@@ -434,12 +408,46 @@ struct AlborSettingsPage: View {
     }
 }
 
-/// A section's own page, as the Settings window shows it.
+/// The segmented control that switches between a sidebar tab's pages, left on the page's edge.
+private struct SettingsSegmentBar: View {
+    let tab: SettingsTabs
+    @EnvironmentObject var browserManager: BrowserManager
+
+    var body: some View {
+        let shown = SettingsTabs.members(of: tab.host).filter { $0 != .extensions || browserManager.extensionManager != nil }
+        if shown.count > 1 {
+                Picker("", selection: Binding(
+                    get: { tab },
+                    set: { SettingsNavigation.shared.currentSettingsTab = $0 }
+                )) {
+                    ForEach(shown, id: \.self) { Text($0.segmentTitle).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SettingsTabs.pageInset(for: tab))
+                .padding(.top, 4)
+                .padding(.bottom, 8)
+            }
+    }
+}
+
+/// A sidebar tab's page: a segmented control (when the tab holds more than one page) over the
+/// current page. The segment is the current settings tab, so deep links still land right.
 private struct SettingsTabPage: View {
     let tab: SettingsTabs
     @EnvironmentObject var browserManager: BrowserManager
 
     var body: some View {
+        VStack(spacing: 0) {
+            SettingsSegmentBar(tab: tab)
+            page
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch tab {
         case .general: SettingsGeneralTab()
         case .appearance: SettingsAppearanceTab()
@@ -453,7 +461,7 @@ private struct SettingsTabPage: View {
         case .spaces: SpacesSettingsView()
         case .shortcuts: ShortcutsSettingsView()
         case .extensions:
-            if browserManager.extensionManager != nil { ExtensionSetsSettingsView() }
+            if browserManager.extensionManager != nil { ExtensionSetsSettingsView() } else { SettingsDeveloperTab() }
         case .developer: SettingsDeveloperTab()
         }
     }
@@ -466,7 +474,7 @@ private struct AlborSettingsSectionList: View {
     @EnvironmentObject var browserManager: BrowserManager
 
     private func visible(_ group: [SettingsTabs]) -> [SettingsTabs] {
-        group.filter { $0.matches(query) && ($0 != .extensions || browserManager.extensionManager != nil) }
+        group.filter { $0.matches(query) }
     }
 
     var body: some View {
@@ -478,7 +486,7 @@ private struct AlborSettingsSectionList: View {
                         .padding(.vertical, 8).padding(.horizontal, 8)
                 }
                 ForEach(groups[index], id: \.self) { item in
-                    SettingsSidebarRow(tab: item, isSelected: selected == item) { pick(item) }
+                    SettingsSidebarRow(tab: item, isSelected: selected.host == item) { pick(item) }
                 }
             }
         }

@@ -44,20 +44,19 @@ struct SidebarBottomBar: View {
 
                 HStack(alignment: .center, spacing: NookDesign.SidebarChrome.gap) {
                     // Above the space dots, so its hint draws over them.
-                    if showLibrary && AlborFeatures.libraryPanel {
-                        menuButton
-                            .zIndex(1)
-                    }
+                    // Owner, 15 Dec 2026: the old library button's place and behaviour, now a downloads
+                    // button: hover lists recent downloads (the Arc list), the badge shows progress.
+                    menuButton
+                        .zIndex(1)
 
                     // Albor: the space bar holds library, dots and new space only (wireframe item 6);
                     // the assistant has the Chat button on the toolbar.
 
                     Spacer(minLength: 0)
 
-                    // Albor (owner, 12 Dec 2026, after Dia): no + (rarely used); the ⌄ opens the quick
-                    // panel: search, open tabs, recently closed, downloads, and the Library's pages.
+                    // Albor (owner, 15 Dec 2026, after Zigzag): the + is back, and Downloads sits left.
                     if !windowState.isIncognito {
-                        AlborQuickPanelButton()
+                        newSpaceButton
                     }
                 }
             }
@@ -80,7 +79,11 @@ struct SidebarBottomBar: View {
         ZStack {
             Button {
                 onMenuTap()
-            } label: { Label { Text("Library") } icon: { AlborIcon(.library, filled: windowState.isSidebarMenuVisible) } }   // Albor: brand icon
+            } label: {
+                Label { Text("Downloads") } icon: {
+                    AlborIcon(AlborFeatures.libraryPanel ? .library : .download, filled: windowState.isSidebarMenuVisible)
+                }
+            }   // Albor: brand icon
             // A finished download bounces the button its icon flew into.
             .symbolEffect(.bounce, value: browserManager.downloadManager.completedCount)
             .nookSidebarIconButtons()
@@ -92,7 +95,7 @@ struct SidebarBottomBar: View {
             // Arc's hint beside the button: where it leads.
             .overlay(alignment: .leading) {
                 if isMenuButtonHovered {
-                    Text("View Library")
+                    Text(AlborFeatures.libraryPanel ? "View Library" : "Downloads")
                         .font(NookDesign.Font.label)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, NookDesign.Spacing.md)
@@ -116,9 +119,10 @@ struct SidebarBottomBar: View {
     /// Arc's create menu: space and folder, then page tools, then panes and tabs.
     private var newSpaceButton: some View {
         Menu {
-            Button("New Space", systemImage: "plus.square.on.square") {
-                onNewSpaceTap()
+            Button("New Tab", systemImage: "plus") {
+                if let windowState = Optional(windowState) { AlborNewTab.open(in: windowState, tabs: tabs) }
             }
+            .keyboardShortcut("t", modifiers: .command)
 
             Button("New Folder", systemImage: "folder.badge.plus") {
                 if let spaceID = windowState.spaceID {
@@ -140,31 +144,16 @@ struct SidebarBottomBar: View {
                     }
                 }
             } label: {
-                Label("New Live Folder", systemImage: "folder.badge.gearshape")
+                Label("New Live Folder…", systemImage: "dot.radiowaves.up.forward")
             }
 
-            Divider()
-
-            Button("New Boost", systemImage: "wand.and.stars") {
-                browserManager.openBoostPanel(in: windowState)
+            Button("New Space", systemImage: "plus.square.on.square") {
+                onNewSpaceTap()
             }
-            .disabled(!selectedPageIsWeb)
-
-            Divider()
-
-            Button("New Split", systemImage: "rectangle.split.2x1") {
-                if let itemID = tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
-                    browserManager.splitManager.enterSplit(with: itemID, in: windowState)
-                }
-            }
-            .disabled(windowState.selectedItemID == nil || windowState.split != nil)
-
-            Button("New Tab", systemImage: "plus.square") {
-                commandPalette.open()
-            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
         } label: {
             // Albor (owner, 12 Dec 2026): much quieter: smaller and faint, so the space icons lead.
-            Label { Text("Actions") } icon: { AlborIcon(.plus, size: 13).foregroundStyle(.tertiary) }
+            Label { Text("Actions") } icon: { AlborIcon(.plus, size: 13).foregroundStyle(.secondary) }
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()

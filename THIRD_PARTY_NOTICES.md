@@ -666,3 +666,27 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Zigzag
+
+Space look controls: the dot color wheel, the Shade, Transparency and Texture sliders, the round swatch
+ring, the neutral presets (White, Smoke, Stone), the grain tile, copied from `Zigzag/Sidebar/SpaceEditor.swift` into
+`Packages/NookUI/Sources/NookUI/Spaces/Zigzag/`, with the small part of its design system they use. Each copied
+file says which lines it comes from and what was changed.
+
+Source: https://github.com/ZigaoWang/zigzag
+
+Apache License 2.0. Copyright 2026 Zigao Wang. The full licence text is in `docs/albor/licenses/Zigzag-LICENSE`.
+The Zigzag name, app icon and logo are trademarks of Zigao Wang and are not used.
+
+## VoiceInk
+
+Ramble's tidying prompts (`App/Albor/AlborRamble.swift`, `AlborRambleTidy`) adapt the rules of VoiceInk's
+built-in dictation prompts (`Features/Enhancement/Workflows/LegacyBuiltInPrompts.swift`): keep the meaning,
+correct transcription mistakes, apply spoken self-corrections and formatting cues, format clear lists, add
+nothing. The code is Albor's own.
+
+Source: https://github.com/Beingpax/VoiceInk
+
+GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
+

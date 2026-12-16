@@ -1,5 +1,6 @@
 // Licensed under GPL-3.0. See LICENSE.
 import AppKit
+import SwiftUI
 
 /// An event surface placed only over decorative window chrome, behind the browser's controls.
 /// It owns no event monitor, so page and control events never travel through this handler.
@@ -71,6 +72,57 @@ final class WindowFrameInteractionView: NSView {
             }
         case "zoom", "maximize": window.performZoom(nil)
         default: break
+        }
+    }
+}
+
+/// An AppKit corner target above the page so WebKit cannot take over the resize cursor.
+struct WindowResizeGrip: NSViewRepresentable {
+    static let size: CGFloat = 18
+
+    func makeNSView(context: Context) -> NSView { GripView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class GripView: NSView {
+        private var tracking: NSTrackingArea?
+        private var dragStart: (pointer: NSPoint, frame: NSRect)?
+        private var resizeCursor: NSCursor { .frameResize(position: .bottomRight, directions: .all) }
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let tracking { removeTrackingArea(tracking) }
+            let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeInKeyWindow, .mouseEnteredAndExited, .mouseMoved, .cursorUpdate], owner: self)
+            tracking = area
+            addTrackingArea(area)
+        }
+
+        override func resetCursorRects() { addCursorRect(bounds, cursor: resizeCursor) }
+        override func cursorUpdate(with event: NSEvent) { resizeCursor.set() }
+        override func mouseEntered(with event: NSEvent) { resizeCursor.set() }
+        override func mouseMoved(with event: NSEvent) { resizeCursor.set() }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let window, window.styleMask.contains(.resizable), !window.styleMask.contains(.fullScreen) else { return }
+            dragStart = (window.convertPoint(toScreen: event.locationInWindow), window.frame)
+            resizeCursor.set()
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let window, let dragStart else { return }
+            let pointer = window.convertPoint(toScreen: event.locationInWindow)
+            let width = max(window.minSize.width, dragStart.frame.width + pointer.x - dragStart.pointer.x)
+            let height = max(window.minSize.height, dragStart.frame.height + dragStart.pointer.y - pointer.y)
+            window.setBrowserFrame(NSRect(x: dragStart.frame.minX, y: dragStart.frame.maxY - height,
+                                          width: width, height: height), display: true)
+            resizeCursor.set()
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            dragStart = nil
+            if bounds.contains(convert(event.locationInWindow, from: nil)) { resizeCursor.set() }
         }
     }
 }

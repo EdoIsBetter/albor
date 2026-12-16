@@ -488,6 +488,12 @@ struct WindowView: View {
                 .zIndex(10000)
 
         }
+        .overlay(alignment: .bottomTrailing) {
+            if !pageFS && !AlborWindowUI.of(windowState.id).fullScreen {
+                WindowResizeGrip()
+                    .frame(width: WindowResizeGrip.size, height: WindowResizeGrip.size)
+            }
+        }
         // Albor brand v2: the space's colour, for soft controls and the main action everywhere below.
         .environment(\.alborSpaceTint, alborSpaceTint)
         .environment(\.alborSpaceAccent, alborSpaceAccent)

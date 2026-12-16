@@ -1102,7 +1102,7 @@ class BrowserManager: ObservableObject {
         let newWindow = makeBrowserNSWindow(title: "Albor")
 
         if let frame {
-            newWindow.setFrame(frame, display: false)
+            newWindow.setBrowserFrame(frame, display: false)
         } else {
             newWindow.center()
         }
@@ -1112,7 +1112,9 @@ class BrowserManager: ObservableObject {
 
         let contentView = windowContent(ContentView(windowState: windowState), windowRegistry: windowRegistry, webViewCoordinator: webViewCoordinator)
 
-        newWindow.contentView = NSHostingView(rootView: contentView)
+        let hostingView = NSHostingView(rootView: contentView)
+        hostingView.sizingOptions = []
+        newWindow.contentView = hostingView
         windowRegistry.setActive(windowState)
         newWindow.makeKeyAndOrderFront(nil)
 
@@ -1152,8 +1154,7 @@ class BrowserManager: ObservableObject {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.backgroundColor = .clear
-        window.minSize = NSSize(width: 470, height: 382)
-        window.contentMinSize = NSSize(width: 470, height: 382)
+        window.applyBrowserSizeLimits()
         return window
     }
 
@@ -1194,7 +1195,9 @@ class BrowserManager: ObservableObject {
 
         let newWindow = makeBrowserNSWindow(title: "Private - Albor")
         let contentView = windowContent(ContentView(windowState: windowState), windowRegistry: windowRegistry, webViewCoordinator: webViewCoordinator)
-        newWindow.contentView = NSHostingView(rootView: contentView)
+        let hostingView = NSHostingView(rootView: contentView)
+        hostingView.sizingOptions = []
+        newWindow.contentView = hostingView
         newWindow.center()
 
         windowState.window = newWindow

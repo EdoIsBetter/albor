@@ -138,7 +138,7 @@ final class ExtensionWindowAdapter: NSObject, WKWebExtensionWindow {
             completionHandler(Self.error(2, "No window to set frame on"))
             return
         }
-        window.setFrame(frame, display: true)
+        window.setBrowserFrame(frame, display: true)
         completionHandler(nil)
     }
 

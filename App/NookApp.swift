@@ -93,6 +93,7 @@ struct NookApp: App {
                 
                 
             }
+            .frame(minWidth: BrowserWindowSize.minimum.width, minHeight: BrowserWindowSize.minimum.height)
             // AppDelegate routes URLs; reuse the open scene instead of creating another one.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
 
@@ -100,6 +101,7 @@ struct NookApp: App {
         // TabsController restores browser windows; SwiftUI must not restore a second set.
         .restorationBehavior(.disabled)
         .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
         .commands {
             NookCommands(
                 browserManager: browserManager,
@@ -311,8 +313,7 @@ struct BackgroundWindowModifier: NSViewRepresentable {
                 TitlebarDragRegion.letAppKitViewsBlockDrags(in: window)
                 EscapeKey.route(in: window)
 
-                window.minSize = NSSize(width: 470, height: 382)
-                window.contentMinSize = NSSize(width: 470, height: 382)
+                window.applyBrowserSizeLimits()
             }
         }
         return view

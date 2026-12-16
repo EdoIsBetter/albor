@@ -20,7 +20,7 @@ extension NSWindow: WindowHandle {
         // and would otherwise overwrite this one.
         DispatchQueue.main.async {
             DispatchQueue.main.async { [weak self] in
-                self?.setFrame(rect, display: true)
+                self?.setBrowserFrame(rect, display: true)
             }
         }
     }

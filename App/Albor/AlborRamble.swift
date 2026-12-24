@@ -44,6 +44,10 @@ final class AlborRamble {
         if hasCursor { searchesWithCursor.insert(name) } else { searchesWithCursor.remove(name) }
     }
     private var activeWindow: NSWindow?
+    /// The AI panel being talked to, when that is the place.
+    private var activePanel = 0
+    /// All of the field was selected as you began (an address, as its panel opens): your words take its place.
+    private(set) var replacesAll = false
     /// The model used to tidy, set by the window.
     var ai: AIService?
 
@@ -128,14 +132,19 @@ final class AlborRamble {
     #endif
 
     /// Whether the voice shows under this surface's typing area: from the first word until it is typed.
-    func showsVoice(in surface: AlborRambleSurface, window: NSWindow?) -> Bool {
-        isAt(surface, in: window) && (phase == .listening || phase == .tidying)
+    func showsVoice(in surface: AlborRambleSurface, window: NSWindow?, panel: Int? = nil) -> Bool {
+        isAt(surface, in: window, panel: panel) && (phase == .listening || phase == .tidying)
+    }
+
+    /// The words as they are heard, shown faintly where you are talking until the tidied ones take their place.
+    func heard(in surface: AlborRambleSurface, window: NSWindow?, panel: Int? = nil) -> String {
+        showsVoice(in: surface, window: window, panel: panel) ? partial.trimmingCharacters(in: .whitespacesAndNewlines) : ""
     }
 
     /// Whether this is where you are talking: only that mic lights up and only that field shows your words. A view that
     /// doesn't know its window passes nil.
-    func isAt(_ surface: AlborRambleSurface, in window: NSWindow?) -> Bool {
-        activeSurface == surface && (window == nil || activeWindow == nil || window === activeWindow)
+    func isAt(_ surface: AlborRambleSurface, in window: NSWindow?, panel: Int? = nil) -> Bool {
+        activeSurface == surface && (surface != .ask || panel == nil || panel == activePanel) && (window == nil || activeWindow == nil || window === activeWindow)
     }
 
     /// Where the cursor is, for the hold-to-talk key: several typing areas can be open at once.
@@ -149,12 +158,14 @@ final class AlborRamble {
 
     /// Starts listening for `surface`. `insert` is where the words go when the cursor isn't in a text field
     /// (the focused field, when there is one, takes them at its cursor).
-    func start(surface: AlborRambleSurface, insert: @escaping (String) -> Void) {
+    func start(surface: AlborRambleSurface, panel: Int? = nil, insert: @escaping (String) -> Void) {
         guard phase == .idle, Self.enabled else { return }
         activeSurface = surface
         activeWindow = NSApp.keyWindow
+        activePanel = panel ?? AlborYabBridge.panelInUse(in: activeWindow)
         self.insert = insert
         target = NSApp.keyWindow?.firstResponder as? NSTextView
+        replacesAll = target.map { !$0.string.isEmpty && $0.selectedRange().length == ($0.string as NSString).length } ?? false
         note = nil
         partial = ""
         phase = .preparing
@@ -211,9 +222,9 @@ final class AlborRamble {
     }
 
     /// One press: start, or stop and type.
-    func toggle(surface: AlborRambleSurface, insert: @escaping (String) -> Void) {
+    func toggle(surface: AlborRambleSurface, panel: Int? = nil, insert: @escaping (String) -> Void) {
         switch phase {
-        case .idle: start(surface: surface, insert: insert)
+        case .idle: start(surface: surface, panel: panel, insert: insert)
         case .listening: finish()
         default: break
         }

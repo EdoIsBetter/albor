@@ -39,6 +39,8 @@ struct ChatComposer: View {
     @State private var returnKey = ChatReturn()
     /// Albor host hook: the room Albor's mic button takes beside Send (0 until Albor gives it, and while Ramble is off).
     @State private var micWidth: CGFloat = 0
+    /// Albor host hook: the words Ramble is hearing, shown faintly after yours.
+    @State private var heard = ""
     /// Albor host hook: text size, Bold and Larger buttons redraw the field.
     private var type = AlborTypeWatch()
     @Environment(\.panelSizing) private var sizing
@@ -247,16 +249,20 @@ struct ChatComposer: View {
         // A new chat begun in a project wears its pill by the +, which picks another.
         let _ = (type.scale, type.bold) // Albor host hook
         let pill = chat == nil ? Projects.shared.project(newProject) : nil
-        let long = ChatComposer.long(words, chip: nil, button: buttonWidth) || !attached.isEmpty || pill != nil
+        let long = ChatComposer.long(heard.isEmpty ? words : words + " " + heard, chip: nil, button: buttonWidth) || !attached.isEmpty || pill != nil
         let shelf = attached.filter { $0.file != nil }
         return VStack(alignment: .leading, spacing: long ? 10 : 8) {
             if !shelf.isEmpty { shelved(shelf) }
             // The words keep their place in the tree whichever shape the
             // field has, so the cursor stays in them when it opens up.
+            VStack(spacing: 0) { // Albor host hook: the voice brings its own gap, so at rest there is none
             HStack(alignment: .center, spacing: 6) {
                 if !long { plus }
                 input
+                    .alborHeard(heard, after: words, font: AlborChatType.font(13.5, .regular, design: .default, scale: type.scale, bold: type.bold)) // Albor host hook
                 if !long { trailing } // Albor host hook: the mic, then Send
+            }
+            if AlborHost.isOn { AlborVoiceSlot(browser: browser, long: long, heard: $heard) } // Albor host hook: the voice under the words
             }
             if long {
                 HStack(spacing: 6) {

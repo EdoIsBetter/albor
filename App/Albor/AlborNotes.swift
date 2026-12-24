@@ -333,6 +333,7 @@ struct AlborNotesPanel: View {
                             store.write(text, runs, to: id, place: place, folder: ui.noteDraftFolders[id])
                         }
                         .id(id)
+                        .background(AlborNoteHeard(editor: editor))
                     } else {
                         Text("Open a page to keep notes for it.")
                             .font(.system(size: 13))

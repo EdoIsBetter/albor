@@ -507,6 +507,7 @@ struct AlborNewTabPage: View {
                     commandPalette.openFromAddressField(nil, frame: fieldFrame, prefill: text, inline: true)
                     query = ""
                 }
+                .alborHeard(after: query, font: NookDesign.Font.body, color: .primary, window: windowState.window)
             // Owner, 21 Dec 2026: the mic shows on the resting field too, not only once the panel is open.
             // 28 button in the 44 field: 8 all round, so its radius is 14 - 8.
             AlborMicButton(surface: .search, radius: AlborNewTab.fieldRadius - (AlborNewTab.field - 28) / 2, insert: { spoken in

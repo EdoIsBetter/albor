@@ -183,6 +183,7 @@ final class AlborYabBridge {
             if layout.activePanel != panel { layout.activePanel = panel }
         }
         watch("AlborPanel.mic") { bridge, note in bridge.micRequested(note) }
+        watch("AlborPanel.voice") { bridge, note in bridge.voiceRequested(note) }
         tokens.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.detach() }
         })
@@ -1007,7 +1008,7 @@ final class AlborYabBridge {
               let resize = info["resize"] as? @MainActor (CGSize) -> Void,
               let reply = info["reply"] as? @MainActor (NSView?) -> Void else { return }
         inserts[panel] = insert
-        let root = AlborMicButton(surface: .ask, color: .secondary, insert: { words in MainActor.assumeIsolated { insert(words) } }, yab: true)
+        let root = AlborMicButton(surface: .ask, color: .secondary, insert: { words in MainActor.assumeIsolated { insert(words) } }, yab: true, voiceBelow: true, panel: panel)
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in resize(size) }
             .rambleSurface(.ask)
@@ -1016,6 +1017,25 @@ final class AlborYabBridge {
         view.safeAreaRegions = []
         reply(view)
         resize(view.fittingSize)
+    }
+
+    /// And for the voice strip under its words, full width as under the search fields.
+    private func voiceRequested(_ note: Notification) {
+        guard let info = note.userInfo, let panel = info["panel"] as? Int,
+              let resize = info["resize"] as? @MainActor (CGSize) -> Void,
+              let hear = info["hear"] as? @MainActor (String) -> Void,
+              let reply = info["reply"] as? @MainActor (NSView?) -> Void else { return }
+        let view = NSHostingView(rootView: AlborPanelVoice(panel: panel, resize: resize, hear: hear).environment(windowState))
+        view.safeAreaRegions = []
+        view.sizingOptions = [] // The slot sizes it.
+        reply(view)
+    }
+
+    /// The panel in use in a window, for the hold-to-talk key when two are open.
+    static func panelInUse(in window: NSWindow?) -> Int {
+        guard let windowState = of(window)?.windowState else { return 0 }
+        let layout = AlborPanelLayout.of(windowState.id)
+        return layout.activePanel ?? layout.panels.first ?? 0
     }
 
     // MARK: Debug (yab-* and yab2-* commands in WindowView)
@@ -1045,7 +1065,7 @@ final class AlborYabBridge {
         guard AlborRamble.enabled else { reply("Ramble is off (Settings), so the mic button is hidden"); return }
         let ramble = AlborRamble.shared
         guard ramble.phase == .idle else { reply("Ramble is busy (\(ramble.phase))"); return }
-        ramble.toggle(surface: .ask, insert: { words in MainActor.assumeIsolated { insert(words) } })
+        ramble.toggle(surface: .ask, panel: panel, insert: { words in MainActor.assumeIsolated { insert(words) } })
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1_000))
             let phase = ramble.phase

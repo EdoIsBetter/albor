@@ -102,6 +102,9 @@ final class AlborNoteTextView: NSTextView {
     weak var editor: AlborNoteEditor?
     var changed: ((String, [AlborNoteRun]) -> Void)?
     var placeholder = ""
+    /// The words Ramble is hearing, drawn faintly where they will go. They are not in the note until they are final.
+    var heard = "" { didSet { if heard != oldValue { placeHeard() } } }
+    private var heardDrawing: (words: NSAttributedString, rect: NSRect)?
     var accent = NSColor.controlAccentColor { didSet { if accent != oldValue { needsDisplay = true } } }
     var zoom: Double = 1 { didSet { if zoom != oldValue { restyle(); needsDisplay = true } } }
     /// What the store was last told, or gave.
@@ -560,6 +563,46 @@ final class AlborNoteTextView: NSTextView {
         return pboard.setData(data, forType: .rtf)
     }
 
+    // MARK: Words being heard
+
+    /// After the cursor when it is at the end; from the middle of a note, on lines of their own under the cursor's, with the
+    /// rest of the note moved down for as long as it lasts.
+    private func placeHeard() {
+        guard let layout = layoutManager, let container = textContainer else { return }
+        container.exclusionPaths = []
+        heardDrawing = nil
+        defer { needsDisplay = true }
+        guard !heard.isEmpty else { minSize = .zero; sizeToFit(); return }
+        layout.ensureLayout(for: container)
+        let length = words.length, focused = window?.firstResponder === self
+        let at = focused ? NSMaxRange(selectedRange()) : length
+        var look = typingAttributes
+        look[.foregroundColor] = NSColor.labelColor.withAlphaComponent(0.5)
+        let style = ((look[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+        var top: CGFloat = 0
+        if at < length {
+            top = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: at), effectiveRange: nil).maxY
+        } else if length > 0, string.hasSuffix("\n") {
+            top = layout.extraLineFragmentRect.minY
+        } else if length > 0 {
+            let last = layout.glyphIndexForCharacter(at: length - 1), row = layout.lineFragmentRect(forGlyphAt: last, effectiveRange: nil)
+            if focused {
+                top = row.minY
+                let space = string.last == " " ? 0 : (" " as NSString).size(withAttributes: look).width
+                style.firstLineHeadIndent = layout.boundingRect(forGlyphRange: NSRange(location: last, length: 1), in: container).maxX + space
+            } else { top = row.maxY + style.paragraphSpacing } // `append` begins a line.
+        }
+        look[.paragraphStyle] = style
+        let words = NSAttributedString(string: heard, attributes: look)
+        let height = ceil(words.boundingRect(with: NSSize(width: container.size.width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).height)
+        let rect = NSRect(x: 0, y: top, width: container.size.width, height: height)
+        heardDrawing = (words, rect)
+        if at < length { container.exclusionPaths = [NSBezierPath(rect: NSRect(x: 0, y: top + 0.5, width: rect.width, height: height + style.paragraphSpacing - 0.5))] }
+        minSize.height = rect.maxY + 2 * textContainerInset.height
+        sizeToFit()
+        scrollToVisible(rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y))
+    }
+
     // MARK: Boxes, quotes, placeholder
 
     private func box(for line: NSRange, _ start: AlborNoteList.Start) -> NSRect? {
@@ -575,8 +618,12 @@ final class AlborNoteTextView: NSTextView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if let (words, rect) = heardDrawing {
+            words.draw(with: rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y), options: [.usesLineFragmentOrigin, .usesFontLeading])
+        }
         guard let layout = layoutManager, let container = textContainer, let storage = textStorage else { return }
         if storage.length == 0 {
+            guard heardDrawing == nil else { return }
             var look = typingAttributes
             look[.foregroundColor] = NSColor.tertiaryLabelColor
             (placeholder as NSString).draw(in: NSRect(x: textContainerOrigin.x, y: textContainerOrigin.y, width: container.size.width, height: 200), withAttributes: look)

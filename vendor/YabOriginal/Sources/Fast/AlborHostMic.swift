@@ -16,31 +16,82 @@ struct AlborMicSlot: View {
     @Environment(\.panelSizing) private var sizing // Albor host hook
 
     var body: some View {
-        MicHost(browser: browser, width: $width)
+        AlborSlot(browser: browser, message: "AlborPanel.mic") { width = $0.width }
             .frame(width: width, height: sizing?.height(.small) ?? ButtonSize.small.height)
             // The row's own gap, only while the button is there.
             .padding(.trailing, width > 0 ? 6 : 0)
     }
 }
 
-private struct MicHost: NSViewRepresentable {
+/// Under the words, as long as the field: Albor's voice strip while Ramble hears this panel ("AlborPanel.voice"), as under
+/// its search field. No room at all otherwise.
+struct AlborVoiceSlot: View {
     let browser: Browser
-    @Binding var width: CGFloat
+    /// The field's two shapes (ChatComposer.field), whose insets and gaps differ.
+    let long: Bool
+    /// The words as they are heard, for the field to show faintly.
+    @Binding var heard: String
+    @State private var height: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        AlborSlot(browser: browser, message: "AlborPanel.voice", hear: { heard = $0 }) { height = $0.height }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .padding(.top, height > 0 ? long ? 10 : 8 : 0)
+            // 16 from the field's edges in both shapes, and 14 from its foot when nothing stands under it.
+            .padding(.leading, long ? 0 : 8)
+            .padding(.trailing, 8)
+            .padding(.bottom, height > 0 && !long ? 6 : 0)
+            .animation(still ? nil : Motion.chatQuick, value: height)
+            .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// The field's words and then, faintly, those Ramble is hearing, in the field's own place and type. The field stays
+    /// under them with its cursor; the tidied words go into it at the end.
+    func alborHeard(_ heard: String, after typed: String, font: Font) -> some View {
+        ZStack(alignment: .topLeading) {
+            opacity(heard.isEmpty ? 1 : 0.001)
+            if !heard.isEmpty {
+                (Text(typed.isEmpty || typed.last?.isWhitespace == true ? typed : typed + " ").foregroundStyle(Palette.ink)
+                    + Text(heard).foregroundStyle(Palette.ink.opacity(0.5)))
+                    .font(font)
+                    .lineLimit(8)
+                    .truncationMode(.head)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+private struct AlborSlot: NSViewRepresentable {
+    let browser: Browser
+    let message: String
+    var hear: (String) -> Void = { _ in }
+    let resized: (CGSize) -> Void
 
     func makeNSView(context: Context) -> Slot {
         let slot = Slot()
         slot.browser = browser
-        slot.resized = { size in width = size.width }
+        slot.message = message
+        slot.hear = hear
+        slot.resized = resized
         return slot
     }
 
     func updateNSView(_ slot: Slot, context: Context) {
-        slot.resized = { size in width = size.width }
+        slot.resized = resized
     }
 
-    /// The container Albor's button hangs in; it asks for the button once it is in a window.
+    /// The container Albor's view hangs in; it asks for it once it is in a window.
     final class Slot: NSView {
         weak var browser: Browser?
+        var message = ""
+        var hear: (String) -> Void = { _ in }
         var resized: (CGSize) -> Void = { _ in }
         private var hosted: NSView?
         private var ready: NSObjectProtocol?
@@ -63,15 +114,19 @@ private struct MicHost: NSViewRepresentable {
 
         private func ask() {
             guard window != nil, hosted == nil, let browser else { return }
+            let isMic = message == "AlborPanel.mic"
             let insert: @MainActor (String) -> Void = { [weak browser] words in
                 guard let browser else { return }
                 AlborHost.insert(words, in: browser)
             }
             let resize: @MainActor (CGSize) -> Void = { [weak self, weak browser] size in
                 guard let self, let browser else { return }
-                AlborHost.mount(of: browser)?.micWidth = size.width
+                if isMic { AlborHost.mount(of: browser)?.micWidth = size.width }
                 // Not inside the pass that is placing this view.
                 DispatchQueue.main.async { self.resized(size) }
+            }
+            let hear: @MainActor (String) -> Void = { [weak self] words in
+                DispatchQueue.main.async { self?.hear(words) }
             }
             let reply: @MainActor (NSView?) -> Void = { [weak self, weak browser] view in
                 guard let self, let browser, let view else { return }
@@ -82,9 +137,9 @@ private struct MicHost: NSViewRepresentable {
                 self.hosted = view
                 if let ready = self.ready { NotificationCenter.default.removeObserver(ready) }
                 self.ready = nil
-                AlborHost.mount(of: browser)?.mic = self
+                if isMic { AlborHost.mount(of: browser)?.mic = self }
             }
-            AlborHost.tell(browser, "AlborPanel.mic", ["insert": insert, "resize": resize, "reply": reply])
+            AlborHost.tell(browser, message, ["insert": insert, "resize": resize, "hear": hear, "reply": reply])
         }
     }
 }

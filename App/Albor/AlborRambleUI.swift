@@ -32,6 +32,8 @@ struct AlborMicButton: View {
     var side: CGFloat?
     /// The voice shows under the typing area (AlborVoiceRow) instead of beside the mic.
     var voiceBelow = false
+    /// Which AI panel it stands in, when two are open.
+    var panel: Int?
     @Environment(BrowserWindowState.self) private var windowState: BrowserWindowState?
     /// Larger buttons, for the panel's (yab) button: 36, as its Send.
     @AppStorage(AlborAIAccess.largeButtonsKey) private var largeButtons = false
@@ -39,7 +41,7 @@ struct AlborMicButton: View {
     var body: some View {
         let ramble = AlborRamble.shared
         // Only the mic of the place you are talking to shows it.
-        let here = ramble.isAt(surface, in: windowState?.window), listening = here && ramble.phase == .listening
+        let here = ramble.isAt(surface, in: windowState?.window, panel: panel), listening = here && ramble.phase == .listening
         if AlborRamble.enabled {
             HStack(spacing: 6) {
                 // The sound being picked up, beside the mic: it slides in when you start and out when you stop.
@@ -60,7 +62,7 @@ struct AlborMicButton: View {
 extension AlborMicButton {
     @ViewBuilder fileprivate func micButton(ramble: AlborRamble, listening: Bool) -> some View {
         let button = Button {
-            ramble.toggle(surface: surface, insert: insert)
+            ramble.toggle(surface: surface, panel: panel, insert: insert)
         } label: {
             Label { Text("Ramble") } icon: {
                 if yab {
@@ -155,6 +157,54 @@ struct AlborVoiceRow: View {
         .opacity(ramble.phase == .tidying ? 0.45 : 1)
         .animation(NookDesign.Motion.quick, value: ramble.phase)
         .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// On a one-line search field: while you talk, what is typed and then, faintly, the words as they are heard. The
+    /// newest stay in view. The field keeps the cursor under it and gets the tidied words at the end.
+    func alborHeard(after typed: String, font: Font, color: Color, window: NSWindow?) -> some View {
+        let heard = AlborRamble.shared.heard(in: .search, window: window), typed = AlborRamble.shared.replacesAll ? "" : typed
+        return opacity(heard.isEmpty ? 1 : 0.001).overlay(alignment: .leading) {
+            if !heard.isEmpty {
+                (Text(typed.isEmpty || typed.last?.isWhitespace == true ? typed : typed + " ").foregroundStyle(color)
+                    + Text(heard).foregroundStyle(color.opacity(0.5)))
+                    .font(font)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// Hands a note's editor the words as they are heard.
+struct AlborNoteHeard: View {
+    let editor: AlborNoteEditor
+    @Environment(BrowserWindowState.self) private var windowState: BrowserWindowState?
+
+    var body: some View {
+        let heard = AlborRamble.shared.heard(in: .notes, window: windowState?.window)
+        Color.clear.onChange(of: heard, initial: true) { editor.view?.heard = heard }
+    }
+}
+
+/// The same in the AI panel, whose message box makes room for it by the height told to `resize`.
+struct AlborPanelVoice: View {
+    let panel: Int
+    let resize: (CGSize) -> Void
+    /// The words so far, for the message box to show faintly.
+    let hear: (String) -> Void
+    @Environment(BrowserWindowState.self) private var windowState: BrowserWindowState?
+
+    var body: some View {
+        let heard = AlborRamble.shared.heard(in: .ask, window: windowState?.window, panel: panel)
+        let shows = AlborRamble.shared.showsVoice(in: .ask, window: windowState?.window, panel: panel)
+        Color.clear
+            .overlay(alignment: .top) { if shows { AlborVoiceRow().transition(.opacity) } }
+            .animation(NookDesign.Motion.quick, value: shows)
+            .onChange(of: shows, initial: true) { resize(CGSize(width: 0, height: shows ? AlborVoiceRow.height : 0)) }
+            .onChange(of: heard, initial: true) { hear(heard) }
     }
 }
 

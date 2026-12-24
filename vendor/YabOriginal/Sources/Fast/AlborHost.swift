@@ -26,6 +26,8 @@
 //                 "AlborPanel.provider"      panel, cli, site? (what the panel's picker says now)
 //                 "AlborPanel.active"        panel (the person used this panel)
 //                 "AlborPanel.mic"           panel, insert (closure), resize (closure), reply (closure taking an NSView?)
+//                 "AlborPanel.voice"         as .mic: the voice strip under the words, its height 0 while Ramble is quiet; and
+//                                            hear (closure taking a String): the words as they are heard, "" when done
 //  Albor to Yab:  "AlborPanel.models"        entries: [[cli, title, ready, reason?, models]]; a row with cli "site"
 //                                            is a website for the picker's Websites group (site, title)
 //                 "AlborPanel.chats"         chats: [[id, title, cli, pinned, archived, created, updated, items]]; an item may carry

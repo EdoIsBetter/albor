@@ -456,6 +456,8 @@ struct CommandPaletteView: View {
                                     .onModifierKeysChanged(mask: .shift) { _, new in
                                         holdShift(new.contains(.shift))
                                     }
+                                    .alborHeard(after: text, font: isInline ? NookDesign.Font.body : NookDesign.Font.heading,
+                                                color: textFieldColor, window: windowState.window)
 
                                     if activeSiteSearch == nil, let match = siteSearchMatch {
                                         PaletteKeyHint(label: "Search \(match.name)", key: "Tab")

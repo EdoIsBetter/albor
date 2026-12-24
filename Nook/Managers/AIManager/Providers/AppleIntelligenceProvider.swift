@@ -207,15 +207,18 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
         }
     }
 
-    /// The newest earlier turns that fit the history budget, oldest first.
+    /// The newest earlier turns that fit the history budget, oldest first; the first that doesn't is cut.
     private static func earlier(_ messages: [AIMessage]) -> String {
         var budget = historyTokens
         var lines: [String] = []
         for message in messages.dropLast().reversed() where message.role == .user || message.role == .assistant {
             let line = (message.role == .user ? "Person: " : "You: ") + message.content
-            budget -= estimatedTokens(line)
-            guard budget >= 0 else { break }
-            lines.insert(line, at: 0)
+            // One too long (another AI's answer) goes in cut, with room left for the question before it.
+            let room = message.role == .user ? budget : budget - 100
+            guard room >= 40 else { break }
+            let fits = estimatedTokens(line) <= room ? line : fitted(line, tokens: room)
+            budget -= estimatedTokens(fits)
+            lines.insert(fits, at: 0)
         }
         return lines.isEmpty ? "" : "Earlier in this conversation:\n\(lines.joined(separator: "\n"))\n\n"
     }

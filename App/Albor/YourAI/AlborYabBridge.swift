@@ -454,7 +454,10 @@ final class AlborYabBridge {
                 self?.keepFailed(reason, id: id, cli: cli, text: text, attachments: all,
                                  attached: attached, panel: panel, retry: retry, edited: run.edited)
             }
+            // Another AI than the one this chat was with: its saved form changes before anything is added to it.
+            let moved = run.cancelled ? true : await self.move(id, to: cli)
             if run.cancelled {}
+            else if !moved { emit(["type": "error", "text": "Albor AI is still finishing. Try again in a moment."]) }
             else if let unread {
                 keep(unread)
                 emit(["type": "error", "text": unread])
@@ -468,6 +471,26 @@ final class AlborYabBridge {
             // Stopped and asked again meanwhile: that newer run stays.
             if self.runs[id] === run { self.runs[id] = nil }
         }
+    }
+
+    /// The chat goes on with `cli`: from Albor AI's form to a plan's or back (AlborSavedChat.moved). Between two plans
+    /// nothing changes here, AlborClaudeChat.use carries the words over. False while Albor AI still holds it.
+    private func move(_ id: String, to cli: String) async -> Bool {
+        guard !isPrivate, let windowState else { return true }
+        // What holds the chat live lets go of it first, or its next save would put the old form back.
+        if cli == "mac" {
+            for panel in 0...1 {
+                let chat = AlborClaudeChats.of(windowState.id, panel: panel)
+                if chat.savedID == id { chat.clear() }   // saves it
+            }
+        } else if aiService.chatID == id {
+            for _ in 0..<50 where aiService.isLoading { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !aiService.isLoading else { return false }
+            aiService.newChat()   // saves it
+        }
+        guard let saved = AlborSavedChats.shared.chat(id), saved.isAlbor != (cli == "mac") else { return true }
+        AlborSavedChats.shared.keep(saved.moved(toPlan: cli == "mac" ? nil : Self.planID(cli)))
+        return true
     }
 
     private func stopped(_ note: Notification) {

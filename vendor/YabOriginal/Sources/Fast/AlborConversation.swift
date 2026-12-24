@@ -304,7 +304,7 @@ struct AlborEndRow: View {
                 AlborLiveOrb(browser: browser, chat: chat, live: live, asking: asking, size: 36)
             }
             if let failure {
-                reasonRow(failure)
+                reasonRow(failure, next: AlborHost.ranOut(failure) ? AlborHost.next(after: chat.cli) : nil)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
             } else {
                 Group {
@@ -328,9 +328,10 @@ struct AlborEndRow: View {
         }
     }
 
+    /// A plan that ran out: `next` goes on with the chat and answers the same words, on the button in Try Again's place.
     /// The reason, and Try Again after it on the same line or else under it. No button when the words can't be
     /// sent again as they went (ChatTranscript.retryable).
-    @ViewBuilder private func reasonRow(_ reason: String) -> some View {
+    @ViewBuilder private func reasonRow(_ reason: String, next: String? = nil) -> some View {
         let asked = turn.first { $0.kind == .asked && $0.name != "steer" } ?? turn.first { $0.kind == .asked }
         let sent = asked.flatMap { agents.session(chat.id)?.sent[$0.id] } ?? []
         let words = Text(reason)
@@ -339,9 +340,10 @@ struct AlborEndRow: View {
         if let again = ChatTranscript.retryable(asked, sent: sent) {
             let button = Button {
                 // The failed message is replaced; a second click before the row is gone sends nothing.
-                AlborHost.retry(chat.id, from: again.id, words: again.text, attachments: sent, browser: browser)
+                let retry = { AlborHost.retry(chat.id, from: again.id, words: again.text, attachments: sent, browser: browser) }
+                if let next { AlborHost.change(chat, to: ModelChoice(cli: next, model: nil, effort: nil), in: browser, then: retry) } else { retry() }
             } label: {
-                Text("Try Again")
+                Text(next.map { "Continue with \(AlborErrorText.agent($0))" } ?? "Try Again")
                     .chatFont(13)
                     .foregroundStyle(Palette.ink)
                     .padding(.vertical, 5)
@@ -351,7 +353,7 @@ struct AlborEndRow: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Try Again")
+            .accessibilityLabel(next.map { "Continue with \(AlborErrorText.agent($0))" } ?? "Try Again")
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     words.textSelection(.enabled).lineLimit(1).fixedSize()

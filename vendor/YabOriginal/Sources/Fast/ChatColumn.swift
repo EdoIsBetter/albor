@@ -2366,13 +2366,15 @@ struct ChatModelLine: View {
             browser.modelPicker = ModelPickerRequest(
                 title: retry == nil ? "Model" : "Try Again With",
                 // Albor host hook: Albor AI and Albor's runners, with Albor's reasons for any that can't be used.
-                clis: AlborHost.isOn ? (chat == nil ? AlborHost.clis : (line.cli == "mac" ? [] : [line.cli]))
+                clis: AlborHost.isOn ? AlborHost.clis
                     : (chat == nil ? AgentPlan.clis.filter(AgentModels.here) : [line.cli]),
-                offersMac: AlborHost.isOn && (chat == nil || line.cli == "mac"),
+                offersMac: AlborHost.isOn,
                 choice: AlborHost.site(browser).map { ModelChoice(cli: "site", model: $0, effort: nil) } // Albor host hook: a website shown
                     ?? ModelChoice(cli: line.cli, model: line.model, effort: line.effort), query: query,
                 sites: AlborHost.isOn && chat == nil ? AlborHost.siteModels : [] // Albor host hook: the Websites group
             ) { picked in
+                // Albor host hook: any AI can go on with a chat.
+                if AlborHost.isOn, let chat { return AlborHost.change(chat, to: picked, in: browser, then: retry) }
                 line.pick(picked)
                 retry?()
             }

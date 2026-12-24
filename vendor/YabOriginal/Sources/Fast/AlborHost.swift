@@ -210,6 +210,59 @@ enum AlborHost {
         return browser.chatChoice.cli ?? "mac"
     }
 
+    // MARK: another AI in the middle of a chat
+
+    /// The chat goes on with another AI from its next message, which carries what was said so far (AlborYabBridge.move).
+    /// An Albor AI chat never left this Mac: asked once per chat before one does. `then` runs once it has changed.
+    static func change(_ chat: Chat, to choice: ModelChoice, in browser: Browser, then: (() -> Void)? = nil) {
+        guard let cli = choice.cli, away(cli) == nil else { return }
+        let id = chat.id
+        guard Agents.shared.session(id)?.state.live != true else {
+            return say("Albor is still answering. Press Stop first.", in: browser)
+        }
+        let now = Agents.shared.session(id)?.cli ?? chat.cli
+        if now == "mac", cli != "mac", chat.items.contains(where: { $0.kind == .asked }), !left.contains(id) {
+            let name = AgentModels.agentName(cli)
+            guard asking.insert(id).inserted else { return }   // asked already
+            Task { @MainActor in
+                defer { asking.remove(id) }
+                guard await Questions.shared.ask(Question(
+                    title: "Send this chat to \(name)?",
+                    detail: "It has stayed on your Mac until now. \(name) gets the chat so far, and the files in it, with your next message.",
+                    glyph: "arrow.up.forward", yes: "Continue")) else { return }
+                left = Array((left + [id]).suffix(500))
+                change(chat, to: choice, in: browser, then: then)
+            }
+            return
+        }
+        let session = Agents.shared.session(id) ?? makeSession(id: id, cli: now, model: chat.model, from: chat)
+        session.cli = cli
+        session.name = AgentModels.agentName(cli)
+        session.model = choice.model
+        session.effort = choice.effort
+        Agents.shared.objectWillChange.send()
+        Chats.shared.keep(Agents.shared.chat(of: session))
+        announce(browser)
+        then?()
+    }
+
+    private static var asking: Set<String> = []
+
+    /// The Albor AI chats the person has let another AI read.
+    private static var left: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "albor.ai.chatsSentOut") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "albor.ai.chatsSentOut") }
+    }
+
+    /// Who can go on with a chat whose plan ran out: the next plan that is ready, else Albor AI.
+    static func next(after cli: String) -> String? {
+        let ready = entries.filter { $0.ready && $0.cli != cli }.map(\.cli)
+        return ready.first { $0 != "mac" } ?? ready.first
+    }
+
+    /// The line Albor's plans end on when they run out (AlborYourAI.ranOut), also in a chat opened again later.
+    static func ranOut(_ error: String) -> Bool { error.contains(" plan has reached its limit") }
+
     // MARK: websites
 
     struct Site: Equatable {
@@ -322,7 +375,8 @@ enum AlborHost {
             return
         }
         let choice = browser.chatChoice
-        let cli = chat?.cli ?? choice.cli ?? "mac"
+        // The session's own: the AI may have been changed since `chat` was read (change).
+        let cli = Agents.shared.session(id)?.cli ?? chat?.cli ?? choice.cli ?? "mac"
         let model = chat.map { Agents.shared.session($0.id)?.model ?? $0.model } ?? choice.model
         let files = attachments.compactMap(\.file)
         let tabs = attachments.compactMap(\.hostTab)
@@ -910,6 +964,22 @@ enum AlborHost {
             let parts = arg.split(separator: ":", maxSplits: 1).map(String.init)
             picked(ModelChoice(cli: parts.first, model: parts.count > 1 ? parts[1] : nil, effort: nil), in: browser)
             return "picked \(parts.first ?? "")"
+        case "change":
+            // yab-change:<mac|claude|codex|gemini>: the shown chat goes on with another AI, as a pick in its picker;
+            // with "|retry" its last message is sent again there, as "Continue with …" does; alone it opens the picker.
+            guard let chat = shownChat(browser) else { return "no chat" }
+            guard !arg.isEmpty else { ChatModelLine.choose(browser: browser, chat: chat); return "picker" }
+            let parts = arg.split(separator: "|").map(String.init)
+            change(chat, to: ModelChoice(cli: parts[0], model: nil, effort: nil), in: browser, then: parts.count < 2 ? nil : {
+                guard let last = chat.items.last(where: { $0.kind == .asked }) else { return }
+                retry(chat.id, from: last.id, words: last.text, attachments: [], browser: browser)
+            })
+            return "change \(arg)"
+        case "limit":
+            // yab-limit: the shown chat's last turn ends as when a plan runs out (looks only; nothing is sent).
+            guard let id = browser.chatPinned, let session = Agents.shared.session(id) else { return "no session" }
+            handle(["type": "limit", "text": "Your \(AlborErrorText.agent(session.cli)) plan has reached its limit until 17:00."], chat: id)
+            return "limit"
         case "site":
             // The same path as a click on a row of the picker's Websites group.
             guard let found = sites.first(where: { $0.id == arg }) else {

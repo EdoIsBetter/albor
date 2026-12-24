@@ -115,6 +115,36 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
             && resume == other.resume && resumeAt == other.resumeAt && files == other.files
     }
 
+    /// The same chat for another AI: Albor AI and the plans keep a chat in their own forms. Questions, answers and errors
+    /// go across; a plan's steps and its own conversation don't, so the next plan is told the words so far.
+    @MainActor func moved(toPlan plan: String?) -> AlborSavedChat {
+        guard isAlbor != (plan == nil) else { return self }
+        var chat = self
+        chat.kind = plan == nil ? Self.alborKind : Self.yoursKind
+        chat.plan = plan
+        chat.resume = [:]
+        chat.resumeAt = [:]
+        if plan == nil {
+            chat.messages = entries.compactMap { entry in
+                guard ["user", "answer", "error"].contains(entry.kind) else { return nil }
+                let asked = entry.kind == "user"
+                // The panel's own stand-in for files sent with no words (ChatAttachment.noWords).
+                let words = asked && entry.attached != nil ? AlborClaudeChat.shownWords(entry.text) : entry.text
+                return AlborSavedMessage(role: asked ? "user" : "assistant",
+                                         content: words.isEmpty ? "Look at what I attached and tell me what matters." : words,
+                                         timestamp: entry.at ?? updated, failed: entry.kind == "error" ? true : nil, attached: entry.attached)
+            }
+            chat.entries = []
+        } else {
+            chat.entries = messages.enumerated().map { index, message in
+                AlborSavedEntry(id: "\(id)-\(index)", kind: message.role == "user" ? "user" : message.failed == true ? "error" : "answer",
+                                text: message.content, attached: message.attached, at: message.timestamp)
+            }
+            chat.messages = []
+        }
+        return chat
+    }
+
     /// Pinned first, then the newest (Yab `Chat.listed`).
     static func listed(_ chats: [AlborSavedChat]) -> [AlborSavedChat] {
         chats.sorted { $0.pinned == $1.pinned ? $0.updated > $1.updated : $0.pinned }

@@ -131,7 +131,7 @@ private struct ModelPicker: View {
         if request.offersMac { every.append(AgentModels.mac) }
         for cli in request.clis { every += shown(AgentPlan.of(cli)?.models ?? []) }
         if words.isEmpty {
-            let recent = ModelPicker.recent.compactMap { id in every.first { $0.id == id && ModelPicker.away($0.cli) == nil } }.prefix(3)
+            let recent = ModelPicker.recent.compactMap { id in every.first { $0.id == id && ModelPicker.away($0.cli) == nil && !(AlborHost.isOn && $0.cli == "mac") } }.prefix(3) // Albor host hook: Albor AI has its own row right under these
             if !recent.isEmpty {
                 out.append(.head("Recently Used", cli: nil))
                 out += recent.map { .model($0, recent: true) }

@@ -155,8 +155,10 @@ struct LayoutAndSearchStage: View {
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14).frame(height: 32)
-                                .background(selected ? NookDesign.Surface.primary(tint: spaceTint) : Color.white.opacity(0.10), in: Capsule())
-                                .overlay(Capsule().strokeBorder(.white.opacity(selected ? 0.3 : 0.1), lineWidth: 1))
+                                .background {
+                                    if selected { Capsule().fill(NookDesign.Surface.primary(tint: spaceTint)) }
+                                    else { Color.clear.nookFrostedControl(in: Capsule()).environment(\.colorScheme, .dark) }
+                                }
                         }
                         .buttonStyle(.plain)
                     }

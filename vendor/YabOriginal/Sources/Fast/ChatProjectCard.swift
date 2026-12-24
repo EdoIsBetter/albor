@@ -87,6 +87,7 @@ struct ChatProjectCard: View {
     private var top: some View {
         VStack(spacing: 6) {
             ProjectCircle(project: project, size: Self.circle)
+                .changesIcon(of: project, click: true)
             Button { rename() } label: {
                 Text(project.name)
                     .font(.system(size: 22, weight: .semibold))

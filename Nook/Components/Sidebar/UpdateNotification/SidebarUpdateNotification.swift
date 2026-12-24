@@ -113,7 +113,8 @@ struct SidebarUpdateNotification: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.lg))
+                // Albor (owner, 24 Dec 2026): frosted glass, as the empty favourites above it.
+                .nookFrostedControl(onChrome: true, in: NookDesign.Radius.shape(NookDesign.Radius.lg))
                 .frame(maxWidth: .infinity)
                 .onHoverTracking { hovering in
                     isHovering = hovering

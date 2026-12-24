@@ -225,19 +225,25 @@ private struct FolderCard: View {
     @EnvironmentObject private var browserManager: BrowserManager
     @State private var over = false
     @State private var dropping = false
+    @State private var choosing = false
 
     var body: some View {
         let store = AlborNotesStore.shared
         let notes = store.list(folder: folder.id)
         Button { open(folder.id) } label: {
             VStack(alignment: .leading, spacing: 8) {
-                if let emoji = folder.emoji {
-                    YabProjectCircle(emoji: emoji, tint: folder.tint ?? "blue", size: 32)
-                } else {
-                    AlborNotesSymbol("folder", size: 15)
-                        .foregroundStyle(YabDesign.Palette.muted)
-                        .frame(width: 32, height: 32)
-                        .background(YabDesign.Palette.ink.opacity(0.08), in: Circle())
+                Group {
+                    if let emoji = folder.emoji {
+                        YabProjectCircle(emoji: emoji, tint: folder.tint ?? "blue", size: 32)
+                    } else {
+                        AlborNotesSymbol("folder", size: 15)
+                            .foregroundStyle(YabDesign.Palette.muted)
+                            .frame(width: 32, height: 32)
+                            .background(YabDesign.Palette.ink.opacity(0.08), in: Circle())
+                    }
+                }
+                .popover(isPresented: $choosing, arrowEdge: .bottom) {
+                    YabIconPicker(mark: folder.emoji ?? "") { store.setFolderIcon(folder.id, $0); choosing = false } close: { choosing = false }
                 }
                 Text(folder.name)
                     .font(.system(size: 13.5, weight: .semibold))
@@ -261,6 +267,8 @@ private struct FolderCard: View {
             Button("Rename…", systemImage: "pencil") {
                 if let name = AlborBookmarkPrompt.ask(title: "Rename Folder", value: folder.name) { store.renameFolder(folder.id, name) }
             }
+            // Once the menu has gone, so its own end doesn't take the picker with it.
+            Button("Change Icon…", systemImage: "photo") { DispatchQueue.main.async { choosing = true } }
             Button("Delete Folder", systemImage: "trash", role: .destructive) { store.deleteFolder(folder.id) }
         }
         .accessibilityLabel("Folder \(folder.name)")

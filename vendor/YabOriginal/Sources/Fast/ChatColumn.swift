@@ -2971,6 +2971,7 @@ private struct ProjectListCard: View {
         .buttonStyle(.plain)
         .onHover { over = $0 }
         .takesChats(into: project.id, over: $dropping)
+        .changesIcon(of: project, circle: CGRect(x: CardFrame.inset, y: CardFrame.inset, width: ChatCards.icon, height: ChatCards.icon))
         .accessibilityLabel("Project " + project.name)
     }
 }

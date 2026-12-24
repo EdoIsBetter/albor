@@ -227,6 +227,12 @@ final class AlborNotesStore {
         save()
     }
 
+    func setFolderIcon(_ id: String, _ icon: String) {
+        guard let at = folders.firstIndex(where: { $0.id == id }) else { return }
+        folders[at].emoji = icon
+        save()
+    }
+
     /// The folder goes; its notes stay, outside any folder.
     func deleteFolder(_ id: String) {
         folders.removeAll { $0.id == id }

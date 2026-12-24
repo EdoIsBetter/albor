@@ -113,6 +113,48 @@ private extension Color {
     }
 }
 
+/// Albor: Change Icon… for a project made before, on a right click and, where the circle is a button of its
+/// own, on a click: New Project's picker off the view (owner, 24 Dec 2026).
+private struct ChangesIcon: ViewModifier {
+    let project: Project
+    let click: Bool
+    /// Where the circle is in the view, for the picker to hang from it; nil is the whole view.
+    let circle: CGRect?
+    @State private var choosing = false
+
+    func body(content: Content) -> some View {
+        Group {
+            if click {
+                Button { choosing = true } label: { content.contentShape(Circle()) }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .keyTip("Change Icon")
+                    .accessibilityLabel("Change Icon")
+            } else {
+                content
+            }
+        }
+        .contextMenu {
+            // Once the menu has gone, so its own end doesn't take the picker with it.
+            Button("Change Icon\u{2026}", mark: "photo") { DispatchQueue.main.async { choosing = true } }
+        }
+        .popover(isPresented: $choosing, attachmentAnchor: .rect(circle.map { .rect($0) } ?? .bounds), arrowEdge: .bottom) {
+            IconPicker(mark: project.emoji, space: [], pick: { mark in
+                guard let mark, mark.hasPrefix("icon:"), var changed = Projects.shared.project(project.id) else { return }
+                changed.emoji = mark
+                Projects.shared.update(changed)
+                choosing = false
+            }, close: { choosing = false }, iconOnly: true)
+        }
+    }
+}
+
+extension View {
+    func changesIcon(of project: Project, click: Bool = false, circle: CGRect? = nil) -> some View {
+        modifier(ChangesIcon(project: project, click: click, circle: circle))
+    }
+}
+
 /// A chat's round face in a row: the first site its agent went to, else
 /// a routine's clock or its agent's mark, on the column's wash; its
 /// project's circle on its shoulder when it is in one.
@@ -326,6 +368,7 @@ struct ProjectListRow: View {
         .buttonStyle(.plain)
         .onHover { over = $0 }
         .takesChats(into: project.id, over: $dropping)
+        .changesIcon(of: project)
         .accessibilityLabel("Project " + project.name)
     }
 
@@ -399,6 +442,7 @@ struct ChatPinnedProjects: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .changesIcon(of: project)
         // A chat's row let go over the circle goes in, the circle lifted to take it.
         .takesChats(into: project.id, over: Binding(get: { dropping == project.id }, set: { dropping = $0 ? project.id : dropping == project.id ? nil : dropping }))
         .scaleEffect(dropping == project.id ? 1.08 : 1)

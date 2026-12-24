@@ -650,7 +650,7 @@ private struct AlborShortcutTile: View {
             ItemFavicon(item: item, session: browserManager.tabs.session(for: item.id))
                 .frame(width: 18, height: 18)
                 .frame(width: AlborNewTabSpace.dockTile, height: AlborNewTabSpace.dockTile)
-                .nookControlSurface(in: tile)
+                .nookFrostedControl(in: tile)
                 .overlay(tile.fill(hovering ? NookDesign.Surface.fill : .clear))
                 .contentShape(tile)
         }
@@ -668,7 +668,7 @@ private struct AlborShortcutTile: View {
                 ItemFavicon(item: item, session: browserManager.tabs.session(for: item.id))
                     .frame(width: 20, height: 20)
                     .frame(width: AlborNewTab.shortcutTile, height: AlborNewTab.shortcutTile)
-                    .nookControlSurface(in: tile)
+                    .nookFrostedControl(in: tile)
                     .overlay(tile.fill(hovering ? NookDesign.Surface.fill : .clear))
                 Text(browserManager.tabs.title(for: item))
                     .font(.system(size: 11))
@@ -692,7 +692,7 @@ private struct AlborNewTabChipStyle: ButtonStyle {
         configuration.label
             .environment(\.alborIconHover, hovering)
             .foregroundStyle(.secondary)
-            .nookControlSurface(in: Capsule(style: .continuous))
+            .nookFrostedControl(in: Capsule(style: .continuous))
             .overlay(Capsule(style: .continuous).fill(configuration.isPressed ? NookDesign.Surface.fillPressed : hovering ? NookDesign.Surface.fill : .clear))
             .contentShape(Capsule())
             .onHover { hovering = $0 }

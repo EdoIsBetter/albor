@@ -99,4 +99,4 @@ The brand set is Lucide. Moving Nook's views over is well under way: `AlborIcon`
 
 ## Folder and project icons
 
-Notes folders and AI projects wear an icon, not an emoji (owner, 24 Dec 2026): one of the 100 Lucide drawings in `vendor/YabOriginal/Sources/Fast/IconMarks.swift`, stored as `icon:<name>`, in a dark ink on a soft pastel circle of the same colour. The eight colours are in `ProjectCircle` and, the same, in `YabProjectCircle`; change both. The icon is 0.46 of the circle, 0.6 in circles of 20 or less. An emoji chosen before stays as it is. Spaces and splits still offer both.
+Notes folders and AI projects wear an icon, not an emoji (owner, 24 Dec 2026): one of the 100 Lucide drawings in `vendor/YabOriginal/Sources/Fast/IconMarks.swift`, stored as `icon:<name>`, in a dark ink on a soft pastel circle of the same colour. The eight colours are in `ProjectCircle` and, the same, in `YabProjectCircle`; change both. The icon is 0.46 of the circle, 0.6 in circles of 20 or less. An emoji chosen before stays until Change Icon… (right click; for a project, also a click on the circle in its details). Spaces and splits still offer both.

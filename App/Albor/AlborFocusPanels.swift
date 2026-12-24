@@ -123,8 +123,8 @@ private struct AlborFocusFloatView: View {
                 Button { focus.isFloating = false } label: {
                     AlborIcon(.close, size: 11)
                         .frame(width: 20, height: 20)
+                        .background(AlborButtonFill(), in: Circle())
                         .background(.regularMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))
                 }
                 .buttonStyle(.plain)
                 .padding(6)

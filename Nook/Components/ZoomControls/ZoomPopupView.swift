@@ -33,11 +33,7 @@ struct ZoomPopupView: View {
                     .frame(width: 28, height: 28)
                     .background(
                         NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fill)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
+                            .fill(AlborButtonFill())
                     )
             }
             .buttonStyle(PlainButtonStyle())
@@ -56,11 +52,7 @@ struct ZoomPopupView: View {
                     .padding(.horizontal, 8)
                     .background(
                         NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fillPressed)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
+                            .fill(AlborButtonFill())
                     )
             }
             .buttonStyle(PlainButtonStyle())
@@ -76,11 +68,7 @@ struct ZoomPopupView: View {
                     .frame(width: 28, height: 28)
                     .background(
                         NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .fill(NookDesign.Surface.fill)
-                    )
-                    .overlay(
-                        NookDesign.Radius.shape(NookDesign.Radius.sm)
-                            .stroke(NookDesign.Surface.hairline, lineWidth: 1)
+                            .fill(AlborButtonFill())
                     )
             }
             .buttonStyle(PlainButtonStyle())

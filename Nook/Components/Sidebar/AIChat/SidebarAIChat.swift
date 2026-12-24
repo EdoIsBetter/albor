@@ -877,15 +877,8 @@ struct MessageBubble: View {
                                     .font(f(11, .medium))
                                     .foregroundStyle(secondaryStyle)
                                     .frame(width: actionSize, height: actionSize)
-                                    // Raised so it stands off the bubble's fill
-                                    .background(
-                                        NookDesign.Radius.shape(NookDesign.Radius.md)
-                                            .fill(NookDesign.Surface.raised)
-                                    )
-                                    .overlay(
-                                        NookDesign.Radius.shape(NookDesign.Radius.md)
-                                            .strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth)
-                                    )
+                                    // Frosted so it stands off the words under it
+                                    .nookFrostedControl(in: NookDesign.Radius.shape(NookDesign.Radius.md))
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(showCopied ? "Copied" : "Copy answer")
@@ -1105,10 +1098,6 @@ struct CitationView: View {
             .background(
                 NookDesign.Radius.shape(NookDesign.Radius.sm)
                     .fill(isHovered ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
-            )
-            .overlay(
-                NookDesign.Radius.shape(NookDesign.Radius.sm)
-                    .stroke(isHovered ? NookDesign.Surface.hairline : .clear, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

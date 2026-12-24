@@ -124,8 +124,7 @@ private struct ShowChip: View {
             .foregroundStyle(on ? .primary : .secondary)
             .padding(.horizontal, 10)
             .frame(height: 24)
-            .background(Capsule().fill(on ? accent.opacity(0.22) : Color.primary.opacity(0.06)))
-            .overlay(Capsule().strokeBorder(on ? accent.opacity(0.45) : .clear, lineWidth: 1))
+            .background(Capsule().fill(on ? accent.opacity(0.34) : Color.primary.opacity(0.06)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

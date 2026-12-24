@@ -59,13 +59,13 @@ struct LoadErrorView: View {
     private func buttons(_ error: PageLoadError, warns: Bool) -> some View {
         HStack(spacing: 8) {
             if warns {
-                Button("Continue to Site") { session.continueOverHTTP() }.buttonStyle(AlborSecondaryButtonStyle())
+                Button("Continue to Site") { session.continueOverHTTP() }.buttonStyle(AlborSecondaryButtonStyle(frosted: true))
                 if let leave { Button(leave) { session.leaveFailedLoad() }.buttonStyle(AlborPrimaryButtonStyle()) }
             } else if error.kind == .certificate, let leave {
-                Button("Try Again") { session.retryFailedLoad() }.buttonStyle(AlborSecondaryButtonStyle())
+                Button("Try Again") { session.retryFailedLoad() }.buttonStyle(AlborSecondaryButtonStyle(frosted: true))
                 Button(leave) { session.leaveFailedLoad() }.buttonStyle(AlborPrimaryButtonStyle())
             } else {
-                if let leave { Button(leave) { session.leaveFailedLoad() }.buttonStyle(AlborSecondaryButtonStyle()) }
+                if let leave { Button(leave) { session.leaveFailedLoad() }.buttonStyle(AlborSecondaryButtonStyle(frosted: true)) }
                 Button("Try Again") { session.retryFailedLoad() }.buttonStyle(AlborPrimaryButtonStyle())
             }
         }

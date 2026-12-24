@@ -123,17 +123,15 @@ struct AlborFocusChipStyle: ButtonStyle {
         configuration.label
             .background {
                 if on {
-                    shape.fill(NookDesign.Surface.raised)
-                        .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
-                        .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                    Color.clear.nookFrostedControl(in: shape)
                 } else if configuration.isPressed {
                     shape.fill(NookDesign.Surface.fillPressed)
                 } else if hovering {
                     shape.fill(NookDesign.Surface.fill)
                 }
             }
-            .overlay {
-                shape.strokeBorder(AlborFocusColor.coral.opacity(glowing ? 0.6 : 0), lineWidth: 1)
+            .background {
+                shape.fill(AlborFocusColor.coral.opacity(glowing ? 0.3 : 0))
                     .shadow(color: AlborFocusColor.coral.opacity(glowing ? 0.45 : 0), radius: 7)
             }
             .contentShape(shape)

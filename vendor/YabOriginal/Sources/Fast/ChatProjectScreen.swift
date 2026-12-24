@@ -79,6 +79,7 @@ struct ChatProjectScreen: View {
             .padding(.top, 12)
             ProjectCircle(project: project, size: Self.bigCircle)
                 .morphs(ProjectMorph.id(project))
+                .changesIcon(of: project)
                 .padding(.top, 8)
             Button { browser.chatProjectInfo = true } label: {
                 Text(project.name)
@@ -148,6 +149,7 @@ struct ChatProjectScreen: View {
             VStack(spacing: 6) {
                 ProjectCircle(project: project, size: Self.circle)
                     .morphs(ProjectMorph.id(project))
+                    .changesIcon(of: project)
                 Button { browser.chatProjectInfo = true } label: {
                     HStack(spacing: 4) {
                         Text(project.name)

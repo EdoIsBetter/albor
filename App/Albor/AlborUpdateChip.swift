@@ -92,9 +92,8 @@ struct AlborUpdateChip: View {
             // As wide as the title, as Nook's card was; the button fills that and no more.
             .fixedSize(horizontal: true, vertical: false)
             .frame(height: height)
-            .background(shape.fill(NookDesign.Surface.control(tint: spaceTint)))
-            .overlay(shape.strokeBorder(NookDesign.Surface.controlEdge(tint: spaceTint), lineWidth: NookDesign.Size.hairlineWidth))
             .clipShape(shape)
+            .nookFrostedControl(onChrome: true, in: shape)   // outside the clip, or it has nothing to blur
             .onHoverTracking { hovering in
                 withAnimation(NookDesign.Motion.spring) {
                     isExpanded = hovering

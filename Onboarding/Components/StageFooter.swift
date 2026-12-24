@@ -67,7 +67,6 @@ struct StageFooter: View {
                 .padding(.horizontal, 24)
                 // Albor brand v2: the main action in the space colour, muted, white text.
                 .background(NookDesign.Surface.primary(tint: spaceTint), in: NookDesign.Radius.shape(NookDesign.Radius.control))
-                .overlay(NookDesign.Radius.shape(NookDesign.Radius.control).strokeBorder(.white.opacity(0.18), lineWidth: 1))
             }
             .buttonStyle(ScaleButtonStyle())
             .disabled(isLoading)

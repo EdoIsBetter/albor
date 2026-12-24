@@ -186,7 +186,7 @@ private struct WidgetRoundButton: View {
                     if primary {
                         Circle().fill(breakTime ? AnyShapeStyle(AlborFocusColor.blue) : AnyShapeStyle(AlborWidgetStyle.warm))
                     } else {
-                        Circle().fill(ink.pane).overlay(Circle().strokeBorder(ink.paneEdge, lineWidth: 0.5))
+                        Circle().fill(AlborButtonFill())
                     }
                 }
                 .contentShape(Circle())
@@ -203,7 +203,7 @@ private struct Chevron: View {
         AlborLucideGlyph(AlborLucide.chevronRight, size: 14)
             .foregroundStyle(ink.ink)
             .frame(width: 28, height: 28)
-            .background(Circle().fill(ink.pane).overlay(Circle().strokeBorder(ink.paneEdge, lineWidth: 0.5)))
+            .background(Circle().fill(AlborButtonFill()))
     }
 }
 

@@ -40,9 +40,10 @@ public struct AlborPrimaryButtonStyle: ButtonStyle {
 /// A secondary action. Its fill alone sets it off: no button ever wears an outline, so where a faint one
 /// would not read, the fill is stronger (owner, 24 Dec 2026).
 public struct AlborSecondaryButtonStyle: ButtonStyle {
+    /// Frosted glass, for a page Albor draws; a window's own buttons keep the plain fill.
+    private let frosted: Bool
     @State private var hovering = false
-    @Environment(\.colorScheme) private var scheme
-    public init() {}
+    public init(frosted: Bool = false) { self.frosted = frosted }
 
     public func makeBody(configuration: Configuration) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.control)
@@ -52,7 +53,9 @@ public struct AlborSecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, AlborButtonMetrics.horizontalPadding)
             .frame(height: AlborButtonMetrics.height)
             .frame(maxWidth: .infinity)
-            .background(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09), in: shape)
+            .background {
+                if frosted { Color.clear.nookFrostedControl(in: shape) } else { shape.fill(AlborButtonFill()) }
+            }
             .overlay(shape.fill(configuration.isPressed ? NookDesign.Surface.fillPressed : hovering ? NookDesign.Surface.fill : .clear))
             .contentShape(shape)
             .onHover { hovering = $0 }

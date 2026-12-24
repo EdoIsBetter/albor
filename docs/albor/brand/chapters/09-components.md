@@ -37,7 +37,7 @@ The selected tile is white 80% (light) or 30% (dark, with a faint 0.8 pt lift at
 | Component | Spec | Code |
 |---|---|---|
 | Main action | 36 tall, r14, 16 side padding, 13 semibold; `action` with `onAction`; pressed 85% at 0.98; disabled 45% | `AlborPrimaryButtonStyle` |
-| Secondary | the same size, a plain fill (primary at 14% in dark, 9% in light), 13 medium; hover `fill`, pressed `fillPressed`. No button wears an outline: where a faint fill would not read, use a stronger one (owner, 24 Dec 2026) | `AlborSecondaryButtonStyle` |
+| Secondary | the same size, the button fill, `AlborButtonFill` (primary at 14% in dark, 9% in light), 13 medium; hover `fill`, pressed `fillPressed`. No button wears an outline: where a faint fill would not read, use a stronger one (owner, 24 Dec 2026) | `AlborSecondaryButtonStyle` |
 | Soft control | `control` fill + `controlEdge` hairline, in the given shape | `nookControlSurface`, `AlborControlSurface` |
 | Switch | the action colour; knob 18 with a black 18% shadow, radius 1, y 0.5 | `NookSwitch` |
 | Well | see [Glass & materials](glass.html) | `AlborWell` |

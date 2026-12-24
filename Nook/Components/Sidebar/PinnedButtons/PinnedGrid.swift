@@ -73,8 +73,8 @@ struct PinnedGrid: View {
                                     if isDragging {
                                         AlborWell(shape: tile)
                                     } else {
-                                        // Albor brand v2: soft tiles in the space colour.
-                                        Color.clear.nookControlSurface(in: tile)
+                                        // Albor (owner, 24 Dec 2026): frosted glass.
+                                        Color.clear.nookFrostedControl(onChrome: true, in: tile)
                                     }
                                 }
                                 .frame(height: NookDesign.Size.favoriteTile)

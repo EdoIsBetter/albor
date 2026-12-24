@@ -77,6 +77,43 @@ public extension NookDesign.Surface {
     static let glassSecondaryText = Color.primary.opacity(0.72)
 }
 
+/// A button's fill at rest. No button wears an outline (owner, 24 Dec 2026), so this alone has to set
+/// it off from what it sits on.
+public struct AlborButtonFill: ShapeStyle {
+    public init() {}
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        Color.primary.opacity(environment.colorScheme == .dark ? 0.14 : 0.09)
+    }
+}
+
+public extension View {
+    /// Frosted glass for a control that stays put: what lies behind it, blurred, with no edge line
+    /// (owner, 24 Dec 2026: the new tab page's buttons and the empty favourites).
+    /// `onChrome`: on the grey window chrome, where in light mode the frost has to be lighter, not darker.
+    func nookFrostedControl<S: Shape>(onChrome: Bool = false, in shape: S) -> some View {
+        modifier(AlborFrostedControl(onChrome: onChrome, shape: shape))
+    }
+}
+
+private struct AlborFrostedControl<S: Shape>: ViewModifier {
+    let onChrome: Bool
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        content.background {
+            if reduceTransparency {
+                shape.fill(AlborButtonFill())
+            } else {
+                // The veil lifts it off flat ground, where a blur alone would not show.
+                shape.fill(.ultraThinMaterial)
+                    .overlay(shape.fill(scheme == .dark ? Color.white.opacity(0.1) : onChrome ? Color.white.opacity(0.5) : Color.black.opacity(0.07)))
+            }
+        }
+    }
+}
+
 private struct AlborFloatingSurface<S: InsettableShape>: ViewModifier {
     let shape: S
     let thick: Bool

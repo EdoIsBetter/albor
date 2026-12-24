@@ -631,10 +631,8 @@ struct NookIconButtonStyleAlbor: ButtonStyle {
             .frame(width: side, height: side)
             .background {
                 if on {
-                    // Active is shown by raising (wireframe), never by colour.
-                    shape.fill(NookDesign.Surface.raised)
-                        .overlay(shape.strokeBorder(NookDesign.Surface.hairline, lineWidth: NookDesign.Size.hairlineWidth))
-                        .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                    // Active is shown by frosted glass (owner, 24 Dec 2026; was a raised, outlined tile), never by colour.
+                    Color.clear.nookFrostedControl(in: shape)
                 } else if configuration.isPressed {
                     shape.fill(NookDesign.Surface.fillPressed)
                 } else if hovering {

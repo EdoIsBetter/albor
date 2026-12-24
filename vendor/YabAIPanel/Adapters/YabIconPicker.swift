@@ -6,7 +6,7 @@
 import SwiftUI
 import YabDesign
 
-struct YabIconPicker: View {
+public struct YabIconPicker: View {
     let mark: String
     let pick: (String) -> Void
     let close: () -> Void
@@ -16,10 +16,16 @@ struct YabIconPicker: View {
     @State private var at: Int?
     @FocusState private var typing: Bool
 
+    public init(mark: String, pick: @escaping (String) -> Void, close: @escaping () -> Void) {
+        self.mark = mark
+        self.pick = pick
+        self.close = close
+    }
+
     private static let across = 8
     private static let side: CGFloat = 32
 
-    var body: some View {
+    public var body: some View {
         let items = IconMarks.names(matching: words)
         ScrollViewReader { proxy in
             VStack(spacing: 0) {

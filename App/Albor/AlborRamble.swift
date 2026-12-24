@@ -142,7 +142,7 @@ final class AlborRamble {
     func surface(at field: NSTextView) -> AlborRambleSurface {
         if field is AlborNoteTextView { return .notes }
         if !searchesWithCursor.isEmpty { return .search }
-        return surface == .notes ? .ask : surface ?? .search
+        return .ask
     }
 
     // MARK: - Start and stop

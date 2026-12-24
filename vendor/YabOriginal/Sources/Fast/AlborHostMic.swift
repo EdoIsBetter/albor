@@ -43,11 +43,25 @@ private struct MicHost: NSViewRepresentable {
         weak var browser: Browser?
         var resized: (CGSize) -> Void = { _ in }
         private var hosted: NSView?
+        private var ready: NSObjectProtocol?
 
         override var isFlipped: Bool { true }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if let ready { NotificationCenter.default.removeObserver(ready) }
+            ready = nil
+            guard let window, hosted == nil else { return }
+            ask()
+            guard hosted == nil else { return }
+            // Drawn before Albor listens (the panel was open as the window came up): Albor sends its models as
+            // soon as it does, so ask again then. Without this the button never came.
+            ready = NotificationCenter.default.addObserver(forName: Notification.Name("AlborPanel.models"), object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.ask() }
+            }
+        }
+
+        private func ask() {
             guard window != nil, hosted == nil, let browser else { return }
             let insert: @MainActor (String) -> Void = { [weak browser] words in
                 guard let browser else { return }
@@ -66,6 +80,8 @@ private struct MicHost: NSViewRepresentable {
                 view.autoresizingMask = [.width, .height]
                 self.addSubview(view)
                 self.hosted = view
+                if let ready = self.ready { NotificationCenter.default.removeObserver(ready) }
+                self.ready = nil
                 AlborHost.mount(of: browser)?.mic = self
             }
             AlborHost.tell(browser, "AlborPanel.mic", ["insert": insert, "resize": resize, "reply": reply])

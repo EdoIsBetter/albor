@@ -1011,6 +1011,7 @@ final class AlborYabBridge {
             .fixedSize()
             .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in resize(size) }
             .rambleSurface(.ask)
+            .environment(windowState) // Ramble shows only in the window being talked to.
         let view = NSHostingView(rootView: root)
         view.safeAreaRegions = []
         reply(view)

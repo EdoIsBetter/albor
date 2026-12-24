@@ -124,6 +124,7 @@ struct NookApp: App {
         aiService.mcpManager = mcpManager
 
         let toolExecutor = BrowserToolExecutor(browserManager: browserManager)
+        toolExecutor.cursorName = "Albor AI"
         aiService.browserToolExecutor = toolExecutor
 
         // Start enabled MCP servers
@@ -194,6 +195,13 @@ struct NookApp: App {
             tabOrganizerManager.autoRename(itemIDs, using: tabs)
         }
         DevMCPServer.shared.configure(browserManager: browserManager, enabled: settingsManager.developerModeEnabled && settingsManager.browserControlServerEnabled)
+        AlborToolServer.shared.configure(browserManager: browserManager)   // Albor: Your AI's tab tools (starts on first use)
+        // Albor: saved chats; a private window's chat is never written, and a window that can't be found counts as private.
+        AlborSavedChats.shared.configure { [weak browserManager] window in browserManager?.windowRegistry?.windows[window]?.isIncognito ?? true }
+        AlborSavedChats.shared.load()
+        AlborAIAccess.register()   // Albor: the AI panel's accessibility defaults
+        AlborMemory.register()   // Albor: memory is on by default
+        AlborMemoryPass.shared.scheduleAtLaunch()   // Albor: the daily memory pass, if one is due, about two minutes after launch
         browserManager.tabs.setDeveloperMode(settingsManager.developerModeEnabled)
         browserManager.installDevPickHandler()
         browserManager.installAgentPageHost()

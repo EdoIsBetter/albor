@@ -45,8 +45,7 @@ struct TabSuggestionItem: View {
                     .font(NookDesign.Font.secondary)
                     .foregroundStyle(isSelected ? .white : .secondary)
                 ZStack {
-                    Image(systemName: "arrow.right")
-                        .font(NookDesign.Font.label)
+                    AlborIcon(.arrowRight, size: 14)
                         .foregroundStyle(isSelected ? gradientColorManager.accentColor : .secondary)
                         .frame(width: 16, height: 16)
                 }

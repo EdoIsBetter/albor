@@ -30,39 +30,40 @@ public struct SpacesSettingsView: View {
     public var body: some View {
         Form {
             Section {
+                // The Agent space keeps its look and borrows another space's data, so it has no row.
+                ForEach(spaces) { space in
+                    row(space)
+                        .containerValue(\.alborSetting, space.name)
+                        .containerValue(\.alborSettingFind, "space rename colour color icon move delete")
+                }
+                AlborPrefButton("Another space", "New space\u{2026}", action: showCreateDialog)
+            } header: {
+                Text("Your spaces")
+            } footer: {
+                Text("Click a space's colour, icon or name to change it.")
+            }
+
+            Section {
                 ForEach(tabs.profiles) { profile in
                     profileRow(profile)
+                        .containerValue(\.alborSetting, profile.name)
+                        .containerValue(\.alborSettingFind, "profile sign-ins logins cookies separate accounts clear data")
                     // A row of its own: beside the name it squeezed the field into a column.
                     if tabs.profiles.count > 1 { ExtensionSetPicker(profile: profile.id) }
                 }
             } header: {
-                Text("Profiles")
+                Text("Sign-ins")
             } footer: {
-                Text("A profile keeps its own logins, cookies and history. Spaces in the same profile share them. Synced profiles share their extensions and extension data, and a Separate profile has its own. Settings are shared by all profiles.")
-            }
-
-            Section {
-                // The Agent space keeps its look and borrows another space's data, so it has no row.
-                ForEach(spaces) { space in
-                    row(space)
-                }
-            } header: {
-                Text("Spaces")
-            } footer: {
-                Text("Each space belongs to a profile. Moving a space to another profile signs it in as that profile.")
-            }
-
-            Section {
-                Button("New Space…", systemImage: "plus", action: showCreateDialog)
+                Text("Spaces that share a sign-in use the same logins, cookies and history. Give a space its own to keep work and home apart. Synced ones share their extensions; a Separate one has its own.")
             }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
         .task(id: tabs.profiles.map(\.id)) { await refreshStats() }
         .alert(
-            "Delete the \u{201C}\(pendingMove?.profile ?? "")\u{201D} profile?",
+            "Delete the \u{201C}\(pendingMove?.profile ?? "")\u{201D} sign-in?",
             isPresented: Binding(get: { pendingMove != nil }, set: { if !$0 { pendingMove = nil } })
         ) {
-            Button("Move and Delete Profile", role: .destructive) {
+            Button("Move and Delete", role: .destructive) {
                 if let move = pendingMove { tabs.setProfile(move.space, to: move.to) }
             }
             Button("Cancel", role: .cancel) {}
@@ -75,7 +76,7 @@ public struct SpacesSettingsView: View {
     private func profileRow(_ profile: ProfileSummary) -> some View {
         HStack(spacing: NookDesign.Spacing.md) {
             VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                TextField("Profile name", text: Binding(
+                TextField("Sign-in name", text: Binding(
                     get: { profile.name },
                     set: { tabs.renameProfile(profile.id, to: $0) }
                 ))
@@ -94,24 +95,19 @@ public struct SpacesSettingsView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
             .fixedSize()
         }
     }
 
     private func profilePicker(_ space: SpaceRecord) -> some View {
         let current = tabs.profiles.first { $0.spaceIDs.contains(space.id) }
-        // A nil selection is "New Profile"; every space is always in some profile.
-        return Picker("Profile", selection: Binding<UUID?>(
+        // A nil selection is "Its own (new)"; every space is always in some profile.
+        return AlborSettingsPopup("Sign-in", tabs.profiles.map { (UUID?.some($0.id), $0.name) } + [(UUID?.none, "Its own (new)")],
+                                  selection: Binding<UUID?>(
             get: { current?.id },
             set: { move(space.id, to: $0, from: current) }
-        )) {
-            ForEach(tabs.profiles) { profile in
-                Text(profile.name).tag(UUID?.some(profile.id))
-            }
-            Divider()
-            Text("New Profile").tag(UUID?.none)
-        }
-        .fixedSize()
+        ))
     }
 
     private func move(_ spaceID: UUID, to storeID: UUID?, from current: ProfileSummary?) {
@@ -174,9 +170,8 @@ public struct SpacesSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // The picker's own label stretched across the row and left the name a few letters wide.
-            Text("Profile")
+            Text("Sign-in").foregroundStyle(.secondary)
             profilePicker(space)
-                .labelsHidden()
             if spaces.count > 1 {
                 Menu {
                     // Albor (owner, 12 Dec 2026): ordering moved here from the Library's Spaces page.
@@ -198,6 +193,7 @@ public struct SpacesSettingsView: View {
                     Image(systemName: "ellipsis.circle")
                 }
                 .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
         }

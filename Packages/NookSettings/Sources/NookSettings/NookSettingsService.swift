@@ -767,7 +767,8 @@ public final class NookSettingsService {
         self.askBeforeQuit = userDefaults.bool(forKey: askBeforeQuitKey)
         self.allowNookURLs = userDefaults.bool(forKey: allowNookURLsKey)
         self.sidebarPosition = SidebarPosition(rawValue: userDefaults.string(forKey: sidebarPositionKey) ?? "left") ?? SidebarPosition.left
-        self.topBarAddressView = userDefaults.bool(forKey: topBarAddressViewKey)
+        // Albor: the toolbar always sits above the page, so an old "off" is ignored.
+        self.topBarAddressView = true
         self.geminiApiKey = ""  // In-memory only; persistent storage via AIKeychainStorage
         self.geminiModel = GeminiModel(rawValue: userDefaults.string(forKey: geminiModelKey) ?? GeminiModel.flash.rawValue) ?? .flash
         self.showAIAssistant = userDefaults.bool(forKey: showAIAssistantKey)
@@ -995,7 +996,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
 
     public var description: String {
         switch self {
-        case .powerSaving: return "Aggressively unloads tabs to minimize memory and battery usage. Best for laptops on battery."
+        case .powerSaving: return "Aggressively puts tabs to sleep to minimize memory and battery usage. Best for laptops on battery."
         case .standard: return "Balanced tab management for everyday browsing."
         case .performance: return "Keeps tabs loaded longer for power users with many tabs open."
         }
@@ -1065,16 +1066,16 @@ public enum StartupLoadMode: String, CaseIterable, Identifiable {
     public var displayName: String {
         switch self {
         case .nothing: return "Last Tab Only"
-        case .favorites: return "Last Tab & Favorites"
-        case .favoritesAndSpace: return "Last Tab, Favorites & Space"
+        case .favorites: return "Last Tab & Favourites"
+        case .favoritesAndSpace: return "Last Tab, Favourites & Space"
         }
     }
 
     public var description: String {
         switch self {
         case .nothing: return "Only your last open tab is loaded. Other tabs load when selected."
-        case .favorites: return "Your last open tab and favorites are loaded on start. Space tabs load when selected."
-        case .favoritesAndSpace: return "Your last open tab, favorites, and current space tabs are loaded on start."
+        case .favorites: return "Your last open tab and favourites are loaded on start. Space tabs load when selected."
+        case .favoritesAndSpace: return "Your last open tab, favourites, and current space tabs are loaded on start."
         }
     }
 }

@@ -259,8 +259,7 @@ struct LinkPreviewCard: View {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
         } label: {
-            Image(systemName: "square.and.arrow.up")
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
+            Color.clear.frame(width: NookDesign.Size.spaceIcon, height: NookDesign.Size.spaceIcon)
                 .frame(width: shareSize, height: shareSize)
                 .background(NookDesign.Surface.fillPressed, in: Circle())
                 .contentShape(Circle())
@@ -269,6 +268,8 @@ struct LinkPreviewCard: View {
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .fixedSize()
+        // Albor: live icon over the Menu (its label is drawn as a still image)
+        .alborMenuIcon { AlborIcon(.share, size: NookDesign.Size.spaceIcon) }
         .help("Share")
     }
 

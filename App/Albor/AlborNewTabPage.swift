@@ -8,6 +8,7 @@
 //  has no tab showing.
 //
 
+import AlborYabPanel
 import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
@@ -140,6 +141,7 @@ enum AlborNewTabSpace {
     static let columnsRight: CGFloat = 0.66
     static let columnsRightWidth: CGFloat = 0.25
     static let columnsMinPage: CGFloat = 860   // narrower pages fall back to quiet
+    static let quietMinPage: CGFloat = 600     // narrower ones show the time and one widget
     /// Lock: the stack centred above the dock, 4% high; 32 to the field, 32 to the widget row; widgets 44 apart.
     static let lockBottom: CGFloat = 64        // the dock's room
     static let lockLift: CGFloat = 0.04        // optical centre: 4% above the middle
@@ -169,7 +171,7 @@ struct AlborNewTabPage: View {
     @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.colour.rawValue
     @AppStorage(AlborNewTabKeys.greeting) private var showGreeting = true
     @AppStorage(AlborNewTabKeys.name) private var name = ""
-    @AppStorage(AlborNewTabKeys.shortcuts) private var showShortcuts = true
+    @AppStorage(AlborNewTabKeys.shortcuts) private var showShortcuts = false   // Albor (owner, 19 Dec 2026): a fresh new tab is the field and the clock; the rest is opt-in from Customize.
     @AppStorage(AlborNewTabKeys.note) private var showNote = false
     @AppStorage(AlborNewTabKeys.watermark) private var showWatermark = true
     @AppStorage(AlborNewTabKeys.photoVersion) private var photoVersion = 0
@@ -177,9 +179,9 @@ struct AlborNewTabPage: View {
     @AppStorage(AlborWidgetKeys.enabled) private var widgetsOn = true
     @AppStorage(AlborWidgetKeys.layout) private var layoutValue = AlborNewTabLayout.quiet.rawValue
     @AppStorage(AlborWidgetKeys.order) private var orderValue = ""
-    @AppStorage(AlborWidgetKeys.weather) private var wWeather = true
+    @AppStorage(AlborWidgetKeys.weather) private var wWeather = false
     @AppStorage(AlborWidgetKeys.today) private var wToday = false
-    @AppStorage(AlborWidgetKeys.focus) private var wFocus = true
+    @AppStorage(AlborWidgetKeys.focus) private var wFocus = false
     @AppStorage(AlborWidgetKeys.countdown) private var wCountdown = false
     @AppStorage(AlborWidgetKeys.reading) private var wReading = false
 
@@ -229,7 +231,7 @@ struct AlborNewTabPage: View {
             .clipped()
             .coordinateSpace(name: AlborNewTab.pageSpace)
             .onPreferenceChange(AlborPaperFramesKey.self) { widgetFrames = $0 }
-            .animation(.spring(duration: 0.35, bounce: 0.12), value: orderValue)
+            .animation(NookDesign.Motion.spring, value: orderValue)
         }
         .onAppear {
             takeKeyboard()
@@ -277,7 +279,9 @@ struct AlborNewTabPage: View {
         let width = min(max(size.width * 0.52, AlborNewTab.fieldMinWidth), AlborNewTab.fieldMaxWidth,
                         size.width - AlborNewTabSpace.corner * 2 - 56)
         let list = widgets
-        func at(_ i: Int) -> AlborPaperWidget? { i < list.count ? list[i] : nil }
+        // A pane of a split has no room for two corners side by side: the time and one widget stay.
+        let narrow = size.width < AlborNewTabSpace.quietMinPage
+        func at(_ i: Int) -> AlborPaperWidget? { i < list.count && (!narrow || i == 1) ? list[i] : nil }
         let s = AlborNewTabSpace.self
         return ZStack {
             field(width: width)
@@ -487,7 +491,7 @@ struct AlborNewTabPage: View {
         return HStack(spacing: NookDesign.Spacing.md) {
             // The space's mark as the field's icon (layout sketch).
             mark(16)
-            TextField("Search or enter address", text: $query)
+            TextField(AlborRamble.shared.placeholder("Search or enter address"), text: $query)
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(open)
@@ -498,9 +502,16 @@ struct AlborNewTabPage: View {
                     commandPalette.openFromAddressField(nil, frame: fieldFrame, prefill: text, inline: true)
                     query = ""
                 }
+            // Owner, 21 Dec 2026: the mic shows on the resting field too, not only once the panel is open.
+            // 28 button in the 44 field: 8 all round, so its radius is 14 - 8.
+            AlborMicButton(surface: .search, radius: AlborNewTab.fieldRadius - (AlborNewTab.field - 28) / 2) { spoken in
+                query += AlborRambleRules.fitted(spoken, after: query)
+            }
+            .rambleSurface(.search)
         }
         .font(NookDesign.Font.body)
-        .padding(.horizontal, AlborNewTab.fieldRadius)
+        .padding(.leading, AlborNewTab.fieldRadius)
+        .padding(.trailing, (AlborNewTab.field - 28) / 2)
         .frame(width: width, height: AlborNewTab.field)
         // The whole field's frame: the address panel opens exactly on it, as the field grown.
         .background(GeometryReader { geo in
@@ -606,7 +617,7 @@ private struct AlborPaperDrag: ViewModifier {
                                 AlborWidgetOrder.swap(widget, other)
                             }
                         }
-                        withAnimation(.spring(duration: 0.35, bounce: 0.15)) {
+                        withAnimation(NookDesign.Motion.spring) {
                             offset = .zero
                             dragging = false
                         }
@@ -700,7 +711,7 @@ private struct AlborNewTabNote: View {
         Button {
             let ui = AlborWindowUI.of(windowState.id)
             ui.notesScope = .space
-            withAnimation(NookDesign.Motion.standard) { ui.notesOpen = true }
+            withAnimation(YabPanelMotion.panel(open: true)) { ui.notesOpen = true }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {

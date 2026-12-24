@@ -47,7 +47,7 @@ public struct SpaceAccentPicker: View {
             }
             ColorPicker("", selection: customColor, supportsOpacity: false)
                 .labelsHidden()
-                .help("Custom color")
+                .help("Custom colour")
         }
     }
 }

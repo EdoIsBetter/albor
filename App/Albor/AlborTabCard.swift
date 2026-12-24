@@ -75,8 +75,11 @@ final class AlborTabCard {
     func dismiss() {
         pending?.cancel()
         rowUnderPointer = nil
+        pointerOverCard = false   // a card closed by its own button never hears the pointer leave
+        guard itemID != nil else { return }
         itemID = nil
         windowID = nil
+        NotificationCenter.default.post(name: .alborHoverCardClosed, object: nil)
     }
 
     private func closeSoon() {
@@ -87,6 +90,11 @@ final class AlborTabCard {
             dismiss()
         }
     }
+}
+
+extension Notification.Name {
+    /// The tab card or the favourites' preview went away (HoverSidebarManager holds the auto-hide sidebar for them).
+    static let alborHoverCardClosed = Notification.Name("albor.hoverCardClosed")
 }
 
 /// The hovered tab's frame, so the card can hang beside or under it.
@@ -206,7 +214,7 @@ struct AlborTabCardView: View {
                     if let host = url?.host() {
                         Text(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
                             .font(NookDesign.Font.secondary)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(NookDesign.Surface.glassSecondaryText)
                             .lineLimit(1)
                     }
                 }
@@ -224,7 +232,7 @@ struct AlborTabCardView: View {
     private func actions(_ item: Item, url: URL?) -> some View {
         let pinned = tabs.section(of: itemID).map { if case .pinned = $0 { true } else { false } } ?? false
         let canPin = pinned || tabs.section(of: itemID).map { if case .tabs = $0 { true } else { false } } ?? false
-        let saved = url.flatMap { AlborBookmarkStore.shared.bookmark(for: $0, in: windowState.spaceID) } != nil
+        let saved = url.flatMap { AlborBookmarkStore.shared.bookmark(for: $0, in: windowState.bookmarkSpaceID) } != nil
         let web = url.map { ["http", "https"].contains($0.scheme ?? "") } ?? false
         return HStack(spacing: 0) {
             AlborTabCardButton(icon: .pin, help: pinned ? "Unpin tab" : "Pin tab", filled: pinned) { togglePin(pinned) }
@@ -252,7 +260,7 @@ struct AlborTabCardView: View {
     }
 
     private func toggleBookmark(_ item: Item, url: URL?, saved: Bool) {
-        guard let url, let spaceID = windowState.spaceID else { return }
+        guard let url, let spaceID = windowState.bookmarkSpaceID else { return }
         let store = AlborBookmarkStore.shared
         if saved, let mark = store.bookmark(for: url, in: spaceID) {
             store.delete(mark.id)

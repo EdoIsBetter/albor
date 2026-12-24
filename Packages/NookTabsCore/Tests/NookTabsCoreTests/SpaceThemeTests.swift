@@ -114,4 +114,55 @@ struct SpaceThemeTests {
         let decoded = try JSONDecoder().decode(SpaceTheme.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(decoded.second == nil && decoded.angle == nil && decoded.liquidGlass == nil)
     }
+
+    // Up to five colours of one's own (owner, 22 Dec 2026).
+    @Test func coloursAddMoveAndGo() throws {
+        var theme = SpaceTheme(points: [.init(hue: 250, saturation: 0.7)], tone: 0.55)
+        for count in 2...5 {
+            theme.addColor()
+            #expect(theme.ownColors.count == count)
+            #expect(theme.resolve(systemDark: true).stops.count == count)
+        }
+        theme.addColor()
+        #expect(theme.ownColors.count == SpaceTheme.maxColors)
+        #expect(Set(theme.ownColors).count == 5)
+        theme.angle = 90
+        for index in 0..<5 {
+            let before = theme.ownColors, spot = SpaceTheme.Point(x: 0.4, y: 0.3 + Double(index) / 20)
+            theme.moveColor(index, to: spot)
+            for other in 0..<5 { #expect(theme.ownColors[other] == (other == index ? spot : before[other])) }
+        }
+        #expect(theme.angle == 90 && theme.tone == 0.55)
+        let back = try JSONDecoder().decode(SpaceTheme.self, from: JSONEncoder().encode(theme))
+        #expect(back == theme)
+        for count in (1...4).reversed() { theme.removeColor(); #expect(theme.ownColors.count == count) }
+        #expect(theme.second == nil && theme.more == nil && theme.angle == nil)
+        theme.removeColor()
+        #expect(theme.ownColors.count == 1)
+        // Without extra colours nothing new is saved.
+        #expect(!String(decoding: try JSONEncoder().encode(theme), as: UTF8.self).contains("more"))
+    }
+
+    @Test func aColourwayDropsTheExtraColours() {
+        var theme = SpaceTheme(points: [.init(hue: 10, saturation: 0.8)], colorCount: 3)
+        theme.addColor()   // the old rule's companions are kept as colours of their own
+        #expect(theme.ownColors.count == 4)
+        theme = AlborColorway.named("mint")!.theme
+        #expect(theme.more == nil && theme.colorway == "mint")
+        theme.pickOwn(theme.points[0])
+        theme.addColor()
+        #expect(theme.ownColors.count == 2 && theme.colorway == nil)
+    }
+
+    /// Text on the chrome takes one ink, so every stop has to stay on its side of it.
+    @Test func everyStopStaysReadable() {
+        for hue in stride(from: 0.0, to: 360, by: 15) {
+            for tone in [nil] + SpaceTheme.ownShades.map(Optional.init) {
+                var theme = SpaceTheme(points: [.init(hue: hue, saturation: 1)], intensity: 1, tone: tone)
+                for _ in 0..<4 { theme.addColor() }
+                for stop in theme.resolve(systemDark: true).stops { #expect(stop.oklch.l < 0.5) }
+                for stop in theme.resolve(systemDark: false).stops { #expect(stop.oklch.l > 0.7) }
+            }
+        }
+    }
 }

@@ -72,11 +72,16 @@ struct AlborWindowButtonTray: View {
     var onBar = false
     /// The sidebar toggle beside the lights (sidebar docked open), as Zen has it.
     var sidebarButton = false
+    /// Full screen: Albor's own buttons do the job, so AppKit's title bar stays away (see `hidesBand`).
+    var ownsTop = false
+    /// Edge to edge the toolbar's line is higher (`AlborLayout.lineLift`). Not in the card.
+    var lift: CGFloat = 0
     var toggleSidebar: () -> Void = {}
     @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
     @State private var fullScreen = false
 
     @Environment(BrowserWindowState.self) private var windowState
+    private var rise: CGFloat { inCard ? 0 : lift }
 
     var body: some View {
         // Albor (owner, 12 Dec 2026, after Zen): the lights are Apple's own buttons hosted here
@@ -89,7 +94,7 @@ struct AlborWindowButtonTray: View {
                 .allowsHitTesting(false)
                 .frame(width: AlborTray.width, height: AlborTray.height)
                 .padding(.leading, AlborTray.trayOrigin(inCard: inCard, onBar: onBar))
-                .padding(.top, AlborTray.trayTop(inCard: inCard))
+                .padding(.top, AlborTray.trayTop(inCard: inCard) - rise)
             Group {
                 if fullScreen {
                     AlborFullScreenLights(window: windowState.window)
@@ -99,7 +104,7 @@ struct AlborWindowButtonTray: View {
             }
                 .frame(width: 23 * 2 + AlborTray.light, height: AlborTray.light)
                 .padding(.leading, AlborTray.lightsOrigin(inCard: inCard, onBar: onBar))
-                .padding(.top, AlborTray.lightsTop(inCard: inCard, onBar: onBar))
+                .padding(.top, AlborTray.lightsTop(inCard: inCard, onBar: onBar) - rise)
             if sidebarButton && showSidebarButton {
                 // Dia: the glyph starts 20 after the last light, centred on the lights' line.
                 // The 28 pt button puts its 16 pt glyph 6 in from its edge.
@@ -111,15 +116,15 @@ struct AlborWindowButtonTray: View {
                 .foregroundStyle(.secondary)
                 .alborHelp("Hide sidebar", .toggleSidebar)
                 .padding(.leading, AlborTray.sidebarLightsLeading + 23 * 2 + AlborTray.light + 20 - 6)
-                .padding(.top, AlborTray.sidebarLights + AlborTray.light / 2 - 14)
+                .padding(.top, AlborTray.sidebarLights + AlborTray.light / 2 - 14 - rise)
             }
         }
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
         .background(AlborWindowButtons(windowID: windowState.id, fullScreen: $fullScreen,
                                        origin: CGPoint(x: AlborTray.lightsOrigin(inCard: inCard, onBar: onBar),
-                                                       y: AlborTray.lightsTop(inCard: inCard, onBar: onBar)),
-                                       active: visible))
+                                                       y: AlborTray.lightsTop(inCard: inCard, onBar: onBar) - rise),
+                                       active: visible, ownsTop: ownsTop || visible))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -152,6 +157,7 @@ struct AlborWindowButtons: NSViewRepresentable {
     /// Albor: the lights belong on screen here. When not (sidebar closed, its card away), the
     /// window's buttons stay hidden and hovering their old place shows nothing.
     var active: Bool
+    var ownsTop: Bool
 
     func makeNSView(context: Context) -> AlborWindowButtonsView {
         let view = AlborWindowButtonsView()
@@ -168,6 +174,7 @@ struct AlborWindowButtons: NSViewRepresentable {
     func updateNSView(_ view: AlborWindowButtonsView, context: Context) {
         view.circleOrigin = origin
         view.active = active
+        view.ownsTop = ownsTop
     }
 }
 
@@ -179,6 +186,9 @@ final class AlborWindowButtonsView: NSView {
     }
     var active = true {
         didSet { if active != oldValue { proxy?.setSuppressed(!active) } }
+    }
+    var ownsTop = false {
+        didSet { if ownsTop != oldValue { proxy?.setHidesBand(ownsTop) } }
     }
     private var proxy: AlborWindowButtonsProxy?
     private var observers: [any NSObjectProtocol] = []
@@ -195,6 +205,7 @@ final class AlborWindowButtonsView: NSView {
         proxy.setCircleOrigin(circleOrigin)
         proxy.setShowOnHover(true)
         proxy.setSuppressed(!active)
+        proxy.setHidesBand(ownsTop)
         self.proxy = proxy
         let center = NotificationCenter.default
         // Electron redraws when AppKit may have laid the title bar out again.
@@ -211,7 +222,17 @@ final class AlborWindowButtonsView: NSView {
             }
         })
         observers.append(center.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onFullScreen(false) }
+            MainActor.assumeIsolated {
+                self?.proxy?.restoreBand()   // the buttons travel back in it
+                self?.onFullScreen(false)
+            }
+        })
+        // AppKit makes the band during the entry, and may remake it: seen each time it comes or goes.
+        observers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.proxy?.updateBand() }
+        })
+        observers.append(center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.proxy?.updateBand() }
         })
         observers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.proxy?.updateButtonsVisibility() }
@@ -279,9 +300,49 @@ final class AlborWindowButtonsProxy {
     }
 
     func detach() {
+        restoreBand()
         hoverView?.removeFromSuperview()
         hoverView = nil
         for button in buttons { button?.isHidden = false }
+    }
+
+    /// In full screen AppKit moves the title bar to a window of its own, which slides down with the menu bar:
+    /// an empty band with a second set of buttons, over the top 32 pt of Albor's tabs or toolbar (measured
+    /// 23 Dec 2026). While Albor shows its own buttons there, the band is left empty and lets clicks through.
+    private var hidesBand = false
+    private var leaving = false
+    private weak var hiddenBand: NSWindow?
+
+    func setHidesBand(_ yes: Bool) {
+        hidesBand = yes
+        updateBand()
+    }
+
+    func updateBand() {
+        guard let window, window.styleMask.contains(.fullScreen) else { leaving = false; return }
+        guard !leaving, let band = leftButton?.window, band !== window else { return }
+        if hidesBand {
+            hiddenBand = band
+            band.contentView?.superview?.isHidden = true
+            band.isOpaque = false
+            band.backgroundColor = .clear
+            band.hasShadow = false
+            band.ignoresMouseEvents = true
+        } else {
+            showBand()
+        }
+    }
+
+    func restoreBand() {
+        leaving = window?.styleMask.contains(.fullScreen) == true
+        showBand()
+    }
+
+    private func showBand() {
+        guard let band = hiddenBand else { return }
+        band.contentView?.superview?.isHidden = false
+        band.ignoresMouseEvents = false
+        hiddenBand = nil
     }
 
     /// Albor: from where the circles go to the buttons' frames (a button's frame is a little

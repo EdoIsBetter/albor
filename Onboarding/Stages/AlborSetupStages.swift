@@ -245,7 +245,7 @@ struct FirstSpaceColorStage: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(spacing: 6) {
-                Text("Choose your space colors")
+                Text("Choose your space colours")
                     .font(.system(size: 22, weight: .semibold))
                 Text(name.flatMap { $0.isEmpty ? nil : $0 } ?? "First space")
                     .font(.system(size: 13))

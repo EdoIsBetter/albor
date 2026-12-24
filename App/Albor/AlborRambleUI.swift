@@ -22,8 +22,15 @@ import NookUI
 struct AlborMicButton: View {
     let surface: AlborRambleSurface
     var color: Color = .secondary
+    var radius: CGFloat = 10
     /// Where the words go when the cursor isn't in a text field.
     let insert: (String) -> Void
+    /// In the Yab panel's composer: a quiet round button of Yab's small size (24), its ink and hover wash.
+    var yab = false
+    /// Its size there, when not the composer's: 36 in the Notes head, on the glass with its neighbours.
+    var side: CGFloat?
+    /// Larger buttons, for the panel's (yab) button: 36, as its Send.
+    @AppStorage(AlborAIAccess.largeButtonsKey) private var largeButtons = false
 
     var body: some View {
         let ramble = AlborRamble.shared
@@ -31,19 +38,10 @@ struct AlborMicButton: View {
         if AlborRamble.enabled {
             HStack(spacing: 6) {
                 // The sound being picked up, beside the mic: it slides in when you start and out when you stop.
-                if listening { VoiceMeter(level: ramble.level).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+                if listening { VoiceMeter(level: ramble.level, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
                 else if ramble.phase == .tidying { TidyingDots().transition(.opacity) }
 
-                Button {
-                    ramble.toggle(surface: surface, insert: insert)
-                } label: {
-                    Label { Text("Ramble") } icon: {
-                        AlborIcon(.mic, filled: listening, animated: false)
-                            .foregroundStyle(listening ? rambleAccent : color)
-                    }
-                    .labelStyle(.iconOnly)
-                }
-                .buttonStyle(NookIconButtonStyleAlbor(on: false, radius: 10))
+                micButton(ramble: ramble, listening: listening)
                 .focusable(false)
                 .disabled(ramble.phase == .preparing || ramble.phase == .tidying)
                 .alborHelp(listening ? "Stop and type what you said" : "Ramble: talk instead of typing")
@@ -54,6 +52,71 @@ struct AlborMicButton: View {
     }
 }
 
+extension AlborMicButton {
+    @ViewBuilder fileprivate func micButton(ramble: AlborRamble, listening: Bool) -> some View {
+        let button = Button {
+            ramble.toggle(surface: surface, insert: insert)
+        } label: {
+            Label { Text("Ramble") } icon: {
+                if yab {
+                    YabMicGlyph(listening: listening, filled: listening, inHead: side != nil,
+                                size: side != nil ? 20 : largeButtons ? 17.5 : 14)
+                } else {
+                    AlborIcon(.mic, filled: listening, animated: false)
+                        .foregroundStyle(listening ? rambleAccent : color)
+                }
+            }
+            .labelStyle(.iconOnly)
+        }
+        if yab {
+            button.buttonStyle(AlborYabQuietRoundStyle(side: side ?? (largeButtons ? 36 : 24)))
+        } else {
+            button.buttonStyle(NookIconButtonStyleAlbor(on: false, radius: radius))
+        }
+    }
+}
+
+/// Yab's ink and muted words, as its panel draws them (YabDesign Palette: neutral 0.09 / 0.93, muted 0.28 / 0.82).
+private enum YabInk {
+    static let ink = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.93, alpha: 1) : NSColor(white: 0.09, alpha: 1) })
+    static let muted = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.82, alpha: 1) : NSColor(white: 0.28, alpha: 1) })
+}
+
+private struct YabMicGlyph: View {
+    let listening: Bool
+    let filled: Bool
+    /// Among the Notes head's buttons: their size (Yab's 15 is drawn in a box of 20) and their full ink.
+    var inHead = false
+    var size: CGFloat = 14
+    @Environment(\.alborIconHover) private var hovering
+
+    var body: some View {
+        AlborIcon(.mic, size: size, filled: filled, animated: false)
+            .foregroundStyle(listening ? rambleAccent : hovering || inHead ? YabInk.ink : YabInk.muted)
+    }
+}
+
+/// Yab's `.yab(.quiet, .small, icon: .round)`: a 24 circle, a wash of the ink on hover (6%) and press (10%).
+private struct AlborYabQuietRoundStyle: ButtonStyle {
+    var side: CGFloat = 24
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.alborIconHover, hovering)
+            .frame(minWidth: side, minHeight: side)
+            .background(Circle().fill(YabInk.ink.opacity(configuration.isPressed ? 0.1 : hovering ? 0.06 : 0)))
+            .contentShape(Circle())
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(configuration.isPressed ? .spring(duration: 0.16, bounce: 0) : .spring(duration: 0.28, bounce: 0), value: configuration.isPressed)
+            .opacity(enabled ? 1 : 0.72)
+            .onHover { hovering = $0 && enabled }
+            .animation(NookDesign.Motion.quick, value: hovering)
+    }
+}
+
 /// A live meter: thirteen bars in the space's color that rise and fall with the voice, tallest in the middle and
 /// fading toward the ends. Each has its own rhythm, so a steady voice still ripples, and in a pause they breathe.
 private struct VoiceMeter: View {
@@ -61,7 +124,7 @@ private struct VoiceMeter: View {
     private let count = 13
     private let barWidth: CGFloat = 3.5
     private let gap: CGFloat = 3
-    private let maxHeight: CGFloat = 30
+    var maxHeight: CGFloat = 30
 
     var body: some View {
         TimelineView(.animation) { context in

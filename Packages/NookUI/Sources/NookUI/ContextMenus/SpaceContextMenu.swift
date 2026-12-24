@@ -47,7 +47,7 @@ struct SpaceContextMenu: View {
                 Button {
                     onEditThemeColor()
                 } label: {
-                    Label("Edit Theme Color…", systemImage: "paintpalette")
+                    Label("Edit Theme Colour…", systemImage: "paintpalette")
                 }
             }
 

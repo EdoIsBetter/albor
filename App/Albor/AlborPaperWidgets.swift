@@ -17,6 +17,7 @@ import AppKit
 import NookDesign
 import NookWeb
 import SwiftUI
+import NookUI
 
 enum AlborPaperAlign {
     case leading, trailing, centre
@@ -28,7 +29,8 @@ enum AlborPaperAlign {
 enum AlborPaper {
     static let big: CGFloat = 46
     static let mid: CGFloat = 28
-    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .light, design: .rounded).monospacedDigit() }
+    /// Albor (owner, 19 Dec 2026, Apple: no Light weights at small sizes): Regular at 40 pt and under; lighter only above.
+    static func number(_ size: CGFloat) -> Font { .system(size: size, weight: size <= 40 ? .regular : .light, design: .rounded).monospacedDigit() }
     static let caption = Font.system(size: 12, weight: .medium)
     static let title = Font.system(size: 13, weight: .semibold)
     static let ring: CGFloat = 40
@@ -225,7 +227,7 @@ struct AlborPaperFocus: View {
                 .rotationEffect(.degrees(-90))
                 .opacity(focus.isActive ? 1 : 0.35)
             if !focus.isActive || focus.isPaused {
-                Image(systemName: "play.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(colour)
+                AlborIcon(.play, size: 12, filled: true).foregroundStyle(colour)
             }
         }
         .padding(AlborPaper.ringLine / 2)
@@ -365,8 +367,7 @@ private struct AlborReadingRow: View {
             .frame(maxWidth: 260, alignment: .leading)
             // The arrow is drawn outside the row's size, so showing it moves nothing.
             .overlay(alignment: trailing ? .leading : .trailing) {
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 9, weight: .bold))
+                AlborIcon(.arrowUpRight, size: 11)
                     .foregroundStyle(.secondary)
                     .opacity(hovering ? 1 : 0)
                     .offset(x: trailing ? -14 : 14)
@@ -384,10 +385,10 @@ private struct AlborReadingRow: View {
             if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
         }
         .onDisappear { if hovering { NSCursor.pop() } }
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(NookDesign.Motion.quick, value: hovering)
         .help(url.absoluteString)
         .task(id: url) {
-            if let host = FaviconCache.key(for: url) { icon = await FaviconCache.shared.cachedImage(for: host) }
+            icon = await FaviconCache.shared.cachedImage(forPage: url)
         }
     }
 }

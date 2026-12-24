@@ -14,6 +14,7 @@
 import AppKit
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct AlborQuickAnswer: Equatable {
     enum Kind { case math, units }
@@ -239,8 +240,7 @@ struct AlborQuickAnswerCard: View {
     var body: some View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.sm)
         HStack(spacing: 12) {
-            Image(systemName: answer.kind == .math ? "equal" : "arrow.left.arrow.right")
-                .font(.system(size: 13, weight: .semibold))
+            AlborIcon(answer.kind == .math ? .equal : .arrowLeftRight, size: 14)
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
             VStack(alignment: .leading, spacing: 2) {

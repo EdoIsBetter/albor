@@ -25,8 +25,13 @@ final class TabOrganizerManager {
         category: "TabOrganizerManager"
     )
 
-    /// False when Apple Intelligence is off or the Mac is not eligible; the UI hides the feature then.
-    var isAvailable: Bool { TabOrganizationModel.isAvailable }
+    /// False when Apple Intelligence is off or the Mac is not eligible and the person's Claude plan is
+    /// not connected either; the UI hides the feature then.
+    /// Albor: Apple's on-device model always comes first; Claude Haiku only stands in when it is missing.
+    var isAvailable: Bool { TabOrganizationModel.isAvailable || TabOrganizationModel.haikuReady }
+
+    /// Albor: the group names come from Claude Haiku on the person's plan, because Apple's model isn't there.
+    private var usesHaiku: Bool { !TabOrganizationModel.isAvailable && TabOrganizationModel.haikuReady }
 
     static var maxTabs: Int { TabOrganizationModel.maxTabs }
 
@@ -71,7 +76,7 @@ final class TabOrganizerManager {
     @discardableResult
     func organizeTabs(in spaceID: UUID, using tabs: TabsController, guidance: String? = nil,
                       confirm: ((_ lines: [String]) async -> Bool)? = nil) async -> String {
-        guard #available(macOS 26, *), isAvailable else { return "Organize Tabs needs Apple Intelligence." }
+        guard isAvailable else { return "Organize Tabs needs Apple Intelligence or a connected Claude plan." }
         guard !isOrganizing else {
             Self.log.warning("Organization already in progress, ignoring request")
             return "An organization is already running."
@@ -93,6 +98,7 @@ final class TabOrganizerManager {
             return error ?? ""
         }
 
+        let haiku = usesHaiku
         isOrganizing = true
         defer { isOrganizing = false }
         Self.log.info("Starting tab organization for space '\(space.name)' with \(loose.count) tabs")
@@ -107,6 +113,8 @@ final class TabOrganizerManager {
                 let custom = item.customTitle.flatMap { $0.isEmpty ? nil : $0 }
                 let title = custom ?? session?.title ?? item.displayTitle
                 guard let url = session?.url ?? item.url else { continue }
+                // Albor: nothing from a private window or an agent's page leaves the Mac.
+                if haiku, session?.isPrivate == true || session?.isAgentPage == true { continue }
                 mapping[index] = item.id
                 inputs.append(TabInput(index: index, itemID: item.id, title: title, url: url))
                 // A title the user typed stays; a short one needs no help.
@@ -130,6 +138,8 @@ final class TabOrganizerManager {
 
             // Titles run beside the grouping. They are a bonus: an error there must not cost the grouping.
             async let titled: [TabOrganizationPlan.Rename] = {
+                // Albor: titles stay on Apple's model; on Claude Haiku only the groups are named.
+                guard !haiku, #available(macOS 26, *) else { return [] }
                 do {
                     return try await TabOrganizationModel.renames(for: kept.filter { renamable.contains($0.index) })
                 } catch {
@@ -137,7 +147,14 @@ final class TabOrganizerManager {
                     return []
                 }
             }()
-            let groups = try await TabOrganizationModel.groups(for: kept, existingFolders: folders, guidance: guidance)
+            let groups: [TabOrganizationPlan.Group]
+            if haiku {
+                groups = try await TabOrganizationModel.haikuGroups(for: kept, guidance: guidance)
+            } else if #available(macOS 26, *) {
+                groups = try await TabOrganizationModel.groups(for: kept, existingFolders: folders, guidance: guidance)
+            } else {
+                groups = []
+            }
             let renames = await titled
             try Task.checkCancellation()
 
@@ -179,7 +196,7 @@ final class TabOrganizerManager {
     /// Shortens the titles of tabs that were just pinned. Skips titles the user typed and short
     /// ones, and drops a result when the tab was renamed, moved out or navigated meanwhile.
     func autoRename(_ itemIDs: [UUID], using tabs: TabsController) {
-        guard #available(macOS 26, *), isAvailable else { return }
+        guard #available(macOS 26, *), TabOrganizationModel.isAvailable else { return }
         var inputs: [TabInput] = []
         for itemID in itemIDs.prefix(Self.maxTabs) {
             guard let item = tabs.item(itemID), let url = tabs.session(for: itemID)?.url ?? item.url else { continue }

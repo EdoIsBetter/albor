@@ -8,6 +8,39 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
+
+/// Settings › Shortcuts: the ones people change most, and a way to all of them.
+struct AlborShortcutsSections: View {
+    @Environment(KeyboardShortcutManager.self) private var manager
+    @Environment(\.alborSettingsQuery) private var query
+    @State private var websitesFirst = WebsiteShortcutProfile.isFeatureEnabled
+    @State private var confirmingReset = false
+
+    private static let mostUsed: [ShortcutAction] = [.newTab, .closeTab, .undoCloseTab, .focusAddressBar, .toggleSidebar,
+                                                     .bookmarkPage, .findInPage, .toggleAIAssistant]
+
+    var body: some View {
+        // Searching looks through all of them.
+        let shown = query.isEmpty ? Self.mostUsed.compactMap { manager.shortcut(for: $0) } : manager.shortcuts
+        Section(query.isEmpty ? "Most used" : "All shortcuts") {
+            ForEach(shown, id: \.action) { ShortcutRowView(shortcut: $0) }
+            AlborPrefPaneButton("All shortcuts", find: "keyboard keys", pane: .shortcuts)
+        }
+        Section {
+            AlborPrefToggle("Let sites use their own shortcuts first", isOn: $websitesFirst)
+                .onChange(of: websitesFirst) { _, on in WebsiteShortcutProfile.isFeatureEnabled = on }
+            AlborPrefButton("Put every shortcut back", "Reset\u{2026}") { confirmingReset = true }
+                .confirmationDialog("Put every shortcut back to how Albor came?", isPresented: $confirmingReset) {
+                    Button("Reset", role: .destructive) { manager.resetToDefaults() }
+                }
+        } header: {
+            Text("Sites")
+        } footer: {
+            Text("Opening, closing and switching tabs and windows always stay with Albor.")
+        }
+    }
+}
 
 struct ShortcutsSettingsView: View {
     @State private var searchText = ""
@@ -24,13 +57,6 @@ struct ShortcutsSettingsView: View {
         Form {
             Section {
                 SidebarMenuSearchField(prompt: "Search shortcuts...", text: $searchText)
-
-                Toggle("Websites Use Their Own Shortcuts First", isOn: Binding(
-                    get: { WebsiteShortcutProfile.isFeatureEnabled },
-                    set: { WebsiteShortcutProfile.isFeatureEnabled = $0 }
-                ))
-            } footer: {
-                Text("As in Safari and Chrome, a website that has its own shortcut keeps it. Opening, closing and switching tabs and windows always stay with Albor.")
             }
 
             ForEach(ShortcutCategory.allCases, id: \.self) { category in
@@ -42,17 +68,8 @@ struct ShortcutsSettingsView: View {
                     }
                 }
             }
-
-            Section {
-                HStack {
-                    Spacer()
-                    Button("Reset to Defaults") {
-                        keyboardShortcutManager.resetToDefaults()
-                    }
-                }
-            }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
     }
 }
 
@@ -80,5 +97,6 @@ private struct ShortcutRowView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .containerValue(\.alborSetting, shortcut.action.displayName)
     }
 }

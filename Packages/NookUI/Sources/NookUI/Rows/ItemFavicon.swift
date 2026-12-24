@@ -32,11 +32,15 @@ extension TabsController {
 
 // MARK: - Favicon
 
-/// A row or tile favicon: the live page's, else the cached one for the item's host, else a globe.
+/// A row or tile favicon: the live page's, else the cached one for the item's page (else its
+/// host's), else a globe.
+/// Albor (owner, 19 Dec 2026): drawn from a bitmap resampled once to the exact pixels of its
+/// frame on this screen, so a 16 pt row and a 20 pt tile are both sharp.
 public struct ItemFavicon: View {
     let item: Item
     let session: PageSession?
-    @State private var cached: Image?
+    @State private var cached: PlatformImage?
+    @Environment(\.displayScale) private var displayScale
     /// Albor: Settings › Appearance › Tabs show › A letter.
     @AppStorage("albor.tabs.letter") private var showLetter = false
 
@@ -55,20 +59,42 @@ public struct ItemFavicon: View {
             if !showLetter, (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank") != true,
                // A session's placeholder globe is not an icon: only a real one shows, else the
                // brand fallback (initial tile or mark).
-               let image = (session?.hasFavicon == true ? session?.favicon : nil) ?? cached {
-                image.resizable().scaledToFit()
+               let bitmap = (session?.hasFavicon == true ? session?.faviconBitmap : nil) ?? cached {
+                AlborSharpFavicon(bitmap: bitmap, scale: displayScale)
             } else {
                 AlborFaviconFallback(url: session?.url ?? item.url)
             }
         }
             // Keyed on the session too: closing a pinned tab or favorite ends its page but keeps
             // the row, and the cached icon must be loaded then.
-            .task(id: "\(item.url.flatMap(FaviconCache.key) ?? "")|\(session == nil)") {
+            .task(id: "\(item.url.flatMap(FaviconCache.pageKey) ?? "")|\(session == nil)") {
                 session?.ensureFaviconLoaded()
-                guard let host = item.url.flatMap(FaviconCache.key),
-                      let image = await FaviconCache.shared.cachedImage(for: host) else { return }
-                cached = Image(platformImage: image)
+                guard let url = item.url, let image = await FaviconCache.shared.cachedImage(forPage: url) else { return }
+                cached = image
             }
+    }
+}
+
+/// Albor (19 Dec 2026): a site icon at exactly its frame's pixels (points × the screen's scale).
+public struct AlborSharpFavicon: View {
+    let bitmap: PlatformImage
+    let scale: CGFloat
+    public init(bitmap: PlatformImage, scale: CGFloat) { self.bitmap = bitmap; self.scale = scale }
+    @Environment(\.colorScheme) private var colorScheme
+
+    public var body: some View {
+        GeometryReader { geo in
+            let pixels = Int((min(geo.size.width, geo.size.height) * scale).rounded())
+            Image(platformImage: AlborFaviconPixels.exact(bitmap, pixels: pixels))
+                .resizable()
+                // Albor (owner, 22 Dec 2026): a black glyph can't be seen on a dark space, so there it is drawn light.
+                .renderingMode(colorScheme == .dark && AlborFaviconPixels.isDarkGlyph(bitmap) ? .template : .original)
+                .interpolation(.high)
+                .foregroundStyle(Color.white.opacity(0.85))
+                .scaledToFit()
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .aspectRatio(1, contentMode: .fit)
     }
 }
 
@@ -76,6 +102,7 @@ public struct ItemFavicon: View {
 /// shows the Albor mark; a site shows its initial on a warm neutral tile, so rows stay telling
 /// apart at a glance.
 public struct AlborFaviconFallback: View {
+    @Environment(\.colorScheme) private var colorScheme
     let url: URL?
     public init(url: URL?) { self.url = url }
 
@@ -87,7 +114,7 @@ public struct AlborFaviconFallback: View {
                     .resizable()
                     .renderingMode(.template)
                     .scaledToFit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(colorScheme == .dark ? AnyShapeStyle(Color.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .frame(width: side, height: side)
             } else {
                 let shape = RoundedRectangle(cornerRadius: side * 0.25, style: .continuous)

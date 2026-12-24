@@ -76,6 +76,8 @@ public final class PageSession: NSObject, Identifiable {
     }
     public var title: String
     public var favicon: SwiftUI.Image
+    /// Albor (19 Dec 2026): the same icon as a bitmap, so a row can resample it to its exact pixels.
+    public private(set) var faviconBitmap: PlatformImage?
     /// A page the ad blocker stopped from loading. The blocked-page card shows while it is set.
     public internal(set) var blockedURL: URL?
     /// A main-frame load that failed before committing. The error page shows while it is set,
@@ -84,6 +86,10 @@ public final class PageSession: NSObject, Identifiable {
         didSet {
             guard (loadError == nil) != (oldValue == nil) else { return }
             primaryWebView?.setAllMediaPlaybackSuspended(loadError != nil, completionHandler: nil)
+            #if os(macOS)
+            // Albor: the blank white page under it showed as a light line around the error page's corners.
+            primaryWebView?.alphaValue = loadError == nil ? 1 : 0
+            #endif
         }
     }
     /// Set while the error page shows when Nook starts a navigation (address bar, Back, Reload, Try
@@ -95,6 +101,9 @@ public final class PageSession: NSObject, Identifiable {
     public func nookStartedNavigation() { nookBeganNavigation = loadError != nil }
     /// The site enhanced fingerprinting protection is off for until the tab leaves it.
     var enhancedFingerprintingProtectionOffHost: String?
+    /// Albor: the Auto-Play choice the last main-frame navigation loaded with. The site panel offers
+    /// a reload while the stored choice differs.
+    public internal(set) var appliedAutoplay: SiteAutoplay?
 
     public enum LoadingState: Equatable {
         case idle
@@ -257,6 +266,15 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Back and forward history kept across an unload, so the next view comes back with it.
     @ObservationIgnored var savedHistory: Any?
+    /// The page and history this tab had before its view was swapped (a site and an extension page
+    /// need different views). Back returns there once the new view has no history of its own.
+    /// WebKit's warning shows over the page, with its own Go Back (AlborWarningBack).
+    public internal(set) var isShowingWarning = false
+    /// Set when Go Back left the warning, so the load it fails is no error (AlborWarningBack).
+    @ObservationIgnored var leftWarning = false
+    /// Earlier swaps stack up, newest last, at most 20.
+    public private(set) var crossedFrom: [URL] = []
+    @ObservationIgnored var crossedFromHistory: [Any] = []
     /// Counts back and forward swipes, so a late snapshot cleanup never touches a newer swipe.
     @ObservationIgnored var navigationGestureCount = 0
     /// One-shot initial-navigation suppression for a WebKit-created popup.
@@ -466,7 +484,8 @@ public final class PageSession: NSObject, Identifiable {
         // navigation; any replacement view must load the saved URL.
         let shouldLoadInitialURL = !isPopupHost
         isPopupHost = false
-        let history = savedHistory
+        // Albor: after a relaunch, the tab's history saved at quit (AlborTabHistory).
+        let history = savedHistory ?? (shouldLoadInitialURL ? AlborTabHistory.take(for: self) : nil)
         savedHistory = nil
         if shouldLoadInitialURL, let history {
             webView.interactionState = history
@@ -479,7 +498,7 @@ public final class PageSession: NSObject, Identifiable {
 
     /// `scheme://host` of an extension page's URL, nil for any other URL.
     public static func extensionOrigin(of url: URL) -> String? {
-        guard let scheme = url.scheme?.lowercased(), scheme == "webkit-extension" || scheme == "safari-web-extension",
+        guard let scheme = url.scheme?.lowercased(), ["webkit-extension", "chrome-extension", "safari-web-extension"].contains(scheme),
               let host = url.host?.lowercased(), !host.isEmpty
         else { return nil }
         return scheme + "://" + host
@@ -492,11 +511,19 @@ public final class PageSession: NSObject, Identifiable {
         return controller?.tabEvents?.nativeController(for: self)?.extensionContext(for: url)?.webViewConfiguration
     }
 
-    /// Drops the view and loads `newURL` in a new one. Back and forward history does not carry over.
+    /// Drops the view and loads `newURL` in a new one. WebKit's history stays with the old view, so
+    /// it is kept aside: Back with no history left in the new view brings it back (`returnAcross`).
     private func replaceView(toLoad newURL: URL) {
         isReplacingView = true
         defer { isReplacingView = false }
+        let previousURL = primaryWebView?.url ?? url
         unload()
+        // Albor (owner, 2026-12-18): Back returns across the swap, as one history.
+        if let history = savedHistory {
+            crossedFromHistory.append(history)
+            crossedFrom.append(previousURL)
+            if crossedFrom.count > 20 { crossedFrom.removeFirst(); crossedFromHistory.removeFirst() }
+        }
         savedHistory = nil
         url = newURL
         loadWebViewIfNeeded()
@@ -524,6 +551,12 @@ public final class PageSession: NSObject, Identifiable {
         // Let the web content control its own background so extension styles (like Dark
         // Reader) can paint dark backgrounds. The themed background shows only while loading.
         webView.setDrawsPageBackground(true)
+        #if os(macOS)
+        // Albor (owner, 17 Dec 2026): pages keep their own colours. Behind them is white, as in
+        // every browser, so a site that sets no background never shows Albor's dark grey through.
+        webView.wantsLayer = true
+        webView.layer?.backgroundColor = NSColor.white.cgColor
+        #endif
         if developerModeOn { attachDevCaptureHandler(to: webView) }
         AlborInspection.register(webView)
         AlborStrictReload.shared.install(webView, session: self)
@@ -663,6 +696,8 @@ public final class PageSession: NSObject, Identifiable {
     }
 
     public func load(_ newURL: URL) {
+        // Albor: a Chrome extension's page saved at its old address opens at its new one.
+        let newURL = AlborExtensionAddress.current(newURL)
         // A view shows web pages or one extension's pages. Crossing over takes a new view.
         // A popup's view is WebKit's and stays as it is.
         if primaryWebView != nil, !isPopupHost, !isReplacingView {
@@ -713,19 +748,52 @@ public final class PageSession: NSObject, Identifiable {
             loadError = nil
             return
         }
-        if let view = view ?? primaryWebView, view.canGoBack {
+        #if os(macOS)
+        // Albor: over WebKit's warning, Back is the warning's Go Back.
+        if pressWarningBack(in: view) { return }
+        #endif
+        if let view = view ?? wakeForHistory(), view.canGoBack {
             view.goBack()
+        } else if !canGoBack, !crossedFrom.isEmpty {
+            returnAcross()
         } else if !canGoBack, let controller, let window = controller.window(for: self) {
             controller.returnToOpener(itemID, in: window)
         }
     }
 
-    /// Whether Back does anything: history to go back through, or a tab to return to.
-    public var canGoBackOrReturn: Bool { canGoBack || controller?.opener(of: itemID) != nil }
+    /// Back to the view this tab had before a swap, with its history.
+    private func returnAcross() {
+        guard let target = crossedFrom.popLast(), let history = crossedFromHistory.popLast() else { return }
+        isReplacingView = true
+        defer { isReplacingView = false }
+        unload()
+        savedHistory = history
+        url = target
+        loadWebViewIfNeeded()
+        controller?.refreshWindows(showing: itemID)
+    }
+
+    /// Whether Back does anything: history to go back through, a failed load to leave (Back shows
+    /// the page under it, see `goBack`), or a tab to return to.
+    public var canGoBackOrReturn: Bool {
+        canGoBack || (loadError != nil && hasCommittedPage) || !crossedFrom.isEmpty || isShowingWarning
+            || controller?.opener(of: itemID) != nil
+    }
 
     public func goForward() {
         guard canGoForward else { return }
-        primaryWebView?.goForward()
+        wakeForHistory()?.goForward()
+    }
+
+    /// Albor: the page's view, made again with its saved history if it was unloaded, so Back and
+    /// Forward still step through it (the buttons show that history).
+    @discardableResult
+    private func wakeForHistory() -> WKWebView? {
+        if let primaryWebView { return primaryWebView }
+        guard savedHistory != nil else { return nil }
+        loadWebViewIfNeeded()
+        controller?.refreshWindows(showing: itemID)
+        return primaryWebView
     }
 
     public func refresh() {
@@ -813,6 +881,9 @@ public final class PageSession: NSObject, Identifiable {
     /// WebKit's back-forward list settling asynchronously after a commit.
     func updateNavigationStateEnhanced(source: String = "unknown") {
         updateNavigationState()
+        #if os(macOS)
+        refreshWarningState()
+        #endif
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             self?.updateNavigationState()
         }
@@ -893,42 +964,43 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Memory then disk cache, synchronously. Gives restored rows their favicon at once.
     func restoreFaviconFromCache() {
-        guard !isPrivate else { return }
-        guard url.scheme == "http" || url.scheme == "https", let host = FaviconCache.key(for: url) else { return }
-        if let cached = FaviconCache.shared.image(for: host) ?? FaviconCache.shared.imageFromDiskSync(for: host) {
-            favicon = SwiftUI.Image(platformImage: cached)
-            hasFavicon = true
+        guard let url = url as URL?, url.scheme == "http" || url.scheme == "https" else { return }
+        if let cached = FaviconCache.shared.imageFromDiskSync(forPage: url) {
+            setFavicon(cached)
         }
     }
 
+    private func setFavicon(_ image: PlatformImage) {
+        favicon = SwiftUI.Image(platformImage: image)
+        faviconBitmap = image
+        hasFavicon = true
+    }
+
     func fetchAndSetFavicon(for url: URL) async {
-        // A reader page shows no icon, and this fetch would follow redirects past its gate.
-        if isQuiet { return }
-        let defaultFavicon = SwiftUI.Image(systemName: "globe")
-        guard url.scheme == "http" || url.scheme == "https", url.host != nil else {
-            favicon = defaultFavicon
+        guard url.scheme == "http" || url.scheme == "https" else {
+            favicon = SwiftUI.Image(systemName: "globe")
+            faviconBitmap = nil
             return
         }
-        let cacheKey = FaviconCache.key(for: url) ?? url.absoluteString
-
-        // Show the cached icon at once, and refetch it once a day so a site's new icon replaces the old one.
-        let cached = isPrivate ? nil : await FaviconCache.shared.cachedImage(for: cacheKey)
+        // Albor (owner, 19 Dec 2026): each page keeps its own icon (Chromium's and Firefox's
+        // model); the host's icon only stands in until the page's own is known.
+        let cached = isPrivate ? nil : await FaviconCache.shared.cachedImage(forPage: url)
         if let cached {
-            favicon = SwiftUI.Image(platformImage: cached)
-            hasFavicon = true
-            guard await FaviconCache.shared.isStale(cacheKey) else { return }
+            setFavicon(cached)
+            if let key = FaviconCache.shared.resolvedKey(forPage: url), key != FaviconCache.key(for: url),
+               !(await FaviconCache.shared.isStale(key)) { return }
         }
-
         faviconFetchAttempts += 1
 
-        // Albor (owner, 12 Dec 2026): first, the site's home page icon, read from the open,
-        // signed-in page where it can be (a fresh fetch was sent to a sign-in page: Google Tasks
-        // came out as Google's "G"), with a tab-sized icon chosen over the big home-screen
-        // tile (Netflix came out as its wordmark on a grey square).
-        if let nsImage = await homePageFavicon(for: url) {
-            if !isPrivate { FaviconCache.shared.store(nsImage, for: cacheKey) }
-            favicon = SwiftUI.Image(platformImage: nsImage)
-            hasFavicon = true
+        if let found = await declaredFavicon(for: url) {
+            // Only an icon the open page itself declared is recorded for the page; the home
+            // page's stands in for the host until the page has loaded and says its own.
+            if found.fromPage {
+                FaviconCache.shared.store(found.image, iconURL: found.url, forPage: url, toDisk: !isPrivate)
+            } else if let host = FaviconCache.key(for: url) {
+                FaviconCache.shared.store(found.image, for: host, toDisk: !isPrivate)
+            }
+            setFavicon(found.image)
             return
         }
 
@@ -936,9 +1008,8 @@ public final class PageSession: NSObject, Identifiable {
         // fetches through URLSession.shared (shared cookies, disk URLCache), so a private
         // page skips it and takes the root icon below.
         if !isPrivate, let nsImage = await Self.fetchFaviconImage(for: url) {
-            FaviconCache.shared.store(nsImage, for: cacheKey)
-            favicon = SwiftUI.Image(platformImage: FaviconCache.shared.image(for: cacheKey) ?? nsImage)
-            hasFavicon = true
+            FaviconCache.shared.store(nsImage, iconURL: nil, forPage: url)
+            setFavicon(nsImage)
             return
         }
 
@@ -946,30 +1017,29 @@ public final class PageSession: NSObject, Identifiable {
         if let rootFaviconURL = URL(string: "/favicon.ico", relativeTo: url)?.absoluteURL,
            let nsImage = await Self.downloadImage(from: rootFaviconURL, isPrivate: isPrivate) {
             // A private page's host must not reach ~/Library/Caches/FaviconCache.
-            if !isPrivate { FaviconCache.shared.store(nsImage, for: cacheKey) }
-            favicon = SwiftUI.Image(platformImage: nsImage)
-            hasFavicon = true
+            FaviconCache.shared.store(nsImage, iconURL: nil, forPage: url, toDisk: !isPrivate)
+            setFavicon(nsImage)
             return
         }
 
         // A failed refresh keeps the cached icon; otherwise hasFavicon stays false so
         // ensureFaviconLoaded() can retry.
-        if cached == nil { favicon = defaultFavicon }
+        if cached == nil { favicon = SwiftUI.Image(systemName: "globe"); faviconBitmap = nil }
     }
 
-    /// Albor (owner, 12 Dec 2026): a site's icon is always its home page's, whatever page of the
-    /// site is open. On the home page itself it's read from the open (signed-in) page. Elsewhere
-    /// the home page is fetched; if that lands on another site (a sign-in page) or declares
-    /// nothing, the open page's own icons stand in.
-    private func homePageFavicon(for url: URL) async -> PlatformImage? {
+    /// Albor (owner, 19 Dec 2026; was 12 Dec's "always the home page's"): the icons the open,
+    /// signed-in page declares come first, so Slides shows Slides and a sign-in redirect can't
+    /// swap it; the site's home page icons only when the open page declares none.
+    private func declaredFavicon(for url: URL) async -> (image: PlatformImage, url: URL, fromPage: Bool)? {
         guard let host = url.host, let scheme = url.scheme,
               let home = URL(string: "\(scheme)://\(host)\(url.port.map { ":\($0)" } ?? "")/") else { return nil }
-        let onHome = url.path.isEmpty || url.path == "/"
-        if onHome, let links = await openPageIconLinks(for: url), let image = await bestIcon(links) { return image }
-        if !onHome, let links = await Self.homePageIconLinks(home, isPrivate: isPrivate), let image = await bestIcon(links) {
-            return image
+        if let links = await openPageIconLinks(for: url), let found = await bestIcon(links) {
+            return (found.image, found.url, true)
         }
-        if !onHome, let links = await openPageIconLinks(for: url), let image = await bestIcon(links) { return image }
+        let onHome = url.path.isEmpty || url.path == "/"
+        if !onHome, let links = await Self.homePageIconLinks(home, isPrivate: isPrivate), let found = await bestIcon(links) {
+            return (found.image, found.url, false)
+        }
         return nil
     }
 
@@ -977,7 +1047,10 @@ public final class PageSession: NSObject, Identifiable {
 
     /// `<link rel=…icon…>` from the live page, only while it shows `url`'s host.
     private func openPageIconLinks(for url: URL) async -> [IconLink]? {
-        guard let webView = primaryWebView, webView.url?.host == url.host else { return nil }
+        // The live page must be this page (same host and path), or the previous page's icon
+        // would be recorded for it.
+        guard let webView = primaryWebView, webView.url?.host == url.host, webView.url?.path == url.path,
+              !webView.isLoading || webView.estimatedProgress > 0.5 else { return nil }
         let script = """
         return [...document.querySelectorAll('link[rel]')]
           .map(l => ({ href: l.href, rel: (l.getAttribute('rel') || '').toLowerCase(),
@@ -985,10 +1058,11 @@ public final class PageSession: NSObject, Identifiable {
         """
         guard let raw = try? await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient),
               let links = raw as? [[String: Any]] else { return nil }
-        return links.compactMap { link in
+        let icons: [IconLink] = links.compactMap { link in
             guard let href = link["href"] as? String, let u = URL(string: href) else { return nil }
             return IconLink(url: u, rel: link["rel"] as? String ?? "", sizes: link["sizes"] as? String ?? "")
         }
+        return icons.isEmpty ? nil : icons
     }
 
     /// The home page's `<link>` icons, fetched without the page; nil when it ends on another host.
@@ -1019,28 +1093,43 @@ public final class PageSession: NSObject, Identifiable {
         }
     }
 
-    /// The best tab icon: a regular icon over an Apple touch icon (a home-screen tile, often a
-    /// wordmark on a square), the smallest at least 32 px (crisp at 2x), else the largest. Mask
-    /// icons (one colour) are skipped.
-    private func bestIcon(_ links: [IconLink]) async -> PlatformImage? {
-        struct Candidate { let url: URL; let touch: Bool; let size: Int }
+    /// Albor (owner, 19 Dec 2026): Chromium's choice (select_favicon_frames.cc). Every declared
+    /// icon (home-screen icons only when nothing else loads) is downloaded and judged by its
+    /// real pixels: a vector first, then the smallest at or above the target, then the largest
+    /// below it; the winner is kept at full resolution, never stretched.
+    private func bestIcon(_ links: [IconLink]) async -> (image: PlatformImage, url: URL)? {
+        struct Candidate { let url: URL; let touch: Bool }
+        var seen = Set<URL>()
         let candidates: [Candidate] = links.compactMap { link in
             let words = link.rel.split(whereSeparator: { $0 == " " || $0 == "\t" })
             let touch = words.contains { $0.hasPrefix("apple-touch-icon") }
             guard words.contains("icon") || touch else { return nil }
-            guard ["http", "https", "data"].contains(link.url.scheme ?? "") else { return nil }
-            let sizes = link.sizes.split(separator: " ").compactMap { Int($0.split(separator: "x").first ?? "") }
-            return Candidate(url: link.url, touch: touch, size: sizes.max() ?? 0)
+            guard ["http", "https", "data"].contains(link.url.scheme ?? ""), seen.insert(link.url).inserted else { return nil }
+            return Candidate(url: link.url, touch: touch)
         }
-        func rank(_ c: Candidate) -> (Int, Int) {
-            // Unknown size: assume a usual 32. Sizes ≥ 32 by smallest first, then smaller ones by largest.
-            let s = c.size == 0 ? 32 : c.size
-            return (c.touch ? 1 : 0, s >= 32 ? s : 10_000 - s)
+        let isPrivate = isPrivate
+        func load(_ group: [Candidate]) async -> [(url: URL, image: PlatformImage, pixels: Int)] {
+            await withTaskGroup(of: (URL, PlatformImage, Int)?.self) { tasks in
+                for c in group.prefix(8) {
+                    tasks.addTask {
+                        guard let data = await Self.downloadData(from: c.url, isPrivate: isPrivate),
+                              let master = AlborFaviconPixels.master(from: data) else { return nil }
+                        return (c.url, master.image, master.pixels)
+                    }
+                }
+                var out: [(url: URL, image: PlatformImage, pixels: Int)] = []
+                for await r in tasks { if let r { out.append((url: r.0, image: r.1, pixels: r.2)) } }
+                return out
+            }
         }
-        for candidate in candidates.sorted(by: { rank($0) < rank($1) }) {
-            if let image = await Self.downloadImage(from: candidate.url, isPrivate: isPrivate) { return image }
+        func pick(_ loaded: [(url: URL, image: PlatformImage, pixels: Int)]) -> (image: PlatformImage, url: URL)? {
+            let target = AlborFaviconPixels.targetPixels
+            func rank(_ p: Int) -> (Int, Int) { p == .max ? (0, 0) : p >= target ? (1, p) : (2, -p) }
+            let best = loaded.min { rank($0.pixels) < rank($1.pixels) }
+            return best.map { (image: $0.image, url: $0.url) }
         }
-        return nil
+        if let found = pick(await load(candidates.filter { !$0.touch })) { return found }
+        return pick(await load(candidates.filter { $0.touch }))
     }
 
     private static func fetchFaviconImage(for url: URL) async -> PlatformImage? {
@@ -1049,7 +1138,9 @@ public final class PageSession: NSObject, Identifiable {
                 .fetchFaviconURLs()
                 .download()
                 .largest()
-            return favicon.image?.image
+            guard let image = favicon.image?.image else { return nil }
+            // Albor (19 Dec 2026): the largest frame inside, as every other icon path keeps it.
+            return image.tiffRepresentation.flatMap { AlborFaviconPixels.master(from: $0)?.image } ?? image
         } catch {
             return nil
         }
@@ -1070,11 +1161,17 @@ public final class PageSession: NSObject, Identifiable {
     }()
 
     private static func downloadImage(from url: URL, isPrivate: Bool) async -> PlatformImage? {
+        guard let data = await downloadData(from: url, isPrivate: isPrivate) else { return nil }
+        return AlborFaviconPixels.master(from: data)?.image
+    }
+
+    private static func downloadData(from url: URL, isPrivate: Bool) async -> Data? {
+        if url.scheme == "data" { return try? Data(contentsOf: url) }
         do {
             let session = isPrivate ? privateFaviconSession : URLSession.shared
             let (data, response) = try await session.data(from: url)
             guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else { return nil }
-            return PlatformImage(data: data)
+            return data
         } catch {
             return nil
         }

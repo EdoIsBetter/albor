@@ -11,7 +11,6 @@ struct SidebarResizeView: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(\.nookSettings) private var settings
     @Environment(\.nookUsesDefaultSpaceTheme) private var usesDefaultTheme
-    @Environment(\.colorScheme) private var colorScheme
     @State private var startingWidth: CGFloat = 0
     @State private var drag = SidebarDrag(startingWidth: 0)
     @State private var didHide = false
@@ -21,19 +20,26 @@ struct SidebarResizeView: View {
     /// The floating card's grip: this much of the card's edge, plus `floatingOutset` beyond it.
     static let floatingWidth: CGFloat = 16
     static let floatingOutset: CGFloat = 4
+    /// The pinned sidebar's grip, on the column's page-side edge; the line's centre sits this far from the page.
+    /// Below 0 it lies on the edge itself: over the page's own hairline (its first point) and half a point of the
+    /// sidebar, so the two never read as a double line (owner, 23 Dec 2026).
+    static let pinnedWidth: CGFloat = 8
+    static let pinnedEdgeGap: CGFloat = -0.25
 
     private var indicatorColor: NSColor {
-        if usesDefaultTheme {
-            return NSColor(colorScheme == .dark
-                ? NookDesign.SidebarChrome.defaultResizeDark
-                : NookDesign.SidebarChrome.defaultResizeLight)
-        }
+        // A space without a colour: the chrome's own neutral (gold is kept for the brand).
+        if usesDefaultTheme { return NookDesign.Surface.alborNeutralTint.withAlphaComponent(0.8) }
         return NSColor(browserManager.accentColor).withAlphaComponent(0.8)
     }
 
     var body: some View {
         SidebarResizeHandle(
             color: indicatorColor,
+            // Albor (owner, 18 Dec 2026): on the floating card the line lies on the card's edge itself.
+            // On the pinned sidebar it lies on the page's edge (owner, 23 Dec 2026; it was 1 pt off it).
+            floatingEdgeX: floating
+                ? (settings.sidebarPosition == .right ? Self.floatingOutset : Self.floatingWidth - Self.floatingOutset)
+                : (settings.sidebarPosition == .right ? Self.pinnedEdgeGap : Self.pinnedWidth - Self.pinnedEdgeGap),
             onHover: { windowState.isSidebarResizeHovered = $0 },
             onStart: {
                 guard windowState.isSidebarVisible || floating,
@@ -92,7 +98,7 @@ struct SidebarResizeView: View {
             }
         )
         // Albor (owner, 16 Dec 2026): the floating card's grip is wider; 8 was hard to catch over a page.
-        .frame(width: floating ? Self.floatingWidth : 8)
+        .frame(width: floating ? Self.floatingWidth : Self.pinnedWidth)
         .padding(.vertical, 10)
         .onDisappear {
             windowState.isSidebarResizeHovered = false
@@ -101,8 +107,56 @@ struct SidebarResizeView: View {
     }
 }
 
+/// Albor's width line for the AI panels (owner, 23 Dec 2026): the sidebar's own handle, line and colour.
+struct AlborWidthLine: View {
+    @EnvironmentObject var browserManager: BrowserManager
+    @Environment(\.nookUsesDefaultSpaceTheme) private var usesDefaultTheme
+    @State private var starting: CGFloat = 0
+    @State private var owner = UUID().uuidString
+    /// The grip's width, and where in it the line's centre lies.
+    let grip: CGFloat
+    let lineX: CGFloat
+    @Binding var width: CGFloat
+    let widths: ClosedRange<CGFloat>
+    /// Whether dragging left makes it wider (it stands right of the line).
+    let growsLeft: Bool
+    /// A double click goes back to this.
+    var normal: CGFloat = AlborAIColumn.normalWidth
+
+    private var color: NSColor {
+        (usesDefaultTheme ? NookDesign.Surface.alborNeutralTint : NSColor(browserManager.accentColor)).withAlphaComponent(0.8)
+    }
+
+    var body: some View {
+        SidebarResizeHandle(
+            color: color,
+            floatingEdgeX: lineX,
+            onHover: { _ in },
+            onStart: {
+                guard DragLockManager.shared.startDrag(ownerID: owner) else { return false }
+                starting = width
+                return true
+            },
+            onDrag: { delta, _ in
+                let new = min(max(starting + (growsLeft ? -delta : delta), widths.lowerBound), widths.upperBound)
+                guard new != width else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { width = new }
+            },
+            onEnd: { DragLockManager.shared.endDrag(ownerID: owner) },
+            onReset: { width = min(max(normal, widths.lowerBound), widths.upperBound) }
+        )
+        .frame(width: grip)
+        .padding(.vertical, 10)
+        .accessibilityHidden(true)
+        .onDisappear { DragLockManager.shared.endDrag(ownerID: owner) }
+    }
+}
+
 private struct SidebarResizeHandle: NSViewRepresentable {
     var color: NSColor
+    var floatingEdgeX: CGFloat?
     var onHover: (Bool) -> Void
     var onStart: () -> Bool
     var onDrag: (CGFloat, CGFloat) -> Void
@@ -132,7 +186,18 @@ private struct SidebarResizeHandle: NSViewRepresentable {
             indicator.cornerRadius = 2
             indicator.opacity = 0
             layer?.addSublayer(indicator)
+            #if DEBUG
+            // `width-lines`: every width line shown, for a picture; `width-lines-off` hides them.
+            NotificationCenter.default.addObserver(self, selector: #selector(debugShow(_:)), name: .alborDebugCommand, object: nil)
+            #endif
         }
+
+        #if DEBUG
+        @objc private func debugShow(_ note: Notification) {
+            guard let word = note.object as? String, word.hasPrefix("width-lines") else { return }
+            setIndicatorVisible(word == "width-lines", duration: 0)
+        }
+        #endif
 
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -144,9 +209,44 @@ private struct SidebarResizeHandle: NSViewRepresentable {
         func updateIndicator() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            indicator.frame = bounds.insetBy(dx: max(2, (bounds.width - 4) / 2), dy: 0)
-            indicator.backgroundColor = callbacks?.color.cgColor
+            // Albor (owner, 18 Dec 2026): the same line on the pinned sidebar, on the page's edge.
+            drawEdgeLine(at: callbacks?.floatingEdgeX ?? bounds.midX)
             CATransaction.commit()
+        }
+
+        /// Albor (owner, 18 Dec 2026): a thin line on the edge itself, along the straight run (the handle is inset 10; the cards' corners are
+        /// R = page). 1.5 wide for most of its length, narrowing and fading to nothing over the last
+        /// stretch at each end.
+        private func drawEdgeLine(at edgeX: CGFloat) {
+            let width: CGFloat = 1.5
+            let cornerInset = max(0, NookDesign.Radius.card - 10)
+            let rect = CGRect(x: edgeX - width / 2, y: cornerInset, width: width, height: max(0, bounds.height - cornerInset * 2))
+            indicator.cornerRadius = 0
+            indicator.backgroundColor = callbacks?.color.cgColor
+            indicator.frame = rect
+            // The taper: full width through the middle, curving to a point over the last 18% at each end
+            // (owner: it held its width too briefly as a lens)...
+            let h = rect.height, w = rect.width
+            let t = h * 0.18
+            let lens = CGMutablePath()
+            lens.move(to: CGPoint(x: w / 2, y: 0))
+            lens.addQuadCurve(to: CGPoint(x: w, y: t), control: CGPoint(x: w, y: t * 0.35))
+            lens.addLine(to: CGPoint(x: w, y: h - t))
+            lens.addQuadCurve(to: CGPoint(x: w / 2, y: h), control: CGPoint(x: w, y: h - t * 0.35))
+            lens.addQuadCurve(to: CGPoint(x: 0, y: h - t), control: CGPoint(x: 0, y: h - t * 0.35))
+            lens.addLine(to: CGPoint(x: 0, y: t))
+            lens.addQuadCurve(to: CGPoint(x: w / 2, y: 0), control: CGPoint(x: 0, y: t * 0.35))
+            lens.closeSubpath()
+            let shape = CAShapeLayer()
+            shape.frame = CGRect(origin: .zero, size: rect.size)
+            shape.path = lens
+            // ...and a fade over its last quarter at each end.
+            let fade = CAGradientLayer()
+            fade.frame = shape.frame
+            fade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
+            fade.locations = [0, 0.12, 0.88, 1]
+            fade.mask = shape
+            indicator.mask = fade
         }
 
         override var mouseDownCanMoveWindow: Bool { false }

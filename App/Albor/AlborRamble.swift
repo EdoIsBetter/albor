@@ -269,12 +269,24 @@ final class AlborRamble {
     private func place(_ text: String) {
         guard !text.isEmpty else { return }
         if let field = target, field.window != nil, field.window?.firstResponder === field {
-            field.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            type(text, in: field)
         } else if let field = NSApp.keyWindow?.firstResponder as? NSTextView {
-            field.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            type(text, in: field)
         } else {
             insert?(text)
         }
+    }
+
+    /// At the cursor, spaced and capitalised to follow what is already there.
+    private func type(_ text: String, in field: NSTextView) {
+        let whole = field.string as NSString
+        let cursor = field.selectedRange()
+        var fitted = text
+        if cursor.location != NSNotFound, NSMaxRange(cursor) <= whole.length {
+            fitted = AlborRambleRules.fitted(text, after: whole.substring(to: cursor.location),
+                                             before: whole.substring(from: NSMaxRange(cursor)))
+        }
+        field.insertText(fitted, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     private func reset() {
@@ -306,7 +318,7 @@ final class AlborRamble {
             speech = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
         }
         guard speech == .authorized else {
-            note("Allow Speech Recognition for Albor in System Settings › Privacy & Security.")
+            askPermission("Speech Recognition", pane: "Privacy_SpeechRecognition")
             return false
         }
         var mic = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -315,10 +327,29 @@ final class AlborRamble {
             mic = granted ? .authorized : .denied
         }
         guard mic == .authorized else {
-            note("Allow the Microphone for Albor in System Settings › Privacy & Security.")
+            askPermission("Microphone", pane: "Privacy_Microphone")
             return false
         }
         return true
+    }
+
+    /// A permission macOS won't ask for again (turned off, or refused once): a toast that says which one,
+    /// in full, with a button to the page in System Settings where it's switched on.
+    static func askPermission(_ name: String, pane: String) {
+        let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Albor"
+        AlborToastCenter.shared.post(AlborToast(
+            key: "ramble", windowID: nil, leading: .icon(.mic),
+            title: "Ramble needs \(name)",
+            // Short enough for the toast's one line; the button opens the right page itself.
+            detail: "Switch on \(app) there.",
+            tone: .bad,
+            action: .init(label: "Open Settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+                    NSWorkspace.shared.open(url)
+                }
+            },
+            // Long enough to read a sentence and reach the button.
+            duration: 8))
     }
 
     private enum RambleError: Error { case unavailable, noMicrophone }
@@ -366,7 +397,17 @@ enum AlborRambleTidy {
         // A search of a few words needs no help, and a round trip would only slow it.
         if surface == .search, AlborRambleRules.wordCount(base) <= 8 { return base }
         if AlborRambleRules.wordCount(base) <= 3 { return base }
-        guard let answer = await ai.oneShot(system: system(for: surface), user: "<TRANSCRIPT>\n\(base)\n</TRANSCRIPT>"),
+        let instructions = system(for: surface), said = "<TRANSCRIPT>\n\(base)\n</TRANSCRIPT>"
+        // The provider set up in Albor when there is one, else Apple's model on this Mac: `oneShot` has no answer for that one.
+        guard ai.hasPlainProvider else {
+            for again in [false, true] {
+                guard let answer = await AlborRambleOnDevice.answer(base, surface: surface, words: AlborRambleRules.wordCount(base), again: again)
+                else { return base }
+                if let usable = sane(answer, against: base, surface: surface) { return usable }
+            }
+            return base
+        }
+        guard let answer = await ai.oneShot(system: instructions, user: said),
               let usable = sane(answer, against: base, surface: surface) else { return base }
         return usable
     }
@@ -377,15 +418,29 @@ enum AlborRambleTidy {
         // A fence or tags the model wrapped it in.
         for wrapper in ["<TRANSCRIPT>", "</TRANSCRIPT>", "```"] { text = text.replacingOccurrences(of: wrapper, with: "") }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Quote marks round the whole answer, when what was said had none.
+        for (open, close) in [("\"", "\""), ("“", "”")] where text.count > 2 && text.hasPrefix(open) && text.hasSuffix(close) && !base.hasPrefix(open) {
+            text = String(text.dropFirst().dropLast())
+        }
         guard !text.isEmpty else { return nil }
         // Nothing added: not much longer than what was said.
         let said = Double(AlborRambleRules.wordCount(base)), got = Double(AlborRambleRules.wordCount(text))
         guard got <= said * 1.6 + 6, got >= said * 0.25 else { return nil }
+        // Tidied, not answered: most of its words are ones that were said.
+        let spoken = Set(bareWords(base)), kept = bareWords(text)
+        guard Double(kept.filter(spoken.contains).count) >= Double(kept.count) * 0.6 else { return nil }
         // A refusal or a chatty reply isn't a tidy version.
         let lower = text.lowercased()
         if ["i'm sorry", "i cannot", "i can't", "as an ai", "here is the", "here's the"].contains(where: { lower.hasPrefix($0) }) { return nil }
-        if surface == .search { text = text.replacingOccurrences(of: "\n", with: " ") }
+        if surface == .search {
+            text = text.replacingOccurrences(of: "\n", with: " ")
+            while text.hasSuffix(".") { text.removeLast() }
+        }
         return text
+    }
+
+    private static func bareWords(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
     }
 
     static func system(for surface: AlborRambleSurface) -> String {
@@ -395,6 +450,8 @@ enum AlborRambleTidy {
             Correct likely transcription mistakes, grammar, punctuation, capitalisation and spelling, and remove fillers, stutters, \
             repeated words and false starts. Apply spoken self-corrections: when the speaker replaces earlier wording with \
             "scratch that", "actually", "I mean" or "wait no", drop the abandoned wording and keep the corrected one. \
+            It was heard in pieces: a pause can leave a full stop or a capital in the middle of a sentence, or split one sentence \
+            in two. Join what belongs together and capitalise only sentence starts and names. \
             Apply spoken formatting cues such as "new line" and "new paragraph". \
             Do not add facts, answers, opinions, greetings, commentary or context. \
             Reply in the language of the transcript. Return only the result: no labels, no quotes, no explanations, no markdown fences.

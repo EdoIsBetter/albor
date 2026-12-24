@@ -43,20 +43,14 @@ struct SidebarHoverOverlayView: View {
 
                 if hoverManager.isOverlayVisible {
                     SpacesSideBarView()
-                        .spaceThemeAppearance(overlayTheme)
+                        .spaceThemeAppearance(AlborFloatingCard.theme(windowState, browserManager.tabs))
                         .frame(width: windowState.sidebarWidth)
                         .environmentObject(browserManager)
                         .environment(windowState)
                         .environment(commandPalette)
                         .environmentObject(browserManager.gradientColorManager)
                         .frame(maxHeight: .infinity)
-                        // Clip the floating surface, not descendants: the expanded address
-                        // panel is anchored here but deliberately extends over the page.
-                        .environment(\.alborFloatingSidebar, true)
-                        .background {
-                            sidebarBackground
-                                .nookFloatingSurface(in: cardShape)
-                        }
+                        .modifier(AlborFloatingCard())   // Albor: shared with the row of tabs
                         .alwaysArrowCursor(except: nookSettings.sidebarPosition == .left ? .trailing : .leading,
                                            width: SidebarResizeView.floatingWidth - SidebarResizeView.floatingOutset)
                         // Albor: the card resizes from its edge, like the pinned sidebar.
@@ -79,24 +73,5 @@ struct SidebarHoverOverlayView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: nookSettings.sidebarPosition == .left ? .topLeading : .topTrailing)
             // Container remains passive; only overlay/hotspot intercept
         }
-    }
-
-    /// Albor: a first-level card (radius R); the window buttons' tray sits inside it.
-    private var cardShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: NookDesign.Radius.page, style: .continuous)
-    }
-
-    private var overlayTheme: SpaceTheme? {
-        guard !windowState.isIncognito, let spaceID = windowState.spaceID, spaceID != browserManager.tabs.agentSpaceID else { return nil }
-        return browserManager.tabs.space(spaceID)?.theme
-    }
-
-    /// The docked sidebar's own background, so the overlay reads as the same sidebar.
-    private var sidebarBackground: some View {
-        let isAgent = windowState.spaceID != nil && windowState.spaceID == browserManager.tabs.agentSpaceID
-        // Albor: follows a space swipe like the window does.
-        return AlborSpaceBackground(tabs: browserManager.tabs, isActive: true)
-            .overlay(windowState.isIncognito ? NookDesign.Surface.privateTint : Color.clear)
-            .overlay(Rectangle().fill(NookDesign.Surface.agentGradient).opacity(isAgent ? NookDesign.Surface.agentChromeOpacity : 0))
     }
 }

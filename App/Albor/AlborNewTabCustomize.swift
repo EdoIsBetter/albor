@@ -117,7 +117,7 @@ private struct ShowChip: View {
         let accent = tint.map { NookDesign.Surface.readable($0, minimum: 3) } ?? .accentColor
         Button { on.toggle() } label: {
             HStack(spacing: 4) {
-                if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
+                if on { AlborIcon(.check, size: 11) }
                 Text(title)
             }
             .font(.system(size: 12, weight: .medium))
@@ -161,7 +161,7 @@ private struct ChipFlow: Layout {
 private struct AlborCustomizePage: View {
     @AppStorage(AlborNewTabKeys.background) private var background = AlborNewTabBackground.colour.rawValue
     @AppStorage(AlborNewTabKeys.greeting) private var showGreeting = true
-    @AppStorage(AlborNewTabKeys.shortcuts) private var showShortcuts = true
+    @AppStorage(AlborNewTabKeys.shortcuts) private var showShortcuts = false   // Albor (owner, 19 Dec 2026): a fresh new tab is the field and the clock; the rest is opt-in from Customize.
     @AppStorage(AlborNewTabKeys.note) private var showNote = false
     @AppStorage(AlborNewTabKeys.watermark) private var showWatermark = true
     @AppStorage(AlborNewTabKeys.photoVersion) private var photoVersion = 0
@@ -187,7 +187,7 @@ private struct AlborCustomizePage: View {
                 partLabel("Show")
                 ChipFlow {
                     ShowChip(title: "Greeting", on: $showGreeting)
-                    ShowChip(title: "Favorites", on: $showShortcuts)
+                    ShowChip(title: "Favourites", on: $showShortcuts)
                     ShowChip(title: "Space note", on: $showNote)
                     ShowChip(title: "Corner mark", on: $showWatermark)
                 }
@@ -270,9 +270,9 @@ private enum LayoutSketch {
 private struct AlborCustomizeWidgets: View {
     @AppStorage(AlborWidgetKeys.layout) private var layout = AlborNewTabLayout.quiet.rawValue
     // Read so the gallery redraws when a widget is turned on or off.
-    @AppStorage(AlborWidgetKeys.weather) private var w1 = true
+    @AppStorage(AlborWidgetKeys.weather) private var w1 = false
     @AppStorage(AlborWidgetKeys.today) private var w2 = false
-    @AppStorage(AlborWidgetKeys.focus) private var w3 = true
+    @AppStorage(AlborWidgetKeys.focus) private var w3 = false
     @AppStorage(AlborWidgetKeys.countdown) private var w4 = false
     @AppStorage(AlborWidgetKeys.reading) private var w5 = false
     @Environment(\.alborSpaceTint) private var tint
@@ -369,8 +369,7 @@ private struct PaperTile: View {
                     .background(shape.fill(Color.primary.opacity(0.04)))
                     .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                     .overlay(alignment: .topTrailing) {
-                        Image(systemName: on ? "checkmark" : "plus")
-                            .font(.system(size: 8, weight: .bold))
+                        AlborIcon(on ? .check : .plus, size: 10)
                             .foregroundStyle(on ? .white : .secondary)
                             .frame(width: 16, height: 16)
                             .background(Circle().fill(on ? AnyShapeStyle(accent) : AnyShapeStyle(.background)))

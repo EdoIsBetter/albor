@@ -22,6 +22,10 @@ struct AlborSpaceBackground: View {
     @Environment(BrowserWindowState.self) private var windowState
     let tabs: TabsController
     let isActive: Bool
+    /// The auto-open sidebar: its glass frosts the page under it (SpaceChromeBackground).
+    var overPage = false
+    /// The hidden row of tabs' card, over the toolbar: its glass frosts the desktop.
+    var overBar = false
 
     var body: some View {
         let current = windowState.spaceID
@@ -49,7 +53,8 @@ struct AlborSpaceBackground: View {
         let theme = theme(for: spaceID)
         // Solid in full screen: there is no desktop behind the window to show through.
         SpaceChromeBackground(theme: theme, accent: accent(for: spaceID), isActive: isActive,
-                              blursBehind: !AlborWindowUI.of(windowState.id).fullScreen)
+                              blursBehind: overPage || !AlborWindowUI.of(windowState.id).fullScreen, overPage: overPage,
+                              overBar: overBar && !AlborWindowUI.of(windowState.id).fullScreen)
             .spaceThemeAppearance(theme)
     }
 
@@ -62,8 +67,10 @@ struct AlborSpaceBackground: View {
         return tabs.space(spaceID)?.theme
     }
 
-    private func accent(for spaceID: UUID?) -> Color {
-        if windowState.isIncognito { return SpaceGradient.incognito.primaryColor }
+    private func accent(for spaceID: UUID?) -> Color { Self.accent(of: spaceID, tabs: tabs, incognito: windowState.isIncognito) }
+
+    static func accent(of spaceID: UUID?, tabs: TabsController, incognito: Bool) -> Color {
+        if incognito { return SpaceGradient.incognito.primaryColor }
         guard let spaceID, let hex = tabs.space(spaceID)?.accentHex else { return SpaceGradient.default.primaryColor }
         return SpaceGradient.accent(hex: hex).primaryColor
     }

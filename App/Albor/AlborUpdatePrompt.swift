@@ -59,7 +59,7 @@ struct AlborUpdatePromptOverlay: View {
                     .transition(.scale(scale: 0.94).combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: prompt.windowID == windowState.id)
+        .animation(NookDesign.Motion.spring, value: prompt.windowID == windowState.id)
         .onAppear(perform: claimIfNeeded)
         .onChange(of: waiting) { _, _ in claimIfNeeded() }
         .onChange(of: isFront) { _, _ in claimIfNeeded() }

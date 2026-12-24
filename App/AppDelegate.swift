@@ -76,11 +76,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AlborAppMover.reportFailureIfAny()
+        AlborTabText.clear()   // Albor: text of tabs given to the AI, left by a crash
         #if DEBUG
         AlborDebugSnapshot.start()  // Albor: spacing checks, see App/Albor/AlborDebugSnapshot.swift
         #endif
         setupURLEventHandling()
         setupMouseButtonHandling()
+        // Albor: also on leaving the app, so a crash loses at most the history since then.
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let sessions = self?.browserManager?.tabs.sessions { AlborTabHistory.save(sessions) }
+            }
+        }
         setupSleepWakeHandling()
         startUpdaterWhenReady()
         let didFinishOnboarding = userDefaults.bool(forKey: "settings.didFinishOnboarding")
@@ -246,8 +253,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
         }
         let start = CFAbsoluteTimeGetCurrent()
+        AlborSavedChats.shared.flushSync()   // Albor: saved chats still waiting for their write
+        AlborTabText.clear()   // Albor: text of tabs given to the AI; macOS can skip applicationWillTerminate
         if let manager = browserManager {
             manager.tabs.flushSync()
+            AlborTabHistory.save(manager.tabs.sessions)   // Albor: back/forward history survives quitting
             manager.nookSettings?.flushBoosts()
             do {
                 try manager.modelContext.save()

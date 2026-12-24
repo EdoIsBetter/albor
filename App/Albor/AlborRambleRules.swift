@@ -29,6 +29,7 @@ enum AlborRambleRules {
         text = applySpokenFormatting(text)
         text = tidySpacing(text)
         text = fixPronounI(text)
+        text = lowerStrayCapitals(text)
         switch surface {
         case .search: text = oneLine(text)
         case .notes: text = paragraphs(text)
@@ -163,10 +164,57 @@ enum AlborRambleRules {
     private static func question(_ text: String) -> String {
         var result = text.replacingOccurrences(of: #"\s*\n+\s*"#, with: " ", options: .regularExpression)
         guard let last = result.last, !".!?".contains(last) else { return result }
+        // The last sentence decides: a question said earlier doesn't make this one a question.
         // "what's", "how's", "where's": the word before the apostrophe.
-        let first = result.split(separator: " ").first.map { $0.lowercased().split(separator: "'").first.map(String.init)?.trimmingCharacters(in: .punctuationCharacters) ?? "" } ?? ""
+        let first = (splitSentences(result).last ?? result).split(separator: " ").first.map { $0.lowercased().split(separator: "'").first.map(String.init)?.trimmingCharacters(in: .punctuationCharacters) ?? "" } ?? ""
         result += questionOpeners.contains(first) ? "?" : "."
         return result
+    }
+
+    // MARK: - Joining
+
+    /// Words that are never names, so a capital on one in mid-sentence only means the recogniser began again there.
+    /// Left out: "I", and "will", "may" and "mark", which can be names. Any other word keeps its capital here;
+    /// the model, which reads the whole sentence, settles those.
+    private static let neverNames: Set<String> = [
+        "a", "about", "after", "all", "also", "although", "an", "and", "any", "are", "as", "at", "because", "been", "before",
+        "being", "but", "by", "can", "could", "did", "do", "does", "for", "from", "had", "has", "have", "he", "her", "here",
+        "his", "how", "if", "in", "into", "is", "it", "it's", "its", "just", "like", "maybe", "more", "my", "no", "not", "of",
+        "on", "or", "our", "she", "should", "since", "so", "some", "than", "that", "that's", "the", "their", "them", "then",
+        "there", "these", "they", "this", "those", "though", "to", "until", "was", "we", "were", "what", "when", "where",
+        "which", "while", "who", "why", "with", "without", "would", "you", "your",
+    ]
+
+    /// The same capitals inside one stretch: "you could Then name" -> "you could then name".
+    private static func lowerStrayCapitals(_ text: String) -> String {
+        let regex = try! NSRegularExpression(pattern: #"(?<=[\p{L}\p{N},;] )\p{Lu}[\p{L}'’]*"#)
+        var result = text
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            let word = result[range].lowercased().replacingOccurrences(of: "’", with: "'")
+            if neverNames.contains(word), result[range].dropFirst().allSatisfy({ !$0.isUppercase }), result[range].count > 1 {
+                result.replaceSubrange(range, with: result[range].lowercased())
+            }
+        }
+        return result
+    }
+
+    /// `next` as it reads after `before`: a stray capital goes when the sentence is still running.
+    static func continuing(_ before: String, with next: String) -> String {
+        guard let last = before.last(where: { $0 != " " && $0 != "\t" }), !".!?\n:".contains(last),
+              let first = next.first, first.isUppercase else { return next }
+        let word = next.prefix { $0.isLetter || $0 == "'" || $0 == "’" }.lowercased().replacingOccurrences(of: "’", with: "'")
+        guard neverNames.contains(word) else { return next }
+        return first.lowercased() + next.dropFirst()
+    }
+
+    /// Spoken words as they go in at a cursor, between what is already before and after it.
+    static func fitted(_ spoken: String, after before: String, before after: String = "") -> String {
+        var text = continuing(before, with: spoken)
+        if let last = before.last, !last.isWhitespace, !"([{\"'“‘/".contains(last),
+           let first = text.first, !",.!?;:)".contains(first), !first.isWhitespace { text = " " + text }
+        if let next = after.first, next.isLetter || next.isNumber, text.last?.isWhitespace == false { text += " " }
+        return text
     }
 
     static func wordCount(_ text: String) -> Int { text.split { $0.isWhitespace }.count }
@@ -229,6 +277,6 @@ struct AlborRambleTranscript {
         let a = a.trimmingCharacters(in: .whitespaces), b = b.trimmingCharacters(in: .whitespaces)
         if a.isEmpty { return b }
         if b.isEmpty { return a }
-        return a + " " + b
+        return a + " " + AlborRambleRules.continuing(a, with: b)
     }
 }

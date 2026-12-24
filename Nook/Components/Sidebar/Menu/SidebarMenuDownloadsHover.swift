@@ -27,7 +27,7 @@ struct SidebarMenuHoverDownloads: View {
                     .opacity(shown ? 1 : 0)
                     .blur(radius: shown ? 0 : 4)
                     .animation(
-                        .interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86))
+                        NookDesign.Motion.panel
                             .delay(Double(downloads.count - index) * 0.04),
                         value: shown
                     )

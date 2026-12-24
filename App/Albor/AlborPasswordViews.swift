@@ -4,7 +4,7 @@
 //  Albor
 //
 //  The window's side of saved passwords (see NookWeb/AlborForms.swift): the "Save password?" card
-//  under the toolbar, the account list under a focused sign-in field, and Settings › Passwords.
+//  under the toolbar, the account list under a focused sign-in field, and Settings › Privacy.
 //  Brand v2: thick glass for pop-ups, soft controls, the main action in the space colour.
 //
 
@@ -19,7 +19,7 @@ enum AlborPasswordMetrics {
     static let cardWidth: CGFloat = 320
     static let cardPadding: CGFloat = 16
     /// 8 below the page card's top edge, 8 in from its right: page top 54 + 8, window gap 12 + 8.
-    static let cardTop: CGFloat = AlborLayout.pageTop + 8
+    @MainActor static func cardTop(in windowID: UUID) -> CGFloat { AlborLayout.pageTop(in: windowID) + 8 }
     static let cardTrailing: CGFloat = NookDesign.Chrome.pageInset + 8
     static let pickerMinWidth: CGFloat = 240
     static let pickerRow: CGFloat = 36
@@ -36,7 +36,7 @@ struct AlborPasswordOverlays: View {
             if let save = state.pendingSave, save.window === windowState.window {
                 AlborSavePasswordCard(save: save)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, AlborPasswordMetrics.cardTop)
+                    .padding(.top, AlborPasswordMetrics.cardTop(in: windowState.id))
                     .padding(.trailing, AlborPasswordMetrics.cardTrailing)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -151,12 +151,9 @@ private struct AlborPickerRow: View {
     }
 }
 
-// MARK: - Settings › Passwords
+// MARK: - Settings › Privacy › Saved passwords
 
 struct AlborPasswordsSettingsView: View {
-    @AppStorage(AlborPrefs.Key.offerToSavePasswords) private var offerSave = true
-    @AppStorage(AlborPrefs.Key.fillSignIns) private var fill = true
-    @AppStorage(AlborPrefs.Key.touchIDBeforeFilling) private var touchID = true
     @State private var logins: [AlborLogin] = []
     @State private var query = ""
     @State private var revealed: [String: String] = [:]
@@ -170,24 +167,6 @@ struct AlborPasswordsSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Offer to save passwords", isOn: $offerSave)
-                Toggle("Fill in sign-ins", isOn: $fill)
-                Toggle("Ask for Touch ID before filling", isOn: Binding(
-                    get: { touchID },
-                    set: { enabled in
-                        if enabled { touchID = true; return }
-                        Task { @MainActor in
-                            if await AlborFormsState.authenticate(reason: "turn off verification before filling passwords") {
-                                touchID = false
-                            }
-                        }
-                    }
-                ))
-            } footer: {
-                Text("Passwords are kept in your Mac's keychain, never in a private window. Click a sign-in box and your accounts for the site hang from it.")
-            }
-
-            Section {
                 TextField("Search sites and accounts", text: $query)
                 if shown.isEmpty {
                     Text(logins.isEmpty ? "Nothing saved yet. Sign in somewhere and choose Save." : "Nothing matches.")
@@ -197,6 +176,8 @@ struct AlborPasswordsSettingsView: View {
                 }
             } header: {
                 Text(logins.count == 1 ? "1 password" : "\(logins.count) passwords")
+            } footer: {
+                Text("Kept in your Mac's keychain, and never used in a private window. Click a sign-in box and your accounts for the site hang from it.")
             }
 
             if !never.isEmpty {
@@ -212,7 +193,7 @@ struct AlborPasswordsSettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
         .onAppear(perform: reload)
     }
 

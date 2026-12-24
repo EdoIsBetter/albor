@@ -3,7 +3,7 @@
 //  AlborToasts.swift
 //  Albor
 //
-//  Toasts at the top centre of the page (owner, 5 Dec 2026): what just happened out of sight,
+//  Toasts at the top centre of the page (owner, 5 Dec 2026; since 24 Dec across the toolbar's lower edge): what just happened out of sight,
 //  and a click to act on it. One queue for the window: hovering pauses the timer, a repeat of
 //  the same kind updates the toast in place (with a count), at most three show at once.
 //  The look and motion are `alborToastSurface` / `.alborToast` (NookUI, AlborToastStyle.swift),
@@ -50,6 +50,8 @@ struct AlborToast: Identifiable {
     var detail: String?
     /// The detail follows this tab's title while its page loads.
     var detailItem: UUID?
+    /// Sentences to read whole: the detail goes over up to three lines.
+    var wraps = false
     var tone: Tone = .neutral
     var action: Action?
     /// 0...1: a thin line under the title that fills as the work goes (a language download).
@@ -83,6 +85,9 @@ final class AlborToastCenter {
     @ObservationIgnored private var timers: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var deadlines: [UUID: Date] = [:]
     @ObservationIgnored private var paused: [UUID: TimeInterval] = [:]
+    /// What holds each paused toast. It goes on when nothing does.
+    private enum Hold { case pointer, drag }
+    @ObservationIgnored private var holds: [UUID: Set<Hold>] = [:]
 
     /// Shows `toast`, or updates the one with its key; `counting` adds one to its count.
     func post(_ toast: AlborToast, counting: Bool = false) {
@@ -102,6 +107,7 @@ final class AlborToastCenter {
         timers.removeValue(forKey: id)?.cancel()
         deadlines[id] = nil
         paused[id] = nil
+        holds[id] = nil
         toasts.removeAll { $0.id == id }
     }
 
@@ -114,8 +120,17 @@ final class AlborToastCenter {
     }
 
     /// Hovering holds a toast; leaving gives it what it had left, and at least a second.
-    func hover(_ id: UUID, _ isHovering: Bool) {
-        if isHovering {
+    func hover(_ id: UUID, _ isHovering: Bool) { hold(id, .pointer, isHovering) }
+    /// So does a drag (AlborToastSwipe), also once the pointer has slipped off the toast.
+    func drag(_ id: UUID, _ isDragging: Bool) { hold(id, .drag, isDragging) }
+
+    private func hold(_ id: UUID, _ reason: Hold, _ on: Bool) {
+        var reasons = holds[id] ?? []
+        let wasHeld = !reasons.isEmpty
+        if on { reasons.insert(reason) } else { reasons.remove(reason) }
+        holds[id] = reasons
+        guard wasHeld == reasons.isEmpty else { return }
+        if on {
             guard let deadline = deadlines[id] else { return }
             timers.removeValue(forKey: id)?.cancel()
             paused[id] = max(deadline.timeIntervalSinceNow, 0)
@@ -341,6 +356,37 @@ struct AlborToastWatchers: ViewModifier {
 
 // MARK: - Views
 
+/// Where the page is, for the toasts: they lie over the toolbar too, so they can't be the page's own overlay.
+struct AlborToastAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// The toasts, placed as Chrome places its own (owner, 24 Dec 2026): centred across the edge between the
+/// toolbar and the page, half over each. With no toolbar above, a small gap into the page. In split view,
+/// over the pane in use.
+struct AlborToastLayer: View {
+    let page: CGRect
+    let hasToolbar: Bool
+    let split: SplitRecord?
+    @Environment(BrowserWindowState.self) private var windowState
+
+    var body: some View {
+        let pane = windowState.selectedItemID.flatMap { split?.frames(in: page.width)[$0] }
+        let width = pane.map { CGFloat($0.width) } ?? page.width
+        AlborToastStack()
+            .environment(\.alborToastRoom, width - 2 * AlborToastMetrics.side)
+            .frame(width: max(width, 0))
+            .offset(x: page.minX + CGFloat(pane?.x ?? 0),
+                    y: page.minY + (hasToolbar ? -AlborToastMetrics.overlap : AlborToastMetrics.top))
+    }
+}
+
+extension EnvironmentValues {
+    /// The width a toast may take: its page's, less the gaps beside it.
+    @Entry var alborToastRoom: CGFloat = .infinity
+}
+
 /// The window's toasts, top centre of the page: Albor's queue, then Nook's older ones.
 struct AlborToastStack: View {
     @EnvironmentObject var browserManager: BrowserManager
@@ -354,20 +400,26 @@ struct AlborToastStack: View {
         VStack(spacing: AlborToastMetrics.gap) {
             ForEach(mine) { toast in
                 AlborToastRow(toast: toast)
+                    .alborToastSwipe(held: { center.drag(toast.id, $0) }) { center.dismiss(toast.id) }
                     .transition(.alborToast)
             }
 
             if browserManager.showTabClosureToast && browserManager.tabClosureToastCount > 0 {
                 TabClosureToast()
+                    .alborToastSwipe { browserManager.hideTabClosureToast() }
+                    .transition(.alborToast)
             }
             // Tidy Downloads rename, in the window it started from
             if let tidied = browserManager.downloadManager.lastTidied, isActive {
                 TidyDownloadToast(download: tidied, downloads: browserManager.downloadManager)
+                    .alborToastSwipe { browserManager.downloadManager.dismissTidyToast() }
                     .transition(.alborToast)
             }
             if windowState.isShowingCopyURLToast {
                 CopyURLToast(title: windowState.copyToastText)
                     .environment(windowState)
+                    .alborToastSwipe { windowState.isShowingCopyURLToast = false }
+                    .transition(.alborToast)
             }
             if windowState.isShowingShortcutConflictToast, let conflictInfo = windowState.shortcutConflictInfo {
                 ShortcutConflictToast(
@@ -376,16 +428,17 @@ struct AlborToastStack: View {
                     nookActionName: conflictInfo.nookActionName
                 )
                 .environment(windowState)
+                .alborToastSwipe { windowState.isShowingShortcutConflictToast = false }
+                .transition(.alborToast)
             }
         }
-        .padding(.top, AlborToastMetrics.top)
-        .padding(.horizontal, AlborToastMetrics.top)
+        .padding(.horizontal, AlborToastMetrics.side)
         .frame(maxWidth: .infinity, alignment: .top)
-        .animation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86)), value: mine.map(\.id))
-        .animation(.smooth(duration: 0.25), value: browserManager.showTabClosureToast)
-        .animation(.smooth(duration: 0.25), value: windowState.isShowingCopyURLToast)
-        .animation(.smooth(duration: 0.25), value: browserManager.downloadManager.lastTidied?.id)
-        .animation(.smooth(duration: 0.25), value: windowState.isShowingShortcutConflictToast)
+        .animation(NookDesign.Motion.panel, value: mine.map(\.id))
+        .animation(NookDesign.Motion.standard, value: browserManager.showTabClosureToast)
+        .animation(NookDesign.Motion.standard, value: windowState.isShowingCopyURLToast)
+        .animation(NookDesign.Motion.standard, value: browserManager.downloadManager.lastTidied?.id)
+        .animation(NookDesign.Motion.standard, value: windowState.isShowingShortcutConflictToast)
     }
 }
 
@@ -395,6 +448,7 @@ struct AlborToastRow: View {
     let toast: AlborToast
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(\.alborSpaceAccent) private var accent
+    @Environment(\.alborToastRoom) private var room
     @State private var hovering = false
 
     private var detail: String? {
@@ -403,6 +457,8 @@ struct AlborToastRow: View {
         }
         return toast.detail
     }
+
+    private var maxWidth: CGFloat { max(0, min(AlborToastMetrics.maxWidth, room)) }
 
     private var tap: (() -> Void)? { toast.onTap ?? toast.action?.run }
 
@@ -425,6 +481,7 @@ struct AlborToastRow: View {
                         .font(NookDesign.Font.caption)
                         .foregroundStyle(.primary.opacity(AlborToastMetrics.detailOpacity))
                         .truncationMode(.middle)
+                        .lineLimit(toast.wraps ? 3 : 1)
                 }
             }
             .lineLimit(1)
@@ -438,7 +495,7 @@ struct AlborToastRow: View {
         .padding(.trailing, toast.action == nil ? AlborToastMetrics.leading : AlborToastMetrics.actionInset)
         .padding(.vertical, AlborToastMetrics.actionInset)
         .frame(minHeight: AlborToastMetrics.minHeight)
-        .frame(maxWidth: AlborToastMetrics.maxWidth)
+        .frame(idealWidth: toast.wraps ? maxWidth : nil, maxWidth: maxWidth)
         .fixedSize(horizontal: true, vertical: false)
         .overlay(NookDesign.Radius.shape(AlborToastMetrics.radius)
             .fill(Color.primary.opacity(hovering && tap != nil ? 0.05 : 0)))
@@ -594,7 +651,7 @@ extension AlborToastCenter {
     func postCopied(_ text: String, windowID: UUID?) {
         post(AlborToast(
             key: "copied", windowID: windowID,
-            leading: .image(NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil) ?? NSImage()),
+            leading: .icon(.copy),
             title: "Copied", detail: text
         ))
     }

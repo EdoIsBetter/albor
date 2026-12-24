@@ -28,7 +28,11 @@ public enum NookDesign {
         public static let xl: CGFloat = 16     // dialog, toast
         public static let xxl: CGFloat = 24    // command palette
         /// The website frame. Concentric with the macOS window corner (about 22) across the 8pt inset.
-        public static let page: CGFloat = 20  // Albor: first-level card radius R (toolbar, page, notes)
+        public static let page: CGFloat = 20  // Albor: first-level card radius R (floating panels, dialogs)
+        /// Albor (owner, 19 Dec 2026): the page card inside the window, concentric with the window's
+        /// own corner: the window measures 17 (continuous), the card sits 6 inside it, 17 − 6 = 11.
+        /// Checked: at 11 the gap stays 5.92–6.01 pt all round the bend; at 10 it thinned to 5.6.
+        public static let card: CGFloat = 11
 
         public static func shape(_ radius: CGFloat) -> RoundedRectangle {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -203,7 +207,9 @@ public enum NookDesign {
         private static let instant = Animation.linear(duration: 0)
         public static var quick: Animation { isReduced ? instant : .easeOut(duration: 0.12) }      // hover, press
         /// A highlight under the pointer shows at once; only leaving fades.
-        public static func hover(_ isOn: Bool) -> Animation? { isOn ? nil : quick }
+        /// Albor: `instant`, not nil. Without an animation SwiftUI adds the rest of a fade still running to the
+        /// new value, so a pointer that left and came straight back lit the row twice as bright.
+        public static func hover(_ isOn: Bool) -> Animation? { isOn ? instant : quick }
         public static let standardDuration: TimeInterval = 0.22          // `standard`, for AppKit animations
         public static var standard: Animation { isReduced ? instant : .smooth(duration: standardDuration) }    // selection, reveal, fold
         public static var settle: Animation { isReduced ? instant : .smooth(duration: 0.6) }       // the separator wave rising and flattening
@@ -213,6 +219,8 @@ public enum NookDesign {
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
         public static let flight = Animation.easeIn(duration: 0.6)       // a download flying from the page to its button
         public static var spring: Animation { isReduced ? instant : .snappy(duration: 0.3) }      // palette, dialog, toast, drag reorder, gesture-tracked motion
+        /// Albor (owner, 22 Dec 2026): the one spring for anything small that appears: toolbar panels, toasts, downloads.
+        public static var panel: Animation { isReduced ? instant : .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86)) }
         public static let pageSettle = Animation.spring(response: 0.25, dampingFraction: 1)  // the space pager's settle, so the dots land with the pages
         public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // library open, close and release, the pager's spring
         public static let libraryRubberBand: CGFloat = 0.55              // resistance past fully open
@@ -232,10 +240,15 @@ public enum NookDesign {
         /// Albor: glass's edge, a touch stronger than a hairline so the blur reads as a pane.
         public static let glassEdge = Color.primary.opacity(0.12)
         public static let unloadedOpacity: Double = 0.55
-        /// A selected favorite tile's fill, as Arc draws it: white, halved in an inactive window.
+        /// A selected favorite tile's fill: white, halved in an inactive window. Albor (owner,
+        /// 19 Dec 2026): 30% in dark, Zen's selected essential (was Arc's 45%).
         public static func favoriteSelectedFill(dark: Bool, dimmed: Bool) -> Color {
-            Color.white.opacity((dark ? 0.45 : 0.8) * (dimmed ? 0.5 : 1))
+            Color.white.opacity((dark ? 0.30 : 0.8) * (dimmed ? 0.5 : 1))
         }
+        /// Albor (owner, 19 Dec 2026): Zen's faint lift under a selected tile in dark mode, 0 0.8 1.5 at 5% black.
+        public static let favoriteSelectedShadowOpacity: Double = 0.05
+        public static let favoriteSelectedShadowRadius: CGFloat = 0.75   // SwiftUI radius ≈ CSS blur / 2
+        public static let favoriteSelectedShadowY: CGFloat = 0.8
         /// Opacity of the blurred favicon behind a favorite tile.
         public static func favoriteGlowOpacity(dark: Bool, hovered: Bool, dimmed: Bool) -> Double {
             if dimmed { return 0 }
@@ -252,6 +265,8 @@ public enum NookDesign {
         public static let caution = Color(hex: "#D9822B")   // amber, kept clear of Dawn gold #EEB048
         public static let bad = Color(hex: "#C9473C")       // brick: failed, destructive
         /// Destructive action fill: the brand's `bad`.
+        /// Albor (owner, 22 Dec 2026): the unread count on a favourite. Its own coral, so `bad` only ever means something is wrong.
+        public static let unread = Color(hex: "#ED544A")
         public static let danger = bad
         public static let scrim = Color.black.opacity(0.4)                 // modal dimming behind a dialog
         public static let privateTint = Color(red: 0.36, green: 0.22, blue: 0.62).opacity(0.38) // private window chrome

@@ -4,7 +4,7 @@
 //  Albor
 //
 //  Brand v2 buttons (docs/albor/brand-v2.md): the main action in the space colour, muted, with
-//  white text; everything else a soft tinted control. 36 tall, 14 pt corners, label 13 semibold.
+//  white text; everything else a plain fill, never an outline (owner, 24 Dec 2026). 36 tall, 14 pt corners, label 13 semibold.
 //
 
 import SwiftUI
@@ -37,9 +37,11 @@ public struct AlborPrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// A secondary action: a soft control in the space colour.
+/// A secondary action. Its fill alone sets it off: no button ever wears an outline, so where a faint one
+/// would not read, the fill is stronger (owner, 24 Dec 2026).
 public struct AlborSecondaryButtonStyle: ButtonStyle {
     @State private var hovering = false
+    @Environment(\.colorScheme) private var scheme
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -50,7 +52,7 @@ public struct AlborSecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, AlborButtonMetrics.horizontalPadding)
             .frame(height: AlborButtonMetrics.height)
             .frame(maxWidth: .infinity)
-            .nookControlSurface(in: shape)
+            .background(Color.primary.opacity(scheme == .dark ? 0.14 : 0.09), in: shape)
             .overlay(shape.fill(configuration.isPressed ? NookDesign.Surface.fillPressed : hovering ? NookDesign.Surface.fill : .clear))
             .contentShape(shape)
             .onHover { hovering = $0 }

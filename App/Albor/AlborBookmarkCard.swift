@@ -49,19 +49,18 @@ struct AlborBookmarkStar: View {
 
     private var saved: AlborBookmark? {
         guard let page else { return nil }
-        return store.bookmark(for: page.url, in: windowState.spaceID)
+        return store.bookmark(for: page.url, in: windowState.bookmarkSpaceID)
     }
 
     var body: some View {
         if page != nil {
             let isSaved = saved != nil
             Button(action: toggleCard) {
-                Image(systemName: isSaved ? "star.fill" : "star")
-                    .font(.system(size: size > 26 ? 13 : 12, weight: .medium))
+                AlborIcon(.star, size: size > 26 ? 14 : 13, filled: isSaved)
                     .foregroundStyle(isSaved ? (starTint.map { NookDesign.Surface.readable($0) } ?? NookDesign.Surface.dawn) : Color.secondary)
                     .frame(width: size, height: size)
-                    .background(NookDesign.Radius.shape(size / 2 - 2).fill(hovering ? NookDesign.Surface.fill : .clear))
-                    .contentShape(NookDesign.Radius.shape(size / 2 - 2))
+                    .background(NookDesign.Radius.shape(TopBarMetrics.fieldButtonRadius).fill(hovering ? NookDesign.Surface.fill : .clear))
+                    .contentShape(NookDesign.Radius.shape(TopBarMetrics.fieldButtonRadius))
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
@@ -77,7 +76,7 @@ struct AlborBookmarkStar: View {
     /// Saves the page if it isn't saved yet, then shows the card; a second press closes it.
     private func toggleCard() {
         if cardFor != nil { cardFor = nil; return }
-        guard let page, let space = windowState.spaceID else { return }
+        guard let page, let space = windowState.bookmarkSpaceID else { return }
         let mark = saved ?? store.addLink(title: page.title, url: page.url, in: space)
         cardFor = mark.id
     }
@@ -104,7 +103,7 @@ struct AlborBookmarkCard: View {
         // 12 padding and gaps, a hairline over the footer.
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             HStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: "star.fill").foregroundStyle(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn))
+                AlborIcon(.star, size: 14, filled: true).foregroundStyle(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn))
                 Text("Bookmark saved")
             }
             .font(NookDesign.Font.title)
@@ -140,10 +139,10 @@ struct AlborBookmarkCard: View {
                         Button("New Folder…") { makingFolder = true }
                     } label: {
                         HStack(spacing: NookDesign.Spacing.md) {
-                            Image(systemName: "folder")
+                            AlborIcon(.folderClosed, size: 14)
                             Text(folderTitle).lineLimit(1)
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(.secondary)
+                            AlborIcon(.chevronsUpDown, size: 12).foregroundStyle(.secondary)
                         }
                         .modifier(CardControl(hoverable: true))
                     }
@@ -290,7 +289,7 @@ struct AlborBookmarkCardOverlay: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let id = ui.bookmarkCardID, let space = windowState.spaceID, let anchor {
+            if let id = ui.bookmarkCardID, let space = windowState.bookmarkSpaceID, let anchor {
                 let star = proxy[anchor]
                 let width = AlborPanelMetrics.width
                 let x = min(max(AlborPanelMetrics.gap, star.midX - width / 2), max(AlborPanelMetrics.gap, proxy.size.width - width - AlborPanelMetrics.gap))
@@ -305,7 +304,7 @@ struct AlborBookmarkCardOverlay: View {
                         .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(x: (star.midX - x) / width, y: 0))
                         .opacity(appeared ? 1 : 0)
                         .onAppear {
-                            withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
+                            withAnimation(NookDesign.Motion.panel) { appeared = true }
                         }
                         .onDisappear { appeared = false }
                         .offset(x: x, y: star.maxY + AlborPanelMetrics.gap)
@@ -342,7 +341,7 @@ struct AlborBookmarkMenuItems: View {
             ForEach(spaces) { space in
                 Menu(space.name) { items(nil, in: space.id) }
             }
-        } else if let space = window.spaceID, !store.children(of: nil, in: space).isEmpty {
+        } else if let space = window.bookmarkSpaceID, !store.children(of: nil, in: space).isEmpty {
             Divider()
             items(nil, in: space)
         }
@@ -387,7 +386,7 @@ struct AlborBookmarksBarView: View {
     static let overflowWidth: CGFloat = 28
 
     var body: some View {
-        let marks = windowState.spaceID.map { AlborBookmarkStore.shared.children(of: nil, in: $0) } ?? []
+        let marks = windowState.bookmarkSpaceID.map { AlborBookmarkStore.shared.children(of: nil, in: $0) } ?? []
         GeometryReader { geo in
             let split = fit(marks, in: geo.size.width)
             HStack(spacing: Self.gap) {
@@ -486,7 +485,7 @@ private struct AlborBookmarkChip: View {
     private var label: some View {
         HStack(spacing: 5) {
             if mark.isFolder {
-                Image(systemName: "folder").font(.system(size: 11)).frame(width: 14, height: 14)
+                AlborIcon(.folderClosed, size: 13).frame(width: 14, height: 14)
             } else if let url = mark.url {
                 HistoryFavicon(url: url).frame(width: 14, height: 14)
             }
@@ -494,7 +493,7 @@ private struct AlborBookmarkChip: View {
                 Text(mark.title).font(.system(size: 11)).lineLimit(1).frame(maxWidth: Self.maxTitle, alignment: .leading)
             }
             if mark.isFolder {
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).frame(width: 8)
+                AlborIcon(.chevronDown, size: 10).frame(width: 8)
             }
         }
         .foregroundStyle(.secondary)

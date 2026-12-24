@@ -59,7 +59,7 @@ struct DownloadPreviewOverlay: View {
         }
         .ignoresSafeArea()
         .onAppear {
-            withAnimation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.88))) { appeared = true }
+            withAnimation(NookDesign.Motion.panel) { appeared = true }
         }
         .onExitCommand(perform: close)
     }
@@ -68,14 +68,14 @@ struct DownloadPreviewOverlay: View {
         let list = downloads.previewable
         let index = list.firstIndex { $0 === download }
         return HStack(spacing: NookDesign.Spacing.sm) {
-            Button("Close", systemImage: "xmark", action: close)
+            Button(action: close) { Label { Text("Close") } icon: { AlborIcon(.close, size: 14) } }
                 .keyboardShortcut(.cancelAction)
                 .alborHelp("Close (Esc)")   // Albor
-            Button("Previous", systemImage: "chevron.left") { step(-1, in: list, from: index) }
+            Button { step(-1, in: list, from: index) } label: { Label { Text("Previous") } icon: { AlborIcon(.back, size: 16) } }
                 .keyboardShortcut(.leftArrow, modifiers: [])
                 .alborHelp("Previous download (←)")   // Albor
                 .disabled(index.map { $0 <= 0 } ?? true)
-            Button("Next", systemImage: "chevron.right") { step(1, in: list, from: index) }
+            Button { step(1, in: list, from: index) } label: { Label { Text("Next") } icon: { AlborIcon(.forward, size: 16) } }
                 .keyboardShortcut(.rightArrow, modifiers: [])
                 .alborHelp("Next download (→)")   // Albor
                 .disabled(index.map { $0 >= list.count - 1 } ?? true)
@@ -109,18 +109,20 @@ struct DownloadPreviewOverlay: View {
                     downloads.moveToTrash(download)
                 }
             } label: {
-                Image(systemName: "ellipsis")
+                Color.clear.frame(width: 16, height: 16)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .fixedSize()
+            // Albor: live icon over the Menu (its label is drawn as a still image)
+            .alborMenuIcon { AlborIcon(.more, size: 16) }
             .alborHelp("More")   // Albor
 
             Button {
                 openExternally()
                 close()
             } label: {
-                Label(openTitle, systemImage: "arrow.up.forward")
+                Label { Text(openTitle) } icon: { AlborIcon(.arrowUpRight, size: 14) }
                     .labelStyle(TitleThenIcon())
                     .font(NookDesign.Font.label)
                     .padding(.horizontal, NookDesign.Spacing.md)

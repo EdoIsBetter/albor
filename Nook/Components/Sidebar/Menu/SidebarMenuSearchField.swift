@@ -29,8 +29,7 @@ struct SidebarMenuSearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(NookDesign.Font.secondary)
+                    AlborIcon(.circleX, size: 14, filled: true)
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)

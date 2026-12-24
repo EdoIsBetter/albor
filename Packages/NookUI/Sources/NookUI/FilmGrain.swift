@@ -16,6 +16,16 @@ import Foundation
 import SwiftUI
 import NookTabsCore
 
+extension SpaceTheme.Overlay {
+    /// The colourways' own materials (AlborTexture-weave, twill, wool, paper).
+    var isAlborMaterial: Bool {
+        switch self {
+        case .weave, .twill, .wool, .paper: true
+        case .grain, .sand, .denim, .tweed, .diamond, .linen: false
+        }
+    }
+}
+
 public struct FilmGrain: View {
     let opacity: Double
     let overlay: SpaceTheme.Overlay
@@ -40,7 +50,7 @@ public struct FilmGrain: View {
             if let tile = tile ?? Self.cache.tileNow(overlay) {
                 // Albor: one texture pixel to two screen pixels on a Retina display. At one to one
                 // the four textures were the same faint fuzz, and picking one seemed to do nothing.
-                Image(decorative: tile, scale: scale ?? (overlay == .grain ? displayScale : max(1, displayScale / 2)))
+                Image(decorative: tile, scale: scale ?? (overlay == .grain || overlay.isAlborMaterial ? displayScale : max(1, displayScale / 2)))
                     .resizable(resizingMode: .tile)
                     .blendMode(blend)
                     .opacity(opacity)
@@ -80,6 +90,9 @@ public struct FilmGrain: View {
     private static let cache = Cache()
 
     /// Makes a texture ahead of drawing (debug renders, which run no `.task`). True when it exists.
+    /// The tile itself, for a swatch.
+    static func image(_ overlay: SpaceTheme.Overlay) -> CGImage? { cache.tileNow(overlay) }
+
     public static func prepare(_ overlay: SpaceTheme.Overlay) async -> Bool { await cache.load(overlay) != nil }
     public static func isReady(_ overlay: SpaceTheme.Overlay) -> Bool { cache.tile(overlay) != nil }
 
@@ -100,7 +113,8 @@ public struct FilmGrain: View {
         #if os(macOS)
         guard let image = NSImage(named: "AlborTexture-\(overlay.rawValue)"),
               let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        if overlay == .grain { return source }
+        // The materials are already specks around a middle grey, drawn at two pixels a point.
+        if overlay == .grain || overlay.isAlborMaterial { return source }
         let w = source.width, h = source.height, rowBytes = w * 4
         var px = [UInt8](repeating: 0, count: rowBytes * h)
         guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: rowBytes,
@@ -143,7 +157,7 @@ public struct FilmGrain: View {
         case .grain:
             size = 256
             gray = random.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0, kCIInputContrastKey: 1.35])
-        case .sand:
+        case .sand, .weave, .twill, .wool, .paper:
             // Clumped speckle: noise blurred a little, then pushed back to full contrast.
             size = 192
             gray = wrapped(size)

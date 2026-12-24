@@ -30,7 +30,7 @@ struct SiteSearchEntryEditor: View {
                     TextField("Name", text: $name)
                     TextField("Domain (e.g. youtube.com)", text: $domain)
                     TextField("Search URL (use {query})", text: $searchURLTemplate)
-                    TextField("Color Hex (e.g. #E62617)", text: $colorHex)
+                    TextField("Colour code (e.g. #E62617)", text: $colorHex)
                 }
             }
             .formStyle(.grouped)

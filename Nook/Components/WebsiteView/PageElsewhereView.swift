@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct PageElsewhereView: View {
     let title: String
@@ -19,8 +20,7 @@ struct PageElsewhereView: View {
         ZStack {
             Color(nsColor: NookDesign.Surface.alborWin)
             VStack(spacing: NookDesign.Spacing.md) {
-                Image(systemName: "macwindow.on.rectangle")
-                    .font(NookDesign.Font.display)
+                AlborIcon(.window, size: 28)
                     .foregroundStyle(.tertiary)
                 Text("Open in another window")
                     .font(NookDesign.Font.title)

@@ -1,0 +1,176 @@
+
+#### LITERAL COLOURS: 155 in 26 files
+Packages/NookDesign/Sources/NookDesign/NookDesign.swift (28): 251:#4E9A6B; 252:#D9822B; 253:#C9473C; 260:#8E8E93; 263:#FFB000; 263:#FF5A1F; 263:#E5177E; 274:#6B8F72; 274:#2C5242; 274:#1D3A2F; 275:#2F5A47; 275:#23463A…
+App/Albor/AlborIntro.swift (24): 230:1 0.85 0.6; 232:1 0.85 0.6; 768:0.75 0.85 1; 769:0.75 0.85 1; 210:0.02 0.03 0.07; 210:0.05 0.07 0.16; 214:0.14 0.09 0.24; 215:0.45 0.2 0.32; 216:0.96 0.6 0.32; 217:0.36 0.16 0.12; 231:1 0.8 0.55; 251:1 0.8 0.5…
+App/Albor/AlborWidgets.swift (18): 62:124 / 255 196 / 255 250 / 255; 63:124 / 255 196 / 255 250 / 255; 65:0x26 / 255 0x26 / 255 0x26 / 255; 33:0x2F / 255 0x84 / 255 0xE6 / 255; 34:0x4C / 255 0x9B / 255 0xEF / 255; 35:0xEC / 255 0x74 / 255 0x46 / 255; 36:0xF4 / 255 0xB0 / 255 0x4B / 255; 56:1 250 / 255 242 / 255; 56:30 / 255 27 / 255 23 / 255; 62:47 / 255 132 / 255 230 / 255; 64:0xF0 / 255 0x8A / 255 0x4B / 255; 70:1 253 / 255 249 / 255…
+Nook/Components/MiniWindow/MiniWindowButtonStyle.swift (12): 39:5FA8FF; 39:407CFF; 43:4D8FDF; 43:3263D1; 74:4CAF50; 74:388E3C; 78:43A047; 78:2E7D32; 109:F44336; 109:D32F2F; 113:E53935; 113:C62828
+Nook/Components/WebsiteView/NookCornerScene.swift (8): 217:0.95 0.82 0.48; 221:1.0 0.68 0.24; 222:1.0 0.93 0.68; 223:1.0 0.72 0.35; 225:0.98 0.86 0.62; 227:1.0 0.80 0.48; 228:1.0 0.90 0.62; 220:0.2
+Packages/NookUI/Sources/NookUI/Rows/AlborFolderColor.swift (8): 33:0xE2 / 255 0x5F / 255 0x55 / 255; 34:0xE8 / 255 0x8C / 255 0x45 / 255; 35:0x5F / 255 0xAE / 255 0x6E / 255; 36:0x47 / 255 0xA6 / 255 0xA4 / 255; 37:0x55 / 255 0x89 / 255 0xEA / 255; 38:0x98 / 255 0x78 / 255 0xDE / 255; 39:0xDE / 255 0x74 / 255 0xA6 / 255; 40:0x8A / 255 0x8A / 255 0x8A / 255
+Nook/Components/Window/ToolExecutionGlowView.swift (7): 18:BC82F3; 24:BC82F3; 19:C686FF; 20:8D9FFF; 21:F5B9EA; 22:FF6778; 23:FFBA71
+App/Albor/AlborNewTabCustomize.swift (6): 213:0.62 0.71 0.79; 213:0.8 0.83 0.84; 214:0.56 0.61 0.49; 214:0.25 0.29 0.2; 523:0.97; 523:0.17
+Packages/NookUI/Sources/NookUI/Settings/AlborAgentConnect.swift (6): 203:0.85 0.47 0.34; 203:0.76 0.38 0.27; 204:0.2 0.2 0.2; 204:0.05 0.05 0.05; 205:0.26 0.52 0.96; 205:0.6 0.4 0.95
+Packages/NookUI/Sources/NookUI/AlborPreviews.swift (4): 70:1 0.37 0.34; 71:1 0.74 0.18; 72:0.16 0.78 0.25; 89:0.89 0.69 0.33
+App/Albor/AlborPaletteFooter.swift (3): 20:0xEE / 255 0xB0 / 255 0x48 / 255; 19:0xF2 / 255 0xB9 / 255 0x5A / 255; 22:0x2A / 255 0x1C / 255 0x05 / 255
+App/Albor/AlborFocusViews.swift (3): 24:236 / 255 116 / 255 70 / 255; 25:244 / 255 176 / 255 75 / 255; 26:76 / 255 155 / 255 239 / 255
+Nook/Components/WebsiteView/LinkPreviewCard.swift (3): 245:0.96 0.96 0.99; 246:0.84 0.83 0.95; 247:0.58 0.57 0.66
+Nook/Components/Sidebar/Menu/DownloadPreviewOverlay.swift (3): 49:0.97; 43:0.55; 49:0.84
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookEditor.swift (3): 425:0.55; 568:0.55; 425:0.3
+Nook/Components/DevTools/PortraitCaptureView.swift (3): 350:0.6; 351:0.85; 352:0.12
+App/Albor/AlborNewTabPage.swift (2): 22:0xEE / 255 0xB0 / 255 0x48 / 255; 206:0
+Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (2): 394:0.95 0.55 0.3; 394:0.55 0.25 0.6
+Packages/NookUI/Sources/NookUI/FilmGrain.swift (2): 166:1 1 1; 166:0 0 0
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookSlider.swift (2): 12:0.97; 14:0.8
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookControls.swift (2): 270:0.3; 48:0.32
+Nook/Components/Sidebar/URLBarView.swift (2): 375:24.0; 378:75.0
+Packages/NookUI/Sources/NookUI/Settings/YouTube.swift (1): 101:0 0.54 0.36
+Packages/NookUI/Sources/NookUI/Rows/PinnedTabView.swift (1): 133:0.93 0.33 0.29
+Packages/NookUI/Sources/NookUI/Spaces/AlborZenSpaceMark.swift (1): 76:0
+App/Window/WindowView.swift (1): 427:0.16
+
+#### OFF-SCALE FONT SIZES: 28 in 15 files
+App/Albor/AlborAskPage.swift (4): 140:14; 156:14; 168:14; 118:14 semibold
+Packages/NookUI/Sources/NookUI/Settings/AlborSettingsKit.swift (3): 162:12.5; 83:14 medium; 89:13.5 semibold
+App/Albor/AlborFocusViews.swift (2): 94:8 bold; 165:40 light
+App/Albor/AlborNewTabCustomize.swift (2): 373:8 bold; 384:10 semibold
+Nook/Components/Sidebar/Menu/SidebarMenuBookmarksTab.swift (2): 126:10 semibold; 169:10 semibold
+Nook/Components/Sidebar/URLBarView.swift (2): 364:16; 631:16
+Packages/NookUI/Sources/NookUI/Settings/AlborAgentConnect.swift (2): 111:11.5; 142:11.5
+App/Albor/AlborWidgets.swift (2): 554:76 semibold; 555:76 ultraLight
+App/Albor/AlborBookmarkCard.swift (2): 146:10; 497:8 semibold
+Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (2): 314:12.5 semibold; 342:14 bold
+Packages/NookDesign/Sources/NookDesign/NookDesign.swift (1): 157:14
+App/Albor/AlborTopTabs.swift (1): 165:8 bold
+Packages/NookUI/Sources/NookUI/Settings/Appearance.swift (1): 225:12.5
+App/Albor/AlborNewTabPage.swift (1): 331:34 semibold
+Packages/NookUI/Sources/NookUI/Rows/PinnedTabView.swift (1): 129:9.5 bold
+
+#### ON-SCALE FONT SIZES TYPED LITERALLY: 159 in 32 files
+App/Albor/AlborWidgets.swift (40): 215:12 medium; 228:12 medium; 317:12 medium; 352:12 medium; 367:12 medium; 386:12 medium; 402:12 medium; 427:12 medium; 724:12 medium; 758:12 medium; 798:12 medium; 846:12 medium…
+App/Albor/AlborNewTabCustomize.swift (15): 123:12 medium; 69:11 medium; 196:11 medium; 320:11 medium; 418:11 medium; 431:11 medium; 457:11 medium; 100:11; 183:12; 451:13; 474:13; 498:13…
+Packages/NookDesign/Sources/NookDesign/NookDesign.swift (14): 181:12 medium; 178:13 semibold; 182:11 medium; 183:11 semibold; 179:13 medium; 177:15 semibold; 176:22 semibold; 175:17 semibold; 184:9 semibold; 172:48 semibold; 173:28 semibold; 174:20 semibold…
+App/Albor/AlborPasswordViews.swift (9): 68:13 semibold; 91:11; 142:11; 70:12; 87:12; 223:12; 227:12; 140:13; 222:13 medium
+Packages/NookUI/Sources/NookUI/Settings/AlborAgentConnect.swift (9): 63:13 semibold; 121:13 semibold; 64:11; 107:12; 133:12; 82:13; 90:12 semibold; 149:11 bold; 209:15 bold
+App/Albor/AlborPaperWidgets.swift (7): 32:12 medium; 33:13 semibold; 107:11 medium; 363:13 medium; 109:12 semibold; 369:9 bold; 228:11 bold
+Packages/NookUI/Sources/NookUI/Settings/AlborSettingsKit.swift (6): 92:11; 199:11; 201:11; 99:12; 30:11 semibold; 31:11 semibold
+App/Albor/AlborNewTabPage.swift (5): 464:12 medium; 663:11; 712:13; 708:11 semibold; 338:13 medium
+App/Albor/AlborTopTabs.swift (5): 279:11; 306:11; 205:12; 347:12; 164:11 semibold
+App/Albor/AlborAskPage.swift (5): 69:12; 53:13; 120:13; 101:15 semibold; 51:22 semibold
+App/Albor/AlborFocusPanels.swift (4): 97:13 semibold; 126:9 bold; 111:17 semibold; 105:28 light
+Nook/Components/Settings/SettingsWindow.swift (4): 335:11 medium; 337:13; 331:15 semibold; 364:22 semibold
+Nook/Components/Extensions/ExtensionPermissionView.swift (4): 56:13; 140:13; 68:11 semibold; 52:17 semibold
+App/Albor/AlborBookmarkCard.swift (3): 489:11; 494:11; 400:12 semibold
+App/Albor/AlborUpdatePrompt.swift (3): 109:12; 91:13; 89:15 semibold
+App/Albor/AlborBrandViews.swift (3): 132:12; 136:12; 65:15 regular
+App/Albor/AlborIntro.swift (3): 277:15; 401:15; 667:15
+Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (2): 403:13 semibold; 317:11
+Packages/NookUI/Sources/NookUI/AlborButtons.swift (2): 27:13 semibold; 48:13 medium
+App/Albor/AlborFocusViews.swift (2): 259:13; 255:15 semibold
+Nook/Components/Sidebar/SpaceSection/SpaceSwitcherTitle.swift (2): 122:11 semibold; 85:9 bold
+App/Albor/AlborNotes.swift (2): 229:13 medium; 163:9 semibold
+App/Albor/AlborStrictReloadNotice.swift (1): 51:12 medium
+Nook/Components/Sidebar/Menu/SidebarMenu.swift (1): 149:12 medium
+App/Albor/AlborQuickAnswer.swift (1): 243:13 semibold
+App/Window/WindowView.swift (1): 445:11
+Packages/NookUI/Sources/NookUI/Settings/Appearance.swift (1): 257:11
+Packages/NookUI/Sources/NookUI/AlborPreviews.swift (1): 158:12
+App/Albor/AlborPaletteFooter.swift (1): 79:11 semibold
+Packages/NookUI/Sources/NookUI/Rows/SpaceTab.swift (1): 187:11 semibold
+Packages/NookUI/Sources/NookUI/Settings/Boosts.swift (1): 332:20
+Packages/NookUI/Sources/NookUI/Spaces/SpaceIconPicker.swift (1): 26:15 medium
+
+#### LITERAL RADII: 36 in 16 files
+Nook/Components/WebsiteView/NookCornerScene.swift (8): 101:6; 80:1.5; 97:1.5; 61:3; 99:16; 100:7; 70:1; 103:8
+Nook/Components/Sidebar/URLBarView.swift (5): 88:12; 90:12; 376:15; 377:15; 411:7
+Packages/NookUI/Sources/NookUI/AlborPreviews.swift (4): 83:6; 77:3; 62:10; 153:13
+App/Albor/AlborNewTabCustomize.swift (3): 428:6; 262:2; 263:2
+App/Albor/AlborPaperWidgets.swift (3): 376:6; 260:1.5; 362:3
+Packages/NookUI/Sources/NookUI/Settings/AlborSettingsKit.swift (2): 223:6; 213:9
+Nook/Components/Sidebar/SidebarResizeView.swift (2): 141:2; 169:0
+App/Albor/AlborGlanceChip.swift (1): 49:1.5
+App/Albor/AlborWidgets.swift (1): 755:2
+App/Albor/AlborIntro.swift (1): 142:16
+Packages/NookUI/Sources/NookUI/Spaces/SpaceThemeBackground.swift (1): 139:0
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookControls.swift (1): 100:1
+Packages/NookUI/Sources/NookUI/Settings/AlborAgentConnect.swift (1): 207:8
+App/Albor/AlborWeatherIcon.swift (1): 138:2.3
+App/Albor/AlborFocusPanels.swift (1): 91:20
+Nook/ThirdParty/BigUIPaging/Examples/ExampleGridToPageView.swift (1): 173:25.0
+
+#### LITERAL ANIMATIONS: 135 in 38 files
+Packages/NookUI/Sources/NookUI/AlborIcon/AlborIconSpecs.swift (41): 313:.spring(to: 2, stiffness: 250, damping: ; 313:.spring(to: 2, stiffness: 250, damping: ; 314:.spring(to: 2, stiffness: 250, damping: ; 315:.spring(to: 2, stiffness: 250, damping: ; 314:.spring(to: -2, stiffness: 250, damping:; 315:.spring(to: -2, stiffness: 250, damping:; 316:.spring(to: -2, stiffness: 250, damping:; 316:.spring(to: -2, stiffness: 250, damping:; 305:.spring(to: 8, stiffness: 100, damping: ; 308:.spring(to: 8, stiffness: 100, damping: ; 308:.spring(to: 8, stiffness: 100, damping: ; 189:.spring(to: -3, stiffness: 160, damping:…
+Packages/NookDesign/Sources/NookDesign/NookDesign.swift (11): 204:.easeOut(duration: 0.12); 203:.linear(duration: 0); 191:.easeOut(duration: 0.10); 193:.easeOut(duration: tabCloseDuration); 208:.smooth(duration: standardDuration); 209:.smooth(duration: 0.6); 211:.easeInOut(duration: pulseDuration); 214:.easeIn(duration: 0.6); 215:.snappy(duration: 0.3); 216:.spring(response: 0.25, dampingFraction:; 217:Spring(response: 0.25, dampingRatio: 1)
+Packages/NookTabsCore/Sources/NookTabsCore/SpaceTheme.swift (9): 294:.linear(r); 318:.linear(r); 322:.linear(r); 294:.linear(g); 318:.linear(g); 322:.linear(g); 294:.linear(b); 318:.linear(b); 322:.linear(b)
+Packages/NookUI/Sources/NookUI/AlborIcon/AlborIcon.swift (7): 79:Spring(stiffness: k, damping: c, mass: m; 90:Spring(stiffness: k, damping: c, mass: m; 97:Spring(stiffness: k, damping: c, mass: m; 77:.spring(to, k, c, m, delay); 90:.spring(_, k, c, m, delay); 97:.spring(_, k, c, m, _); 339:.easeOut(p)
+App/Albor/AlborToasts.swift (5): 385:.smooth(duration: 0.25); 386:.smooth(duration: 0.25); 387:.smooth(duration: 0.25); 388:.smooth(duration: 0.25); 384:.interpolatingSpring(Spring(response: 0.
+Nook/Managers/BrowserManager/BrowserManager.swift (5): 733:.easeInOut(duration: 0.2); 766:.easeInOut(duration: 0.2); 667:.easeInOut(duration: 0.1); 695:.easeInOut(duration: 0.1); 695:.linear(duration: 0)
+Packages/NookUI/Sources/NookUI/Spaces/SpaceThemeEditor.swift (5): 193:.spring(response: 0.3, dampingFraction: ; 213:.spring(response: 0.3, dampingFraction: ; 221:.spring(response: 0.3, dampingFraction: ; 159:.spring(response: 0.3, dampingFraction: ; 231:.spring(response: 0.35, dampingFraction:
+Packages/NookUI/Sources/NookUI/Spaces/AlborZenSpaceMark.swift (3): 55:.easeInOut(duration: 0.2); 46:.easeInOut(duration: 0.15); 51:.easeInOut(duration: 0.15)
+App/Albor/AlborFocusPanels.swift (3): 220:.easeInOut(duration: 1.4); 222:.easeInOut(duration: 1.4); 231:.easeOut(duration: 1.2)
+Nook/Components/Window/ToolExecutionGlowView.swift (3): 66:.linear(duration: rotation1Duration); 69:.linear(duration: rotation2Duration); 72:.linear(duration: rotation3Duration)
+Nook/Components/WebsiteView/WebsiteLoadingIndicator.swift (3): 134:.spring(response: 0.55, dampingFraction:; 138:.easeOut(duration: 0.13); 249:.easeIn(duration: 0.13)
+Nook/ThirdParty/BigUIPaging/Examples/ExampleGridToPageView.swift (2): 61:.easeInOut(duration: 0.2); 88:.spring(response: 0.4, dampingFraction: 
+Packages/NookWeb/Sources/NookWeb/SearchManager.swift (2): 473:.easeInOut(duration: 0.2); 429:.easeInOut(duration: 0.25)
+Packages/NookUI/Sources/NookUI/Toasts/AlborToastStyle.swift (2): 76:.interpolatingSpring(Spring(response: 0.; 78:.interpolatingSpring(Spring(response: 0.
+App/Albor/AlborPaperWidgets.swift (2): 387:.easeOut(duration: 0.12); 233:.linear(duration: 0.25)
+App/Albor/AlborBookmarkCard.swift (2): 308:.interpolatingSpring(Spring(response: 0.; 322:.interpolatingSpring(Spring(response: 0.
+Nook/Components/Extensions/ExtensionLibraryOverlay.swift (2): 93:.interpolatingSpring(Spring(response: 0.; 120:.interpolatingSpring(Spring(response: 0.
+Nook/Components/Sidebar/Menu/DownloadPreviewOverlay.swift (2): 169:.interpolatingSpring(Spring(response: 0.; 62:.interpolatingSpring(Spring(response: 0.
+App/Albor/AlborBrandViews.swift (2): 79:.easeInOut(duration: 0.85); 91:.easeInOut(duration: 0.85)
+App/Albor/AlborFocusViews.swift (2): 56:.linear(duration: 0.25); 108:.easeInOut(duration: 1.2)
+Nook/Managers/DownloadManager/DownloadManager.swift (2): 570:.smooth(duration: 0.45); 579:.smooth(duration: 0.45)
+App/Window/WindowView.swift (2): 571:.spring(response: 0.5, dampingFraction: ; 889:.easeInOut(duration: 0.3)
+App/Albor/AlborNewTabPage.swift (2): 232:.spring(duration: 0.35, bounce: 0.12); 609:.spring(duration: 0.35, bounce: 0.15)
+Nook/Components/Sidebar/Menu/LibraryOverlay.swift (2): 25:.interpolatingSpring(NookDesign.Motion.l; 40:.interpolatingSpring(NookDesign.Motion.l
+Nook/Managers/ExternalMiniWindowManager/MiniBrowserWindowView.swift (1): 33:.smooth(duration: 0.25)
+Nook/ThirdParty/BigUIPaging/Implementations/PageView/Styles/CardDeckPageViewStyle.swift (1): 99:.smooth(duration: 0.25)
+App/Albor/AlborEdgeChip.swift (1): 140:.easeInOut(duration: 0.15)
+Nook/Managers/HoverSidebarManager/HoverSidebarManager.swift (1): 164:.easeInOut(duration: 0.15)
+Nook/Components/Sidebar/Menu/SidebarMenuDownloadsHover.swift (1): 30:.interpolatingSpring(Spring(response: 0.
+Packages/NookUI/Sources/NookUI/AlborPreviews.swift (1): 167:.easeOut(duration: 0.12)
+Nook/Components/Extensions/ExtensionLibraryButton.swift (1): 21:.interpolatingSpring(Spring(response: 0.
+App/Albor/AlborUpdateChip.swift (1): 109:.linear(duration: gradientAnimationDurat
+Nook/Components/Sidebar/UpdateNotification/SidebarUpdateNotification.swift (1): 132:.linear(duration: gradientAnimationDurat
+App/Albor/AlborUpdatePrompt.swift (1): 62:.spring(response: 0.34, dampingFraction:
+App/Albor/AlborExtensionPanel.swift (1): 249:CASpringAnimation(perceptualDuration: op
+Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (1): 334:.linear(duration: 1)
+Nook/Components/WebsiteView/LinkPreviewCard.swift (1): 317:.easeInOut(duration: 0.8)
+Packages/NookUI/Sources/NookUI/AlborIcon/AlborFolderIcon.swift (1): 30:.spring(response: 0.32, dampingFraction:
+
+#### LITERAL SHADOWS: 52 in 25 files
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagColorWheel.swift (7): 57:1.5; 56:0.25; 58:.zero; 360:isSelected ? 0.3 : 0.18; 370:0.3; 371:4; 372:CGSize(width: 0, height: 1.5)
+App/Albor/AlborIntro.swift (5): 253:color: Color(red: 1, green: 0.7, blue: 0; 317:color: Color(red: 1, green: 0.75, blue: ; 696:color: .black.opacity(dark ? 0.6 : 0.2; 716:color: goldTint.opacity(0.25 + 0.55 * li; 717:color: .black.opacity(dark ? 0.5 : 0.2
+Nook/Components/DevTools/PortraitCaptureView.swift (4): 153:color: .black.opacity(0.3; 288:color: .black.opacity(0.3; 301:color: .black.opacity(0.3; 280:color: .black.opacity(0.28
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagSlidingSwitch.swift (3): 47:1; 48:1.5; 49:CGSize(width: 0, height: -0.5)
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookSlider.swift (3): 88:1; 89:3; 90:CGSize(width: 0, height: 1)
+Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagLookControls.swift (3): 42:1; 43:3; 44:CGSize(width: 0, height: 1)
+App/Albor/AlborExtensionPanel.swift (3): 174:dark ? 0.45 : 0.18; 175:18; 176:CGSize(width: 0, height: -6)
+App/Albor/AlborFocusViews.swift (2): 128:color: .black.opacity(0.12; 137:color: AlborFocusColor.coral.opacity(glo
+App/Albor/AlborPasswordViews.swift (2): 98:color: .black.opacity(0.18; 123:color: .black.opacity(0.16
+Nook/Components/Sidebar/Menu/SidebarMenuSpacesTab.swift (2): 51:color: .black.opacity(0.18; 222:color: .black.opacity(isCurrent ? (schem
+Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (2): 376:color: .black.opacity(0.25; 309:color: .black.opacity(0.35
+Packages/NookDesign/Sources/NookDesign/View+Surface.swift (2): 31:color: .black.opacity(0.20; 32:color: .black.opacity(0.08
+Packages/NookDesign/Sources/NookDesign/NookDesign.swift (2): 453:color: .black.opacity(level == .floating; 456:color: .black.opacity(level == .raised ?
+App/Albor/AlborPaletteFooter.swift (1): 61:color: .black.opacity(0.12
+App/Albor/AlborNotes.swift (1): 236:color: .black.opacity(0.12
+Nook/Components/Sidebar/Menu/SidebarMenu.swift (1): 164:color: .black.opacity(0.12
+Packages/NookUI/Sources/NookUI/NookSwitch.swift (1): 31:color: .black.opacity(0.18
+Packages/NookUI/Sources/NookUI/Spaces/SpaceThemeEditor.swift (1): 157:color: .black.opacity(0.25
+App/Albor/AlborMaterials.swift (1): 25:.inner(color: .black.opacity(dark ? 0.45
+App/Albor/AlborUpdatePrompt.swift (1): 115:color: .black.opacity(0.22
+App/Albor/AlborTopTabs.swift (1): 118:color: .black.opacity(0.06
+Nook/Components/Sidebar/URLBarView.swift (1): 379:color: .black.opacity(colorScheme == .da
+Nook/Components/WebsiteView/WebsiteLoadingIndicator.swift (1): 57:color: lineColor.opacity(line.glow ? 1 :
+Nook/ThirdParty/BigUIPaging/Implementations/PageView/Styles/CardDeckPageViewStyle.swift (1): 55:color: shadow(for: page.index
+Packages/NookUI/Sources/NookUI/Settings/AlborSettingsKit.swift (1): 169:color: .black.opacity(0.15
+
+#### MATERIALS / GLASS: 14 in 10 files
+Packages/NookDesign/Sources/NookDesign/View+Surface.swift (3): 49:thickMaterial; 49:regularMaterial; 124:.regular.interactive(), in: shape)
+App/Albor/AlborFocusPanels.swift (3): 128:regularMaterial; 151:ultraThickMaterial; 149:.regular, in: shape)
+App/Albor/AlborHelp.swift (1): 201:thickMaterial
+Nook/Components/WebsiteView/WebsiteView.swift (1): 35:ultraThickMaterial
+App/Albor/AlborWidgets.swift (1): 111:ultraThinMaterial
+Nook/Managers/LinkPreview/LinkPreviewService.swift (1): 210:bar
+App/Albor/AlborEdgeChip.swift (1): 150:.regular, in: shape)
+App/Albor/AlborPanelSurface.swift (1): 47:.regular, in: shape)
+Packages/NookUI/Sources/NookUI/Rows/PinnedTabView.swift (1): 209:.regular.interactive(), in: shape)
+Packages/NookUI/Sources/NookUI/Toasts/AlborToastStyle.swift (1): 58:.clear, in: shape)

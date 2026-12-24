@@ -82,7 +82,7 @@ struct PinnedGrid: View {
                             }
                         }
                         if !compactSidebar {
-                        Text(isDragging ? "Drop to add a favorite" : "Drag tabs here for favorites")
+                        Text(isDragging ? "Drop to add a favourite" : "Drag tabs here for favourites")
                             .font(NookDesign.Font.caption)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
@@ -173,6 +173,7 @@ private struct PinnedTile: View {
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(WindowRegistry.self) private var windowRegistry
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.alborSystemScheme) private var systemScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.nookSettings) private var settings
     @ObservedObject private var dragSession = NookDragSessionManager.shared
@@ -194,9 +195,11 @@ private struct PinnedTile: View {
             return ThemeRGB(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
         }
         if let theme = space.theme {
-            let resolved = theme.resolve(systemDark: colorScheme == .dark, dimmed: !isActive)
+            let systemDark = (systemScheme ?? colorScheme) == .dark
+            let resolved = theme.resolve(systemDark: systemDark, dimmed: !isActive)
             guard let stop = resolved.stops.first else { return nil }
-            let opacity = reduceTransparency || !settings.themeTranslucency ? 1 : NookDesign.Surface.themeTintOpacity(intensity: theme.intensity)
+            let opacity = reduceTransparency || !settings.themeTranslucency ? 1
+                : theme.alborTint(NookDesign.Surface.themeTintOpacity(intensity: theme.intensity), liquid: theme.liquidGlass ?? false, systemDark: systemDark)
             let base = NSColor(srgbRed: stop.r, green: stop.g, blue: stop.b, alpha: 1)
             guard let chrome = blend(base, toward: 1 - opacity) else { return nil }
             return SpaceTheme.tileColors(chrome: chrome, dark: resolved.isDark)
@@ -225,7 +228,7 @@ private struct PinnedTile: View {
                 hasLeftPinnedURL: tabs.hasLeftHome(item.id),
                 onResetToPinnedURL: { tabs.resetToHome(item.id) },
                 colors: tileColors,
-                glowHost: tileColors == nil ? nil : item.url.flatMap(FaviconCache.key),
+                glowURL: tileColors == nil ? nil : item.url,
                 isDimmed: windowRegistry.activeWindowId != windowState.id,
                 action: {
                     FavoritePreview.shared.dismiss()

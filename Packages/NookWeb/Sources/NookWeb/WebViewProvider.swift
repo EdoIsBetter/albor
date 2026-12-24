@@ -8,6 +8,9 @@
 //
 
 import WebKit
+#if os(macOS)
+import AppKit
+#endif
 
 /// A web view that belongs to a `PageSession`. The app's concrete subclass (`FocusableWKWebView`
 /// on macOS) carries the platform's focus, context menu and download behaviour.
@@ -16,6 +19,9 @@ public protocol SessionWebView: AnyObject {
     var owningSession: PageSession? { get set }
     var contextMenuBridge: WebContextMenuBridge? { get set }
     func contextMenuPayloadDidUpdate(_ payload: WebContextMenuPayload?)
+    #if os(macOS)
+    func prepareTextSelectionMenu(_ menu: NSMenu, completion: @escaping (NSMenu) -> Void)
+    #endif
 }
 
 @MainActor

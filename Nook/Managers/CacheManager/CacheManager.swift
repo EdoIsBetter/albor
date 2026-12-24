@@ -96,6 +96,14 @@ class CacheManager: ObservableObject {
         if !records.isEmpty { await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records) }
     }
 
+    /// Albor: removes only the saved copies of pages, pictures and scripts for the site `host`
+    /// belongs to. Cookies, storage and databases stay, so nobody is signed out.
+    static func clearSavedCopies(host: String, in store: WKWebsiteDataStore) async {
+        let copies: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache]
+        let records = await siteRecords(host: host, in: store)
+        if !records.isEmpty { await store.removeData(ofTypes: copies, for: records) }
+    }
+
     /// Clears site data for a specific domain, excluding cookies
     /// to support a "hard refresh" that does not sign the user out.
     func clearCacheForDomainExcludingCookies(_ domain: String) async {

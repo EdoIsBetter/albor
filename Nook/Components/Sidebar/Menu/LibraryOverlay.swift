@@ -215,6 +215,8 @@ struct LibraryPanel: View {
 struct LibrarySwipeSurface: NSViewRepresentable {
     let width: CGFloat
     let onRight: Bool
+    /// Albor: over content that scrolls sideways, every swipe is the content's, even at its end.
+    var scrollsOnly = false
     let onChange: (CGFloat) -> Void
     let onEnd: (_ distance: CGFloat, _ velocity: CGFloat) -> Void
 
@@ -223,6 +225,7 @@ struct LibrarySwipeSurface: NSViewRepresentable {
     func updateNSView(_ view: LibrarySwipeSurfaceView, context: Context) {
         view.width = width
         view.onRight = onRight
+        view.scrollsOnly = scrollsOnly
         view.onChange = onChange
         view.onEnd = onEnd
     }
@@ -231,6 +234,7 @@ struct LibrarySwipeSurface: NSViewRepresentable {
 final class LibrarySwipeSurfaceView: NSView {
     var width: CGFloat = 0
     var onRight = false
+    var scrollsOnly = false
     var onChange: (CGFloat) -> Void = { _ in }
     var onEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
 
@@ -274,7 +278,7 @@ final class LibrarySwipeSurfaceView: NSView {
             travel.height += event.scrollingDeltaY
             // A little hysteresis, then commit to an axis, as Apple's gestures do.
             if abs(travel.width) > NookDesign.Motion.swipeAxisLock, abs(travel.width) > abs(travel.height),
-               let scroller = Self.sidewaysScroller(from: beneath), Self.canScroll(scroller, deltaX: travel.width) {
+               let scroller = Self.sidewaysScroller(from: beneath), scrollsOnly || Self.canScroll(scroller, deltaX: travel.width) {
                 // Albor: scroll first. The content takes this swipe and its momentum.
                 claimed = false
                 forward(event)

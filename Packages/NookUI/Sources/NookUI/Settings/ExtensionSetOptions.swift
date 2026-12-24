@@ -53,14 +53,14 @@ struct ExtensionSetPicker: View {
         if let actions, let defaultSet = actions.defaultExtensionSetID {
             let current = ExtensionSetOptions.current(
                 for: profile, profiles: tabs.profiles, sets: settings.extensionSets, defaultSet: defaultSet)
-            Picker("Extensions", selection: Binding<UUID?>(
-                get: { current },
-                set: { if $0 != current { actions.setExtensionSet(ofProfile: profile, to: $0) } }
-            )) {
-                ForEach(ExtensionSetOptions.options(
-                    for: profile, profiles: tabs.profiles, sets: settings.extensionSets, defaultSet: defaultSet)) {
-                    Text($0.label).tag($0.set)
-                }
+            let options = ExtensionSetOptions.options(
+                for: profile, profiles: tabs.profiles, sets: settings.extensionSets, defaultSet: defaultSet)
+            HStack(spacing: 16) {
+                Text("Extensions").frame(maxWidth: .infinity, alignment: .leading)
+                AlborSettingsPopup("Extensions", options.map { ($0.set, $0.label) }, selection: Binding<UUID?>(
+                    get: { current },
+                    set: { if $0 != current { actions.setExtensionSet(ofProfile: profile, to: $0) } }
+                ))
             }
         }
     }

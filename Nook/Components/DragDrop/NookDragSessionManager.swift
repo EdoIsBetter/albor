@@ -23,6 +23,8 @@ struct DropPosition: Equatable {
     /// `index == rows.count` with `.before` means below every row.
     let index: Int
     let placement: Placement
+    /// Albor: across the top, the folder an `into` drop goes in; `index` is the place still kept free.
+    var folder: UUID? = nil
 }
 
 /// How a zone lays out its items, so a pointer position maps to a `DropPosition`.
@@ -33,6 +35,8 @@ enum DropLayout {
     case rows([Row])
     /// The favorites grid.
     case grid(count: Int, columns: Int)
+    /// Albor: the tabs across the top (`AlborTopTabsRow`), its favourites and open tabs in one zone.
+    case across(AlborAcrossLayout)
 }
 
 extension Notification.Name {
@@ -88,6 +92,16 @@ final class NookDragSessionManager: ObservableObject {
         return cursorScreenLocation.x >= sidebarScreenFrame.minX &&
                cursorScreenLocation.x <= sidebarScreenFrame.maxX
     }
+
+    /// Albor: an open tab's width while tabs are across the top, for the floating card. Nil in the sidebar.
+    var acrossTabWidth: CGFloat?
+    /// A folder is as wide as its name.
+    var acrossFolderWidths: [UUID: CGFloat] = [:]
+    var acrossCardWidth: CGFloat? {
+        acrossTabWidth.map { width in draggedItem.flatMap { acrossFolderWidths[$0.tabId] } ?? width }
+    }
+    /// Where along the dragged tab it was grabbed, 0 to 1.
+    var grabFraction: CGFloat { sourceRowFrame.width > 0 ? grabOffset.x / sourceRowFrame.width : 0.5 }
 
     private var previewWindow: NookDragPreviewWindow?
 
@@ -167,7 +181,8 @@ final class NookDragSessionManager: ObservableObject {
                 guard let view = source.view, let window = view.window, event.window == window else { continue }
                 let localPoint = view.convert(event.locationInWindow, from: nil)
                 // A hidden row, such as one on another space's page, keeps its frame.
-                if !view.isHiddenOrHasHiddenAncestor, view.bounds.contains(localPoint) {
+                // Albor: nor does a tab scrolled out of sight, which can lie under another.
+                if !view.isHiddenOrHasHiddenAncestor, view.bounds.contains(localPoint), view.visibleRect.contains(localPoint) {
                     activeDragSourceId = id
                     mouseDownPoint = event.locationInWindow
                     mouseDownEvent = event
@@ -282,7 +297,7 @@ final class NookDragSessionManager: ObservableObject {
 
     func updateDropPosition(for zone: DropZoneID, layout: DropLayout, localPoint: CGPoint, zoneWidth: CGFloat) {
         guard isDragging else { return }
-        let position = Self.position(in: zone, layout: layout, point: localPoint, width: zoneWidth)
+        let position = position(in: zone, layout: layout, point: localPoint, width: zoneWidth)
         if position != dropPosition {
             let depth = Self.depth(of: position, layout: layout)
             // “After A” and “before B” are the same insertion slot. Only tick
@@ -301,10 +316,18 @@ final class NookDragSessionManager: ObservableObject {
         }
     }
 
+    /// `Self.position`, with what's being dragged: across the top, a tab lands by its middle.
+    func position(in zone: DropZoneID, layout: DropLayout, point: CGPoint, width: CGFloat) -> DropPosition {
+        if case .across(let row) = layout {
+            return row.position(x: point.x, grabbedAt: grabFraction, dragged: draggedItem?.tabId, current: dropPosition)
+        }
+        return Self.position(in: zone, layout: layout, point: point, width: width)
+    }
+
     /// Maps a point (top-left origin, zone-local) to a drop position.
     static func position(in zone: DropZoneID, layout: DropLayout, point: CGPoint, width: CGFloat) -> DropPosition {
         switch layout {
-        case .none:
+        case .none, .across:
             return DropPosition(zone: zone, index: 0, placement: .before)
         case .grid(let count, let columns):
             let cols = max(1, columns)
@@ -364,6 +387,12 @@ final class NookDragSessionManager: ObservableObject {
                     width: max(1, zoneScreenFrame.width - CGFloat(dropDepth) * NookDesign.Spacing.folderIndent),
                     height: NookDesign.Tab.height)
             }
+        }
+        // The row has already made room there, whichever section it is.
+        if case .across(let row) = layout {
+            let place = row.place(of: position, dragged: draggedItem?.tabId)
+            target = CGRect(x: zoneScreenFrame.minX + place.x, y: zoneScreenFrame.midY - NookDesign.Tab.height / 2,
+                            width: place.width, height: NookDesign.Tab.height)
         }
         let generation = dragGeneration
         let complete = { [weak self] in

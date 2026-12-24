@@ -35,9 +35,10 @@ struct ShortcutRecorderView: View {
                     .font(NookDesign.Font.body)
                     .foregroundStyle(isRecording || keyCombination == nil ? .secondary : .primary)
             }
-            .buttonStyle(RectNavButtonStyle())
-            .controlSize(.small)
-            .nookControlSurface(isRecording, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+            .buttonStyle(AlborSettingsButtonStyle())
+            .overlay {
+                if isRecording { NookDesign.Radius.shape(NookDesign.Radius.sm).strokeBorder(.tint, lineWidth: 1.5) }
+            }
         }
         .onDisappear { stopRecording() }
     }

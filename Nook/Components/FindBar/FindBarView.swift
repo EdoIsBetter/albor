@@ -34,9 +34,8 @@ struct FindBarView: View {
                         HStack(spacing: 6) {
                             // Albor (owner, 13 Dec 2026): the soft system grey vanished on the bar's
                             // mid-grey glass. The icon, hint and count use the arrows' full text colour.
-                            Image(systemName: "magnifyingglass")
+                            AlborIcon(.search, size: 14)
                                 .foregroundStyle(.primary)
-                                .font(NookDesign.Font.body)
 
                             TextField("Find in page", text: $findManager.searchText,
                                       prompt: Text("Find in page").foregroundStyle(.primary))
@@ -79,8 +78,7 @@ struct FindBarView: View {
                             Button(action: {
                                 findManager.findPrevious()
                             }) {
-                                Image(systemName: "chevron.up")
-                                    .font(NookDesign.Font.caption)
+                                AlborIcon(.chevronUp, size: 14)
                                     .frame(width: 22, height: 22)
                                     .background(isUpButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
                                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
@@ -97,8 +95,7 @@ struct FindBarView: View {
                             Button(action: {
                                 findManager.findNext()
                             }) {
-                                Image(systemName: "chevron.down")
-                                    .font(NookDesign.Font.caption)
+                                AlborIcon(.chevronDown, size: 14)
                                     .frame(width: 22, height: 22)
                                     .background(isDownButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
                                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
@@ -120,8 +117,7 @@ struct FindBarView: View {
                         Button(action: {
                             findManager.hideFindBar()
                         }) {
-                            Image(systemName: "xmark")
-                                .font(NookDesign.Font.caption)
+                            AlborIcon(.close, size: 13)
                                 .frame(width: 22, height: 22)
                                 .background(isCloseButtonHovered ? Color.secondary.opacity(0.2) : Color.clear)
                                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))

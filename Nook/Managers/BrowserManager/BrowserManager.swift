@@ -6,6 +6,7 @@
 //  Created by Maciek Bagiński on 28/07/2025.
 //
 
+import AlborYabPanel
 import AppKit
 import Combine
 import CoreServices
@@ -429,6 +430,7 @@ class BrowserManager: ObservableObject {
     private var savedSidebarWidth: CGFloat = SidebarWidth.standard
     private let userDefaults = UserDefaults.standard
     private var cancellables: Set<AnyCancellable> = []
+    private var commandSLeftIcons = UserDefaults.standard.bool(forKey: AlborPrefs.Key.commandSIconsOnly)
 
     /// Profiles from before spaces owned their data, read only to seed a first launch that has no
     /// tab files but does have data stores worth keeping. `ProfileEntity` is otherwise unused.
@@ -536,6 +538,31 @@ class BrowserManager: ObservableObject {
             }
         }
 
+        // Albor: the switch is a plain default, written by Settings and the AI's card alike.
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: UserDefaults.standard,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.widenIconStripsIfSwitchedOff()
+            }
+        }
+
+    }
+
+    /// Albor: with "⌘S leaves a strip of icons" turned off, ⌘S no longer brings a strip back out,
+    /// so every window showing one gets its full sidebar again.
+    private func widenIconStripsIfSwitchedOff() {
+        let on = UserDefaults.standard.bool(forKey: AlborPrefs.Key.commandSIconsOnly)
+        guard on != commandSLeftIcons else { return }
+        commandSLeftIcons = on
+        guard !on, let windows = windowRegistry?.windows.values else { return }
+        let wide = UserDefaults.standard.double(forKey: "albor.sidebar.wideWidth")
+        for window in windows where window.sidebarWidth <= SidebarWidth.compactBelow {
+            updateSidebarWidth(CGFloat(wide > SidebarWidth.compactBelow ? wide : 250), for: window)
+        }
+        saveSidebarSettings()
     }
 
     // MARK: - Startup Loading
@@ -674,6 +701,13 @@ class BrowserManager: ObservableObject {
 
     func toggleSidebar(for windowState: BrowserWindowState) {
         let defaults = UserDefaults.standard
+        // Albor (top-tabs plan): across the top, ⌘S hides the row of tabs and the page moves up.
+        if AlborTabLayout.isTop {
+            let ui = AlborWindowUI.of(windowState.id)
+            withAnimation(NookDesign.Motion.standard) { ui.rowHidden.toggle() }
+            defaults.set(ui.rowHidden, forKey: AlborTabLayout.rowHiddenKey)
+            return
+        }
         // Albor: ⌘S makes the column icons only (Settings › Appearance): the tabs stay in sight as
         // a strip of icons, and ⌘S again brings the titles back at their old width.
         if defaults.bool(forKey: AlborPrefs.Key.commandSIconsOnly), windowState.isSidebarVisible {
@@ -716,8 +750,9 @@ class BrowserManager: ObservableObject {
     /// Opens the right column on a dev tab, or closes it when that tab is already showing.
     func toggleDevPanel(_ tab: DevPanelTab) {
         guard nookSettings?.developerModeEnabled == true, let windowState = windowRegistry?.activeWindow else { return }
-        withAnimation(NookDesign.Motion.standard) {
-            if windowState.isSidebarAIChatVisible, windowState.devPanelTab == tab {
+        let closes = windowState.isSidebarAIChatVisible && windowState.devPanelTab == tab
+        withAnimation(YabPanelMotion.panel(open: !closes)) {
+            if closes {
                 windowState.isSidebarAIChatVisible = false
             } else {
                 windowState.devPanelTab = tab
@@ -730,7 +765,7 @@ class BrowserManager: ObservableObject {
     func toggleAISidebar(for windowState: BrowserWindowState) {
         guard nookSettings?.showAIAssistant == true else { return }
 
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(YabPanelMotion.panel(open: !windowState.isSidebarAIChatVisible)) {
             if windowState.isSidebarAIChatVisible {
                 windowState.isSidebarAIChatVisible = false
             } else {
@@ -763,7 +798,7 @@ class BrowserManager: ObservableObject {
 
 
     func toggleTopBarAddressView() {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(NookDesign.Motion.standard) {
             nookSettings?.topBarAddressView.toggle()
         }
     }
@@ -1185,7 +1220,15 @@ class BrowserManager: ObservableObject {
         let windowState = BrowserWindowState()
         windowState.isIncognito = true
         windowState.ephemeralProfile = Profile.createEphemeral()
-        windowState.privateExtensionSetID = windowRegistry.activeWindow.map(ExtensionSetRegistry.shared.setID(for:))
+        let sourceWindow = windowRegistry.activeWindow
+        windowState.privateExtensionSetID = sourceWindow.map(ExtensionSetRegistry.shared.setID(for:))
+        let candidateSpace = sourceWindow.flatMap { $0.isIncognito ? $0.privateSourceSpaceID : $0.spaceID }
+            ?? windowRegistry.mostRecentRegularWindow?.spaceID
+        if let candidateSpace, tabs.space(candidateSpace)?.isAgent != true {
+            windowState.privateSourceSpaceID = candidateSpace
+        } else {
+            windowState.privateSourceSpaceID = tabs.orderedSpaces.first { !$0.isAgent }?.id
+        }
 
         // Registration gives the window its private tree (TabsController.attach). It must happen
         // before the hosting view exists: the sidebar's first render otherwise sees no private

@@ -89,8 +89,7 @@ struct SidebarMenuHistoryTab: View {
                     isShowingFilters.toggle()
                 } label: {
                     HStack(spacing: NookDesign.Spacing.xs) {
-                        Image(systemName: isShowingFilters ? "line.horizontal.3.decrease.circle.fill" : "line.horizontal.3.decrease.circle")
-                            .font(NookDesign.Font.title)
+                        AlborIcon(.listFilter, size: 15, filled: isShowingFilters)
                         Text("Filters")
                             .font(NookDesign.Font.body)
                     }
@@ -126,8 +125,7 @@ struct SidebarMenuHistoryTab: View {
                 .padding()
             } else if groupedHistoryEntries.isEmpty {
                 VStack(spacing: NookDesign.Spacing.md) {
-                    Image(systemName: "clock")
-                        .font(NookDesign.Font.titleLarge)
+                    AlborIcon(.clock, size: 20)
                         .foregroundStyle(.tertiary)
 
                     Text(
@@ -353,12 +351,12 @@ struct HistoryRowView: View {
             if isHovered {
                 HStack(spacing: 0) {
                     Button(action: onDelete) {
-                        Image(systemName: "trash")
+                        AlborIcon(.trash, size: 13)
                     }
                     .help("Remove from history")
 
                     Button(action: onOpenInNewTab) {
-                        Image(systemName: "arrow.uturn.backward")
+                        AlborIcon(.undo, size: 13)
                     }
                     .help("Open in a new tab")
                 }
@@ -404,7 +402,7 @@ struct HistoryFavicon: View {
             // Cancelled when the row scrolls away; the old onAppear Task kept fetching for rows long gone.
             .task(id: FaviconCache.key(for: url)) {
                 guard url.scheme == "http" || url.scheme == "https", let host = FaviconCache.key(for: url) else { return }
-                if let cached = await FaviconCache.shared.cachedImage(for: host) {
+                if let cached = await FaviconCache.shared.cachedImage(forPage: url) {
                     favicon = SwiftUI.Image(platformImage: cached)
                     return
                 }

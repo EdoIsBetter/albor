@@ -16,16 +16,27 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
 
     /// Short on purpose: the default system prompt alone is about 800 tokens of a 4096-token context.
     /// Chosen by a scored eval on the system model; see `docs/superpowers/on-device-chat-eval/`.
-    static let instructions = """
-        You are Albor AI, the assistant in Albor, a web browser, shown in a narrow sidebar beside the page. \
-        You run on this Mac and cannot search or browse the web: when asked to look something up online, say so \
-        in one sentence and offer to open a web search in a new tab. \
-        Reply in the language the person writes in, as briefly as the question allows. \
-        When the question is about the page, answer from the page text you are given, which may be cut off: \
-        when the answer could be further down, use searchInPage before saying the page does not cover it, \
-        and when the page does not say, tell them so. Answer other questions from your own knowledge. \
-        Never make up facts, figures or links. Use a tool only when the person asks you to do something in the browser.
-        """
+    /// Albor (21 Dec 2026): says what to do rather than what it can't, and mentions the page only when one is
+    /// sent. The model opened plain answers with "The page doesn't cover…" and "I cannot search the web…".
+    static func instructions(page: Bool, file: Bool = false) -> String {
+        let aboutFile = file ? "The text of the file or files they attached comes with the message. Answer from it.\u{20}" : ""
+        let aboutPage = page ? """
+            The text of the page they have open comes with the message. Use it only when the message is about that page, \
+            and otherwise don't mention the page. It may be cut off: when the answer could be further down, use searchInPage \
+            before saying the page does not cover it, and when a question about the page isn't answered there, say so.\u{20}
+            """ : ""
+        return """
+            You are Albor AI, the assistant in Albor, a web browser. \
+            Answer the person's message directly, from your own knowledge: questions, writing, translation, ideas. \
+            Start with the answer itself. \
+            Reply in the language the person writes in, as briefly as the question allows. \
+            \(aboutPage)\(aboutFile)Never make up facts, figures or links. Use a tool only when the person asks you to do something in the browser. \
+            When they ask to look something up online, say a web search can do that and offer to open one in a new tab. \
+            When they ask to change something in Albor, or how to, use findSettings: the setting appears under your reply, so say \
+            in one line what it does and that they can change it right there. To find a tab, use findTabs; to find emails, \
+            use findEmails. Never say you changed a setting or switched a tab yourself when the person does it.
+            """
+    }
 
     /// Observable: views reading this update when Apple Intelligence is turned on or off.
     static var isAvailable: Bool {
@@ -42,13 +53,59 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
 
     /// Tools a small model can use in one step. The page is already in the prompt, so the page-reading
     /// tools would only overflow the context, and JavaScript stays with the larger models.
+    /// Albor (21 Dec 2026): getSelectedText is out too. The selection is already in the prompt, and the model
+    /// called it over and over on plain messages, then refused them because its empty result is "untrusted".
     private static let toolNames: Set<String> = [
         "navigateToURL", "clickElement", "fillField", "getInteractiveElements", "searchInPage",
-        "getSelectedText", "getTabList", "switchTab", "createTab", "organizeTabs",
+        "getTabList", "switchTab", "createTab", "organizeTabs",
+        "findSettings", "findTabs", "findEmails",
     ]
+
+    /// Albor: the tools that act on a page, left out when no page is open (the model tried to type its answer into one).
+    static let pageToolNames: Set<String> = ["clickElement", "fillField", "getInteractiveElements", "searchInPage"]
 
     @available(macOS 26, *)
     private static let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+
+    /// Albor (21 Dec 2026): whether the message is about the open page, asked of the model before the answer (about 0.4 s).
+    /// The page is sent whenever that isn't clear: some text is selected, or the model can't say.
+    static func needsPage(_ request: String, previous: String?, pageContext: String) async -> Bool {
+        guard #available(macOS 26, *), !pageContext.contains("\n<selected_text>\n") else { return true }
+        let title = pageContext.components(separatedBy: "<title>").dropFirst().first?
+            .components(separatedBy: "</title>").first?.prefix(150) ?? ""
+        let instructions = """
+            Someone is writing to an assistant beside a web page they have open. Decide whether the message is about that page. \
+            It is when it says "this", "it", "here", "the page", "the article", "the video", "summarize", "translate this", \
+            or asks about something the page's title names, or follows an earlier message about the page. \
+            It isn't when it is a general question or a request that makes sense with no page open. When unsure, answer true.
+            """
+        let earlier = previous.map { "Earlier message: \($0.prefix(200))\n" } ?? ""
+        let answer = try? await LanguageModelSession(model: model, instructions: instructions).respond(
+            to: "Open page: \(title)\n\(earlier)Message: \(request.prefix(600))",
+            generating: AboutPage.self, options: GenerationOptions(sampling: .greedy))
+        return answer?.content.needsPage ?? true
+    }
+
+    /// Albor: whether a later message is about the files attached to the chat before (22 Dec 2026: `needsPage` said yes
+    /// to "What is the capital of Peru?"; this wording got 30 of 30 test messages right, Italian and Dutch ones too).
+    static func needsFiles(_ request: String, previous: String?, files: [AlborAIFiles.File]) async -> Bool {
+        // The open page, by name: never the file.
+        let words = Set(request.lowercased().split { !$0.isLetter }.map(String.init))
+        if !words.isDisjoint(with: ["page", "webpage", "site", "website", "tab", "tabs", "article", "video", "pagina", "sito", "scheda", "articolo"]),
+           words.isDisjoint(with: ["file", "document", "pdf", "documento"]) { return false }
+        guard #available(macOS 26, *) else { return false }
+        let instructions = """
+            Someone attached a file to a chat with an assistant earlier. Decide whether their new message, in any language, is about that file.
+            file: it asks for something the file's text holds, says "the file" or "the document", or carries on from an earlier message about the file.
+            other: anything else: general knowledge, sums, writing, something to do in the browser or its settings, even when it shares a word with the file. A message that carries on from an earlier message about something else is other too.
+            """
+        let start = files.map { "File: \($0.name)\nIts text starts: \($0.text.prefix(600 / files.count))" }.joined(separator: "\n")
+        let earlier = previous.map { "Earlier message: \($0.prefix(200))\n" } ?? ""
+        let answer = try? await LanguageModelSession(model: model, instructions: instructions).respond(
+            to: "\(start)\n\(earlier)New message: \(request.prefix(600))",
+            generating: AboutFile.self, options: GenerationOptions(sampling: .greedy))
+        return answer?.content.subject == .file
+    }
 
     /// Whether the person's own message names what an opening or clicking tool is aimed at. The model
     /// followed instructions planted in page text on every eval run, whatever the prompt said, so a
@@ -104,7 +161,7 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
         tools: [AIToolDefinition],
         onStream: @escaping @Sendable (String) -> Void
     ) async throws -> AIResponse {
-        let instructions = messages.first { $0.role == .system }?.content ?? Self.instructions
+        let instructions = messages.first { $0.role == .system }?.content ?? Self.instructions(page: false)
         let question = messages.last?.content ?? ""
         let browserTools: [any Tool] = try tools.filter { Self.toolNames.contains($0.name) }.map { try BrowserTool($0, run: runTool) }
         let options = GenerationOptions(temperature: config.temperature, maximumResponseTokens: min(config.maxTokens, Self.responseTokens))
@@ -175,6 +232,24 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
     private static func quarterTokens(_ character: Character) -> Int {
         character.unicodeScalars.reduce(0) { $0 + ($1.isASCII ? 1 : 4) }
     }
+}
+
+@available(macOS 26, *)
+@Generable
+private struct AboutPage {
+    @Guide(description: "true when answering needs the open page, false when the message makes sense without it")
+    var needsPage: Bool
+}
+
+/// Albor: `needsFiles`' answer.
+@available(macOS 26, *)
+@Generable
+private struct AboutFile {
+    @Guide(description: "What the new message is about")
+    var subject: Subject
+
+    @Generable
+    enum Subject { case file, other }
 }
 
 // MARK: - Errors

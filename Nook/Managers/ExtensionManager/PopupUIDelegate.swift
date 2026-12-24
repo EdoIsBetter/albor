@@ -26,7 +26,7 @@ class PopupClipboardHandler: NSObject, WKScriptMessageHandler {
     ) {
         // Only the popup's own page: an iframe in it must not write the pasteboard.
         guard message.frameInfo.isMainFrame,
-              ["webkit-extension", "safari-web-extension"].contains(message.frameInfo.securityOrigin.protocol),
+              AlborExtensionOrigin.isExtensionScheme(message.frameInfo.securityOrigin.protocol),
               let text = message.body as? String, !text.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
@@ -117,6 +117,8 @@ class PopupUIDelegate: NSObject, WKUIDelegate {
     var openLink: ((URL) -> Void)?
     /// Albor: the popup asked to close itself (`window.close()`).
     var closePopup: (() -> Void)?
+    /// Albor: the extension whose page this is, told about the sign-in windows it opens.
+    weak var extensionContext: WKWebExtensionContext?
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -127,6 +129,13 @@ class PopupUIDelegate: NSObject, WKUIDelegate {
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        // Albor: a sized popup (a sign-in window) needs its opener, so it gets a real window.
+        if AlborOpenerPopupWindow.isSizedPopup(windowFeatures), AlborOpenerPopupWindow.mayOpen(navigationAction.request.url) {
+            return MainActor.assumeIsolated {
+                AlborOpenerPopupWindow.make(configuration: configuration, windowFeatures: windowFeatures,
+                                            context: extensionContext, url: navigationAction.request.url)
+            }
+        }
         if let url = navigationAction.request.url { openLink?(url) }
         return nil
     }

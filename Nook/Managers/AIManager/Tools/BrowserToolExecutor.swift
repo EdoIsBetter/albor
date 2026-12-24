@@ -42,6 +42,17 @@ class BrowserToolExecutor {
     var planConfirmationHandler: ((_ lines: [String]) async -> Bool)?
     /// Albor: the undo id of the last reorganisation applied, for the reply's Undo button.
     var lastTabUndoID: UUID?
+    /// Albor (Your AI): what the plan about to be confirmed does, counted from the real data, so the approval
+    /// card can say it exactly (closes, newFolders, intoFolders, renames, pins, unpins).
+    var planCounts: [String: Int] = [:]
+    /// Albor: settings and tabs found for the last reply, shown as cards under it.
+    var lastSettingIDs: [String] = []
+    var lastFoundTabs: [AlborFoundTab] = []
+    /// Albor (Your AI): whether this click may happen: the person's rules, the payment limit, or their answer.
+    /// Set for Claude's tools; nil for Albor AI, which keeps its own asking.
+    var approvalHandler: ((_ target: AlborClickTarget) async -> AlborClickAnswer)?
+    /// Albor: the name on the cursor shown where this AI clicks and types; nil shows none (outside AIs).
+    var cursorName: String?
 
     // MARK: - Execute Tool Call
 
@@ -101,6 +112,12 @@ class BrowserToolExecutor {
             result = await executeReorganizeTabs(toolCall.arguments, browserManager: browserManager, windowState: windowState)
         case "organizeTabs":
             result = await executeOrganizeTabs(toolCall.arguments, browserManager: browserManager, windowState: windowState)
+        case "findSettings":
+            result = alborFindSettings(toolCall.arguments)
+        case "findTabs":
+            result = await alborFindTabs(toolCall.arguments, browserManager: browserManager, windowState: windowState)
+        case "findEmails":
+            result = await alborFindEmails(toolCall.arguments, browserManager: browserManager, windowState: windowState)
         case "getSelectedText":
             result = try await executeGetSelectedText(browserManager: browserManager, windowState: windowState)
         case "executeJavaScript":
@@ -239,21 +256,117 @@ class BrowserToolExecutor {
         browserManager.tabs.session(for: webView)?.guardsCommits == true
     }
 
-    /// Runs a click or fill script. On a guarded page the script first only names its target, and
-    /// acts on a second pass when that name commits the person to nothing and is still the same.
-    private func act(_ tool: String, in webView: WKWebView, guarded: Bool, script: (_ dryRun: Bool, _ expected: String?) -> String) async throws -> String {
+    /// What a click or fill script does: names its target, brings it into view and says where it is, or acts on it.
+    private enum Pass: String { case look, point, act }
+
+    /// Runs a click or fill script. It first only names its target; it acts on a later pass, when what it named may
+    /// be pressed and is still the same.
+    private func act(_ tool: String, in webView: WKWebView, guarded: Bool, script: (_ pass: Pass, _ expected: String?) -> String) async throws -> String {
         var expected: String?
-        if guarded {
-            let found = try await webView.evaluateJavaScript(script(true, nil)) as? [String: Any]
+        var paid = 0.0
+        let page = webView.url
+        // Albor: named first also for a rule of the person's (never on this site); secrets are never typed by Your AI.
+        if !guarded, approvalHandler != nil || cursorName != nil {
+            let found = try await webView.evaluateJavaScript(script(.look, nil)) as? [String: Any]
+            if let message = found?["message"] as? String { return message }
+            if approvalHandler != nil, found?["secret"] as? Bool == true {
+                return "Left for the person: passwords and card numbers are filled by Albor, never by an assistant."
+            }
+            let label = found?["label"] as? String ?? ""
+            if tool == "clickElement" {
+                let target = AlborClickTarget(label: label, text: found?["text"] as? String ?? "", site: AlborSiteRules.site(page),
+                                              amount: found?["amount"] as? String ?? "", cardForm: found?["cardForm"] as? Bool ?? false,
+                                              sendsForm: found?["sendsForm"] as? Bool ?? false, link: found?["link"] as? Bool ?? false,
+                                              language: found?["language"] as? String ?? "", sample: found?["sample"] as? String ?? "")
+                if let approvalHandler {
+                    let answer = await approvalHandler(target)
+                    if let refusal = answer.refusal { return refusal }
+                    paid = answer.paid
+                } else if let never = target.never {
+                    return never
+                }
+            }
+            expected = found?["same"] as? String ?? label
+        } else if guarded {
+            let found = try await webView.evaluateJavaScript(script(.look, nil)) as? [String: Any]
             if let message = found?["message"] as? String { return message }
             let label = found?["secret"] as? Bool == true ? nil : found?["label"] as? String
             if let refusal = GuardedTools.refusal(tool: tool, label: label, guarded: true) { return refusal }
-            expected = label
+            expected = found?["same"] as? String ?? label
         }
-        let done = try await webView.evaluateJavaScript(script(false, expected)) as? [String: Any]
-        if done?["changed"] as? Bool == true, let refusal = GuardedTools.refusal(tool: tool, label: nil, guarded: true) { return refusal }
-        return done?["message"] as? String ?? "Done"
+        func changed() -> String {
+            AlborSiteRules.shared.takeBack(paid)
+            return (guarded ? GuardedTools.refusal(tool: tool, label: nil, guarded: true) : nil) ?? "The page changed before acting. Look at it again."
+        }
+        do {
+            // Albor: the cursor goes there first, and the click lands as it presses.
+            if let cursorName, let windowState, let browserManager,
+               let spot = try await webView.evaluateJavaScript(script(.point, expected)) as? [String: Any],
+               let x = spot["x"] as? Double, let y = spot["y"] as? Double {
+                await AlborAICursor.press(CGPoint(x: x, y: y), on: webView, name: cursorName,
+                                          accent: AlborAICursor.accent(windowState, browserManager.tabs))
+            }
+            // The person may have moved on while they were asked.
+            if AlborSiteRules.site(webView.url) != AlborSiteRules.site(page) { return changed() }
+            let done = try await webView.evaluateJavaScript(script(.act, expected)) as? [String: Any]
+            if done?["changed"] as? Bool == true { return changed() }
+            if done?["clicked"] as? Bool != true { AlborSiteRules.shared.takeBack(paid) }
+            return done?["message"] as? String ?? "Done"
+        } catch {
+            // Not taken back: the click may have gone through as the page left.
+            throw error
+        }
     }
+
+    /// The middle of the element's first visible box, inside the window.
+    private static let spotScript = """
+    el => {
+        const box = [...el.getClientRects()].find(r => r.width > 0 && r.height > 0) || el.getBoundingClientRect();
+        const within = (v, max) => Math.min(Math.max(v, 0), max);
+        return { x: within(box.left + box.width / 2, window.innerWidth), y: within(box.top + box.height / 2, window.innerHeight) };
+    }
+    """
+
+    /// What pressing `owner` would pay, after Yab's AgentPermit (Apache-2.0): the amount on the button, else the one
+    /// total named in its dialog, form or page. Whole amounts only; anything unclear or named twice is left empty, and asks.
+    private static let paymentScript = #"""
+    const payment = owner => {
+        const words = node => (node.innerText || node.value || '').trim();
+        const text = words(owner).replace(/\s+/g, ' ').slice(0, 200);
+        const number = "\\d(?:[\\d.,'’ \\u00a0\\u202f]*\\d)?";
+        const money = '(?:(?:[A-Z]{1,3}|Mex)?\\s?[$€£]\\s?' + number + '|' + number + '\\s?[€£$])';
+        const whole = new RegExp('^' + money + '$');
+        const onButton = new RegExp('^(?:[\\p{L} ]*? )?(' + money + ')$', 'u');
+        const tidy = value => value.replace(/\s/g, '');
+        const form = owner.closest('form');
+        const submits = owner.matches('button:not([type=button]):not([type=reset]), input[type=submit], input[type=image]');
+        const cardForm = !!form && submits && !!form.querySelector('[autocomplete^="cc-"], iframe[src*="stripe.com"], iframe[src*="adyen"], iframe[src*="braintree"]');
+        const sendsForm = !!form && submits && (form.method === 'post' || !!form.querySelector('textarea, input[type=email], input[type=password], input[type=tel]'));
+        let amount = '';
+        if (/[$€£]/.test(text)) {
+            const found = text.match(onButton);
+            return { text: text, amount: found ? tidy(found[1]) : '', cardForm: cardForm, sendsForm: sendsForm };
+        }
+        const label = /(order total|grand total|total due|amount due|total to pay|you pay|estimated total|totaalbedrag|totaal te betalen|te betalen|gesamtsumme|gesamtbetrag|total à payer|montant total|importe total|totale ordine|^\s*(?:total|totaal|gesamt|totale)(?![\p{L}\p{N}]))/iu;
+        for (const scope of [owner.closest('[role=dialog], dialog'), form, owner.closest('main, aside'), document.body]) {
+            if (!scope) continue;
+            const lines = (scope.innerText || '').split('\n');
+            const totals = new Set();
+            let named = false, unclear = false;
+            lines.forEach((line, i) => {
+                if (!label.test(line)) return;
+                named = true;
+                const here = line.replace(label, ' ').replace(/^[\s:]+/, '').trim();
+                let below = i + 1;
+                while (below < lines.length && !lines[below].trim()) below++;
+                const value = (here || lines[below] || '').trim();
+                if (whole.test(value)) totals.add(tidy(value)); else unclear = true;
+            });
+            if (named) { if (!unclear && totals.size === 1) amount = [...totals][0]; break; }
+        }
+        return { text: text, amount: amount, cardForm: cardForm, sendsForm: sendsForm };
+    };
+    """#
 
     private func executeClickElement(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async throws -> String {
         guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
@@ -265,7 +378,7 @@ class BrowserToolExecutor {
         guard selector != nil || text != nil else {
             return "Provide either 'selector' (CSS) or 'text' (visible text) to identify the element"
         }
-        return try await act("clickElement", in: webView, guarded: isGuarded(webView, browserManager)) { dryRun, expected in
+        return try await act("clickElement", in: webView, guarded: isGuarded(webView, browserManager)) { pass, expected in
             """
             (function() {
                 const sel = \(selector.map(jsLiteral) ?? "null");
@@ -298,11 +411,19 @@ class BrowserToolExecutor {
                 const owner = el.closest('a, button, input, select, label, [role="button"], [role="link"], [onclick]') || el;
                 const label = [owner, el].flatMap(part => [part.getAttribute('aria-label'), part.textContent, part.value, part.getAttribute('title')])
                     .filter(part => typeof part === 'string' && part.trim()).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 600);
-                if (\(dryRun)) return { label: label };
-                if (expected !== null && label !== expected) return { changed: true };
-                el.scrollIntoView({block: 'center'});
+                \(Self.paymentScript)
+                const pass = '\(pass.rawValue)';
+                const pay = payment(owner);
+                const same = label + '\\n' + pay.amount;
+                if (pass === 'look') return { label: label, same: same, text: pay.text, amount: pay.amount, cardForm: pay.cardForm,
+                    sendsForm: pay.sendsForm, link: owner.matches('a[href]:not([role=button]):not([onclick])') && /^https?:$/.test(owner.protocol) && owner.getAttribute('href').trim()[0] !== '#',
+                    language: (owner.closest('[lang]') || document.documentElement).getAttribute('lang') || '',
+                    sample: (document.body.innerText || '').slice(0, 1500) };
+                if (expected !== null && same !== expected) return { changed: true };
+                el.scrollIntoView({block: 'center', behavior: 'instant'});
+                if (pass === 'point') return (\(Self.spotScript))(el);
                 el.click();
-                return { message: (sel !== null ? 'Clicked element: ' : 'Clicked: ') + (el.textContent || el.value || '').substring(0, 100).trim() };
+                return { clicked: true, message: (sel !== null ? 'Clicked element: ' : 'Clicked: ') + (el.textContent || el.value || '').substring(0, 100).trim() };
             })();
             """
         }
@@ -316,7 +437,7 @@ class BrowserToolExecutor {
         guard let label = args["label"] as? String, !label.isEmpty, let text = args["text"] as? String else {
             return "Provide the field's 'label' and the 'text' to type"
         }
-        return try await act("fillField", in: webView, guarded: isGuarded(webView, browserManager)) { dryRun, expected in
+        return try await act("fillField", in: webView, guarded: isGuarded(webView, browserManager)) { pass, expected in
             """
             (function() {
                 const query = \(jsLiteral(label.lowercased()));
@@ -339,9 +460,11 @@ class BrowserToolExecutor {
                 if (!el) return { message: 'No field found matching: ' + query };
                 const name = nameOf(el);
                 const secret = el.type === 'password' || /cc-|password|one-time-code/.test(el.getAttribute('autocomplete') || '');
-                if (\(dryRun)) return { label: name, secret: secret };
+                const pass = '\(pass.rawValue)';
+                if (pass === 'look') return { label: name, secret: secret };
                 if (expected !== null && name !== expected) return { changed: true };
-                el.scrollIntoView({block: 'center'});
+                el.scrollIntoView({block: 'center', behavior: 'instant'});
+                if (pass === 'point') return (\(Self.spotScript))(el);
                 el.focus();
                 if (el.tagName === 'SELECT') {
                     const wanted = text.trim().toLowerCase();
@@ -651,6 +774,11 @@ class BrowserToolExecutor {
         guard !lines.isEmpty else {
             return "Nothing to change." + (problems.isEmpty ? "" : " " + problems.joined(separator: " "))
         }
+        planCounts = ["closes": closes.count, "newFolders": folders.filter { f in
+                          !tabs.children(of: f.section).contains { $0.isFolder && $0.displayTitle.caseInsensitiveCompare(f.name) == .orderedSame } }.count,
+                      "intoFolders": folders.filter { f in
+                          tabs.children(of: f.section).contains { $0.isFolder && $0.displayTitle.caseInsensitiveCompare(f.name) == .orderedSame } }.count,
+                      "renames": renames.count, "pins": pins.count, "unpins": unpins.count]
         guard await confirm(lines) else { return "The person cancelled the reorganisation; nothing changed." }
 
         let before = tabs.tree

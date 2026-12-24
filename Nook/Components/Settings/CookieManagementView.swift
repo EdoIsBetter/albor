@@ -8,6 +8,7 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct CookieManagementView: View {
     @ObservedObject var cookieManager: CookieManager
@@ -33,21 +34,20 @@ struct CookieManagementView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
+            VStack(spacing: 28) {
                 Form {
                     summarySection
                     filterSection
                 }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
-
-                Divider()
+                .alborSettingsForm()
 
                 entryList
                     .frame(height: entryListHeight)
+                    .alborSettingsCard()
             }
+            .padding(.bottom, 56)
         }
+        .scrollIndicators(.never)
         .navigationTitle("Cookies")
         .onAppear {
             Task {
@@ -111,7 +111,8 @@ struct CookieManagementView: View {
                 }
             }
         }
-        .listStyle(.sidebar)
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
     }
 
     private var flatList: some View {
@@ -125,7 +126,8 @@ struct CookieManagementView: View {
                 }
             }
         }
-        .listStyle(.inset(alternatesRowBackgrounds: true))
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Summary
@@ -146,32 +148,17 @@ struct CookieManagementView: View {
 
     private var filterSection: some View {
         Section("Filter") {
-            TextField("Search", text: $searchText, prompt: Text("Search cookies..."))
-
-            Picker("View", selection: $viewMode) {
-                ForEach(ViewMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Picker("Show", selection: $selectedFilter) {
-                ForEach(CookieFilter.allCases, id: \.self) { filter in
-                    Text(filter.rawValue).tag(filter)
-                }
-            }
-
-            Picker("Sort by", selection: $selectedSort) {
-                ForEach(CookieSortOption.allCases, id: \.self) { option in
-                    Text(option.displayName).tag(option)
-                }
-            }
-
-            Picker("Order", selection: $sortAscending) {
-                Text("Ascending").tag(true)
-                Text("Descending").tag(false)
-            }
-            .pickerStyle(.segmented)
+            AlborPrefRow("Search", trailing: {
+                TextField("Search", text: $searchText, prompt: Text("Search cookies\u{2026}"))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 240)
+            }) { EmptyView() }
+            AlborPrefSegments("View", ViewMode.allCases.map { ($0, $0.rawValue) }, selection: $viewMode)
+            AlborPrefPicker("Show", CookieFilter.allCases.map { ($0, $0.rawValue) }, selection: $selectedFilter)
+            AlborPrefPicker("Sort by", CookieSortOption.allCases.map { ($0, $0.displayName) }, selection: $selectedSort)
+            AlborPrefSegments("Order", [(true, "Ascending"), (false, "Descending")], selection: $sortAscending)
         }
     }
 
@@ -186,7 +173,6 @@ struct CookieManagementView: View {
                     await cookieManager.loadCookies()
                 }
             }
-            .buttonStyle(.bordered)
 
             Menu("Clear Cookies") {
                 Button("Clear Expired") {
@@ -203,7 +189,6 @@ struct CookieManagementView: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
             .fixedSize()
         }
     }

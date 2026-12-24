@@ -567,7 +567,7 @@ public class DownloadManager: NSObject {
     /// The file was named before it was written; once it is complete, offer the undo.
     private func announceTidy(_ download: Download) {
         guard download.renamedFrom != nil else { return }
-        withAnimation(.smooth(duration: 0.45)) { lastTidied = download }
+        withAnimation(NookDesign.Motion.standard) { lastTidied = download }
     }
 
     /// Puts the file back under the name it downloaded with.
@@ -576,7 +576,7 @@ public class DownloadManager: NSObject {
         guard download.state == .completed, let original = download.renamedFrom, let current = download.destinationURL else { return }
         let target = Self.uniqueDestination(for: original, in: current.deletingLastPathComponent())
         guard (try? FileManager.default.moveItem(at: current, to: target)) != nil else { return }
-        withAnimation(.smooth(duration: 0.45)) {
+        withAnimation(NookDesign.Motion.standard) {
             download.destinationURL = target
             download.renamedFrom = nil
         }

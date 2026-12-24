@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Albor colourways</title>
+<style>
+:root{--bg:#f4f4f3;--card:#fff;--ink:#1d1d1f;--ink2:#6a6a6e;--fill:#0000000d}
+[data-theme=dark]{--bg:#161616;--card:#2c2c2c;--ink:#ededed;--ink2:#a0a0a4;--fill:#ffffff12}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,system-ui,sans-serif;padding:32px 32px 72px;max-width:1280px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}h2{font-size:18px;letter-spacing:-.01em;margin:36px 0 2px}p{margin:0;color:var(--ink2);max-width:72ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:12px 20px;padding:16px 32px;margin:0 -32px;align-items:center}
+.seg{display:inline-flex;background:var(--fill);border-radius:10px;padding:2px}.seg button{all:unset;padding:5px 12px;border-radius:8px;cursor:pointer;color:var(--ink2)}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}button:focus-visible{outline:2px solid #6b93c9!important}
+.f{display:flex;align-items:center;gap:8px}.f>span{color:var(--ink2)}.sw{display:inline-flex;gap:6px}.sw button{all:unset;width:22px;height:22px;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 .5px #8886}.sw button.on{outline:2px solid var(--ink);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-top:14px}
+.w{position:relative;height:300px;border-radius:17px;overflow:hidden;isolation:isolate;box-shadow:0 0 0 .5px #0002,0 8px 24px #0002}
+.w>.l{position:absolute;inset:0}.tex{background-repeat:repeat}
+.side{position:absolute;inset:0 34px 0 0;padding:14px 8px 8px}
+.page{position:absolute;top:7px;bottom:7px;right:-20px;width:48px;border-radius:11px;background:var(--pg);box-shadow:0 1px 5px #0003}
+.lights{display:flex;gap:7px;padding:0 5px 14px}.lights i{width:11px;height:11px;border-radius:50%;background:currentColor;opacity:.25}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.tiles i{height:36px;border-radius:12px;background:var(--tile)}
+.row{height:32px;border-radius:12px;padding:0 9px;display:flex;align-items:center;gap:9px;white-space:nowrap}.row i{width:15px;height:15px;border-radius:4.5px;background:currentColor;opacity:.42}.row.sel{background:var(--sel)}
+.q{font-size:11px;padding:10px 9px 4px;color:var(--q)}
+.n{margin-top:8px;display:flex;justify-content:space-between}.n b{font-weight:600}.n span{color:var(--ink2)}
+ul{margin:8px 0 0;padding-left:18px;color:var(--ink2);max-width:80ch}li{margin:3px 0}li b{color:var(--ink);font-weight:600}
+</style></head><body>
+<h1>Albor colourways</h1><p>Four families, from everyday to rich. Glass uses readings taken from this Mac.</p>
+<div class="bar" id="bar"></div><div id="out"></div>
+<h2>The rules behind them</h2>
+<ul><li><b>One hue, two depths.</b> People like pairs of the same hue with clear lightness contrast best.</li>
+<li><b>No olive, no brown.</b> Dark yellow and dark orange are the least liked colours. Warm colourways turn to wine in the dark instead.</li>
+<li><b>Light leans warm, shade leans cool.</b> Each colour shifts hue slightly as it darkens, as in daylight.</li>
+<li><b>Texture belongs to the colour.</b> Denim is indigo, linen is cream. It never changes the average colour.</li></ul>
+<script>const DATA={"today": {"White": {"h": 29.233885192342633, "h2": null, "s": 0, "tone": 1, "cover": 1, "dark": 0, "lightOnly": true}, "Smoke": {"h": 254.97779504170438, "h2": null, "s": 0.12, "tone": 0.05, "cover": 0.7, "dark": 1, "lightOnly": false}, "Stone": {"h": 84.9635682117703, "h2": null, "s": 0.17, "tone": 0.93, "cover": 0.65, "dark": 0, "lightOnly": false}, "Aurora": {"h": 194.76894793196382, "h2": 316.3834971793457, "s": 1, "tone": 0.72, "cover": 0.72, "dark": 0, "lightOnly": false}, "Sunset": {"h": 45.12913956787618, "h2": 4.219914072910034, "s": 1, "tone": 0.72, "cover": 0.72, "dark": 0, "lightOnly": false}, "Lagoon": {"h": 260.81775591497006, "h2": 151.95224785700356, "s": 1, "tone": 0.72, "cover": 0.72, "dark": 0, "lightOnly": false}, "Peach": {"h": 40.53842147632513, "h2": 101.2173973150273, "s": 0.95, "tone": 0.78, "cover": 0.7, "dark": 0, "lightOnly": false}, "Meadow": {"h": 142.4497448252272, "h2": 106.61543345594545, "s": 1, "tone": 0.74, "cover": 0.72, "dark": 0, "lightOnly": false}, "Orchid": {"h": 316.3834971793457, "h2": 8.95875545083364, "s": 1, "tone": 0.74, "cover": 0.72, "dark": 0, "lightOnly": false}, "Glacier": {"h": 238.0905623019545, "h2": 278.89256225279604, "s": 0.9, "tone": 0.8, "cover": 0.68, "dark": 0, "lightOnly": false}, "Citrus": {"h": 101.2173973150273, "h2": 40.53842147632513, "s": 1, "tone": 0.76, "cover": 0.72, "dark": 0, "lightOnly": false}, "Mint": {"h": 151.95224785700356, "h2": 238.0905623019545, "s": 0.95, "tone": 0.78, "cover": 0.7, "dark": 0, "lightOnly": false}, "Ember": {"h": 29.233885192342633, "h2": 57.22699827314273, "s": 1, "tone": 0.62, "cover": 0.78, "dark": 0, "lightOnly": false}, "Rose": {"h": 8.95875545083364, "h2": 28.349788365671618, "s": 0.95, "tone": 0.72, "cover": 0.74, "dark": 0, "lightOnly": false}, "Dusk": {"h": 270.6694123619515, "h2": 4.219914072910034, "s": 1, "tone": 0.2, "cover": 0.8, "dark": 1, "lightOnly": false}, "Ocean": {"h": 263.5169438660321, "h2": 179.84413420718315, "s": 1, "tone": 0.2, "cover": 0.8, "dark": 1, "lightOnly": false}, "Midnight": {"h": 264.1029710254035, "h2": 316.3834971793457, "s": 1, "tone": 0.1, "cover": 0.82, "dark": 1, "lightOnly": false}, "Berry": {"h": 323.84346253684254, "h2": 24.556761235561197, "s": 1, "tone": 0.18, "cover": 0.8, "dark": 1, "lightOnly": false}}, "set": [{"n": "Paper", "l": [[0.975, 0.0, 0], [0.955, 0.0, 0]], "d": [[0.225, 0.0, 0], [0.2, 0.0, 0]], "was": "White"}, {"n": "Stone", "l": [[0.935, 0.013, 88], [0.9, 0.019, 78]], "d": [[0.315, 0.011, 88], [0.28, 0.014, 75]], "was": "Stone"}, {"n": "Slate", "l": [[0.905, 0.013, 250], [0.865, 0.019, 258]], "d": [[0.3, 0.024, 250], [0.262, 0.03, 262]], "was": "Smoke"}, {"n": "Rose", "l": [[0.905, 0.047, 2], [0.878, 0.06, 16]], "d": [[0.318, 0.078, 2], [0.28, 0.084, 14]], "was": "Rose"}, {"n": "Apricot", "l": [[0.915, 0.052, 58], [0.888, 0.064, 46]], "d": [[0.335, 0.07, 52], [0.292, 0.072, 40]], "was": "Peach"}, {"n": "Straw", "l": [[0.935, 0.058, 100], [0.912, 0.07, 90]], "d": [[0.34, 0.055, 100], [0.3, 0.054, 92]], "was": "Citrus"}, {"n": "Meadow", "l": [[0.925, 0.054, 128], [0.895, 0.066, 146]], "d": [[0.325, 0.058, 132], [0.285, 0.062, 148]], "was": "Meadow"}, {"n": "Lagoon", "l": [[0.915, 0.05, 178], [0.885, 0.06, 198]], "d": [[0.322, 0.052, 180], [0.284, 0.048, 204]], "was": "Mint"}, {"n": "Sky", "l": [[0.908, 0.048, 234], [0.876, 0.06, 252]], "d": [[0.315, 0.066, 240], [0.278, 0.084, 256]], "was": "Glacier"}, {"n": "Iris", "l": [[0.892, 0.052, 282], [0.865, 0.066, 295]], "d": [[0.305, 0.098, 282], [0.268, 0.106, 294]], "was": "Dusk"}, {"n": "Orchid", "l": [[0.905, 0.054, 318], [0.878, 0.068, 332]], "d": [[0.315, 0.092, 320], [0.276, 0.094, 334]], "was": "Orchid"}, {"n": "Sunset", "l": [[0.905, 0.062, 68], [0.875, 0.066, 352]], "d": [[0.335, 0.072, 55], [0.282, 0.092, 345]], "was": "Sunset"}, {"n": "Aurora", "l": [[0.92, 0.056, 168], [0.872, 0.062, 290]], "d": [[0.322, 0.054, 172], [0.276, 0.104, 290]], "was": "Aurora"}, {"n": "Dusk", "l": [[0.878, 0.058, 270], [0.89, 0.06, 20]], "d": [[0.285, 0.1, 274], [0.305, 0.088, 12]], "was": "Midnight"}], "glass": {"dark|regular|white": [0.5444, 0.5444, 0.5444], "dark|regular|grey": [0.5142, 0.5142, 0.5142], "dark|regular|black": [0.1014, 0.1014, 0.1014], "dark|regular|blue": [0.2701, 0.4652, 0.8873], "dark|regular|orange": [0.7695, 0.489, 0.2341], "dark|regular|green": [0.3498, 0.5303, 0.3581], "dark|clear|white": [0.844, 0.844, 0.844], "dark|clear|grey": [0.5294, 0.5294, 0.5294], "dark|clear|black": [0.1298, 0.1298, 0.1298], "dark|clear|blue": [0.2705, 0.4461, 0.8219], "dark|clear|orange": [0.7997, 0.5196, 0.2717], "dark|clear|green": [0.3633, 0.5265, 0.3618], "dark|frosted|white": [0.3996, 0.3996, 0.3996], "dark|frosted|grey": [0.2908, 0.2908, 0.2913], "dark|frosted|black": [0.188, 0.188, 0.188], "dark|frosted|blue": [0.1863, 0.261, 0.4], "dark|frosted|orange": [0.4021, 0.2751, 0.1872], "dark|frosted|green": [0.2545, 0.295, 0.1895], "light|regular|white": [0.9531, 0.9531, 0.9531], "light|regular|grey": [0.7844, 0.7844, 0.7844], "light|regular|black": [0.5925, 0.5925, 0.5925], "light|regular|blue": [0.6041, 0.739, 1.0], "light|regular|orange": [1.0, 0.7609, 0.554], "light|regular|green": [0.6586, 0.7977, 0.6582], "light|clear|white": [0.9657, 0.9657, 0.9657], "light|clear|grey": [0.6818, 0.6818, 0.6818], "light|clear|black": [0.3536, 0.3536, 0.3536], "light|clear|blue": [0.4609, 0.6062, 0.9446], "light|clear|orange": [0.9233, 0.6718, 0.4622], "light|clear|green": [0.539, 0.6788, 0.5404], "light|frosted|white": [0.931, 0.931, 0.931], "light|frosted|grey": [0.9119, 0.9119, 0.9119], "light|frosted|black": [0.8473, 0.8474, 0.8505], "light|frosted|blue": [0.8507, 0.8932, 0.9312], "light|frosted|orange": [0.9315, 0.9042, 0.847], "light|frosted|green": [0.8945, 0.9134, 0.8618]}};
+const F=[
+["Everyday","Easy colours to live with. Barely any colour, or one calm blue, with a soft grain.",[
+ ["Smoke",0,0,[.350,.005,262],[.205,.006,270],{rich:1,t:"grain",o:.085}],
+ ["Silver",[.925,.003,250],[.850,.007,256],[.430,.005,256],[.315,.007,264],{t:"grain",o:.075}],
+ ["Paper",[.978,.004,85],[.945,.007,80],[.250,.004,80],[.195,.005,70]],
+ ["Blue",[.830,.052,240],[.735,.078,254],[.420,.062,246],[.290,.062,260],{t:"grain",o:.075}],
+ ["Navy",0,0,[.350,.058,256],[.215,.056,268],{rich:1,t:"grain",o:.075}]]],
+["Pastel","Soft and clear, no texture.",[
+ ["Blush",[.945,.032,28],[.878,.066,8],[.375,.082,10],[.250,.070,352]],
+ ["Peach",[.955,.040,70],[.885,.078,42],[.395,.088,28],[.265,.078,12]],
+ ["Mint",[.960,.036,160],[.888,.058,182],[.355,.050,182],[.240,.044,206]],
+ ["Sky",[.950,.034,220],[.868,.072,246],[.365,.076,246],[.240,.078,266]],
+ ["Lilac",[.945,.032,322],[.862,.072,298],[.370,.088,302],[.245,.090,284]]]],
+["Rich","Deep colour in light and dark, with a fine grain.",[
+ ["Coral",[.755,.150,34],[.672,.186,24],[.500,.165,26],[.330,.120,10],{deep:1,t:"grain",o:.075}],
+ ["Ocean",[.500,.120,242],[.400,.150,263],[.430,.110,244],[.260,.110,268],{rich:1,t:"grain",o:.075}],
+ ["Iris",[.515,.180,293],[.420,.190,278],[.430,.150,292],[.265,.130,280],{rich:1,t:"grain",o:.075}],
+ ["Pine",[.480,.082,162],[.345,.066,186],[.380,.064,166],[.230,.046,194],{rich:1,t:"grain",o:.075}],
+ ["Berry",[.510,.170,4],[.375,.135,342],[.420,.135,2],[.255,.100,336],{rich:1,t:"grain",o:.075}]]],
+["Textured","The material is part of the look.",[
+ ["Linen",[.955,.016,85],[.905,.026,72],[.325,.007,60],[.240,.007,40],{t:"linen",o:.095}],
+ ["Denim",[.472,.085,252],[.370,.090,264],[.380,.070,256],[.260,.066,268],{rich:1,t:"denim",o:.13}],
+ ["Heather",[.905,.022,300],[.835,.038,286],[.365,.036,298],[.260,.040,282],{t:"wool",o:.085}],
+ ["Shell",[.945,.030,45],[.880,.050,22],[.370,.060,16],[.255,.055,358],{t:"paper",o:.075}],
+ ["Dawn",[.930,.062,62],[.840,.092,350],[.470,.125,22],[.235,.105,288],{t:"grain",o:.095,far:1}]]]];
+const lin=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4,enc=c=>{c=Math.min(1,Math.max(0,c));return c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055};
+const at=(L,C,h)=>{const a=C*Math.cos(h*Math.PI/180),b=C*Math.sin(h*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;return[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s]};
+const maxc=(L,h)=>{let a=0,b=.4;for(let i=0;i<20;i++){const m=(a+b)/2;at(L,m,h).every(x=>x>=-1e-4&&x<=1.0001)?a=m:b=m}return a};
+const rgb=(L,C,h)=>at(L,Math.min(C,maxc(L,h)),h).map(enc),mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t),css=c=>`rgb(${c.map(x=>Math.round(x*255)).join(" ")})`;
+const lum=c=>{const[r,g,b]=c.map(lin);return .2126*r+.7152*g+.0722*b},cr=(a,b)=>{const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const W=[1,1,1],K=[0,0,0],BACK={white:"#fff",grey:"#808080",black:"#000",blue:"#295cd6",orange:"#e07a30",green:"#408049"};
+const S={theme:"light",glass:"solid",wall:"mixed",t:.4,tex:1};
+const FL={frosted:[.45,.6],liquid:[.8,.82]};
+function look(k,theme,glass,t){const o=k[5]||{},dk=theme=="dark"||!k[1],d=dk||o.rich?1:0,a=dk?k[3]:k[1],b=dk?k[4]:k[2];let dh=(b[2]-a[2]+540)%360-180;const c=[];for(let i=0;i<9;i++){const u=i/8;c.push(rgb(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(a[2]+dh*u+360)%360))}
+ const fl=glass=="solid"?1:FL[glass][d];return{o,d,c,op:glass=="solid"?1:Math.max(fl,1-.9*t),g:glass=="liquid"?"regular":"frosted",ink:d?W:rgb(o.deep?.20:.30,Math.min(.06,b[1]*1.1),b[2])}}
+const G=(x,b)=>DATA.glass[(x.d?"dark":"light")+"|"+x.g+"|"+b];
+function test(k,theme,glass,t){const x=look(k,theme,glass,t);let m=99;for(const c of x.c)for(const b of glass=="solid"?["white"]:Object.keys(BACK)){const v=glass=="solid"?c:mix(G(x,b),c,x.op);const s=mix(v,x.d?W:K,(x.o.o||0)/2.4);m=Math.min(m,cr(mix(v,x.ink,x.d?.92:1),s))}return m}
+
+// Materials: drawn at 2 px per point, wrapped so no edge shows, centred so the average colour stays.
+const N=480;const rnd=(s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(7);
+const noise=()=>Float32Array.from({length:N*N},()=>rnd()*2-1);
+function blur(a,rx,ry){const pass=(a,r,dx)=>{if(!r)return a;const o=new Float32Array(N*N);for(let i=0;i<N;i++){let s=0;const g=j=>{j=(j+N)%N;return dx?i*N+j:j*N+i};for(let j=-r;j<=r;j++)s+=a[g(j)];for(let j=0;j<N;j++){o[g(j)]=s/(2*r+1);s+=a[g(j+r+1)]-a[g(j-r)]}}return o};return pass(pass(pass(pass(a,rx,1),rx,1),ry,0),ry,0)}
+const norm=a=>{let m=0;for(const v of a)m+=v;m/=a.length;let s=0;for(const v of a)s+=(v-m)**2;s=Math.sqrt(s/a.length);return a.map(v=>(v-m)/s)};
+const add=(...p)=>{const o=new Float32Array(N*N);for(const[a,w]of p)for(let i=0;i<o.length;i++)o[i]+=a[i]*w;return norm(o)};
+const MAT={grain:()=>norm(noise()),
+linen:()=>{const h=norm(blur(noise(),48,0)),v=norm(blur(noise(),0,48)),o=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const T=5,i=x/T|0,j=y/T|0,fx=Math.sin(Math.PI*(x%T+.5)/T),fy=Math.sin(Math.PI*(y%T+.5)/T);o[y*N+x]=(i+j)%2?fy*1.5+h[(j*T+2)*N+x]*.55:fx*1.5+v[y*N+i*T+2]*.55}return add([norm(o),1],[norm(noise()),.18])},
+denim:()=>{const v=norm(blur(noise(),0,30)),o=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const T=4,i=x/T|0,k=((i*2+y)%8+8)%8,up=k<5?Math.sin(Math.PI*(k+.5)/5):-.7;o[y*N+x]=up+.25*Math.sin(Math.PI*(x%T+.5)/T)+v[y*N+i*T]*.42}return add([norm(o),1],[norm(noise()),.22])},
+wool:()=>{const o=new Float32Array(N*N);for(let n=0;n<26000;n++){let x=rnd()*N,y=rnd()*N,a=rnd()*6.283,b=(rnd()-.5)*.12,w=(rnd()<.5?-1:1)*(.5+rnd()),l=6+rnd()*12;for(let s=0;s<l;s++){x+=Math.cos(a);y+=Math.sin(a);a+=b;o[((y|0)%N+N)%N*N+((x|0)%N+N)%N]+=w}}return add([norm(blur(o,1,1)),1],[norm(o),.35],[norm(noise()),.45])},
+paper:()=>{const b=add([norm(blur(noise(),1,1)),.7],[norm(blur(noise(),3,3)),1]),o=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++)o[y*N+x]=b[y*N+x]-b[(y+2)%N*N+(x+2)%N];return add([norm(o),1],[norm(noise()),.25])}};
+const TX={};function tex(n){if(TX[n])return TX[n];const a=MAT[n](),c=document.createElement("canvas");c.width=c.height=N;const g=c.getContext("2d"),d=g.createImageData(N,N);for(let i=0;i<a.length;i++){const v=Math.max(-1,Math.min(1,a[i]/2.4));d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v>0?255:0;d.data[i*4+3]=Math.abs(v)*255}g.putImageData(d,0,0);return TX[n]=c.toDataURL()}
+function win(k){const x=look(k,S.theme,S.glass,S.t),ws=S.wall=="mixed"?["blue","orange","green"]:[S.wall],o=x.o;
+ return`<div><div class="w" style="color:${x.d?"rgb(255 255 255/.92)":css(x.ink)};--q:${x.d?"rgb(255 255 255/.66)":css(x.ink)+";--qo:.7"};--sel:rgb(255 255 255/${x.d?.2:.72});--tile:rgb(${x.d?"255 255 255/.1":"255 255 255/.4"});--pg:${S.theme=="dark"?"#262626":"#fff"}">
+ ${S.glass=="solid"?"":`<div class="l" style="background:linear-gradient(120deg,${ws.length>1?ws.map(w=>css(G(x,w))):css(G(x,ws[0]))+","+css(G(x,ws[0]))})"></div>`}
+ <div class="l" style="opacity:${x.op};background:linear-gradient(168deg,${x.c.map(css)})"></div>
+ ${o.t&&S.tex?`<div class="l tex" style="background-image:url(${tex(o.t)});background-size:${N/2}px auto;opacity:${o.o*(x.d&&!o.rich?.75:1)}"></div>`:""}
+ <div class="page"></div><div class="side"><div class="lights"><i></i><i></i><i></i></div><div class="tiles"><i></i><i></i><i></i></div><div class="row sel"><i></i>Holiday plans</div><div class="row"><i></i>Recipes to try</div><div class="q" style="opacity:var(--qo,1)">Today</div><div class="row"><i></i>Reading list</div><div class="row"><i></i>Train times</div></div></div>
+ <div class="n"><b>${k[0]}</b><span>${o.t?{grain:"Grain",linen:"Linen weave",denim:"Denim twill",wool:"Flecked wool",paper:"Pressed paper"}[o.t]:""}</span></div></div>`}
+const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${String(S[k])==String(v)?"on":""}">${l}</button>`).join("")}</div>`;
+function draw(){document.documentElement.dataset.theme=S.theme;
+bar.innerHTML=seg("theme",[["light","Light"],["dark","Dark"]])+seg("glass",[["solid","Solid"],["frosted","Frosted"],["liquid","Liquid"]])+(S.glass=="solid"?"":`<div class="f"><span>Wallpaper</span><div class="sw">${["mixed",...Object.keys(BACK)].map(b=>`<button aria-label="${b}" data-k="wall" data-v="${b}" class="${S.wall==b?"on":""}" style="background:${b=="mixed"?`linear-gradient(135deg,${BACK.blue},${BACK.orange} 55%,${BACK.green})`:BACK[b]}"></button>`).join("")}</div></div><div class="f"><span>Transparency</span><input type="range" min="0" max="1" step=".05" value="${S.t}" id="tt" aria-label="Transparency"></div>`)+`<div class="f"><span>Texture</span>${seg("tex",[[1,"On"],[0,"Off"]])}</div>`;
+out.innerHTML=F.map(f=>`<h2>${f[0]}</h2><p>${f[1]}</p><div class="grid">${f[2].map(win).join("")}</div>`).join("")}
+document.onclick=e=>{const b=e.target.closest("[data-k]");if(b){const v=b.dataset.v;S[b.dataset.k]=isNaN(v)?v:+v;draw()}};
+document.oninput=e=>{if(e.target.id=="tt"){S.t=+e.target.value;draw();document.getElementById("tt").focus()}};draw();
+</script></body></html>

@@ -23,8 +23,8 @@ struct AlborFieldHoverButtons: View {
             AlborFieldButton(icon: .link, size: size, help: "Copy link", action: .copyCurrentURL) {
                 browserManager.copyCurrentURL()
             }
-            AlborFieldButton(icon: .split, size: size, help: windowState.split == nil ? "Open split view" : "Close split view",
-                             filled: windowState.split != nil) {
+            AlborFieldButton(icon: .split, size: size, help: windowState.shownSplit == nil ? "Open split view" : "Close split view",
+                             filled: windowState.shownSplit != nil) {
                 toggleSplit()
             }
             AlborBookmarkStar(size: size)
@@ -33,7 +33,7 @@ struct AlborFieldHoverButtons: View {
 
     /// No split: a new tab beside this one (as + › New Split). In a split: back to one page.
     private func toggleSplit() {
-        if windowState.split != nil {
+        if windowState.shownSplit != nil {
             browserManager.splitManager.separate(in: windowState)
         } else if windowState.selectedItemID != nil,
                   let itemID = browserManager.tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
@@ -57,8 +57,8 @@ struct AlborFieldButton: View {
             AlborIcon(icon, size: size > 26 ? 14 : 13, filled: filled)
                 .foregroundStyle(Color.secondary)
                 .frame(width: size, height: size)
-                .background(NookDesign.Radius.shape(size / 2 - 2).fill(hovering ? NookDesign.Surface.fill : .clear))
-                .contentShape(NookDesign.Radius.shape(size / 2 - 2))
+                .background(NookDesign.Radius.shape(TopBarMetrics.fieldButtonRadius).fill(hovering ? NookDesign.Surface.fill : .clear))
+                .contentShape(NookDesign.Radius.shape(TopBarMetrics.fieldButtonRadius))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

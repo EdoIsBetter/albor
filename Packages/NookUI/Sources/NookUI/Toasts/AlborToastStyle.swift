@@ -5,7 +5,7 @@
 //
 //  The toast look (owner, 5 Dec 2026): clear Liquid Glass with a soft scrim under the words so
 //  they stay readable over any page, a G2 (continuous) rounded rectangle rather than a pill,
-//  top centre of the page. Motion follows the Library button's download list: rise, un-blur
+//  top centre, across the toolbar's lower edge. Motion follows the Library button's download list: rise, un-blur
 //  and fade on a small spring; leaving is quicker and calmer (docs/albor/motion.md).
 //
 
@@ -21,9 +21,13 @@ public enum AlborToastMetrics {
     public static let minHeight: CGFloat = actionHeight + 2 * actionInset // 44
     public static let leading: CGFloat = NookDesign.Spacing.lg          // 12
     public static let maxWidth: CGFloat = 380
-    /// Between stacked toasts, and from the toolbar's lower edge.
+    /// Between stacked toasts.
     public static let gap: CGFloat = NookDesign.Spacing.sm              // 6
+    /// Over the toolbar's lower edge, as Chrome's toast: half its height above, half on the page.
+    public static let overlap: CGFloat = minHeight / 2                  // 22
+    /// From the page's top when no toolbar is above it, and at least this from its sides.
     public static let top: CGFloat = NookDesign.Spacing.md              // 8
+    public static let side: CGFloat = NookDesign.Spacing.md             // 8
 
     /// Scrim strength under the words. Worst case (a black page in Light, a white page in Dark,
     /// glass ignored) still gives primary text ≥ 4.5:1; see docs/albor/spacing-plan.md §toasts.
@@ -69,11 +73,11 @@ private struct AlborToastSurface: ViewModifier {
 
 public extension AnyTransition {
     /// From the top edge: rises out of the toolbar, sharpens and fades in with a small spring
-    /// (the Library downloads list: 0.32 response, 0.86 damping). Leaving: 0.8× and calmer.
+    /// (`Motion.panel`, shared with every small panel). Leaving: 0.8× and calmer.
     static var alborToast: AnyTransition {
         .asymmetric(
             insertion: .modifier(active: AlborToastMotion(progress: 0), identity: AlborToastMotion(progress: 1))
-                .animation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86))),
+                .animation(NookDesign.Motion.panel),
             removal: .modifier(active: AlborToastMotion(progress: 0), identity: AlborToastMotion(progress: 1))
                 .animation(.interpolatingSpring(Spring(response: 0.26, dampingRatio: 0.96)))
         )

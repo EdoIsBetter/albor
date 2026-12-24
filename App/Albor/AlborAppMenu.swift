@@ -7,6 +7,7 @@
 //  Zigzag), drawn as a panel: an icon, the name and the shortcut on every row, a Zoom row with
 //  its controls. Every row runs the real menu-bar command, so the two can never disagree.
 
+import AlborYabPanel
 import SwiftUI
 import AppKit
 import NookDesign
@@ -27,7 +28,7 @@ struct AlborAppMenuButton: View {
                 .labelStyle(.iconOnly)
         }
         .foregroundStyle(color)
-        .buttonStyle(NookIconButtonStyleAlbor(on: open, radius: TopBarMetrics.buttonRadius))
+        .buttonStyle(NookIconButtonStyleAlbor(on: open, radius: TopBarMetrics.buttonRadius, side: TopBarMetrics.control))
         // Only the toolbar button follows the page color. The popover follows the window.
         .environment(\.colorScheme, buttonScheme ?? windowScheme)
         .alborHelp("Application menu")
@@ -59,7 +60,7 @@ private struct AlborAppMenuPanel: View {
             divider
             row("Print…", .printer, command: "Print…")
             row("Find in Page", .search, command: "Find in Page")
-            row("Copy Current URL", .link, command: "Copy Current URL")
+            row("Copy Link", .link, command: "Copy Link")
             row("Open Command Bar", .command, command: "Open Command Bar")
             divider
             zoomRow
@@ -83,7 +84,7 @@ private struct AlborAppMenuPanel: View {
         HStack(spacing: 4) {
             Text("Zoom")
                 .font(NookDesign.Font.body)
-                .padding(.leading, 38)
+                .padding(.leading, 36)   // with the row's 6, on the other labels' 42
             Spacer(minLength: 0)
             zoomButton(.zoomOut, "Zoom Out") { press("Zoom Out") }
             Text("\(browserManager.zoomManager.currentZoomPercentage)%")
@@ -137,7 +138,7 @@ private struct AlborAppMenuPanel: View {
 
     private func library(_ section: AlborLibrarySection) {
         let ui = AlborWindowUI.of(windowState.id)
-        withAnimation(NookDesign.Motion.standard) {
+        withAnimation(YabPanelMotion.panel(open: true)) {
             windowState.isHistoryPageVisible = false
             windowState.isSidebarAIChatVisible = false
             ui.notesOpen = false
@@ -211,6 +212,10 @@ enum AlborLibrarySection: String {
 struct AlborLibrarySidePanel: View {
     let section: AlborLibrarySection
     @Environment(BrowserWindowState.self) private var windowState
+    @Environment(\.nookSettings) private var nookSettings
+    @Environment(\.alborFlushPanels) private var flush
+    /// Edge to edge the header moves up with the toolbar's line; the list keeps its place.
+    private var lift: CGFloat { AlborLayout.lineLift(in: windowState.id, settings: nookSettings) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -231,9 +236,10 @@ struct AlborLibrarySidePanel: View {
                 }
                 .nookIconButtons()
             }
-            .padding(.leading, AlborNotesMetrics.textInset)
-            .padding(.trailing, AlborNotesMetrics.inset)
+            .padding(.leading, flush ? AlborNotesMetrics.textInset : AlborNotesMetrics.side)   // on the card, over the rows' own start
+            .padding(.trailing, flush ? AlborNotesMetrics.inset : AlborNotesMetrics.sideButtons)
             .frame(height: AlborNotesMetrics.header)
+            .padding(.bottom, lift)
             Group {
                 switch section {
                 case .history: SidebarMenuHistoryTab(floatingHeader: false)
@@ -244,13 +250,14 @@ struct AlborLibrarySidePanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
         }
-        // Albor (owner, 16 Dec 2026): like Notes and Ask Albor: no card, straight on the window's background,
+        // Albor (owner, 16 Dec 2026): as Notes and Ask Albor, on the card they share (24 Dec 2026)
         // and the same column width, so switching between them doesn't move the page.
-        .padding(.top, AlborLayout.toolbarTop)
-        .frame(width: AlborWindowUI.of(windowState.id).notesWidth)
+        .padding(.top, AlborLayout.toolbarTop - lift)
+        .padding(.bottom, flush ? 0 : NookDesign.Chrome.pageInset)   // the shared card's foot
+        .frame(width: AlborWindowUI.of(windowState.id).fittedNotesWidth(in: .of(windowState.id), settings: nookSettings, card: !flush))
     }
 
     private func close() {
-        withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).libraryPanel = nil }
+        withAnimation(YabPanelMotion.panel(open: false)) { AlborWindowUI.of(windowState.id).libraryPanel = nil }
     }
 }

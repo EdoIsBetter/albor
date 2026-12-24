@@ -238,7 +238,7 @@ public struct BoostPanel: View {
     private var colorPad: some View {
         ThemeCanvas(theme: colorPoint, isDark: colorScheme == .dark, showsControls: false)
             .aspectRatio(1, contentMode: .fit)
-            .accessibilityLabel("Page color")
+            .accessibilityLabel("Page colour")
     }
 
     private var colorPoint: Binding<SpaceTheme> {
@@ -270,7 +270,7 @@ public struct BoostPanel: View {
             tile("slider.horizontal.3", "Brightness and contrast", isOn: showingAdjust || draft.brightness != 1 || draft.contrast != 1) {
                 showingAdjust.toggle()
             }
-            tile("nosign", "Clear colors", isOn: false, enabled: hasColorChanges) {
+            tile("nosign", "Clear colours", isOn: false, enabled: hasColorChanges) {
                 draft.tint = ""; draft.darkPage = false; draft.brightness = 1; draft.contrast = 1
             }
         }

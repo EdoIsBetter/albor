@@ -57,7 +57,7 @@ extension ExtensionManager {
     /// `popupPopover` would build and load a new popup, hence the weak reference.
     func performAction(_ context: WKWebExtensionContext, for tab: ExtensionTabAdapter?) {
         let tab = tab.flatMap { $0.isPrivate && !context.hasAccessToPrivateData ? nil : $0 }
-        if let popover = shownPopover, !popover.isShown {
+        if let popover = shownPopover, !popover.isShown, !AlborExtensionPanel.isShowing(popover) {
             context.action(for: tab)?.closePopup()
             shownPopover = nil
         }

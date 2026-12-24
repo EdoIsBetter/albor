@@ -37,8 +37,9 @@ enum AlborWidgetStyle {
     /// The focus timer's and countdown's fill: the space colour, like the toolbar timer.
     @MainActor static var warm: LinearGradient { AlborFocusColor.warm }
 
-    static func rounded(_ size: CGFloat, _ weight: Font.Weight = .light) -> Font {
-        .system(size: size, weight: weight, design: .rounded).monospacedDigit()
+    /// Albor (owner, 19 Dec 2026, Apple: no Light weights at small sizes): Regular at 40 pt and under; Light only above.
+    static func rounded(_ size: CGFloat, _ weight: Font.Weight? = nil) -> Font {
+        .system(size: size, weight: weight ?? (size <= 40 ? .regular : .light), design: .rounded).monospacedDigit()
     }
 }
 
@@ -168,7 +169,7 @@ private struct WidgetHead: View {
 
 /// 28 round button: a panel well, or the warm gradient for the main action.
 private struct WidgetRoundButton: View {
-    let symbol: String
+    let icon: AlborIconName
     var primary = false
     var breakTime = false
     let action: () -> Void
@@ -178,8 +179,7 @@ private struct WidgetRoundButton: View {
     var body: some View {
         let ink = AlborWidgetInk(scheme: scheme, card: card)
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .bold))
+            AlborIcon(icon, size: 12, filled: true)
                 .foregroundStyle(primary ? .white : ink.ink)
                 .frame(width: 28, height: 28)
                 .background {
@@ -611,7 +611,7 @@ struct AlborFocusWidget: View {
 
     private func playButton(_ focus: AlborFocus, _ isBreak: Bool) -> some View {
         let running = focus.isActive && !focus.isPaused && !focus.isWaiting
-        return WidgetRoundButton(symbol: running ? "pause.fill" : "play.fill", primary: true, breakTime: isBreak) {
+        return WidgetRoundButton(icon: running ? .pause : .play, primary: true, breakTime: isBreak) {
             if focus.isActive { focus.toggle() } else { focus.start() }
         }
         .help(running ? "Pause" : focus.isActive ? "Resume" : "Start a focus session")

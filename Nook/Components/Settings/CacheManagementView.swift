@@ -8,6 +8,7 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct CacheManagementView: View {
     @ObservedObject var cacheManager: CacheManager
@@ -33,21 +34,20 @@ struct CacheManagementView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
+            VStack(spacing: 28) {
                 Form {
                     summarySection
                     filterSection
                 }
-                .formStyle(.grouped)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
-
-                Divider()
+                .alborSettingsForm()
 
                 entryList
                     .frame(height: entryListHeight)
+                    .alborSettingsCard()
             }
+            .padding(.bottom, 56)
         }
+        .scrollIndicators(.never)
         .navigationTitle("Cache")
         .onAppear {
             Task {
@@ -111,7 +111,8 @@ struct CacheManagementView: View {
                 }
             }
         }
-        .listStyle(.sidebar)
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
     }
 
     private var flatList: some View {
@@ -125,7 +126,8 @@ struct CacheManagementView: View {
                 }
             }
         }
-        .listStyle(.inset(alternatesRowBackgrounds: true))
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Summary
@@ -150,32 +152,17 @@ struct CacheManagementView: View {
 
     private var filterSection: some View {
         Section("Filter") {
-            TextField("Search", text: $searchText, prompt: Text("Search cache..."))
-
-            Picker("View", selection: $viewMode) {
-                ForEach(ViewMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Picker("Show", selection: $selectedFilter) {
-                ForEach(CacheFilter.allCases, id: \.self) { filter in
-                    Text(filter.rawValue).tag(filter)
-                }
-            }
-
-            Picker("Sort by", selection: $selectedSort) {
-                ForEach(CacheSortOption.allCases, id: \.self) { option in
-                    Text(option.displayName).tag(option)
-                }
-            }
-
-            Picker("Order", selection: $sortAscending) {
-                Text("Ascending").tag(true)
-                Text("Descending").tag(false)
-            }
-            .pickerStyle(.segmented)
+            AlborPrefRow("Search", trailing: {
+                TextField("Search", text: $searchText, prompt: Text("Search cache\u{2026}"))
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 240)
+            }) { EmptyView() }
+            AlborPrefSegments("View", ViewMode.allCases.map { ($0, $0.rawValue) }, selection: $viewMode)
+            AlborPrefPicker("Show", CacheFilter.allCases.map { ($0, $0.rawValue) }, selection: $selectedFilter)
+            AlborPrefPicker("Sort by", CacheSortOption.allCases.map { ($0, $0.displayName) }, selection: $selectedSort)
+            AlborPrefSegments("Order", [(true, "Ascending"), (false, "Descending")], selection: $sortAscending)
         }
     }
 
@@ -190,7 +177,6 @@ struct CacheManagementView: View {
                     await cacheManager.loadCacheData()
                 }
             }
-            .buttonStyle(.bordered)
 
             Menu("Clear Cache") {
                 Button("Clear Stale Cache") {
@@ -225,7 +211,6 @@ struct CacheManagementView: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
             .fixedSize()
         }
     }

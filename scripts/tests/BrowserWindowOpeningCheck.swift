@@ -206,6 +206,39 @@ struct BrowserWindowOpeningCheck {
         try await Task.sleep(for: .milliseconds(200))
         closeBrowserWindows()
 
+        // Private windows inherit bookmarks from the space they were opened from.
+        let space1 = manager.tabs.orderedSpaces.first { !$0.isAgent }!.id
+        let space2 = manager.tabs.orderedSpaces.dropFirst().first { !$0.isAgent }?.id
+            ?? manager.tabs.createSpace(name: "Space 2", icon: "sparkles", accentHex: "#007AFF", after: space1)!
+        let store = AlborBookmarkStore.shared
+        let mark1 = store.addLink(title: "Space One Bookmark", url: URL(string: "https://space1.invalid/")!, in: space1)
+        let mark2 = store.addLink(title: "Space Two Bookmark", url: URL(string: "https://space2.invalid/")!, in: space2)
+        defer {
+            store.delete(mark1.id)
+            store.delete(mark2.id)
+        }
+        let regularHost = manager.createNewWindow()!
+        manager.tabs.setSpace(space1, in: regularHost)
+        registry.setActive(regularHost)
+        let privateFromSpace1 = manager.createIncognitoWindow()!
+        precondition(privateFromSpace1.isIncognito && privateFromSpace1.spaceID != space1)
+        precondition(privateFromSpace1.bookmarkSpaceID == space1)
+        precondition(store.children(of: nil, in: privateFromSpace1.bookmarkSpaceID!).contains { $0.id == mark1.id })
+        precondition(!store.children(of: nil, in: privateFromSpace1.bookmarkSpaceID!).contains { $0.id == mark2.id })
+
+        manager.tabs.setSpace(space2, in: regularHost)
+        registry.setActive(regularHost)
+        let privateFromSpace2 = manager.createIncognitoWindow()!
+        precondition(privateFromSpace2.bookmarkSpaceID == space2)
+        precondition(privateFromSpace1.bookmarkSpaceID == space1)
+        precondition(store.children(of: nil, in: privateFromSpace2.bookmarkSpaceID!).contains { $0.id == mark2.id })
+        precondition(!store.children(of: nil, in: privateFromSpace2.bookmarkSpaceID!).contains { $0.id == mark1.id })
+
+        registry.setActive(privateFromSpace2)
+        let nestedPrivate = manager.createIncognitoWindow()!
+        precondition(nestedPrivate.bookmarkSpaceID == space2)
+        closeBrowserWindows()
+
         // Save two distinct windows, then load the same state through a fresh manager.
         let savedFirst = manager.createNewWindow()!
         let savedSecond = manager.createNewWindow()!

@@ -9,6 +9,7 @@
 import SwiftUI
 import NookDesign
 import NookTabsCore
+import NookWeb
 
 public struct PinnedTabView<Icon: View>: View {
     var tabName: String
@@ -22,7 +23,7 @@ public struct PinnedTabView<Icon: View>: View {
     /// The space theme's tile colors, as in Arc. Nil falls back to the neutral fills.
     var colors: SpaceTheme.TileColors?
     /// Host whose blurred favicon glows behind the tile. Nil for neutral tiles.
-    var glowHost: String?
+    var glowURL: URL?   // Albor (19 Dec 2026): the page whose icon glows, was its host
     /// The window is inactive.
     var isDimmed: Bool = false
     var action: () -> Void
@@ -55,7 +56,7 @@ public struct PinnedTabView<Icon: View>: View {
         hasLeftPinnedURL: Bool = false,
         onResetToPinnedURL: @escaping () -> Void = {},
         colors: SpaceTheme.TileColors? = nil,
-        glowHost: String? = nil,
+        glowURL: URL? = nil,
         isDimmed: Bool = false,
         action: @escaping () -> Void
     ) {
@@ -67,7 +68,7 @@ public struct PinnedTabView<Icon: View>: View {
         self.hasLeftPinnedURL = hasLeftPinnedURL
         self.onResetToPinnedURL = onResetToPinnedURL
         self.colors = colors
-        self.glowHost = glowHost
+        self.glowURL = glowURL
         self.isDimmed = isDimmed
         self.action = action
     }
@@ -84,6 +85,9 @@ public struct PinnedTabView<Icon: View>: View {
             ZStack {
                 NookDesign.Radius.shape(NookDesign.Radius.lg)
                     .fill(backgroundColor)
+                    .shadow(color: .black.opacity(selectedLift ? NookDesign.Surface.favoriteSelectedShadowOpacity : 0),
+                            radius: NookDesign.Surface.favoriteSelectedShadowRadius,
+                            y: NookDesign.Surface.favoriteSelectedShadowY)
                     .animation(NookDesign.Motion.hover(isHovered), value: isHovered)
                 // Albor (owner, 4 Dec 2026): only the open favourite carries its site's colour; the
                 // rest are plain grey tiles, as in Dia.
@@ -106,14 +110,13 @@ public struct PinnedTabView<Icon: View>: View {
             .overlay(alignment: .topTrailing) {
                 if hasLeftPinnedURL && isHovered {
                     Button(action: onResetToPinnedURL) {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(NookDesign.Font.caption)
+                        AlborIcon(.undo, size: 12)
                             .foregroundStyle(.primary)
                             .frame(width: NookDesign.Size.cornerButton, height: NookDesign.Size.cornerButton)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Reset to Pinned URL")
+                    .help("Back to Pinned Page")
                     .padding(NookDesign.Spacing.xxs)
                 }
             }
@@ -130,7 +133,7 @@ public struct PinnedTabView<Icon: View>: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 4.5)
                         .frame(minWidth: 16, minHeight: 16)
-                        .background(Capsule().fill(Color(red: 0.93, green: 0.33, blue: 0.29)))
+                        .background(Capsule().fill(NookDesign.Surface.unread))
                         .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
                         // Albor: inside the corner. Above it, the sidebar's paging view cut it off.
                         .padding(4)
@@ -145,10 +148,10 @@ public struct PinnedTabView<Icon: View>: View {
         .onHoverTracking { hovering in
             self.isHovered = hovering
         }
-        .task(id: wantsGlow ? glowHost : nil) {
+        .task(id: wantsGlow ? glowURL.flatMap(FaviconCache.pageKey) : nil) {
             glow = nil
-            guard wantsGlow, let glowHost else { return }
-            glow = await FaviconGlow.shared.image(forHost: glowHost)
+            guard wantsGlow, let glowURL else { return }
+            glow = await FaviconGlow.shared.image(forPage: glowURL)
         }
     }
 
@@ -186,6 +189,9 @@ public struct PinnedTabView<Icon: View>: View {
             .clipped()
     }
 
+    /// Albor (owner, 19 Dec 2026): the selected tile's faint lift, dark mode, flat themed fill only.
+    private var selectedLift: Bool { colorScheme == .dark && colors != nil && isActive && !glassy && !isDimmed }
+
     //MARK: - Colors
     /// Unthemed and selected: clear, since `nookRowSelection` draws the raised surface.
     private var backgroundColor: Color {
@@ -205,10 +211,11 @@ public struct AlborTileGlass: ViewModifier {
 
     public func body(content: Content) -> some View {
         let shape = NookDesign.Radius.shape(NookDesign.Radius.lg)
-        if on, #available(macOS 26, iOS 26, *) {
-            content.glassEffect(.regular.interactive(), in: shape)
-        } else {
-            content
+        // Behind, and the tile itself never swapped for another, as AlborTabSurface.
+        content.background {
+            if on, #available(macOS 26, iOS 26, *) {
+                Color.clear.glassEffect(.regular.interactive(), in: shape)
+            }
         }
     }
 }

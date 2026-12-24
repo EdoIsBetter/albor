@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Albor AI panel: header mark options</title>
+<style>
+  :root {
+    --ground: #1f2023; --glass: #2b2c30; --glass-edge: rgba(255,255,255,.08);
+    --ink: #ececee; --muted: #9a9ba1; --accent: #3478f6; --bad: #e5675e;
+    --ease: cubic-bezier(.3,.7,.4,1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  header.page { padding: 28px 32px 8px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; }
+  .lede { color: var(--muted); margin: 0; max-width: 720px; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; padding: 16px 32px 4px; position: sticky; top: 0; background: var(--ground); z-index: 5; }
+  .bar button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink); font-size: 12px; }
+  .bar button[aria-pressed="true"] { background: var(--ink); color: #111; }
+  .bar .label { color: var(--muted); align-self: center; margin-right: 4px; font-size: 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 32px 10px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; padding: 0 32px; }
+  .card { background: #26272b; border: 1px solid var(--glass-edge); border-radius: 18px; padding: 18px; }
+  .card h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .card p { margin: 4px 0 14px; color: var(--muted); font-size: 12px; }
+  .stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 16px; }
+  .big { flex-shrink: 0; width: 120px; height: 120px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-edge); display: grid; place-items: center; }
+  .big svg { width: 76px; height: 76px; overflow: visible; }
+  /* The header at its real size: a 44 circle over the name's pill, 6 overlapping. */
+  .head { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; width: 150px; }
+  .head .face { width: 44px; height: 44px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-edge); display: grid; place-items: center; position: relative; z-index: 1; }
+  .head .face svg { width: 28px; height: 28px; overflow: visible; }
+  .head .pill { margin-top: -6px; padding: 9px 18px 7px; border-radius: 22px; background: #151619; border: 1px solid var(--glass-edge); text-align: center; }
+  .head .pill b { display: block; font-size: 13px; font-weight: 650; }
+  .head .pill span { color: var(--muted); font-size: 11px; }
+  .state { margin-top: 12px; font-size: 11px; color: var(--muted); }
+  .state b { color: var(--ink); font-weight: 600; }
+  .notes { padding: 24px 32px 40px; color: var(--muted); max-width: 760px; }
+  .notes li { margin: 3px 0; }
+
+  /* ---------- shared bits ---------- */
+  svg .ink { fill: var(--ink); }
+  svg .line { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  svg * { transform-box: fill-box; }
+  .tick { stroke-dasharray: 60; stroke-dashoffset: 60; opacity: 0; }
+  .s-done .tick { animation: draw .5s .15s var(--ease) forwards; opacity: 1; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .s-done .eyes, .s-done .pupil, .s-done .sundot { opacity: 0; transition: opacity .15s; }
+  .s-ask .body { fill: var(--accent); }
+  .s-stuck .body { fill: #b9babf; }
+  .body { transition: fill .3s; }
+
+  /* ---------- A. Archie: the arch with eyes in its window ---------- */
+  .archie .whole { transform-origin: 50% 100%; }
+  .archie .eyes { transform-origin: 50% 50%; }
+  .s-idle .archie .eyes { animation: glance 4.5s var(--ease) infinite, blink 4.5s infinite; }
+  .s-think .archie .eyes { animation: think-eyes 2.4s ease-in-out infinite; }
+  .s-think .archie .whole { animation: bob 2.4s ease-in-out infinite; }
+  .s-read .archie .eyes { animation: scan 1.1s var(--ease) infinite; }
+  .s-ask .archie .whole { animation: wave 1.6s var(--ease) infinite; }
+  .s-ask .archie .eyes { transform: scaleY(.25); }
+  .s-stuck .archie .eyes { transform: translateY(6px); }
+  .s-stuck .archie .whole { transform: scaleY(.92) translateY(4px); transition: transform .4s var(--ease); }
+
+  /* ---------- B. Sunny: a sun cresting a horizon ---------- */
+  .sunny .sun { transition: transform .5s var(--ease); }
+  .sunny .rays line { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; opacity: 0; transform-origin: 50% 100%; }
+  .sunny .eyes { transform-origin: 50% 50%; }
+  .s-idle .sunny .eyes { animation: glance 4.5s var(--ease) infinite, blink 4.5s infinite; }
+  .s-think .sunny .rays line { animation: ray 1.5s ease-in-out infinite; }
+  .s-think .sunny .rays line:nth-child(2) { animation-delay: .15s; } .s-think .sunny .rays line:nth-child(3) { animation-delay: .3s; }
+  .s-think .sunny .rays line:nth-child(4) { animation-delay: .45s; } .s-think .sunny .rays line:nth-child(5) { animation-delay: .6s; }
+  .s-think .sunny .eyes { animation: think-eyes 2.4s ease-in-out infinite; }
+  .s-read .sunny .eyes { animation: scan 1.1s var(--ease) infinite; }
+  .s-ask .sunny .sun { transform: translateY(-14px); }
+  .s-ask .sunny .rays line { opacity: 1; stroke: var(--accent); animation: ray-wave 1.2s ease-in-out infinite; }
+  .s-ask .sunny .eyes { transform: scaleY(.25); }
+  .s-done .sunny .sun { transform: translateY(-8px); }
+  .s-done .sunny .rays line { opacity: 1; }
+  .s-stuck .sunny .sun { transform: translateY(12px); }
+  .s-stuck .sunny .eyes { transform: translateY(5px); }
+
+  /* ---------- C. Visor: the window is one eye ---------- */
+  .visor .whole { transform-origin: 50% 100%; }
+  .s-idle .visor .pupil { animation: wander 5s var(--ease) infinite; }
+  .s-think .visor .pupil { animation: orbit 2.2s linear infinite; }
+  .s-read .visor .pupil { animation: scan-wide 1.1s var(--ease) infinite; }
+  .s-ask .visor .window { fill: #fff; }
+  .s-ask .visor .pupil { fill: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  .s-ask .visor .whole { animation: wave 1.6s var(--ease) infinite; }
+  .s-stuck .visor .pupil { transform: translate(0, 7px); }
+  .s-stuck .visor .whole { transform: rotate(-8deg); transition: transform .4s var(--ease); }
+  .visor .pupil { transform-origin: 50% 50%; transition: transform .3s var(--ease); }
+
+  /* ---------- D. First Light: a dot of sun inside the arch ---------- */
+  .light .sundot { transition: transform .5s var(--ease), fill .3s; transform-origin: 50% 50%; }
+  .s-idle .light .sundot { animation: glow 3.6s ease-in-out infinite; }
+  .s-think .light .sundot { animation: arc 2.2s ease-in-out infinite; }
+  .s-read .light .sundot { animation: step 1.4s steps(1) infinite; }
+  .s-ask .light .sundot { fill: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  .s-ask .light .halo { opacity: .35; animation: pulse 1s ease-in-out infinite; }
+  .s-stuck .light .sundot { transform: translateY(16px); fill: var(--muted); }
+  .light .halo { fill: var(--accent); opacity: 0; transform-origin: 50% 50%; transition: opacity .3s; }
+
+  /* ---------- E. Rays: the arch with light rising off it ---------- */
+  .rayed .rays line { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; opacity: .18; transition: opacity .3s, stroke .3s; transform-origin: 50% 100%; }
+  .s-idle .rayed .rays line { animation: idle-ray 4s ease-in-out infinite; }
+  .s-idle .rayed .rays line:nth-child(odd) { animation-delay: 2s; }
+  .s-think .rayed .rays line { animation: ray 1.5s ease-in-out infinite; }
+  .s-think .rayed .rays line:nth-child(2) { animation-delay: .15s; } .s-think .rayed .rays line:nth-child(3) { animation-delay: .3s; }
+  .s-think .rayed .rays line:nth-child(4) { animation-delay: .45s; } .s-think .rayed .rays line:nth-child(5) { animation-delay: .6s; }
+  .s-read .rayed .rays line { animation: sweep 1.2s linear infinite; }
+  .s-read .rayed .rays line:nth-child(2) { animation-delay: .2s; } .s-read .rayed .rays line:nth-child(3) { animation-delay: .4s; }
+  .s-read .rayed .rays line:nth-child(4) { animation-delay: .6s; } .s-read .rayed .rays line:nth-child(5) { animation-delay: .8s; }
+  .s-ask .rayed .rays line { stroke: var(--accent); opacity: 1; animation: ray-wave 1.2s ease-in-out infinite; }
+  .s-done .rayed .rays line { opacity: 1; }
+  .s-stuck .rayed .rays line { opacity: 0; }
+
+  /* ---------- F. Halo: a ring of progress round the arch ---------- */
+  .ringed .ring { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 60 300; transform-origin: 50% 50%; opacity: .35; transition: stroke .3s, opacity .3s; }
+  .s-idle .ringed .ring { stroke-dasharray: 4 18; opacity: .25; animation: spin 18s linear infinite; }
+  .s-think .ringed .ring { opacity: 1; animation: spin 1.4s linear infinite; }
+  .s-read .ringed .ring { opacity: 1; stroke-dasharray: 20 30; animation: spin 2.4s linear infinite; }
+  .s-ask .ringed .ring { stroke: var(--accent); stroke-dasharray: 400 0; opacity: 1; animation: pulse 1s ease-in-out infinite; }
+  .s-done .ringed .ring { stroke-dasharray: 400 0; opacity: 1; }
+  .s-stuck .ringed .ring { stroke: var(--bad); stroke-dasharray: 30 20; opacity: .7; }
+
+  /* ---------- keyframes ---------- */
+  @keyframes glance { 0%, 30% { transform: translateX(0); } 38%, 55% { transform: translateX(-5px); } 63%, 80% { transform: translateX(5px); } 88%, 100% { transform: translateX(0); } }
+  @keyframes blink { 0%, 92%, 100% { scale: 1 1; } 95% { scale: 1 .1; } }
+  @keyframes think-eyes { 0%, 100% { transform: translate(4px, -4px); } 50% { transform: translate(-3px, -5px); } }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes scan { 0% { transform: translateX(-6px); } 70% { transform: translateX(6px); } 100% { transform: translateX(-6px); } }
+  @keyframes scan-wide { 0% { transform: translateX(-12px); } 70% { transform: translateX(12px); } 100% { transform: translateX(-12px); } }
+  @keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 15% { transform: rotate(-10deg); } 30% { transform: rotate(8deg); } 45% { transform: rotate(-5deg); } }
+  @keyframes ray { 0%, 100% { opacity: .15; transform: scaleY(.6); } 50% { opacity: 1; transform: scaleY(1); } }
+  @keyframes ray-wave { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.7); } }
+  @keyframes idle-ray { 0%, 100% { opacity: .12; } 50% { opacity: .4; } }
+  @keyframes sweep { 0%, 30%, 100% { opacity: .15; } 10% { opacity: 1; } }
+  @keyframes wander { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-10px, -2px); } 50% { transform: translate(8px, -3px); } 75% { transform: translate(3px, 1px); } }
+  @keyframes orbit { 0% { transform: rotate(0) translateX(9px) rotate(0); } 100% { transform: rotate(360deg) translateX(9px) rotate(-360deg); } }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  @keyframes glow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+  @keyframes arc { 0% { transform: translate(-14px, 6px); } 50% { transform: translate(0, -6px); } 100% { transform: translate(14px, 6px); } }
+  @keyframes step { 0% { transform: translateX(-12px); } 33% { transform: translateX(0); } 66% { transform: translateX(12px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; } }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Header mark options</h1>
+  <p class="lede">Each option replaces Yab's face in the AI panel's header. They're shown large and at the real size above the "New chat" pill. Pick a state, or leave it on Cycle. "Step" is the short pose the face makes for each action it takes (reading, clicking, typing).</p>
+</header>
+<div class="bar" id="bar">
+  <span class="label">State</span>
+  <button data-s="cycle" aria-pressed="true">Cycle</button>
+  <button data-s="idle">Idle</button>
+  <button data-s="think">Thinking</button>
+  <button data-s="read">Step (reading)</button>
+  <button data-s="ask">Asking you</button>
+  <button data-s="done">Done</button>
+  <button data-s="stuck">Stuck</button>
+</div>
+
+<h2>Characters</h2>
+<div class="grid" id="chars"></div>
+<h2>Dawn marks</h2>
+<div class="grid" id="marks"></div>
+
+<div class="notes">
+  <p>The motion follows the same ideas as Yab's, drawn our way:</p>
+  <ul>
+    <li><b>Asking you</b> is the only state in colour (accent blue), and the only one that waves or pulses, so it is noticed.</li>
+    <li><b>Thinking</b> moves slowly and keeps moving; a <b>step</b> is quick and lasts about two seconds, as Yab's does.</li>
+    <li><b>Done</b> draws a tick and holds it. <b>Stuck</b> sinks or droops and goes grey.</li>
+    <li>With Reduce Motion on, every state shows as a still pose.</li>
+  </ul>
+</div>
+
+<script>
+// The arch, from Albor's mark (AlborMark): a thick dome with a half-round window and a soft, curved foot.
+const ARCH = "M22 96 C9 62 23 22 60 22 C97 22 111 62 98 96 C96 101 91 102 87 99 C79 93 70 90 60 90 C50 90 41 93 33 99 C29 102 24 101 22 96 Z";
+const WIN  = "M37 66 C37 48 47 40 60 40 C73 40 83 48 83 66 C83 68 82 69 80 69 L40 69 C38 69 37 68 37 66 Z";
+const TICK = '<path class="line tick" d="M45 57 L56 66 L76 46"/>';
+
+const options = {
+  chars: [
+    { cls: "archie", name: "A · Archie", note: "Albor's arch becomes the body, with two eyes looking out of its window. It waves the whole arch when it needs you.",
+      svg: `<g class="whole"><path class="ink body" fill-rule="evenodd" d="${ARCH} ${WIN}"/>
+            <g class="eyes"><circle class="ink" cx="52" cy="57" r="4.6"/><circle class="ink" cx="68" cy="57" r="4.6"/></g>${TICK}</g>` },
+    { cls: "sunny", name: "B · Sunny", note: "A sun with a face, cresting a horizon. Rays pulse while it thinks, it rises to wave when it needs you, and it sets when it's stuck.",
+      svg: `<defs><clipPath id="sky"><rect x="0" y="0" width="120" height="86"/></clipPath></defs>
+            <g class="rays"><line x1="60" y1="18" x2="60" y2="8"/><line x1="33" y1="28" x2="27" y2="20"/><line x1="87" y1="28" x2="93" y2="20"/><line x1="16" y1="52" x2="7" y2="48"/><line x1="104" y1="52" x2="113" y2="48"/></g>
+            <g clip-path="url(#sky)"><g class="sun"><circle class="ink body" cx="60" cy="76" r="36"/>
+            <g class="eyes"><circle cx="50" cy="64" r="4.6" fill="#2b2c30"/><circle cx="70" cy="64" r="4.6" fill="#2b2c30"/></g>
+            <path class="tick" d="M46 64 L56 72 L75 54" fill="none" stroke="#2b2c30" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+            <line x1="14" y1="90" x2="106" y2="90" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/>` },
+    { cls: "visor", name: "C · Visor", note: "The arch's window becomes one big eye. The pupil wanders, circles while it thinks, and scans while it reads.",
+      svg: `<g class="whole"><path class="ink body" d="${ARCH}"/><path class="window" fill="#2b2c30" d="${WIN}"/>
+            <circle class="ink pupil" cx="60" cy="58" r="6.5"/>${TICK.replace('class="line tick"','class="line tick" style="stroke:var(--ink)"')}</g>` },
+  ],
+  marks: [
+    { cls: "light", name: "D · First Light", note: "Albor's mark as it is, with a small sun inside the window. The sun arcs across while it thinks, glows blue when it needs you, and sinks when it's stuck.",
+      svg: `<path class="ink body" fill-rule="evenodd" d="${ARCH} ${WIN}"/>
+            <circle class="halo" cx="60" cy="60" r="11"/><circle class="ink sundot" cx="60" cy="60" r="6"/>${TICK}` },
+    { cls: "rayed", name: "E · Rays", note: "The arch with light rising off it. The rays ripple while it thinks, sweep across while it steps, and go blue when it needs you.",
+      svg: `<g class="rays"><line x1="60" y1="14" x2="60" y2="2"/><line x1="32" y1="24" x2="25" y2="14"/><line x1="88" y1="24" x2="95" y2="14"/><line x1="13" y1="46" x2="3" y2="40"/><line x1="107" y1="46" x2="117" y2="40"/></g>
+            <path class="ink body" fill-rule="evenodd" d="${ARCH} ${WIN}"/>${TICK}` },
+    { cls: "ringed", name: "F · Halo", note: "The arch stays still, and a ring around it does the work: it spins while it thinks, turns blue and solid when it needs you, and closes when it's done.",
+      svg: `<circle class="ring" cx="60" cy="60" r="56"/><svg x="17" y="17" width="86" height="86" viewBox="0 0 120 120" overflow="visible"><path class="ink body" fill-rule="evenodd" d="${ARCH} ${WIN}"/>${TICK}</svg>` },
+  ],
+};
+
+const names = { idle: "Idle", think: "Thinking", read: "Step (reading)", ask: "Asking you", done: "Done", stuck: "Stuck" };
+function card(o) {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<h3>${o.name}</h3><p>${o.note}</p>
+    <div class="stage">
+      <div class="big"><svg viewBox="0 0 120 120" class="${o.cls}">${o.svg}</svg></div>
+      <div class="head"><div class="face"><svg viewBox="0 0 120 120" class="${o.cls}">${o.svg.replaceAll('id="sky"','id="sky2"').replaceAll('url(#sky)','url(#sky2)')}</svg></div>
+        <div class="pill"><b>New chat</b><span>Albor AI ⌃</span></div></div>
+    </div>
+    <div class="state">State: <b class="sname">Idle</b></div>`;
+  return el;
+}
+let uid = 0;
+for (const [where, list] of Object.entries(options)) {
+  const grid = document.getElementById(where);
+  for (const o of list) {
+    const c = card(o);
+    // Each card's clip paths need their own ids.
+    c.innerHTML = c.innerHTML.replaceAll('id="sky', `id="u${uid}sky`).replaceAll('url(#sky', `url(#u${uid}sky`); uid++;
+    grid.appendChild(c);
+  }
+}
+
+const order = ["idle", "think", "read", "ask", "done", "stuck"];
+let mode = "cycle", i = 0, timer;
+function show(s) {
+  document.body.className = "s-" + s;
+  document.querySelectorAll(".sname").forEach(n => n.textContent = names[s]);
+}
+function run() {
+  clearInterval(timer);
+  if (mode === "cycle") { show(order[i % order.length]); timer = setInterval(() => { i++; show(order[i % order.length]); }, 3200); }
+  else show(mode);
+}
+document.getElementById("bar").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.s; i = 0;
+  document.querySelectorAll(".bar button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  run();
+});
+run();
+</script>
+</body>
+</html>

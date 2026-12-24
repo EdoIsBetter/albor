@@ -990,7 +990,7 @@ extension ExtensionManager {
                     var iframes = document.querySelectorAll('iframe');
                     for (var i = 0; i < iframes.length; i++) {
                         var iframe = iframes[i];
-                        if (iframe.src && iframe.src.includes('overlay/menu') && iframe.src.includes('webkit-extension')) {
+                        if (iframe.src && iframe.src.includes('overlay/menu') && /^(webkit|chrome)-extension:/.test(iframe.src)) {
                             return iframe;
                         }
                     }
@@ -1002,7 +1002,7 @@ extension ExtensionManager {
                             var shadowIframes = el.shadowRoot.querySelectorAll('iframe');
                             for (var k = 0; k < shadowIframes.length; k++) {
                                 var sIframe = shadowIframes[k];
-                                if (sIframe.src && sIframe.src.includes('overlay/menu') && sIframe.src.includes('webkit-extension')) {
+                                if (sIframe.src && sIframe.src.includes('overlay/menu') && /^(webkit|chrome)-extension:/.test(sIframe.src)) {
                                     return sIframe;
                                 }
                             }
@@ -1022,7 +1022,7 @@ extension ExtensionManager {
                         // Any page script or frame can post this command; only the menu frame,
                         // or another frame of the extension that owns it, may resize the menu.
                         var fromMenu = iframe && (event.source === iframe.contentWindow ||
-                            (event.origin.indexOf('webkit-extension://') === 0 &&
+                            (/^(webkit|chrome)-extension:/.test(event.origin) &&
                              iframe.src.indexOf(event.origin + '/') === 0));
                         if (fromMenu) {
                             iframe.style.height = data.styles.height;

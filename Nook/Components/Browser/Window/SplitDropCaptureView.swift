@@ -94,16 +94,10 @@ final class SplitDropCaptureView: NSView {
         sm.updateDragLocation(nil, for: windowId)
         sm.endPreview(cancel: false, for: windowId)
         
-        // Redundant replace guard
-        if sm.isSplit(for: windowId) {
-            let leftId = sm.leftTabId(for: windowId)
-            let rightId = sm.rightTabId(for: windowId)
-            if (dropSide == .left && leftId == id) || (dropSide == .right && rightId == id) {
-                return true
-            }
-        }
         if let windowState = bm.windowRegistry?.windows[windowId] {
-            sm.enterSplit(with: id, placeOn: dropSide, in: windowState)
+            let at = sender.draggingLocation
+            let point = window?.contentView.map { CGPoint(x: at.x, y: $0.bounds.height - at.y) }
+            sm.enterSplit(with: id, placeOn: dropSide, from: point, in: windowState)
         }
         // Cancel any in-progress sidebar/tab drag to prevent unintended reorder/removal
         DispatchQueue.main.async {

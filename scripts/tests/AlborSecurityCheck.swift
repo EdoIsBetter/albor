@@ -596,7 +596,19 @@ struct AlborSecurityCheck {
             session.configure(view)
             let preferences = WKWebpagePreferences()
             session.applyProtection(to: preferences, for: url)
-            precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
+            // Albor's own page asks, so WebKit must hand the failure over, never show its warning.
+            precondition(preferences.preferredHTTPSNavigationPolicy == .errorOnFailure)
+            session.applyProtection(to: preferences, for: URL(string: "https://example.invalid/")!)
+            precondition(preferences.preferredHTTPSNavigationPolicy == .errorOnFailure)
+            session.rememberUpgrade(URLRequest(url: url))
+            session.loadError = PageLoadError(error: URLError(.cannotConnectToHost), attempted: URL(string: "https://example.invalid/")!)
+            precondition(session.httpWarningHost == url.host)
+            settings.warnBeforeHTTP = false
+            precondition(session.httpWarningHost == nil)
+            session.applyProtection(to: preferences, for: url)
+            precondition(preferences.preferredHTTPSNavigationPolicy == .automaticFallbackToHTTP)
+            settings.warnBeforeHTTP = true
+            session.loadError = nil
             session.applyProtection(to: preferences, for: URL(string: "http://localhost/")!)
             precondition(preferences.preferredHTTPSNavigationPolicy == .userMediatedFallbackToHTTP)
             precondition(config.upgradeKnownHostsToHTTPS)

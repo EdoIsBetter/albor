@@ -9,6 +9,7 @@
 import SwiftUI
 import NookDesign
 import NookWeb
+import NookUI
 
 /// Where the URL bar's overflow button sits, reported so the overlay can hang off it.
 struct ExtensionLibraryAnchorKey: PreferenceKey {
@@ -18,7 +19,7 @@ struct ExtensionLibraryAnchorKey: PreferenceKey {
     }
 }
 
-/// The extension library and its overflow menu, drawn inside the window rather than in an
+/// The site controls panel, drawn inside the window rather than in an
 /// `NSPanel`: a key panel gets a heavier window shadow that squares off at its own edge, and
 /// in-window needs no event monitors to dismiss.
 struct ExtensionLibraryOverlay: View {
@@ -26,7 +27,6 @@ struct ExtensionLibraryOverlay: View {
 
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
-    @State private var isShowingMoreMenu = false
     @State private var appeared = false
 
     private let menuWidth: CGFloat = 300
@@ -46,42 +46,13 @@ struct ExtensionLibraryOverlay: View {
                         .contentShape(Rectangle())
                         .onTapGesture { close() }
 
-                    // Albor (owner, 15 Dec 2026): "All Site Settings" replaces the panel's content,
-                    // with a back button, instead of a second panel that ran off the window's edge.
-                    Group {
-                        if isShowingMoreMenu {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Button {
-                                    isShowingMoreMenu = false
-                                } label: {
-                                    Label("All Site Settings", systemImage: "chevron.left")
-                                        .font(NookDesign.Font.title)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.horizontal, NookDesign.Spacing.lg)
-                                .padding(.top, NookDesign.Spacing.lg)
-                                .padding(.bottom, NookDesign.Spacing.sm)
-                                MoreMenuView(
-                                    browserManager: browserManager,
-                                    windowState: windowState,
-                                    onDismiss: { isShowingMoreMenu = false }
-                                )
-                                .padding(.horizontal, NookDesign.Spacing.sm)
-                                .padding(.bottom, NookDesign.Spacing.sm)
-                            }
-                            .frame(width: menuWidth)
-                        } else {
-                            ExtensionLibraryView(
-                                browserManager: browserManager,
-                                windowState: windowState,
-                                settings: settings,
-                                onDismiss: { close() },
-                                onShowMoreMenu: { isShowingMoreMenu = true }
-                            )
-                            .frame(width: menuWidth)
-                        }
-                    }
+                    ExtensionLibraryView(
+                        browserManager: browserManager,
+                        windowState: windowState,
+                        settings: settings,
+                        onDismiss: { close() }
+                    )
+                    .frame(width: menuWidth)
                     // Albor (owner, 6 Dec 2026): Liquid Glass, the notch (pointing at the
                     // button) part of the same shape.
                     .alborPanelSurface(notchX: buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size))
@@ -90,14 +61,13 @@ struct ExtensionLibraryOverlay: View {
                         x: (buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size)) / menuWidth, y: 0))
                     .opacity(appeared ? 1 : 0)
                     .onAppear {
-                        withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
+                        withAnimation(NookDesign.Motion.panel) { appeared = true }
                     }
                     .onDisappear { appeared = false }
                     .fixedSize()
                     .offset(x: originX(buttonFrame: buttonFrame, container: proxy.size),
                             y: buttonFrame.maxY + gap)
                 }
-                .animation(NookDesign.Motion.quick, value: isShowingMoreMenu)
                 .transition(.opacity)
                 .onExitCommand { close() }
                 .onChange(of: windowState.selectedItemID) { _, _ in close() }
@@ -106,9 +76,7 @@ struct ExtensionLibraryOverlay: View {
         .ignoresSafeArea()
     }
 
-    /// Centred under the button, clamped so a narrow window cannot push it off screen. Centring
-    /// uses the library's own width, not the pair's, so the library stays put when the overflow
-    /// menu opens beside it.
+    /// Centred under the button, clamped so a narrow window cannot push it off screen.
     private func originX(buttonFrame: CGRect, container: CGSize) -> CGFloat {
         let preferred = buttonFrame.midX - menuWidth / 2
         let maxX = max(gap, container.width - menuWidth - gap)
@@ -116,7 +84,6 @@ struct ExtensionLibraryOverlay: View {
     }
 
     private func close() {
-        isShowingMoreMenu = false
         withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
             windowState.isExtensionLibraryVisible = false
         }

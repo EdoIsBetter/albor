@@ -164,6 +164,6 @@ public struct AlborPreviewChoice<Preview: View>: View {
         .onHover { hovering = $0 }
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .animation(.easeOut(duration: 0.12), value: selected)
+        .animation(NookDesign.Motion.quick, value: selected)
     }
 }

@@ -15,6 +15,7 @@ let package = Package(
         .package(path: "../NookTabsCore"),
         .package(path: "../NookTweaks"),
         .package(path: "../NookWeb"),
+        .package(path: "../../vendor/YabAIPanel"),
     ],
     targets: [
         .target(
@@ -26,6 +27,7 @@ let package = Package(
                 .product(name: "NookTabsCore", package: "NookTabsCore"),
                 .product(name: "NookTweaks", package: "NookTweaks"),
                 .product(name: "NookWeb", package: "NookWeb"),
+                .product(name: "AlborYabPanel", package: "YabAIPanel", condition: .when(platforms: [.macOS])),
             ],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),

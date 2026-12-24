@@ -57,7 +57,7 @@ struct SidebarUpdateNotification: View {
                         // slides away: the version, and the release notes.
                         HStack(spacing: 6) {
                             Text("Albor \(availability.shortVersion)")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(NookDesign.Surface.glassSecondaryText)
                             if let notes = availability.releaseNotesURL {
                                 Text("·").foregroundStyle(.tertiary)
                                 Button("What's new") {

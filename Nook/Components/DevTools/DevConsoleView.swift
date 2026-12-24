@@ -161,7 +161,7 @@ private struct DevConsoleRow: View {
             }
         }
         .contextMenu {
-            Button("Send to Agent", action: sendToAgent)
+            Button("Send to AI", action: sendToAgent)
             Button("Copy") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(entry.message, forType: .string)

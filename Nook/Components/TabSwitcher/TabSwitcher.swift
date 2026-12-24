@@ -122,7 +122,7 @@ struct TabSwitcherOverlay: View {
                 }
             }
             .padding(NookDesign.Spacing.md)
-            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl), thick: true)  // Albor: thick glass
+            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))  // Albor (owner, 23 Dec 2026): Liquid Glass
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }

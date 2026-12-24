@@ -93,3 +93,44 @@ extension Dictionary where Key == String, Value == SitePermissionRecord {
         self[key] = record.isEmpty ? nil : record
     }
 }
+
+/// Albor: a private window's camera and microphone choices, by exact host. In memory only: it has
+/// no encoding, the window owns it, and it goes when the window closes.
+public struct PrivateSiteChoices: Sendable {
+    private var policies: [String: [SitePermission: SitePermissionPolicy]] = [:]
+
+    public init() {}
+
+    public func permission(_ permission: SitePermission, for host: String) -> SitePermissionPolicy {
+        policies[host.lowercased()]?[permission] ?? .ask
+    }
+
+    public mutating func setPermission(_ permission: SitePermission, to policy: SitePermissionPolicy, for host: String) {
+        policies[host.lowercased(), default: [:]][permission] = policy == .ask ? nil : policy
+    }
+}
+
+/// What a page asking for the camera or microphone gets.
+public enum SiteCaptureAnswer: Sendable {
+    case deny, prompt, grant
+
+    /// Only the top frame of an https page, asking for itself, is ever answered from a choice.
+    /// `stored` reads the saved choices; `privateChoices` is the private window's own, else nil.
+    public static func decide(_ needed: [SitePermission], host: String, scheme: String, port: Int,
+                              mainFrame: Bool, page: URL?, isAgentPage: Bool, isPrivate: Bool,
+                              stored: (SitePermission) -> SitePermissionPolicy,
+                              privateChoices: PrivateSiteChoices?) -> SiteCaptureAnswer {
+        guard !isAgentPage, mainFrame, !host.isEmpty, scheme == "https",
+              let page, page.scheme?.lowercased() == scheme, page.host?.lowercased() == host.lowercased(),
+              (page.port ?? 443) == (port == 0 ? 443 : port) else { return .deny }
+        let saved = needed.map(stored)
+        if saved.contains(.block) { return .deny }
+        let own = isPrivate ? needed.map { privateChoices?.permission($0, for: host) ?? .ask } : []
+        if own.contains(.block) { return .deny }
+        // The saved key includes no port. Other HTTPS ports ask WebKit.
+        guard (page.port ?? 443) == 443 else { return .prompt }
+        // A private window goes by its own choices only: a saved Allow never grants there.
+        let allows = isPrivate ? own : saved
+        return allows.allSatisfy { $0 == .allow } ? .grant : .prompt
+    }
+}

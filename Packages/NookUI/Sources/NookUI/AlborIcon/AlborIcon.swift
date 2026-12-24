@@ -15,6 +15,7 @@
 //
 
 import SwiftUI
+import AppKit
 
 // MARK: - Timing
 
@@ -164,6 +165,17 @@ public struct AlborIconSpec: Sendable {
     public var parts: [AlborIconPart]
     /// Moves the whole icon about the grid's centre (12, 12), like a `motion.svg`.
     public var whole: [AlborChannel: AlborCurve] = [:]
+    /// Albor (owner, 19 Dec 2026): the click motion ends on a pose that looks the same as rest (a
+    /// plus turned 180°, a reload turned 360°), so it turns once and never turns back.
+    public var oneWay = false
+    /// Albor (owner, 19 Dec 2026, as Dia's navigation buttons): a small cue held while the pointer
+    /// is over the control, on top of which the click plays the full motion. Empty: no hover motion.
+    public var hint: [AlborChannel: AlborCurve] = [:]
+
+    public init(parts: [AlborIconPart], whole: [AlborChannel: AlborCurve] = [:], oneWay: Bool = false,
+                hint: [AlborChannel: AlborCurve] = [:]) {
+        self.parts = parts; self.whole = whole; self.oneWay = oneWay; self.hint = hint
+    }
 
     var settleTime: Double? {
         let curves = whole.values + parts.flatMap(\.anim.values)
@@ -184,6 +196,9 @@ extension EnvironmentValues {
     /// Line width on Lucide's 24-unit grid. 2 is Lucide's own (1.33 pt at 16 pt); the toolbar uses
     /// 1.5 (1.0 pt), owner 12 Dec 2026.
     @Entry public var alborIconStroke: CGFloat = 2
+    /// The line's width in points instead, whatever the icon's size: for icons of several sizes that
+    /// should read as one set. nil leaves `alborIconStroke` to it.
+    @Entry public var alborIconLine: CGFloat?
 }
 
 public struct AlborIcon: View {
@@ -192,13 +207,19 @@ public struct AlborIcon: View {
     let filled: Bool
     /// False keeps the icon still on hover (owner, 12 Dec 2026: the toolbar's Notes button).
     let animated: Bool
+    /// Plays the spec's hover cue: only the toolbar's navigation buttons (owner, 19 Dec 2026).
+    let hoverCue: Bool
     @Environment(\.alborIconHover) private var controlHover
-    @Environment(\.alborIconStroke) private var stroke
+    @Environment(\.alborIconStroke) private var gridStroke
+    @Environment(\.alborIconLine) private var line
+    private var stroke: CGFloat { line.map { $0 * 24 / size } ?? gridStroke }
     @State private var selfHover = false
     @State private var model = AlborIconModel()
 
     /// `filled`: the selected look (outer shape solid, details cut out), as SF Symbols' `.fill`.
-    public init(_ name: AlborIconName, size: CGFloat = 16, filled: Bool = false, animated: Bool = true) {
+    public init(_ name: AlborIconName, size: CGFloat = 16, filled: Bool = false, animated: Bool = true,
+                hoverCue: Bool = false) {
+        self.hoverCue = hoverCue
         self.spec = name.spec
         self.size = size
         self.filled = filled
@@ -209,13 +230,22 @@ public struct AlborIcon: View {
         let hovering = animated && (controlHover || selfHover)
         TimelineView(.animation(paused: !model.running)) { context in
             let sample = model.sampler(at: context.date)
-            Canvas { gc, canvasSize in
-                draw(in: &gc, size: canvasSize, sample: sample)
+            let hint = model.hintSampler(at: context.date, spec: spec)
+            Image(size: CGSize(width: size, height: size)) { gc in
+                AlborIcon.draw(spec, in: &gc, size: CGSize(width: size, height: size), filled: filled, stroke: stroke, sample: sample, hint: hint)
             }
+            .renderingMode(.template)
         }
         .frame(width: size, height: size)
         .onHover { selfHover = $0 }
-        .onChange(of: hovering, initial: false) { _, now in model.set(hover: now, spec: spec) }
+        // Albor (owner, 19 Dec 2026, Apple: no motion on interactions that happen all the time):
+        // hovering only arms the icon; its motion plays once when the control is clicked. The
+        // hover itself shows as the control's fill.
+        .onChange(of: hovering, initial: true) { _, now in
+            model.arm(now, spec: spec)
+            if hoverCue, !spec.hint.isEmpty { model.setHint(now, spec: spec) }
+        }
+        .onDisappear { model.arm(false, spec: spec) }
         .accessibilityHidden(true)
     }
 
@@ -227,33 +257,36 @@ public struct AlborIcon: View {
     /// One frame of an icon `t` seconds into its hover animation; a negative `t` is the icon at
     /// rest (DEBUG sheets, previews).
     public static func still(_ name: AlborIconName, at t: Double, size: CGFloat = 16, filled: Bool = false) -> some View {
-        Canvas { gc, canvasSize in
-            draw(name.spec, in: &gc, size: canvasSize, filled: filled) { curve, rest in t < 0 ? rest : curve?.value(at: t, rest: rest) ?? rest }
+        Image(size: CGSize(width: size, height: size)) { gc in
+            draw(name.spec, in: &gc, size: CGSize(width: size, height: size), filled: filled) { curve, rest in t < 0 ? rest : curve?.value(at: t, rest: rest) ?? rest }
         }
+        .renderingMode(.template)
         .frame(width: size, height: size)
     }
 
     static func draw(_ spec: AlborIconSpec, in gc: inout GraphicsContext, size canvasSize: CGSize,
-                     filled: Bool = false, stroke: CGFloat = 2, sample: @escaping (AlborCurve?, Double) -> Double) {
-        // Albor (owner, 12 Dec 2026): the shape is drawn solid in one layer, then coloured once,
+                     filled: Bool = false, stroke: CGFloat = 2, sample: @escaping (AlborCurve?, Double) -> Double,
+                     hint: @escaping (AlborChannel) -> Double = { _ in 0 }) {
+        // Albor (owner, 12 Dec 2026): the shape is drawn solid in one layer, then coloured once as a template,
         // so where lines cross a see-through colour isn't laid twice (no darker spots). The
         // layer also lets a filled icon's holes cut through the solid beneath them.
+        // A template image, as Apple's symbols are (22 Dec 2026): in a popover `.secondary` is vibrant, and
+        // filled in here it escaped the shape and showed as a pale square behind the icon.
         gc.drawLayer { layer in
-            drawParts(spec, in: &layer, size: canvasSize, filled: filled, stroke: stroke, sample: sample)
-            layer.blendMode = .sourceIn
-            layer.fill(Path(CGRect(origin: .zero, size: canvasSize)), with: .foreground)
+            drawParts(spec, in: &layer, size: canvasSize, filled: filled, stroke: stroke, sample: sample, hint: hint)
         }
     }
 
     private static func drawParts(_ spec: AlborIconSpec, in gc: inout GraphicsContext, size canvasSize: CGSize,
-                                  filled: Bool, stroke: CGFloat, sample: @escaping (AlborCurve?, Double) -> Double) {
+                                  filled: Bool, stroke: CGFloat, sample: @escaping (AlborCurve?, Double) -> Double,
+                                  hint: @escaping (AlborChannel) -> Double) {
         let k = canvasSize.width / 24
         var base = gc
         base.scaleBy(x: k, y: k)
         let style = StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round)
 
         // The whole icon about (12, 12).
-        let w = { (c: AlborChannel, rest: Double) in sample(spec.whole[c], rest) }
+        let w = { (c: AlborChannel, rest: Double) in sample(spec.whole[c], rest) + hint(c) }
         base.translateBy(x: 12 + w(.x, 0), y: 12 + w(.y, 0))
         base.rotate(by: .degrees(w(.rotate, 0)))
         base.scaleBy(x: w(.scale, 1), y: w(.scale, 1) * w(.scaleY, 1))
@@ -300,7 +333,9 @@ public struct AlborIcon: View {
 /// Hover timing for one icon: when it started or ended, and the values to settle back from.
 @MainActor @Observable
 final class AlborIconModel {
-    private(set) var running = false
+    private(set) var clickRunning = false
+    private(set) var hintRunning = false
+    var running: Bool { clickRunning || hintRunning }
     @ObservationIgnored private var hover = false
     @ObservationIgnored private var start = Date.distantPast
     @ObservationIgnored private var end = Date.distantPast
@@ -311,7 +346,7 @@ final class AlborIconModel {
         let date = Date()
         if now { start = date } else { end = date }
         hover = now
-        running = true
+        clickRunning = true
         token &+= 1
         let mine = token
         // Stop redrawing once everything has settled (never while a repeating curve plays).
@@ -319,11 +354,88 @@ final class AlborIconModel {
         guard let settle else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + settle + 0.05) { [weak self] in
             guard let self, self.token == mine else { return }
-            self.running = false
+            self.clickRunning = false
         }
     }
 
     static let exitDuration = 0.6
+
+    // MARK: Play on click (Albor, 19 Dec 2026)
+
+    @ObservationIgnored private var monitor: Any?
+
+    /// While the pointer is over the icon's control, a click there plays the motion once.
+    func arm(_ on: Bool, spec: AlborIconSpec) {
+        if on, monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+                self?.play(spec)
+                return event
+            }
+        } else if !on, let m = monitor {
+            NSEvent.removeMonitor(m)
+            monitor = nil
+        }
+    }
+
+    /// The hover motion played once: forward, then back to rest.
+    func play(_ spec: AlborIconSpec) {
+        set(hover: false, spec: spec)
+        set(hover: true, spec: spec)
+        let length = spec.oneWay ? (spec.settleTime ?? 0.6) : min(spec.settleTime ?? 0.6, 0.8)
+        let mine = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + length) { [weak self] in
+            guard let self, self.token == mine else { return }
+            if spec.oneWay { self.rest(spec) } else { self.set(hover: false, spec: spec) }
+        }
+    }
+
+    /// Straight back to rest with no motion: the end pose already looks the same.
+    private func rest(_ spec: AlborIconSpec) {
+        hover = false
+        start = .distantPast
+        end = .distantPast
+        token &+= 1
+        let mine = token
+        // One more frame so the icon is drawn at rest, then stop.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, self.token == mine else { return }
+            self.clickRunning = false
+        }
+    }
+
+    // MARK: Hover cue
+
+    @ObservationIgnored private var hintOn = false
+    @ObservationIgnored private var hintStart = Date.distantPast
+    @ObservationIgnored private var hintEnd = Date.distantPast
+    @ObservationIgnored private var hintToken = 0
+
+    func setHint(_ now: Bool, spec: AlborIconSpec) {
+        guard now != hintOn else { return }
+        if now { hintStart = Date() } else { hintEnd = Date() }
+        hintOn = now
+        hintRunning = true
+        hintToken &+= 1
+        let mine = hintToken
+        let settle = spec.hint.values.compactMap(\.settleTime).max() ?? 0.4
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(settle, AlborIconModel.exitDuration) + 0.05) { [weak self] in
+            guard let self, self.hintToken == mine else { return }
+            self.hintRunning = false
+        }
+    }
+
+    /// Each whole-icon channel's hover offset now (0 at rest).
+    func hintSampler(at now: Date, spec: AlborIconSpec) -> (AlborChannel) -> Double {
+        let on = hintOn, start = hintStart, end = hintEnd, curves = spec.hint
+        return { channel in
+            guard let curve = curves[channel] else { return 0 }
+            if on { return curve.value(at: now.timeIntervalSince(start), rest: 0) }
+            let held = curve.value(at: max(end.timeIntervalSince(start), 0), rest: 0)
+            let t = now.timeIntervalSince(end)
+            if let spring = curve.exit { return spring.value(from: held, to: 0, at: t) }
+            return held * (1 - AlborEase.easeOut(min(t / 0.25, 1)))
+        }
+    }
 
     /// A function giving each property's value now.
     func sampler(at now: Date) -> (AlborCurve?, Double) -> Double {
@@ -501,5 +613,55 @@ enum AlborSVGPath {
         // Unit circle arc, scaled and rotated into place.
         let transform = CGAffineTransform(translationX: cx, y: cy).rotated(by: phi).scaledBy(x: rx, y: ry)
         p.addRelativeArc(center: .zero, radius: 1, startAngle: .radians(t1), delta: .radians(dt), transform: transform)
+    }
+}
+
+
+// MARK: - In a Menu's label (Albor, 19 Dec 2026)
+
+extension View {
+    /// macOS draws a `Menu`'s label once, as a still image, so an icon inside it can't move. Give
+    /// the Menu an empty label of the icon's size and put the live icon on top with this.
+    public func alborMenuIcon<Icon: View>(@ViewBuilder _ icon: () -> Icon) -> some View {
+        modifier(AlborMenuIconOverlay(icon: icon()))
+    }
+}
+
+private struct AlborMenuIconOverlay<Icon: View>: ViewModifier {
+    let icon: Icon
+    @State private var hover = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { icon.environment(\.alborIconHover, hover).allowsHitTesting(false) }
+            .onHover { hover = $0 }
+    }
+}
+
+// MARK: - Reload / stop (Albor, 19 Dec 2026)
+
+/// The toolbar's reload button icon. A load started by clicking it keeps the reload icon for its
+/// one turn, then shows stop if the page is still loading; any other load shows stop at once.
+public struct AlborReloadIcon: View {
+    let isLoading: Bool
+    var size: CGFloat = 16
+    @State private var showStop = false
+    @State private var pointerOver = false
+
+    public init(isLoading: Bool, size: CGFloat = 16) {
+        self.isLoading = isLoading
+        self.size = size
+    }
+
+    public var body: some View {
+        AlborIcon(showStop ? .close : .reload, size: size, hoverCue: true)
+            .id(showStop)
+            .onHover { pointerOver = $0 }
+            .onAppear { showStop = isLoading }
+            .onChange(of: isLoading) { _, loading in
+                guard loading else { showStop = false; return }
+                guard pointerOver else { showStop = true; return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { showStop = isLoading }
+            }
     }
 }

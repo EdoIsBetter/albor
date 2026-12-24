@@ -690,3 +690,102 @@ Source: https://github.com/Beingpax/VoiceInk
 
 GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
 
+
+## Yab
+
+Your AI, the AI panel that runs the person's own Claude Code, Codex or Gemini command-line tool on their own
+plan, follows Yab's approach: the plans table with install and sign-in commands, the long-lived Claude process
+and its arguments, Codex through `codex app-server`, Gemini through `agy` with its file and command tools
+denied, the small warm Haiku process for short jobs, and one chat item stream for every vendor. Albor's code
+is in `App/Albor/YourAI/` (`AlborYourAI.swift`, `AlborRunner.swift`, `AlborClaudeRunner.swift`,
+`AlborCodexRunner.swift`, `AlborGeminiRunner.swift`, `AlborWarmHaiku.swift`); it adapts Yab's `AgentPlans.swift`,
+`AgentLaunch.swift`, `Agents.swift`, `CodexServer.swift`, `GeminiRunner.swift` and `WarmClaude.swift`.
+Memory (`AlborMemory.swift`, `AlborMemoryPass.swift`, `AlborMemoryViews.swift`) adapts Yab's `Memory.swift`,
+`McpToolsKnowing.swift` (the memory tools' words), `Agents.swift` (`memoryBrief`, `dreamIfDue`, `dreamPrompt`) and
+`MemorySettings.swift`.
+More tools for Your AI (`AlborControl.swift`, `AlborMoreTools.swift`) adapt Yab's `McpTool.swift` and `Mcp.swift` (the
+read / change / risky classes and MCP annotations), `McpToolsPage.swift` and `AgentScreenshot.swift` (screenshot and its
+refusals), `McpToolsKnowing.swift` (bookmarks), `NativeActions.swift` and `NativeChanges.swift` (settings changes with undo).
+Albor's browser tools server, approvals, website panel and settings are Albor's own.
+The window's frosted glass (`Packages/NookUI/Sources/NookUI/Spaces/AlborFrost.swift`) adapts Yab's `WindowBackdrop.swift` and
+`Design.swift` (the blur, and the veil over it).
+The space picker (`AlborSpacePicker.swift` and `AlborLookSlider.swift`, in the same folder) adapts Yab's `SpaceLook.swift`
+(the dotted field and the paged colour row), `LookCard.swift` (the layout and the buttons over the field) and `LookSlider.swift`
+(the wave and grain sliders).
+The list of notes (`App/Albor/AlborNotesList.swift`) takes the sizes and order of Yab's `ChatColumn.swift` (its list of chats and projects).
+Its New Folder form (`vendor/YabAIPanel/Adapters/YabNewFolderSheet.swift`) is Yab's `ChatNewProjectSheet.swift` and the circle from `ChatProjectViews.swift`, adapted.
+Albor's tooltips (`vendor/YabAIPanel/Adapters/YabKeyTip.swift`) are Yab's `KeyTip` from `Hotkeys.swift`, adapted.
+The panels' transitions (`vendor/YabAIPanel/Adapters/YabMotion.swift`, `YabCardZoom.swift`) are Yab's haze and sheet from `ChatColumn.swift` and its flight from `ChatZoom.swift`, adapted. The icon picker in New Folder (`YabIconPicker.swift`) is Yab's `IconPicker.swift`, icons only, with Lucide's drawings.
+
+Selection commands (`App/Albor/Selection/`) adapt Yab's `SelectionCommands.swift` (the command model, the built-in commands
+and their prompts, the selection snapshot, the page script that reads, replaces and undoes, `rewrites`, `receive`, `apply`,
+`undoReplacement`), `SelectionDock.swift` (the result card's states), `CommandSettings.swift` and `QuickActionSettings.swift`
+(the settings list and editor) and `ChromiumPage+ContextMenu.swift` (the menu on a selection). Albor's menu hook, card and
+runners are Albor's own. The AI column adapts the head and spacing from `ChatColumn.swift`, the expanding field from
+`ChatComposer.swift` and `FieldViews.swift`, the bubble outline from `ChatMotion.swift`, and the history row from
+`ChatProjectViews.swift`. The chat and browser actions use Albor's existing services.
+
+Source: https://github.com/yetanotherbrowser/yab
+
+Apache License 2.0. Copyright 2026 Serafim Korablev. The full licence text is in `docs/albor/licenses/Yab-LICENSE`
+and Yab's NOTICE file, which Apache 2.0 asks to be passed on, is in `docs/albor/licenses/Yab-NOTICE`.
+The Yab and Yet Another Browser names, logo and app icons are trademarks of Serafim Korablev and are not used.
+
+## Lucide
+
+- [Lucide](https://lucide.dev), the icons in Albor's own interface (`AlborIcon`) and, since 23 Dec 2026, in Yab's vendored panel code.
+
+Yab draws its interface with the Central Icon System, whose licence does not allow use outside Yab. Albor doesn't ship those drawings. The names stay Yab's; the drawings under them are Lucide's, some combined or filled by Albor, written by `scripts/albor/icons/gen_yab.py`:
+
+- `Sources/YabDesign/Glyphs.swift` and `Sources/Fast/AgentFace.swift` (the raised hand) in both `vendor/YabAIPanel` and `vendor/YabOriginal`
+- `Sources/Fast/IconMarks.swift`, `SpaceIconArt.swift` and `Tidy.swift`, and `AlborResources/PageScripts/site-items.js`, in `vendor/YabOriginal`
+
+Redrawn from Lucide by hand: `StepMarks.swift` and `AgentConnect.swift`'s lock.
+
+Not Lucide: the Claude, ChatGPT, Gemini and Cursor marks come from [Simple Icons](https://simpleicons.org) (CC0 1.0; ChatGPT's from version 15.0.0, as later ones no longer have it). The names and marks belong to their companies.
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -33,10 +33,15 @@ public enum AlborNavigationPolicy {
         AlborStrictReload.shared.changed(space: space)
     }
 
-    static func needsHTTPS(_ url: URL) -> Bool {
-        guard httpsOnly, let host = url.host?.lowercased(), !host.isEmpty else { return false }
+    static func needsHTTPS(_ url: URL) -> Bool { httpsOnly && asksBeforeHTTP(url) }
+
+    /// A site out on the internet that nobody has said Continue to: Albor asks before it opens over HTTP.
+    static func asksBeforeHTTP(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased(), !host.isEmpty else { return false }
         return !LocalNetworkHost.contains(host) && !allowed.contains(host)
     }
+
+    static func isAllowed(_ url: URL) -> Bool { url.host.map { allowed.contains($0.lowercased()) } ?? false }
 
     static func allow(_ host: String) {
         allowed.insert(host.lowercased())
@@ -53,13 +58,20 @@ extension PageSession {
         return AlborNavigationPolicy.strict(id)
     }
 
+    /// Whether Albor's own page asks before this address opens over HTTP: "Secure sites only", or the
+    /// usual warning. It stands in for WebKit's page (owner, 24 Dec 2026), which wears WebKit's looks.
+    func asksBeforeHTTP(_ url: URL) -> Bool {
+        (AlborNavigationPolicy.httpsOnly || controller?.settings.warnBeforeHTTP != false)
+            && AlborNavigationPolicy.asksBeforeHTTP(url)
+    }
+
     // Only keep the original safe-to-repeat GET. Never resend a form or credentials.
     func rememberUpgrade(_ request: URLRequest, direct: Bool = false) {
         pendingHTTP = nil
         requestedHTTP = false
         guard let url = request.url, request.httpMethod == "GET",
               url.user == nil, url.password == nil, request.httpBody == nil, request.httpBodyStream == nil,
-              !isAgentPage, AlborNavigationPolicy.needsHTTPS(url) else { return }
+              !isAgentPage, asksBeforeHTTP(url) else { return }
         if url.scheme == "http" {
             requestedHTTP = true
             pendingHTTP = url
@@ -78,7 +90,7 @@ extension PageSession {
               error.kind != .offline, error.kind != .hostNotFound,
               // Never suggest a downgrade for a certificate failure on an HTTPS address.
               error.kind != .certificate || requestedHTTP,
-              AlborNavigationPolicy.needsHTTPS(original) else { return nil }
+              asksBeforeHTTP(original) else { return nil }
         return host
     }
 

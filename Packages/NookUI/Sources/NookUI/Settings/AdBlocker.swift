@@ -23,21 +23,21 @@ public struct SettingsAdBlockerTab: View {
         @Bindable var settings = nookSettings
         Form {
             Section {
-                Toggle("Ad & Tracker Blocker", isOn: $settings.adBlockerEnabled)
+                Toggle("Block ads and trackers", isOn: $settings.adBlockerEnabled)
                     .onChange(of: nookSettings.adBlockerEnabled) { _, enabled in
                         contentBlocker?.setEnabled(enabled)
                     }
             } footer: {
-                Text("Filter lists update automatically every 24 hours.")
+                Text("The lists update by themselves every day.")
             }
 
             if nookSettings.adBlockerEnabled {
-                Section("Status") {
+                Section("Updates") {
                     HStack {
                         if isUpdatingFilters {
                             ProgressView()
                                 .controlSize(.small)
-                            Text("Updating filter lists...")
+                            Text("Updating the lists\u{2026}")
                                 .foregroundStyle(.secondary)
                         } else {
                             if let lastUpdate = nookSettings.adBlockerLastUpdate {
@@ -45,7 +45,7 @@ public struct SettingsAdBlockerTab: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button("Update Filters") {
+                            Button("Update now") {
                                 isUpdatingFilters = true
                                 Task {
                                     await contentBlocker?.recompileFilterLists()
@@ -56,7 +56,7 @@ public struct SettingsAdBlockerTab: View {
                     }
                 }
 
-                Section("Default Filter Lists") {
+                Section("Always on") {
                     ForEach(FilterListManager.defaultLists, id: \.filename) { list in
                         LabeledContent {
                             Text(list.category.rawValue)
@@ -103,13 +103,13 @@ public struct SettingsAdBlockerTab: View {
                     }
 
                     Section {
-                        Text("Enabling additional lists improves blocking but increases memory usage.")
+                        Text("More lists block more, but use more memory.")
                             .font(NookDesign.Font.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
     }
 }

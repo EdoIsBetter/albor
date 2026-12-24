@@ -16,14 +16,13 @@ public struct CopyURLToast: View {
     private let title: String
 
     public init(title: String? = nil) {
-        self.title = title ?? "Copied Current URL"
+        self.title = title ?? "Copied Link"
     }
 
     public var body: some View {
         ToastView {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(NookDesign.Font.secondary)
+                AlborIcon(.circleCheck, size: 14, filled: true)
                     .foregroundStyle(.primary)
                     .frame(width: 14, height: 14)
                     .padding(4)

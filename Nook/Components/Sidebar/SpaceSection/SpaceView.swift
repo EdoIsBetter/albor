@@ -62,7 +62,7 @@ struct SpaceView: View {
             $0.section == .pinned && (!tabs.isPinnedCollapsed(space: spaceID) || $0.id == selected)
         }
         let regular = rows.filter { $0.section == .tabs }
-        let split = splitPair(in: rows)
+        let split = splitPanes(in: rows)
 
         ScrollView(.vertical) {
             // Albor: cut so the separator's hairline sits a section gap from the last pinned row.
@@ -111,7 +111,7 @@ struct SpaceView: View {
 
     // MARK: - Sections
 
-    private func sectionList(_ section: Parent, rows allRows: [Row], split: SplitPair?, showsTail: Bool) -> some View {
+    private func sectionList(_ section: Parent, rows allRows: [Row], split: SplitPanes?, showsTail: Bool) -> some View {
         // The pair is one row at its anchor; the other half's own row is hidden.
         let rows = split.map { split in allRows.filter { !split.contains($0.id) || $0.id == split.anchorID } } ?? allRows
         let zone = DropZoneID.section(section)
@@ -231,9 +231,9 @@ struct SpaceView: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: Row, zone: DropZoneID, split: SplitPair?, isDropTarget: Bool) -> some View {
+    private func rowView(_ row: Row, zone: DropZoneID, split: SplitPanes?, isDropTarget: Bool) -> some View {
         if let split, row.id == split.anchorID {
-            SplitTabRow(left: split.left, right: split.right, zoneID: zone)
+            SplitTabRow(panes: split.panes, zoneID: zone)
         } else {
             let session = tabs.session(for: row.item.id)
             let group = windowState.multiSelection.contains(row.id) ? tabs.selectedItems(in: windowState) : []
@@ -258,30 +258,28 @@ struct SpaceView: View {
 
     // MARK: - Split
 
-    private struct SplitPair {
-        let left: Item
-        let right: Item
-        /// The row the pair is drawn at.
+    private struct SplitPanes {
+        let panes: [Item]
+        /// The row the split is drawn at.
         let anchorID: UUID
 
-        func contains(_ id: UUID) -> Bool { id == left.id || id == right.id }
+        func contains(_ id: UUID) -> Bool { panes.contains { $0.id == id } }
     }
 
-    /// The window's split pair, anchored at the left tab's row, or the right tab's when the left
-    /// has no visible row (a favorite, or inside a closed folder).
-    private func splitPair(in rows: [Row]) -> SplitPair? {
-        guard let split = windowState.split,
-              let left = tabs.item(split.leftItemID), let right = tabs.item(split.rightItemID),
-              let anchor = [left.id, right.id].first(where: { id in rows.contains { $0.id == id } })
-        else { return nil }
-        return SplitPair(left: left, right: right, anchorID: anchor)
+    /// The window's split, anchored at the row of its first pane that has one (a favorite, or a tab
+    /// inside a closed folder, has none).
+    private func splitPanes(in rows: [Row]) -> SplitPanes? {
+        guard let split = windowState.split else { return nil }
+        let panes = split.itemIDs.compactMap { tabs.item($0) }
+        guard panes.count > 1, let anchor = panes.first(where: { pane in rows.contains { $0.id == pane.id } }) else { return nil }
+        return SplitPanes(panes: panes, anchorID: anchor.id)
     }
 
     // MARK: - Separator and New Tab
 
     private func separatorAndNewTab(regular: [Row]) -> some View {
         let looseTabs = regular.filter { $0.depth == 0 && !$0.item.isFolder }.map(\.item.id)
-        let kept = [windowState.selectedItemID, windowState.split?.leftItemID, windowState.split?.rightItemID].compactMap { $0 }
+        let kept = [windowState.selectedItemID].compactMap { $0 } + (windowState.split?.itemIDs ?? [])
         let clearable = tabs.tabsToClear(in: spaceID, keeping: kept)
         return VStack(spacing: NookDesign.Spacing.xs) {
             SpaceSeparator(

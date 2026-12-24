@@ -30,7 +30,7 @@ struct MiniBrowserWindowView: View {
                     .padding(.bottom, NookDesign.Spacing.xxxl)
             }
         }
-        .animation(.smooth(duration: 0.25), value: showCopyToast)
+        .animation(NookDesign.Motion.standard, value: showCopyToast)
         .onReceive(NotificationCenter.default.publisher(for: .miniWindowCopiedURL, object: page)) { _ in
             showCopyToast = true
             Task {

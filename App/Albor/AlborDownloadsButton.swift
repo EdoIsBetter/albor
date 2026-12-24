@@ -43,8 +43,9 @@ struct AlborDownloadsButton: View {
                 }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(color)
-                .buttonStyle(NookIconButtonStyleAlbor(on: showsList, radius: TopBarMetrics.buttonRadius))
+                .buttonStyle(NookIconButtonStyleAlbor(on: showsList, radius: TopBarMetrics.buttonRadius, side: TopBarMetrics.control))
                 .alborHelp("Downloads")
+                .anchorPreference(key: DownloadsButtonAnchorKey.self, value: .bounds) { $0 }   // where a new one flies to
                 .popover(isPresented: $showsList, arrowEdge: .bottom) { list }
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }

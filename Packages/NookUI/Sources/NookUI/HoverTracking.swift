@@ -38,22 +38,25 @@ final class HoverTrackingNSView: NSView {
     var always = false
     private var trackingArea: NSTrackingArea?
     private var isHovered = false
+    /// Albor: an exit that came with the pointer still inside, waiting to be believed.
+    private var doubtedExit: DispatchWorkItem?
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let existing = trackingArea {
-            removeTrackingArea(existing)
+        // Albor: one area for the view's life; `.inVisibleRect` keeps it on the view. A new one on every
+        // layout made AppKit report the old one as left, so a control that grows on hover (the split's
+        // name) was left and entered on every frame, and its animation kept starting over.
+        if trackingArea == nil {
+            let area = NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, always ? .activeAlways : .activeInKeyWindow, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            trackingArea = area
         }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, always ? .activeAlways : .activeInKeyWindow, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingArea = area
-        // AppKit sends no mouseExited for an area removed while the pointer is inside it, so a
-        // relayout under the cursor would leave the row hovered until it was entered again.
+        // A relayout can move the view from under a resting pointer, which sends no event.
         resyncHover()
     }
 
@@ -100,11 +103,34 @@ final class HoverTrackingNSView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
+        doubtedExit?.cancel()
+        doubtedExit = nil
         setHover(true)
     }
 
     override func mouseExited(with event: NSEvent) {
-        setHover(false)
+        doubtedExit?.cancel()
+        doubtedExit = nil
+        if isPointerHere { doubtExit() } else { setHover(false) }
+    }
+
+    /// Albor: while a view moves or grows AppKit can report an exit with the pointer still on it, and may
+    /// send no enter after it. The pointer itself is asked until it has left or an enter comes.
+    private func doubtExit() {
+        let check = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.doubtedExit = nil
+            if self.isPointerHere { self.doubtExit() } else { self.setHover(false) }
+        }
+        doubtedExit = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: check)
+    }
+
+    /// The pointer is on this view, and no other window lies between.
+    private var isPointerHere: Bool {
+        guard let window, always || window.isKeyWindow,
+              bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return false }
+        return NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
     }
 }
 

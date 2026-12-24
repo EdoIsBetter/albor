@@ -43,13 +43,18 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     public enum Wheel: String, Codable, Sendable, CaseIterable { case analogous, complementary }
 
     /// The noise texture laid over the chrome.
-    public enum Overlay: String, Codable, Sendable, CaseIterable { case grain, sand, denim, tweed, diamond, linen }
+    public enum Overlay: String, Codable, Sendable, CaseIterable { case grain, sand, denim, tweed, diamond, linen
+        // Albor (22 Dec 2026): the colourways' materials. The older ones stay as they are, for spaces that use them.
+        case weave, twill, wool, paper
+    }
 
     public static let maxPoints = 3
+    /// The most colours a person can pick for one gradient (`ownColors`).
+    public static let maxColors = 5
 
     /// The key color first, then the colors derived from it by `wheel` (kept in step by
     /// `didSet`, so moving the key moves the rest, as Arc's knobs do).
-    public var points: [Point] { didSet { if points != oldValue { sync() } } }
+    public var points: [Point] { didSet { if points != oldValue { colorway = nil; sync() } } }
     public var mode: Mode
     public var intensity: Double
     public var grain: Double
@@ -57,7 +62,7 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     public var overlay: Overlay
     /// The key color's lightness, 0 black to 1 white, set by a grey preset (Arc's key color
     /// carries lightness); nil follows the key's saturation.
-    public var tone: Double?
+    public var tone: Double? { didSet { if tone != oldValue { colorway = nil } } }
     public var colorCount: Int {
         didSet {
             colorCount = min(Self.maxPoints, max(1, colorCount))
@@ -66,7 +71,10 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     }
     /// A second color picked freely, which the gradient runs to from the key (15 Dec 2026, after Zigzag).
     /// When set it replaces the colors `wheel` and `colorCount` derive; nil keeps the old rule.
-    public var second: Point?
+    public var second: Point? { didSet { if second != oldValue { colorway = nil }; if second == nil { more = nil } } }
+    /// Albor (owner, 22 Dec 2026): the colours after the second, in the order the gradient meets them. Nil when
+    /// there are none, so a theme without them is saved as before.
+    public var more: [Point]? { didSet { if more != oldValue { colorway = nil } } }
     /// Which way the gradient runs, in degrees: 0 left to right, 90 top to bottom. Nil: top left to bottom
     /// right with two colors, top to bottom with one, as before.
     public var angle: Double?
@@ -75,11 +83,19 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
     public var liquidGlass: Bool?
     /// An explicit per-space choice. Nil preserves the legacy translucency preference.
     public var glassEnabled: Bool?
+    /// Albor (22 Dec 2026): the designed colourway this theme wears (`AlborColorway`), which then draws the
+    /// chrome in place of the points. Picking another colour or shade lets go of it. Last, so `init` sets it
+    /// after the fields that clear it.
+    public var colorway: String? { didSet { if colorway == nil { shade = nil } } }
+    /// Which of its colourway's five shades it wears: -2 the lightest, 2 the deepest, nil or 0 as designed
+    /// (owner, 22 Dec 2026). Means nothing without a colourway.
+    public var shade: Int?
 
     public init(
         points: [Point], mode: Mode = .auto, intensity: Double = 0.6, grain: Double = 0,
         wheel: Wheel = .analogous, overlay: Overlay = .grain, colorCount: Int? = nil, tone: Double? = nil,
-        second: Point? = nil, angle: Double? = nil, liquidGlass: Bool? = nil, glassEnabled: Bool? = nil
+        second: Point? = nil, more: [Point]? = nil, angle: Double? = nil, liquidGlass: Bool? = nil, glassEnabled: Bool? = nil,
+        colorway: String? = nil, shade: Int? = nil
     ) {
         let key = points.first ?? .center
         self.points = [key]
@@ -91,10 +107,13 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         self.tone = tone.map { min(1, max(0, $0)) }
         self.colorCount = min(Self.maxPoints, max(1, colorCount ?? points.count))
         self.second = second
+        self.more = Self.kept(more, after: second)
         self.angle = angle.map { Self.normalizedAngle($0) }
         self.liquidGlass = liquidGlass
         self.glassEnabled = glassEnabled
         sync()
+        self.colorway = colorway
+        self.shade = colorway == nil ? nil : shade.map { min(2, max(-2, $0)) }
     }
 
     /// 0..<360.
@@ -105,6 +124,49 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
 
     /// Whether the chrome runs from one color to another (a free second, or companions from the rule).
     public var hasSecondColor: Bool { second != nil || points.count > 1 }
+
+    // MARK: - Colours of one's own
+
+    /// Every colour the gradient runs through, the main one first.
+    public var ownColors: [Point] { second.map { [points[0], $0] + (more ?? []) } ?? points }
+
+    private static func kept(_ more: [Point]?, after second: Point?) -> [Point]? {
+        guard second != nil, let more, !more.isEmpty else { return nil }
+        return Array(more.prefix(maxColors - 2))
+    }
+
+    /// Puts `colors` in place of the colours after the main one.
+    private mutating func setOthers(_ colors: [Point]) {
+        colorCount = 1
+        second = colors.first
+        more = Self.kept(Array(colors.dropFirst()), after: colors.first)
+        if colors.isEmpty { angle = nil }
+    }
+
+    /// Adds a colour at the gradient's end: a step round the wheel from the last, so it reads as a gradient at once,
+    /// and further round while another colour is already there.
+    public mutating func addColor() {
+        let colors = ownColors
+        guard colors.count < Self.maxColors, let last = colors.last else { return }
+        var next = last
+        for step in 1...8 {
+            next = Point(hue: (last.hue + 40 * Double(step)).truncatingRemainder(dividingBy: 360), saturation: max(last.saturation, 0.5))
+            if colors.allSatisfy({ hypot($0.x - next.x, $0.y - next.y) > 0.15 }) { break }
+        }
+        setOthers(colors.dropFirst() + [next])
+    }
+
+    /// Takes the gradient's last colour away; the main one always stays.
+    public mutating func removeColor() { setOthers(Array(ownColors.dropFirst().dropLast())) }
+
+    /// Moves one colour and leaves the others where they were put. 0 is the main one.
+    public mutating func moveColor(_ index: Int, to point: Point) {
+        var colors = ownColors
+        guard colors.indices.contains(index) else { return }
+        colors[index] = point
+        if index == 0 { points[0] = point }
+        setOthers(Array(colors.dropFirst()))
+    }
 
     // MARK: - Arc's color rules
 
@@ -172,9 +234,12 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
             colorCount: try? c.decode(Int.self, forKey: .colorCount),
             tone: try? c.decode(Double.self, forKey: .tone),
             second: try? c.decode(Point.self, forKey: .second),
+            more: try? c.decode([Point].self, forKey: .more),
             angle: try? c.decode(Double.self, forKey: .angle),
             liquidGlass: try? c.decode(Bool.self, forKey: .liquidGlass),
-            glassEnabled: try? c.decode(Bool.self, forKey: .glassEnabled))
+            glassEnabled: try? c.decode(Bool.self, forKey: .glassEnabled),
+            colorway: try? c.decode(String.self, forKey: .colorway),
+            shade: try? c.decode(Int.self, forKey: .shade))
     }
 
     // MARK: - Resolving
@@ -191,7 +256,12 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         public var overlay: Overlay
     }
 
+    /// Whether the chrome takes light text: the appearance, or a colourway that is deep in both.
     public func isDark(systemDark: Bool) -> Bool {
+        alborColorway?.whiteText == true || wantsDark(systemDark: systemDark)
+    }
+
+    private func wantsDark(systemDark: Bool) -> Bool {
         switch mode {
         case .auto: return systemDark
         case .light: return false
@@ -201,10 +271,15 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
 
     /// `dimmed` is an inactive window: the tint fades further toward neutral.
     public func resolve(systemDark: Bool, dimmed: Bool = false) -> Resolved {
+        if let look = alborColorway {
+            let stops = look.stops(dark: wantsDark(systemDark: systemDark), dimmed: dimmed, shade: shade ?? 0)
+            return Resolved(stops: stops, accent: Self.accentColor(points[0]), isDark: isDark(systemDark: systemDark),
+                            grain: grain, overlay: overlay)
+        }
         let dark = isDark(systemDark: systemDark)
         // Some tint survives at zero intensity, as in Arc, so the slider never reads as off.
         let strength = (0.25 + 0.75 * intensity) * (dimmed ? 0.55 : 1)
-        let colors = second.map { [points[0], $0] } ?? points
+        let colors = ownColors
         var stops = colors.map { Self.chromeColor($0, dark: dark, strength: strength, tone: tone) }
         if stops.count == 1 {
             // One color still reads as a gradient: a touch lighter at the top.
@@ -252,7 +327,8 @@ public struct SpaceTheme: Codable, Hashable, Sendable {
         if let tone {
             // The tone's departure from the neutral chrome, scaled like a color's saturation.
             let neutral = dark ? 0.21 : 0.955
-            let target = dark ? 0.12 + 0.30 * tone : 0.80 + 0.17 * tone
+            // Albor (owner, 19 Dec 2026): the darkest tone is 0.17, never near-black (was 0.12); the lightest stays 0.42.
+            let target = dark ? 0.17 + 0.25 * tone : 0.80 + 0.17 * tone
             l = neutral + (target - neutral) * strength
         }
         return OKLCH(l: clampLightness(l, forced: dark ? .dark : .light), c: dark ? 0.13 * s : 0.11 * s, h: p.hue)

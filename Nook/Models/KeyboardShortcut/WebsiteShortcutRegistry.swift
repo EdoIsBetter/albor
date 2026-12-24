@@ -158,7 +158,7 @@ extension WebsiteShortcutProfile {
                 .init(key: "k", modifiers: [.command], description: "Command Menu"),
                 .init(key: "enter", modifiers: [.command], description: "Save / Submit"),
                 .init(key: "escape", modifiers: [], description: "Back / Close"),
-                .init(key: "c", modifiers: [.command, .shift], description: "Copy Current URL"),
+                .init(key: "c", modifiers: [.command, .shift], description: "Copy Link"),
                 .init(key: "a", modifiers: [.command], description: "Select All"),
                 .init(key: "a", modifiers: [.command, .option], description: "Select All in Group"),
                 .init(key: "/", modifiers: [], description: "Open Search"),

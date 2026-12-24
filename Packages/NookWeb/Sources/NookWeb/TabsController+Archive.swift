@@ -77,11 +77,11 @@ extension TabsController {
         // Saved window records count too: at launch they hold the selection before a window attaches.
         for record in device.windows {
             if let spaceID = record.spaceID, let selected = record.selectedItemBySpace[spaceID] { ids.insert(selected) }
-            if let split = record.split { ids.formUnion([split.leftItemID, split.rightItemID]) }
+            if let split = record.split { ids.formUnion(split.itemIDs) }
         }
         for window in regularWindows {
             if let selected = window.selectedItemID { ids.insert(selected) }
-            if let split = window.split { ids.formUnion([split.leftItemID, split.rightItemID]) }
+            if let split = window.split { ids.formUnion(split.itemIDs) }
         }
         for page in sessions {
             let capturing = page.primaryWebView.map { $0.cameraCaptureState != .none || $0.microphoneCaptureState != .none } ?? false

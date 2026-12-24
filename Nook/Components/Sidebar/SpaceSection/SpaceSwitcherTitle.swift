@@ -18,6 +18,7 @@ struct SpaceSwitcherTitle: View {
     @Environment(\.nookSettings) private var nookSettings
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.alborTitlesOverPage) private var overPage
     @ObservedObject private var dragSession = NookDragSessionManager.shared
     @State private var isHovering = false
     @Environment(\.alborCompactSidebar) private var compact
@@ -125,7 +126,7 @@ struct SpaceSwitcherTitle: View {
 
     /// The header's ink: space ink in light mode, for the icon and the name alike.
     private func ink(_ space: SpaceRecord) -> Color {
-        AlborInk.sidebar(space: windowState.isIncognito ? nil : space, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark)
+        overPage ? AlborInk.overPage(dark: colorScheme == .dark) : AlborInk.sidebar(space: windowState.isIncognito ? nil : space, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark)
     }
 
     private func title(_ space: SpaceRecord) -> some View {

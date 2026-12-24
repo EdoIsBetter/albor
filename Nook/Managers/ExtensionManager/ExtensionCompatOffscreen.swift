@@ -127,6 +127,9 @@ final class ExtensionCompatOffscreen: NSObject, ExtensionCompatAPI, WKNavigation
         }
         // AUDIO_PLAYBACK is a reason to have one of these, and nobody can click in it.
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        // Albor: nobody clicks in it either, so a sign-in popup (Firebase's signInWithPopup) has
+        // no gesture behind it. Without this WebKit refuses window.open before asking the delegate.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1024, height: 768), configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -198,6 +201,20 @@ final class ExtensionCompatOffscreen: NSObject, ExtensionCompatAPI, WKNavigation
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(.deny)
+    }
+
+    /// Albor: a sign-in popup from the document (or a frame in it) opens in a window the person can
+    /// see, as in Chrome. Firebase's `signInWithPopup` in an offscreen iframe read nil as "blocked".
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let document = document(for: webView) else { return nil }
+        AlborOpenerPopupWindow.logger.notice("Offscreen page asked for a window: \(navigationAction.request.url?.host() ?? "blank", privacy: .public)")
+        guard AlborOpenerPopupWindow.mayOpen(navigationAction.request.url) else {
+            AlborOpenerPopupWindow.logger.notice("Offscreen popup refused: \(navigationAction.request.url?.scheme ?? "none", privacy: .public)")
+            return nil
+        }
+        return AlborOpenerPopupWindow.make(configuration: configuration, windowFeatures: windowFeatures,
+                                           context: document.context, url: navigationAction.request.url)
     }
 
     /// `window.close()` in the document closes it, as in Chrome.

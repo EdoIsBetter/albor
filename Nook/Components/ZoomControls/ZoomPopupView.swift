@@ -8,6 +8,7 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct ZoomPopupView: View {
     var zoomManager: ZoomManager
@@ -27,8 +28,7 @@ struct ZoomPopupView: View {
                 onZoomOut()
                 resetHideTimer()
             }) {
-                Image(systemName: "minus")
-                    .font(NookDesign.Font.secondary)
+                AlborIcon(.minus, size: 14)
                     .foregroundStyle(.primary)
                     .frame(width: 28, height: 28)
                     .background(
@@ -71,8 +71,7 @@ struct ZoomPopupView: View {
                 onZoomIn()
                 resetHideTimer()
             }) {
-                Image(systemName: "plus")
-                    .font(NookDesign.Font.secondary)
+                AlborIcon(.plus, size: 14)
                     .foregroundStyle(.primary)
                     .frame(width: 28, height: 28)
                     .background(

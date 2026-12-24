@@ -21,13 +21,15 @@ actor FaviconGlow {
     private var order: [String] = []
     private let context = CIContext()
 
-    /// A blurred copy of the host's cached favicon, enlarged to fill a tile; nil without an icon.
-    func image(forHost host: String) async -> CGImage? {
-        if let hit = cache[host] { return hit }
-        guard let icon = await FaviconCache.shared.cachedImage(for: host),
+    /// A blurred copy of the page's cached favicon (Albor, 19 Dec 2026: the page's own, else its
+    /// host's), enlarged to fill a tile; nil without an icon.
+    func image(forPage url: URL) async -> CGImage? {
+        guard let key = FaviconCache.shared.resolvedKey(forPage: url) else { return nil }
+        if let hit = cache[key] { return hit }
+        guard let icon = await FaviconCache.shared.cachedImage(forPage: url),
               let source = Self.cgImage(icon), let glow = render(source) else { return nil }
-        cache[host] = glow
-        order.append(host)
+        cache[key] = glow
+        order.append(key)
         if order.count > limit { cache[order.removeFirst()] = nil }
         return glow
     }

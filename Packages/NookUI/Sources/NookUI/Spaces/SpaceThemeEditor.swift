@@ -41,8 +41,11 @@ public struct SpaceThemePanel: View {
     @Binding var theme: SpaceTheme
 
     private let wide: Bool
-    private var width: CGFloat { wide ? 592 : 300 }
+    private var width: CGFloat { wide ? 600 : 300 }
     private let canvasHeight: CGFloat = 300
+    #if os(macOS)
+    @State private var macIsDark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    #endif
 
     public init(theme: Binding<SpaceTheme>, wide: Bool = false) {
         self._theme = theme
@@ -53,13 +56,8 @@ public struct SpaceThemePanel: View {
 
     public var body: some View {
         VStack(spacing: NookDesign.Spacing.lg) {
-            // Owner, 15 Dec 2026: Zigzag's controls for a space's look, copied into Spaces/Zigzag: its
-            // presets, the dot wheel, Shade, a second color with the gradient's direction, and the window's
-            // appearance, transparency, glass and texture. Albor's pattern and appearance are rows of it.
             #if os(macOS)
-            ZigzagLookControls(theme: $theme, wide: wide)
-                .frame(width: wide ? AlborLookEditor.wideWidth : AlborLookEditor.width,
-                       height: wide ? AlborLookEditor.wideHeight : AlborLookEditor.height)
+            AlborSpacePicker(theme: $theme, wide: wide)
             #else
             ThemeCanvas(theme: $theme, isDark: isDark)
                 .frame(height: canvasHeight)
@@ -68,7 +66,23 @@ public struct SpaceThemePanel: View {
         .padding(NookDesign.Spacing.lg)
         .frame(width: width)
         // The panel takes the appearance it is choosing, as Arc's does.
-        .preferredColorScheme(theme.mode == .auto ? nil : (isDark ? .dark : .light))
+        .preferredColorScheme(theme.mode == .auto ? auto : (theme.mode == .dark ? .dark : .light))
+        #if os(macOS)
+        .onReceive(NSApplication.shared.publisher(for: \.effectiveAppearance)) { look in
+            let dark = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            if macIsDark != dark { macIsDark = dark }
+        }
+        #endif
+    }
+
+    /// A pop-up asked for nothing keeps the last appearance it was given, so there Auto asks for the Mac's by name.
+    /// The first-run panel is part of the window, where asking for nothing works and a name would outlast it.
+    private var auto: ColorScheme? {
+        #if os(macOS)
+        wide ? nil : (macIsDark ? .dark : .light)
+        #else
+        nil
+        #endif
     }
 }
 
@@ -124,7 +138,7 @@ struct ThemeCanvas: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Theme color")
+        .accessibilityLabel("Theme colour")
     }
 
     private var dotGrid: some View {
@@ -156,7 +170,7 @@ struct ThemeCanvas: View {
             .frame(width: puckSize, height: puckSize)
             .shadow(color: .black.opacity(0.25), radius: active ? 10 : 4, y: active ? 4 : 1)
             .scaleEffect((active ? 1.1 : 1) * (isKey ? 1 : 0.7))
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: active)
+            .animation(NookDesign.Motion.spring, value: active)
             .allowsHitTesting(false)
     }
 
@@ -190,7 +204,7 @@ struct ThemeCanvas: View {
                         : .zero
                     dragging = true
                     if !onPuck {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                        withAnimation(NookDesign.Motion.standard) {
                             theme.points[0] = point(at: value.location, in: area)
                         }
                         theme.tone = nil
@@ -210,30 +224,30 @@ struct ThemeCanvas: View {
     private var pointButtons: some View {
         HStack(spacing: NookDesign.Spacing.xl) {
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 1)) { theme.colorCount -= 1 }
+                withAnimation(NookDesign.Motion.standard) { theme.colorCount -= 1 }
             } label: {
-                Image(systemName: "minus")
+                AlborIcon(.minus, size: NookDesign.Size.spaceIcon)
             }
             .disabled(theme.colorCount <= 1)
-            .help("Remove color")
+            .help("Remove colour")
 
             Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+                withAnimation(NookDesign.Motion.standard) {
                     theme.wheel = theme.wheel == .analogous ? .complementary : .analogous
                 }
             } label: {
-                Image(systemName: theme.wheel == .analogous ? "circle.lefthalf.filled" : "circle.righthalf.filled")
+                AlborIcon(.contrast, size: NookDesign.Size.spaceIcon).scaleEffect(x: theme.wheel == .analogous ? -1 : 1)
             }
             .disabled(theme.colorCount <= 1)
-            .help(theme.wheel == .analogous ? "Analogous colors" : "Complementary colors")
+            .help(theme.wheel == .analogous ? "Analogous colours" : "Complementary colours")
 
             Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { theme.colorCount += 1 }
+                withAnimation(NookDesign.Motion.spring) { theme.colorCount += 1 }
             } label: {
-                Image(systemName: "plus")
+                AlborIcon(.plus, size: NookDesign.Size.spaceIcon)
             }
             .disabled(theme.colorCount >= SpaceTheme.maxPoints)
-            .help("Add color")
+            .help("Add colour")
         }
         .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
         .foregroundStyle(.secondary)
@@ -248,18 +262,17 @@ private struct ModePicker: View {
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.xs) {
-            item(.auto, symbol: "sparkles", help: "Automatic")
-            item(.light, symbol: "sun.max", help: "Light")
-            item(.dark, symbol: "moon.stars", help: "Dark")
+            item(.auto, icon: .sparkle, help: "Automatic")
+            item(.light, icon: .sun, help: "Light")
+            item(.dark, icon: .moonStar, help: "Dark")
         }
     }
 
-    private func item(_ value: SpaceTheme.Mode, symbol: String, help: String) -> some View {
+    private func item(_ value: SpaceTheme.Mode, icon: AlborIconName, help: String) -> some View {
         Button {
             withAnimation(NookDesign.Motion.standard) { mode = value }
         } label: {
-            Image(systemName: symbol)
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .medium))
+            AlborIcon(icon, size: NookDesign.Size.spaceIcon)
                 .foregroundStyle(mode == value ? .primary : .secondary)
                 .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
                 .background(

@@ -66,8 +66,7 @@ struct SidebarMenuArchiveTab: View {
 
     private var empty: some View {
         VStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: "archivebox")
-                .font(NookDesign.Font.titleLarge)
+            AlborIcon(.archive, size: 20)
                 .foregroundStyle(.tertiary)
             Text("Tabs you close show up here for 30 days.")
                 .font(NookDesign.Font.body)
@@ -106,7 +105,7 @@ private struct ArchiveRowView: View {
             if let url = entry.url {
                 HistoryFavicon(url: url)
             } else {
-                Image(systemName: "folder")
+                AlborIcon(.folderClosed, size: 14)
                     .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                     .foregroundStyle(.secondary)
             }

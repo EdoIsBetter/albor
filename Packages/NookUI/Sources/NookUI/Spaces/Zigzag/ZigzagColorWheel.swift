@@ -59,11 +59,11 @@ final class ColorWheel: NSView {
         layer?.addSublayer(link)
         knobs.forEach { layer?.addSublayer($0.layer) }
         setAccessibilityRole(.group)
-        setAccessibilityLabel(String(localized: "Color", comment: "Accessibility label of the color wheel in the space editor."))
+        setAccessibilityLabel(String(localized: "Colour", comment: "Accessibility label of the color wheel in the space editor."))
         for (i, element) in elements.enumerated() {
             element.setAccessibilityParent(self)
             element.setAccessibilityRole(.slider)
-            element.setAccessibilityLabel(i == 0 ? String(localized: "Color", comment: "VoiceOver, in the space editor's color wheel: the knob of the space's color.") : String(localized: "Second color", comment: "VoiceOver, in the space editor's color wheel: the knob of a gradient's second color."))
+            element.setAccessibilityLabel(i == 0 ? String(localized: "Colour", comment: "VoiceOver, in the space editor's color wheel: the knob of the space's color.") : String(localized: "Second colour", comment: "VoiceOver, in the space editor's color wheel: the knob of a gradient's second color."))
             element.step = { [weak self] amount, hue in self?.nudge(i, amount: amount, hue: hue) }
             element.addHueActions()
         }
@@ -200,7 +200,7 @@ final class ColorWheel: NSView {
 
     /// What VoiceOver says for a knob: the color's family, and how much of it.
     static func describe(_ spot: Spot) -> String {
-        guard spot.amount > 0.005 else { return String(localized: "No color", comment: "VoiceOver, in the space editor's color wheel: the knob sits in the middle, white.") }
+        guard spot.amount > 0.005 else { return String(localized: "No colour", comment: "VoiceOver, in the space editor's color wheel: the knob sits in the middle, white.") }
         let red = String(localized: "Red", comment: "VoiceOver, in the space editor's color wheel: a color's family.")
         let names: [(Double, String)] = [(0.04, red), (0.11, String(localized: "Orange", comment: "VoiceOver, in the space editor's color wheel: a color's family.")),
                                          (0.18, String(localized: "Yellow", comment: "VoiceOver, in the space editor's color wheel: a color's family.")), (0.43, String(localized: "Green", comment: "VoiceOver, in the space editor's color wheel: a color's family.")),
@@ -208,7 +208,7 @@ final class ColorWheel: NSView {
                                          (0.83, String(localized: "Purple", comment: "VoiceOver, in the space editor's color wheel: a color's family.")), (0.96, String(localized: "Pink", comment: "VoiceOver, in the space editor's color wheel: a color's family.")), (1.01, red)]
         let name = names.first { spot.hue < $0.0 }?.1 ?? red
         let amount = Int((spot.amount * 100).rounded())
-        return String(localized: "\(name), \(amount) percent color", comment: "VoiceOver, in the space editor's color wheel: a knob's color family, then how much color, like “Blue, 40 percent color”.")
+        return String(localized: "\(name), \(amount) percent colour", comment: "VoiceOver, in the space editor's color wheel: a knob's color family, then how much color, like “Blue, 40 percent color”.")
     }
 
     /// Within a knob's reach, clicking takes hold of it without moving it.

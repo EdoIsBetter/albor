@@ -9,56 +9,37 @@
 import NookSettings
 import SwiftUI
 import NookDesign
+import NookUI
 
-struct SettingsDeveloperTab: View {
+/// Settings › Advanced › For developers.
+struct AlborDeveloperSections: View {
     @Environment(\.nookSettings) var nookSettings
     @EnvironmentObject var browserManager: BrowserManager
 
     var body: some View {
         @Bindable var settings = nookSettings
-        Form {
-            Section {
-                Toggle("Developer Mode", isOn: $settings.developerModeEnabled)
-                    .onChange(of: settings.developerModeEnabled) { _, on in
-                        browserManager.tabs.setDeveloperMode(on)
-                        DevMCPServer.shared.applyEnabledSetting(on && settings.browserControlServerEnabled)
-                    }
-            } footer: {
-                Text("Shows developer tools and lets you turn on Browser Control.")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle(isOn: $settings.browserControlServerEnabled) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Allow agents to control this browser")
-                            .font(NookDesign.Font.body)
-                        Text("Serves MCP on 127.0.0.1:47823 so a coding agent can drive Albor")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                        if AlborBrowserControlStatus.shared.failed {
-                            Text("Browser control couldn’t start. Another app may be using the port. Turn it off and on to try again.")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(NookDesign.Surface.caution)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+        Section {
+            AlborPrefToggle("Developer Mode", detail: "Shows developer tools", isOn: $settings.developerModeEnabled)
+                .onChange(of: settings.developerModeEnabled) { _, on in
+                    browserManager.tabs.setDeveloperMode(on)
+                    DevMCPServer.shared.applyEnabledSetting(on && settings.browserControlServerEnabled)
                 }
+            AlborPrefToggle("Let outside agents control Albor",
+                            detail: AlborBrowserControlStatus.shared.failed
+                                ? "It couldn\u{2019}t start. Another app may be using the port. Turn it off and on to try again."
+                                : "Needs Developer Mode. Serves MCP on 127.0.0.1:47823",
+                            isOn: $settings.browserControlServerEnabled)
                 .disabled(!settings.developerModeEnabled)
                 // The setting lives in NookSettings, which cannot reach the server; start and
                 // stop it from here so the toggle still takes effect without a relaunch.
                 .onChange(of: settings.browserControlServerEnabled) {
                     DevMCPServer.shared.applyEnabledSetting($1 && settings.developerModeEnabled)
                 }
-            } header: {
-                Text("Browser Control")
-            } footer: {
-                Text("A client must send the token from Application Support/org.alborbrowser.albor/dev-mcp-token. Any program on this Mac can read that file, and with it run JavaScript in your tabs and read pages you are signed in to. Leave this off unless you are driving Albor from an agent.")
-                    .font(NookDesign.Font.caption)
-                    .foregroundStyle(.secondary)
-            }
+            AlborPrefPaneButton("Other AI services and tools", detail: "Providers, models, browser tools and MCP servers", pane: .aiServices)
+        } header: {
+            Text("For developers")
+        } footer: {
+            Text("An agent must send the token from Application Support/org.alborbrowser.albor/dev-mcp-token. Any program on this Mac can read that file, and with it run JavaScript in your tabs and read pages you are signed in to. Leave this off unless you are driving Albor from an agent.")
         }
-        .formStyle(.grouped)
     }
 }

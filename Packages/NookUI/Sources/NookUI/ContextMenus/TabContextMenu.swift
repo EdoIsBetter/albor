@@ -24,6 +24,8 @@ public enum TabMenuContext {
 public struct TabContextMenu: View {
     let itemID: UUID
     let context: TabMenuContext
+    /// Albor (owner, 22 Dec 2026): the top row has favourites only, so its menus don't offer pinning.
+    let across: Bool
 
     @Environment(BrowserWindowState.self) private var windowState: BrowserWindowState?
     @Environment(\.tabActions) private var actions
@@ -32,10 +34,12 @@ public struct TabContextMenu: View {
 
     public init(
         itemID: UUID,
-        context: TabMenuContext
+        context: TabMenuContext,
+        across: Bool = false
     ) {
         self.itemID = itemID
         self.context = context
+        self.across = across
     }
 
     public var body: some View {
@@ -44,8 +48,7 @@ public struct TabContextMenu: View {
         } else if let item = tabs.item(itemID) {
             let section = tabs.section(of: itemID)
             Group {
-                if let windowState, let split = windowState.split,
-                   split.leftItemID == itemID || split.rightItemID == itemID {
+                if let windowState, windowState.split?.contains(itemID) == true {
                     Button {
                         actions?.separateSplit(in: windowState)
                     } label: {
@@ -72,8 +75,25 @@ public struct TabContextMenu: View {
         let n = group.count
         let spaceID = tabs.spaceID(of: itemID) ?? windowState.spaceID
         let unpinned = group.filter { if case .pinned = tabs.section(of: $0) { false } else { true } }
+        let loose = group.filter { if case .tabs = tabs.section(of: $0) { true } else { false } }
         let allPinned = group.allSatisfy { if case .pinned = tabs.section(of: $0) { true } else { false } }
-        if allPinned {
+        if across, let spaceID {
+            if loose.isEmpty {
+                Button {
+                    windowState.multiSelection.clear()
+                    tabs.unpin(group)
+                } label: {
+                    Label("Remove \(n) from Favourites", systemImage: "star.slash")
+                }
+            } else {
+                Button {
+                    windowState.multiSelection.clear()
+                    tabs.pin(loose, to: .favorites(spaceID: spaceID))
+                } label: {
+                    Label("Add \(loose.count) to Favourites", systemImage: "star")
+                }
+            }
+        } else if allPinned {
             Button {
                 windowState.multiSelection.clear()
                 tabs.unpin(group)
@@ -135,11 +155,20 @@ public struct TabContextMenu: View {
         tabs.spaceID(of: itemID) ?? windowState?.spaceID
     }
 
+    /// Across the top a pinned tab is one of the favourites.
+    private func isFavorite(_ section: Parent?) -> Bool {
+        switch section {
+        case .favorites: true
+        case .pinned: across
+        default: false
+        }
+    }
+
     // MARK: - Section 1: Placement
 
     @ViewBuilder
     private func placementSection(_ item: Item, section: Parent?) -> some View {
-        if case .tabs = section, let spaceID {
+        if !across, case .tabs = section, let spaceID {
             Button {
                 tabs.pin(itemID, to: .pinned(spaceID: spaceID))
             } label: {
@@ -147,7 +176,7 @@ public struct TabContextMenu: View {
             }
         }
 
-        if case .pinned = section {
+        if !across, case .pinned = section {
             Button {
                 tabs.unpin(itemID)
             } label: {
@@ -155,17 +184,17 @@ public struct TabContextMenu: View {
             }
         }
 
-        if case .favorites = section {
+        if isFavorite(section) {
             Button {
                 tabs.unpin(itemID)
             } label: {
-                Label("Remove from Favorites", systemImage: "star.slash")
+                Label("Remove from Favourites", systemImage: "star.slash")
             }
         } else if let spaceID = tabs.spaceID(of: itemID) {
             Button {
                 tabs.pin(itemID, to: .favorites(spaceID: spaceID))
             } label: {
-                Label("Add to Favorites", systemImage: "star")
+                Label("Add to Favourites", systemImage: "star")
             }
         }
 
@@ -298,7 +327,7 @@ public struct TabContextMenu: View {
                 Button {
                     tabs.resetToHome(itemID)
                 } label: {
-                    Label("Reset to Pinned URL", systemImage: "arrow.counterclockwise")
+                    Label("Back to Pinned Page", systemImage: "arrow.counterclockwise")
                 }
 
                 Button {
@@ -343,14 +372,14 @@ public struct TabContextMenu: View {
         Button {
             tabs.unload(itemID)
         } label: {
-            Label("Unload Tab", systemImage: "moon.zzz")
+            Label("Put Tab to Sleep", systemImage: "moon.zzz")
         }
         .disabled(session?.isUnloaded ?? true)
 
         Button {
             tabs.unloadAllHidden()
         } label: {
-            Label("Unload All Inactive Tabs", systemImage: "moon.zzz.fill")
+            Label("Put All Inactive Tabs to Sleep", systemImage: "moon.zzz.fill")
         }
     }
 
@@ -389,7 +418,8 @@ public struct TabContextMenu: View {
                 Button {
                     siblings[..<position].map(\.id).forEach(tabs.remove)
                 } label: {
-                    Label("Close All Above", systemImage: "arrow.up.to.line")
+                    // Albor: across the top the row runs sideways.
+                    Label(across ? "Close All to the Left" : "Close All Above", systemImage: across ? "arrow.left.to.line" : "arrow.up.to.line")
                 }
             }
 
@@ -397,7 +427,7 @@ public struct TabContextMenu: View {
                 Button {
                     siblings[(position + 1)...].map(\.id).forEach(tabs.remove)
                 } label: {
-                    Label("Close All Below", systemImage: "arrow.down.to.line")
+                    Label(across ? "Close All to the Right" : "Close All Below", systemImage: across ? "arrow.right.to.line" : "arrow.down.to.line")
                 }
             }
         }

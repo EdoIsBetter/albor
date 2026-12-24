@@ -366,7 +366,7 @@ final class DevMCPServer {
         ),
         AIToolDefinition(
             name: "selection",
-            description: "What the person last handed to the agent from the selected tab: an element picked with Pick Element (selector, role, HTML, styles that differ from defaults, React or Vue component names and source when the page exposes them, recent errors and failed requests) or a console line or request sent with Send to Agent. Markdown, plus the element's screenshot when there is one.",
+            description: "What the person last handed to the agent from the selected tab: an element picked with Pick Element (selector, role, HTML, styles that differ from defaults, React or Vue component names and source when the page exposes them, recent errors and failed requests) or a console line or request sent with Send to AI. Markdown, plus the element's screenshot when there is one.",
             parameters: ["type": "object", "properties": [:] as [String: Any]]
         ),
         AIToolDefinition(

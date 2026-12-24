@@ -23,8 +23,6 @@ class CommandPalette {
 
     /// Albor: opened from the toolbar's address field, so it grows from the field (Dia-style).
     var alborAnchored = false
-    /// Albor: Ask mode: Return asks Albor AI instead of searching.
-    var alborAskMode = false
     /// Albor: the field itself grows into the panel (the new tab page's field): same size, look
     /// and text position, no scrim, the suggestions opening downward out of it.
     var alborInline = false
@@ -34,7 +32,6 @@ class CommandPalette {
     /// Open the command palette with optional prefill text
     func open(prefill: String = "", navigateCurrentTab: Bool = false) {
         alborAnchored = false
-        alborAskMode = false
         alborInline = false
         prefilledText = prefill
         self.shouldNavigateCurrentTab = navigateCurrentTab
@@ -63,7 +60,6 @@ class CommandPalette {
     /// Close the command palette
     func close() {
         isVisible = false
-        alborAskMode = false
         alborInline = false
         alborAnchorFrame = nil
         shouldNavigateCurrentTab = false

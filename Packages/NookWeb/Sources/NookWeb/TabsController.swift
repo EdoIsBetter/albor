@@ -441,8 +441,7 @@ public final class TabsController {
     public func isVisibleInAnyWindow(_ itemID: UUID) -> Bool {
         allWindows.contains { window in
             window.selectedItemID == itemID
-                || window.split?.leftItemID == itemID
-                || window.split?.rightItemID == itemID
+                || window.split?.shows(itemID) == true
         }
     }
 
@@ -558,7 +557,7 @@ public final class TabsController {
     // MARK: - Page Ownership
 
     private func shows(_ itemID: UUID, in window: BrowserWindowState) -> Bool {
-        window.selectedItemID == itemID || window.split?.leftItemID == itemID || window.split?.rightItemID == itemID
+        window.selectedItemID == itemID || window.split?.shows(itemID) == true
     }
 
     /// The window that shows the item's live page: the last window to select or claim it while
@@ -589,7 +588,7 @@ public final class TabsController {
 
     public func refreshWindows(showing itemID: UUID) {
         for window in allWindows
-        where window.selectedItemID == itemID || window.split?.leftItemID == itemID || window.split?.rightItemID == itemID {
+        where window.selectedItemID == itemID || window.split?.shows(itemID) == true {
             window.refreshCompositor()
         }
     }
@@ -737,6 +736,7 @@ public final class TabsController {
         if window.privateTree != nil {
             for itemID in Array(window.privateSessions.keys) { endSession(itemID) }
             window.privateTree = nil
+            window.privateSiteChoices = PrivateSiteChoices()   // Albor
             return
         }
         let others = regularWindows.filter { $0.id != window.id }

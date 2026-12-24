@@ -42,13 +42,11 @@ public extension View {
         }
     }
 
-    /// A layer that floats over content. Albor: glass (wireframe "Materials": anything temporary
-    /// above the window), regular for menus and small panels, thick for centred pop-ups.
+    /// A layer that floats over content. Albor (owner, 23 Dec 2026): regular Liquid Glass for
+    /// anything that is up for a moment, as the toolbar panels; `thick` (frosted) for what is read
+    /// with care: dialogs, password cards, tooltips.
     func nookFloatingSurface<S: InsettableShape>(in shape: S, thick: Bool = false) -> some View {
-        self.clipShape(shape)
-            .background(thick ? Material.thickMaterial : Material.regularMaterial, in: shape)
-            .overlay(shape.strokeBorder(NookDesign.Surface.glassEdge, lineWidth: NookDesign.Size.hairlineWidth))
-            .nookElevation(.floating)
+        modifier(AlborFloatingSurface(shape: shape, thick: thick))
     }
 
     /// Controls over video: a dark scrim, whatever the page or appearance.
@@ -70,6 +68,45 @@ public extension View {
     /// Albor brand v2: a soft filled control in the space colour (see `AlborControlSurface`).
     func nookControlSurface<S: InsettableShape>(_ isOn: Bool = true, tint: Color? = nil, in shape: S) -> some View {
         modifier(AlborControlSurface(isOn: isOn, tint: tint, shape: shape))
+    }
+}
+
+public extension NookDesign.Surface {
+    /// Second-line text on `nookFloatingSurface`: the system's secondary grey is about 3.8:1 on light
+    /// glass, under the brand's 4.5:1.
+    static let glassSecondaryText = Color.primary.opacity(0.72)
+}
+
+private struct AlborFloatingSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let thick: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var liquid: Bool {
+        if #available(macOS 26, iOS 26, *) { !thick && !reduceTransparency } else { false }
+    }
+
+    func body(content: Content) -> some View {
+        // The glass lies behind the content, not around it (see AlborTabSurface). It draws its own
+        // edge and shadow.
+        content
+            .clipShape(shape)
+            .background {
+                if liquid, #available(macOS 26, iOS 26, *) {
+                    // The toasts' scrim (AlborToastMetrics): bare glass turns mid-grey over a white page in
+                    // dark, and the second line fell under 4.5:1.
+                    shape.fill(scheme == .dark ? Color.black.opacity(0.6) : Color.white.opacity(0.62))
+                        .glassEffect(.regular, in: shape)
+                } else {
+                    shape.fill(thick ? Material.thickMaterial : Material.regularMaterial)
+                }
+            }
+            .overlay(shape.strokeBorder(NookDesign.Surface.glassEdge.opacity(liquid ? 0 : 1), lineWidth: NookDesign.Size.hairlineWidth)
+                .allowsHitTesting(false))
+            // Clear glass takes no clicks of its own: without this they'd fall through to the page.
+            .contentShape(shape)
+            .nookElevation(liquid ? .flat : .floating)
     }
 }
 
@@ -115,20 +152,25 @@ struct AlborTabSurface: ViewModifier {
     let selected: Bool
     let hovered: Bool
     @AppStorage("albor.tabs.liquid") private var liquid = true
+    @Environment(\.alborTabSurfaceHidden) private var hidden
 
     func body(content: Content) -> some View {
+        let selected = selected && !hidden
         let shape = NookDesign.Radius.shape(NookDesign.Tab.radius)
-        if liquid, selected, #available(macOS 26, iOS 26, *) {
-            content
-                .clipShape(shape)
-                .glassEffect(.regular.interactive(), in: shape)
-                .contentShape(shape)
-        } else {
-            content
-                .clipShape(shape)
-                .background(shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear))
-                .contentShape(shape)
-        }
+        // The glass lies behind the row, not around it (as AlborToastStyle does): inside a glass effect
+        // `.primary` and `.secondary` turn vibrant, and an AlborIcon drawn in them came out dark on dark.
+        // Only the background changes with the choice. Two versions of the whole row made SwiftUI rebuild it on
+        // the click that chose it, and the icon's click motion was thrown away after its first frame.
+        content
+            .clipShape(shape)
+            .background {
+                if liquid, selected, #available(macOS 26, iOS 26, *) {
+                    Color.clear.glassEffect(.regular.interactive(), in: shape)
+                } else {
+                    shape.fill(selected ? NookDesign.Surface.selection : hovered ? NookDesign.Surface.fill : .clear)
+                }
+            }
+            .contentShape(shape)
     }
 }
 
@@ -171,4 +213,8 @@ public struct AlborControlSurface<S: InsettableShape>: ViewModifier {
 extension EnvironmentValues {
     /// Albor: the sidebar is the narrow strip of site icons (Settings: drag it narrow).
     @Entry public var alborCompactSidebar = false
+    /// Albor (top-tabs plan): the tabs sit in a row across the top, not in the sidebar.
+    @Entry public var alborTabsAcross = false
+    /// The open tab's surface is drawn by the row for now, while it reshapes into another space's tabs.
+    @Entry public var alborTabSurfaceHidden = false
 }

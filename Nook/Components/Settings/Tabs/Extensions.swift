@@ -8,6 +8,7 @@
 
 import AppKit
 import SwiftUI
+import NookUI
 import WebKit
 import NookDesign
 import NookWeb
@@ -27,7 +28,7 @@ struct ExtensionsSettingsView: View {
         Form {
             if sets.count > 1, let shownSet {
                 Section {
-                    Picker("Profiles", selection: shownSet) {
+                    Picker("Extensions for", selection: shownSet) {
                         ForEach(sets, id: \.set) { choice in
                             Text(choice.members.compactMap { id in tabs.profiles.first { $0.id == id }?.name }.joined(separator: ", "))
                                 .tag(choice.set)
@@ -36,18 +37,9 @@ struct ExtensionsSettingsView: View {
                 }
             }
 
-            Section {
-                ViewThatFits(in: .horizontal) {
-                    HStack { extensionActions }
-                    VStack(alignment: .leading) { extensionActions }
-                }
-                .buttonBorderShape(.capsule)
-                .buttonStyle(.bordered)
-            }
-
             Section("Installed") {
                 if extensionManager.installedExtensions.isEmpty {
-                    emptyState
+                    AlborPrefRow("None yet", detail: "They come from the Chrome, Firefox and Safari stores", find: "extensions add-ons") { storesMenu }
                 } else {
                     ForEach(installed, id: \.id) { ext in
                         let update = extensionManager.safariUpdate(for: ext)
@@ -74,8 +66,23 @@ struct ExtensionsSettingsView: View {
                             onOpenOptions: { extensionManager.openOptionsPage(ext.id) },
                             onRemove: { pendingRemoval = ext }
                         )
+                        .containerValue(\.alborSetting, ext.name)
+                        .containerValue(\.alborSettingFind, "extension remove private windows")
                     }
                 }
+            }
+
+            Section("Add more") {
+                if !extensionManager.installedExtensions.isEmpty {
+                    AlborPrefRow("From a store", find: "get find install chrome firefox safari extensions add-ons") { storesMenu }
+                }
+                AlborPrefButton("From a file", find: "install extension", "Choose\u{2026}") {
+                    extensionManager.showExtensionInstallDialog(presenter: presentConsent)
+                }
+                AlborPrefButton("Updates", find: "extension update", extensionManager.isCheckingForUpdates ? "Checking\u{2026}" : "Check now") {
+                    extensionManager.checkForExtensionUpdatesIfDue(force: true)
+                }
+                .disabled(extensionManager.isCheckingForUpdates || installed.isEmpty)
             }
 
             Section {
@@ -100,14 +107,14 @@ struct ExtensionsSettingsView: View {
                     )
                 }
             } header: {
-                Text("Available Safari Extensions")
+                Text("On this Mac, for Safari")
             } footer: {
                 Text("Safari extensions come with Mac apps. Install the app and its extension shows up here.")
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
         .alert(
             Text("Remove \(pendingRemoval?.name ?? "")?"),
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
@@ -132,20 +139,6 @@ struct ExtensionsSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await extensionManager.refreshSafariExtensions() }
         }
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: NookDesign.Spacing.lg) {
-            Image(systemName: "puzzlepiece.extension")
-                .font(NookDesign.Font.hero)
-                .foregroundStyle(.secondary)
-            Text("No Extensions Installed")
-                .font(NookDesign.Font.titleLarge)
-            Text("Get extensions from a store or install from a file.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Derived State
@@ -180,18 +173,8 @@ struct ExtensionsSettingsView: View {
         consent = nil
     }
 
-    @ViewBuilder
-    private var extensionActions: some View {
-        Button(extensionManager.isCheckingForUpdates ? "Checking for Updates…" : "Check for Updates") {
-            extensionManager.checkForExtensionUpdatesIfDue(force: true)
-        }
-        .disabled(extensionManager.isCheckingForUpdates || installed.isEmpty)
-
-        Button("Install from File…") {
-            extensionManager.showExtensionInstallDialog(presenter: presentConsent)
-        }
-
-        Menu("Get Extensions") {
+    private var storesMenu: some View {
+        Menu("Find some\u{2026}") {
             Button("Chrome Web Store") { openWebStore(ExtensionStore.chromeWebStoreURL) }
             Button("Firefox Add-ons") { openWebStore(URL(string: "https://addons.mozilla.org/firefox/extensions/")!) }
             Button("Safari Extensions") { openWebStore(URL(string: "https://apps.apple.com/mac/grouping/183289")!) }
@@ -303,7 +286,6 @@ private struct ExtensionRowView: View {
                 Toggle("Allow in private windows", isOn: Binding(
                     get: { `extension`.allowsPrivateBrowsing }, set: onPrivateBrowsingChange
                 ))
-                .toggleStyle(.switch)
                 if !commands.isEmpty {
                     Divider()
                     HStack {
@@ -379,9 +361,9 @@ private struct ExtensionRowView: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
             Toggle("Enabled", isOn: Binding(get: { `extension`.isEnabled }, set: onEnabledChange))
-                .toggleStyle(.switch)
                 .labelsHidden()
         }
+        .padding(.trailing, -3)   // a disclosure row keeps 3 at its end; the switches stand in one line
         .padding(.vertical, NookDesign.Spacing.xs)
     }
 

@@ -13,7 +13,6 @@ import Foundation
 public enum AlborPrefs {
     public enum Key {
         public static let backspaceGoesBack = "albor.backspaceGoesBack"
-        public static let darkenLightPages = "albor.darkenLightPages"
         public static let videosWaitForClick = "albor.videosWaitForClick"
         public static let defaultPageZoom = "albor.defaultPageZoom"
         public static let highContrastTabTitles = "albor.highContrastTabTitles"
@@ -36,8 +35,6 @@ public enum AlborPrefs {
         // Appearance, the rest of Search's list (28 Nov 2026).
         public static let pageCard = "albor.layout.cards"
         public static let pageCardFullScreen = "albor.layout.cardsFullScreen"
-        public static let shortTabBar = "albor.tabs.shortBar"
-        public static let addressWidth = "albor.tabs.addressWidth"
         public static let fadeScrollBars = "albor.scrollbars.fade"
         public static let glassStyle = "albor.glass.style"          // "frosted" | "liquid"
         public static let glassClear = "albor.glass.clear"          // 0 = the space's colour, 1 = clear
@@ -64,7 +61,6 @@ public enum AlborPrefs {
     /// Defaults, registered once so `@AppStorage` and these getters agree before anything is set.
     public static let defaults: [String: Any] = [
         Key.backspaceGoesBack: false,
-        Key.darkenLightPages: false,
         Key.videosWaitForClick: false,
         Key.defaultPageZoom: 1.0,
         Key.highContrastTabTitles: false,
@@ -84,8 +80,6 @@ public enum AlborPrefs {
         Key.touchIDBeforeFilling: true,
         Key.pageCard: true,
         Key.pageCardFullScreen: true,
-        Key.shortTabBar: false,
-        Key.addressWidth: 260.0,
         Key.fadeScrollBars: false,
         Key.glassStyle: "frosted",
         Key.glassClear: 0.4,
@@ -104,7 +98,7 @@ public enum AlborPrefs {
         Key.pinCounts: true,
         Key.bookmarksBarAbovePage: false,
         Key.bookmarksIconsOnly: false,
-        Key.bookmarksNewTabsOnly: false,
+        Key.bookmarksNewTabsOnly: true,   // the owner's pick (2026-12-19): the bar on new tabs only
         Key.reduceAnimations: false,
         Key.lowPowerSimple: true,
     ]
@@ -122,7 +116,6 @@ public enum AlborPrefs {
     private static var d: UserDefaults { register(); return .standard }
 
     public static var backspaceGoesBack: Bool { d.bool(forKey: Key.backspaceGoesBack) }
-    public static var darkenLightPages: Bool { d.bool(forKey: Key.darkenLightPages) }
     public static var videosWaitForClick: Bool { d.bool(forKey: Key.videosWaitForClick) }
     public static var defaultPageZoom: Double {
         let z = d.double(forKey: Key.defaultPageZoom)

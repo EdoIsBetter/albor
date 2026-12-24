@@ -57,12 +57,14 @@ final class NookDragPreviewWindow: NSWindow {
         if case .favorites = manager.activeZone { isTile = true } else { isTile = false }
         let sourceWasTile: Bool
         if case .favorites = manager.sourceZone { sourceWasTile = true } else { sourceWasTile = false }
-        let rowWidth = sourceWasTile
+        let across = manager.acrossCardWidth
+        let tile = across == nil ? NookDesign.Size.favoriteTile : NookDesign.Tab.height
+        let rowWidth = across ?? (sourceWasTile
             ? manager.sidebarScreenFrame.width - NookDesign.Spacing.sidebarInset * 2
-            : manager.sourceRowFrame.width
-        let cardWidth = isTile ? NookDesign.Size.favoriteTile : max(NookDesign.Size.iconButton, rowWidth)
-        let cardHeight = isTile ? NookDesign.Size.favoriteTile : NookDesign.Tab.height
-        let grabFraction = manager.sourceRowFrame.width > 0 ? manager.grabOffset.x / manager.sourceRowFrame.width : 0.5
+            : manager.sourceRowFrame.width)
+        let cardWidth = isTile ? tile : max(NookDesign.Size.iconButton, rowWidth)
+        let cardHeight = isTile ? tile : NookDesign.Tab.height
+        let grabFraction = manager.grabFraction
         // Follow both pointer axes, including inside the sidebar. Drop targets choose
         // the insertion slot; they must never pin the floating card to the sidebar edge.
         let x = point.x - cardWidth * grabFraction
@@ -130,7 +132,7 @@ private struct NookDragPreviewContent: View {
                 .padding(.horizontal, NookDesign.Spacing.rowPadding)
                             }
             .frame(width: size.width, height: size.height)
-            .clipShape(NookDesign.Radius.shape(isTile ? NookDesign.Radius.lg : NookDesign.Tab.radius))
+            .clipShape(NookDesign.Radius.shape(isTile && manager.acrossTabWidth == nil ? NookDesign.Radius.lg : NookDesign.Tab.radius))
             .shadow(color: .black.opacity(NookDesign.Tab.liftShadowOpacity), radius: NookDesign.Tab.liftShadowRadius, y: NookDesign.Tab.liftShadowY)
             .padding(inset)
         }

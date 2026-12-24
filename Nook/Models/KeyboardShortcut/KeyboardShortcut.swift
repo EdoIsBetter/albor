@@ -159,7 +159,7 @@ enum ShortcutAction: String, CaseIterable, Hashable, Codable {
         case .toggleSidebar: return "Toggle Sidebar"
         case .toggleAIAssistant: return "Toggle AI Assistant"
         case .togglePictureInPicture: return "Toggle Picture in Picture"
-        case .copyCurrentURL: return "Copy Current URL"
+        case .copyCurrentURL: return "Copy Link"
         case .printPage: return "Print"
         case .hardReload: return "Hard Reload"
         case .muteUnmuteAudio: return "Mute/Unmute Audio"
@@ -370,7 +370,6 @@ extension KeyboardShortcut {
             KeyboardShortcut(action: .goToTab8, keyCombination: KeyCombination(key: "8", modifiers: [.command])),
             KeyboardShortcut(action: .goToLastTab, keyCombination: KeyCombination(key: "9", modifiers: [.command])),
             KeyboardShortcut(action: .duplicateTab, keyCombination: KeyCombination(key: "d", modifiers: [.option])),
-            KeyboardShortcut(action: .toggleTopBarAddressView, keyCombination: KeyCombination(key: "t", modifiers: [.command, .option])),
 
             // Space Management
             KeyboardShortcut(action: .nextSpace, keyCombination: KeyCombination(key: "right", modifiers: [.command, .option])),

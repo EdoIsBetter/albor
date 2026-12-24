@@ -58,5 +58,20 @@ expect(transcript(["first part of the thing", "second part", "second part of it"
 expect(transcript(["hello there my friend", "how are you"], commitAfter: [0]), "hello there my friend how are you")
 // Short ones are revisions, not restarts.
 expect(transcript(["two", "to"]), "to")
+// The owner's sentence (23 Dec 2026): a capital left by a pause goes, one that may be a name stays.
+expect(transcript(["Is there a formula behind the naming system of elements?", "Using this formula you could", "Then name any element from its name"], commitAfter: [0, 1]),
+       "Is there a formula behind the naming system of elements? Using this formula you could then name any element from its name")
+expect(transcript(["I had lunch with", "Sam on Friday"], commitAfter: [0]), "I had lunch with Sam on Friday")
+expect(transcript(["yesterday", "I went home"], commitAfter: [0]), "yesterday I went home")
+check("using this you could Then name IT and Sam", .notes, "Using this you could then name IT and Sam.")
+// A question earlier on doesn't make the last sentence one.
+check("Is it open? We could go tomorrow", .ask, "Is it open? We could go tomorrow.")
+// A second Ramble in the same field.
+expect(AlborRambleRules.fitted("Then name it", after: "the elements"), " then name it")
+expect(AlborRambleRules.fitted("Meaning, using this", after: "the elements"), " Meaning, using this")
+expect(AlborRambleRules.fitted("Then name it", after: "Done."), " Then name it")
+expect(AlborRambleRules.fitted("Then name it", after: "Done.\n"), "Then name it")
+expect(AlborRambleRules.fitted("Hello", after: ""), "Hello")
+expect(AlborRambleRules.fitted("new", after: "a ", before: "word"), "new ")
 print(failures == 0 ? "ramble-check: all passed" : "ramble-check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

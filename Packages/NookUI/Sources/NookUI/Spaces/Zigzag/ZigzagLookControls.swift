@@ -199,7 +199,7 @@ final class ColorChip: InteractiveView {
     var onRemove: (() -> Void)? {
         didSet {
             setAccessibilityCustomActions(onRemove == nil ? nil : [
-                NSAccessibilityCustomAction(name: String(localized: "Remove second color", comment: "VoiceOver action on the second color's chip in the space editor: ends the gradient.")) { [weak self] in self?.onRemove?(); return true },
+                NSAccessibilityCustomAction(name: String(localized: "Remove second colour", comment: "VoiceOver action on the second color's chip in the space editor: ends the gradient.")) { [weak self] in self?.onRemove?(); return true },
             ])
         }
     }
@@ -309,9 +309,9 @@ final class AddColorSlot: InteractiveView {
         plus.lineWidth = 1.5
         plus.lineCap = .round
         layer?.addSublayer(plus)
-        toolTip = String(localized: "Add Second Color", comment: "Tooltip and accessibility label of the slot that adds a gradient's second color, in the space editor.")
+        toolTip = String(localized: "Add Second Colour", comment: "Tooltip and accessibility label of the slot that adds a gradient's second color, in the space editor.")
         setAccessibilityRole(.button)
-        setAccessibilityLabel(String(localized: "Add Second Color", comment: "Tooltip and accessibility label of the slot that adds a gradient's second color, in the space editor."))
+        setAccessibilityLabel(String(localized: "Add Second Colour", comment: "Tooltip and accessibility label of the slot that adds a gradient's second color, in the space editor."))
     }
 
     required init?(coder: NSCoder) { fatalError() }

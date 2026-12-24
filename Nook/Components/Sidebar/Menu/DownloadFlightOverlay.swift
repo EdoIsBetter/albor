@@ -26,6 +26,8 @@ struct DownloadFlightOverlay: View {
 
     @Environment(BrowserWindowState.self) private var windowState
     @State private var flights: [Flight] = []
+    /// Albor: across the top the button only appears with the download, a moment after it starts.
+    @State private var waiting: (download: Download, since: Date)?
 
     private struct Flight: Identifiable {
         let id = UUID()
@@ -49,21 +51,31 @@ struct DownloadFlightOverlay: View {
             .onReceive(NotificationCenter.default.publisher(for: .downloadDidStart)) { note in
                 guard let download = note.object as? Download,
                       let window = windowState.window,
-                      download.sourceWindow === window,
-                      let launch = download.launchPoint,
-                      let contentView = window.contentView,
-                      let target else { return }
-                // AppKit window point to this overlay's space: flip to a top-left origin, then
-                // offset by where the overlay sits in the window.
-                let inContent = contentView.convert(launch, from: nil)
-                let top = contentView.isFlipped ? inContent.y : contentView.bounds.height - inContent.y
-                let origin = proxy.frame(in: .global).origin
-                let start = CGPoint(x: inContent.x - origin.x, y: top - origin.y)
-                let button = proxy[target]
-                flights.append(Flight(icon: download.icon, start: start, end: CGPoint(x: button.midX, y: button.midY)))
+                      download.sourceWindow === window else { return }
+                if target == nil, AlborTabLayout.isTop { waiting = (download, .now) } else { fly(download, in: proxy) }
+            }
+            .onChange(of: target != nil) { _, shown in
+                guard shown, let waiting else { return }
+                self.waiting = nil
+                if waiting.since.timeIntervalSinceNow > -1 { fly(waiting.download, in: proxy) }
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private func fly(_ download: Download, in proxy: GeometryProxy) {
+        guard let window = windowState.window,
+              let launch = download.launchPoint,
+              let contentView = window.contentView,
+              let target else { return }
+        // AppKit window point to this overlay's space: flip to a top-left origin, then
+        // offset by where the overlay sits in the window.
+        let inContent = contentView.convert(launch, from: nil)
+        let top = contentView.isFlipped ? inContent.y : contentView.bounds.height - inContent.y
+        let origin = proxy.frame(in: .global).origin
+        let start = CGPoint(x: inContent.x - origin.x, y: top - origin.y)
+        let button = proxy[target]
+        flights.append(Flight(icon: download.icon, start: start, end: CGPoint(x: button.midX, y: button.midY)))
     }
 }
 

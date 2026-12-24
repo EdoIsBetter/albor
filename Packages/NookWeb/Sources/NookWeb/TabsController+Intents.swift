@@ -245,6 +245,8 @@ extension TabsController {
         guard let spaceID = window.spaceID else { return }
         if previous?.itemID != itemID { window.beginTabSwitch() }
         if movedSpace { sessionDelegate?.windowSpaceChanged(window) }
+        // Albor: choosing a minimised pane brings it back.
+        window.split?.restore(itemID)
         window.selectedItemBySpace[spaceID] = itemID
         window.emptiedSpaces.remove(spaceID)
         if case .main = owner {
@@ -506,9 +508,9 @@ extension TabsController {
             for space in window.recentItemsBySpace.keys {
                 window.recentItemsBySpace[space]?.removeAll { ids.contains($0) }
             }
-            if let split = window.split, ids.contains(split.leftItemID) || ids.contains(split.rightItemID) {
-                window.split = nil
-            }
+            // Albor: the split goes on without the pane that closed, and the selection stays in it.
+            let panes = window.shownSplit.map { ($0.shown + $0.minimized).map(\.itemID) } ?? []
+            window.split = window.split?.removing(where: ids.contains)
             guard let selected = window.selectedItemID, ids.contains(selected), let spaceID = window.spaceID else {
                 for (space, item) in window.selectedItemBySpace where ids.contains(item) {
                     window.selectedItemBySpace[space] = nil
@@ -529,7 +531,9 @@ extension TabsController {
                 guard let item = source.item(id), !item.isFolder, isOpen(id) else { return false }
                 return source.spaceID(of: id) == spaceID
             }
-            let candidates = recent
+            let candidates = recent.filter { panes.contains($0) && window.split?.shows($0) != false }
+                + panes.filter { !ids.contains($0) && isOpen($0) }
+                + recent
                 + order[(index + 1)...].filter { !ids.contains($0) && isOpen($0) }
                 + order[..<index].reversed().filter { !ids.contains($0) && isOpen($0) }
             for (space, item) in window.selectedItemBySpace where ids.contains(item) {

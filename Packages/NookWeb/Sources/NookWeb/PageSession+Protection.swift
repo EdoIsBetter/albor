@@ -36,11 +36,17 @@ extension PageSession {
         // Pop-ups can inherit a strict configuration even after it was switched off.
         preferences.isLockdownModeEnabled = strictProtection || WKWebpagePreferences().isLockdownModeEnabled
         // A background agent cannot consent to a downgrade for the user.
-        if isAgentPage || AlborNavigationPolicy.needsHTTPS(url) {
+        if isAgentPage || asksBeforeHTTP(url) {
             preferences.preferredHTTPSNavigationPolicy = .errorOnFailure
         } else if AlborNavigationPolicy.httpsOnly && url.scheme == "http" {
             preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
+        } else if url.scheme == "https", controller?.settings.warnBeforeHTTP != false {
+            // A device or an allowed site that fails over HTTPS: Albor's error page, not WebKit's warning.
+            preferences.preferredHTTPSNavigationPolicy = .errorOnFailure
+        } else if AlborNavigationPolicy.isAllowed(url) {
+            preferences.preferredHTTPSNavigationPolicy = .keepAsRequested
         } else {
+            // On this network the prompt in decidePolicyFor asks first; it reads this policy.
             preferences.preferredHTTPSNavigationPolicy = controller?.settings.warnBeforeHTTP == false
                 ? .automaticFallbackToHTTP : .userMediatedFallbackToHTTP
         }
@@ -50,6 +56,7 @@ extension PageSession {
             enhancedFingerprinting: usesEnhancedFingerprintingProtection,
             linkFiltering: removesTrackingFromLinks
         )
+        appliedAutoplay = settings.autoplay(for: url.host)   // Albor
         // A site with no Auto-Play choice keeps the configuration's rule, which limits nothing.
         if let policy = settings.autoplay(for: url.host).webKitPolicy { preferences.setAutoplayPolicy(policy) }
         // Albor: Settings › Browsing › Videos wait for a click, for sites without their own choice.

@@ -46,7 +46,7 @@ public struct SettingsGeneralTab: View {
         @Bindable var settings = nookSettings
         Form {
             #if os(macOS)
-            // Ramble: talk and it is typed, cleaned up and, in the notes and Ask Albor, organised.
+            // Ramble: talk and it is typed, cleaned up and, in the notes, organised.
             Section {
                 Toggle("Ramble", isOn: $rambleOn)
                 if rambleOn {
@@ -61,7 +61,7 @@ public struct SettingsGeneralTab: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Text("Press the mic in the search bar, the notes or Ask Albor, or hold the key and talk; let go and it's typed where the cursor is. Speech is recognised on this Mac where your language allows it. With Tidy on, your connected agent or provider cleans it up and, in the notes, sets out lists; without one, Albor does a plain clean.")
+                Text("Press the mic in the search bar or the notes, or hold the key and talk; let go and it's typed where the cursor is. Speech is recognised on this Mac where your language allows it. With Tidy on and an AI provider set up, it's cleaned up, and in the notes set out as lists; without one, Albor does a plain clean.")
             }
 
             // Quitting and Sparkle updates are both macOS-only concepts.
@@ -109,7 +109,7 @@ public struct SettingsGeneralTab: View {
                     }
                 }
 
-                Button("Unload All Inactive Tabs") {
+                Button("Put All Inactive Tabs to Sleep") {
                     tabs.unloadAllHidden()
                 }
             } header: {
@@ -133,7 +133,7 @@ public struct SettingsGeneralTab: View {
                     Text("Never").tag(0)
                 }
             } footer: {
-                Text("Tabs you haven't opened in that long move to the Archive. Pinned tabs and favorites stay put.")
+                Text("Tabs you haven't opened in that long move to the Archive. Pinned tabs and favourites stay put.")
             }
 
             Section {
@@ -383,7 +383,7 @@ struct AlborSyncSettings: View {
 
     var body: some View {
         Section {
-            Toggle("Sync through a folder", isOn: $enabled)
+            AlborPrefToggle("Sync through a folder", detail: "Keeps spaces, favourites and bookmarks the same on your Macs", isOn: $enabled)
                 .onChange(of: enabled) { _, on in
                     joining = false
                     code = ""
@@ -412,7 +412,7 @@ struct AlborSyncSettings: View {
                 } else if joining || sync.needsCode {
                     VStack(alignment: .leading, spacing: NookDesign.Spacing.md) {
                         if sync.needsCode {
-                            Text("Enter your sync code to keep syncing. You'll find it on your other Mac in Settings › General › Sync.")
+                            Text("Enter your sync code to keep syncing. You'll find it on your other Mac in Settings › General.")
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         HStack(spacing: NookDesign.Spacing.md) {
@@ -444,9 +444,9 @@ struct AlborSyncSettings: View {
                 }
             }
         } header: {
-            Text("Sync")
+            Text("Your other Macs")
         } footer: {
-            Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favorites, pinned tabs, bookmarks and selected appearance settings sync. Passwords, permissions and security settings stay on each Mac. The newest change wins.")
+            Text("Choose the same folder on each Mac, in iCloud Drive, Dropbox or a shared drive. Spaces, favourites, pinned tabs, bookmarks and selected appearance settings sync. Passwords, permissions and security settings stay on each Mac. The newest change wins.")
         }
         .onDisappear {
             code = ""

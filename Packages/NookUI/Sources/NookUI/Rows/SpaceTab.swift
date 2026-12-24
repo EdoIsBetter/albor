@@ -15,12 +15,39 @@ import NookDesign
 import NookTabsCore
 import NookWeb
 
+public extension EnvironmentValues {
+    /// Albor: the top row's tabs in order, so VoiceOver can say "2 of 7".
+    @Entry var alborTabOrder: [UUID] = []
+}
+
+/// Albor: a clickable area of at least 24 × 24 round a smaller glyph, which draws nothing and moves
+/// nothing. `lean` is the side all the extra width goes to, away from a neighbouring target.
+public struct AlborHitArea: Shape {
+    public enum Lean: Sendable { case center, leading, trailing }
+    var lean: Lean
+
+    public init(lean: Lean = .center) { self.lean = lean }
+
+    public func path(in rect: CGRect) -> Path {
+        let width = max(rect.width, 24), height = max(rect.height, 24)
+        let x = switch lean {
+        case .center: rect.midX - width / 2
+        case .leading: rect.maxX - width
+        case .trailing: rect.minX
+        }
+        return Path(CGRect(x: x, y: rect.midY - height / 2, width: width, height: height))
+    }
+}
+
 /// One tab row in the sidebar outline.
 public struct SpaceTab: View {
     @AppStorage(AlborPrefs.Key.highContrastTabTitles) private var highContrastTitles = false
     @AppStorage(AlborPrefs.Key.addressOnCurrentTab) private var addressOnCurrent = false
     @AppStorage(AlborPrefs.Key.tabNumbers) private var tabNumbers = true
     @Environment(\.alborCompactSidebar) private var compact
+    @Environment(\.alborTabsAcross) private var across
+    @Environment(\.alborFavoriteDimmed) private var favoriteDimmed
+    @Environment(\.alborTabOrder) private var tabOrder
 
     /// The ⌘ number that selects this tab: 1–8 by position, 9 for the last.
     private var shortcutNumber: Int? {
@@ -30,6 +57,7 @@ public struct SpaceTab: View {
         return index == order.count - 1 ? 9 : nil
     }
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.alborTitlesOverPage) private var overPage
     let item: Item
     var menuContext: TabMenuContext = .sidebar
     /// A tab with a trail of child tabs draws a chevron that collapses it, as a folder row does.
@@ -68,8 +96,7 @@ public struct SpaceTab: View {
         return Button(action: {
             withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) }
         }) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
+            AlborIcon(.forward, size: NookDesign.Size.rowGlyph + 1)
                 .foregroundStyle(.tertiary)
                 .rotationEffect(.degrees(isOpen ? 90 : 0))
                 .animation(NookDesign.Motion.standard, value: isOpen)
@@ -98,7 +125,9 @@ public struct SpaceTab: View {
             if selectedOnPress {
                 selectedOnPress = false
             } else if isCurrentTab {
-                startRename(title)
+                // Albor (owner, 22 Dec 2026): across the top the row is also dragged, so there a
+                // rename takes a double-click.
+                if !across || isDoubleClick { startRename(title) }
             } else {
                 if isRenaming { commitRename() }
                 tabs.select(item.id, in: windowState)
@@ -114,8 +143,7 @@ public struct SpaceTab: View {
                     .overlay(alignment: .bottomTrailing) {
                         // The tab DevMCP page tools act on.
                         if tabs.agentItemID == item.id {
-                            Image(systemName: "sparkle")
-                                .font(NookDesign.Font.micro)
+                            AlborIcon(.sparkle, size: 10, filled: true)
                                 .foregroundStyle(.primary)
                                 .padding(NookDesign.Spacing.xxs / 2)
                                 .background(.background, in: Circle())
@@ -125,10 +153,10 @@ public struct SpaceTab: View {
                     .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
                 if let session, session.hasAudioContent || session.hasPlayingAudio || session.isAudioMuted {
                     Button(action: { session.toggleMute() }) {
-                        Image(systemName: session.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                            .contentTransition(.symbolEffect(.replace))
-                            .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                        AlborIcon(session.isAudioMuted ? .volumeOff : .volume, size: NookDesign.Size.rowGlyph + 1)
                             .foregroundStyle(.secondary)
+                            // Leftwards, clear of the close button on a narrow tab.
+                            .contentShape(AlborHitArea(lean: compact ? .center : .leading))
                     }
                     .buttonStyle(.plain)
                     .help(session.isAudioMuted ? "Unmute" : "Mute")
@@ -161,11 +189,11 @@ public struct SpaceTab: View {
                             .overlay(alignment: .leading) {
                                 label(title)
                                     .font(NookDesign.Tab.font)
-                                    // Albor (polish, 12 Dec 2026): other tabs step back (regular, softer ink)
-                                    // so the selected glass tab is the one bright row.
-                                    .fontWeight(highContrastTitles || isCurrentTab ? nil : .regular)
+                                    // Albor (owner, 19 Dec 2026, Zen's way): one ink and one weight (regular) for
+                                    // every title; the selected tab stands out by its fill.
+                                    .fontWeight(highContrastTitles ? nil : .regular)
                                     // Albor: Settings › Appearance › High contrast tab titles.
-                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : AlborInk.title(space: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: isCurrentTab))
+                                    .foregroundStyle(highContrastTitles ? (colorScheme == .dark ? Color.white : Color.black) : AlborInk.title(space: windowState.isIncognito ? nil : windowState.spaceID.flatMap { tabs.space($0) }, draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: isCurrentTab, overPage: overPage))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .id(title)
@@ -176,7 +204,7 @@ public struct SpaceTab: View {
                             // On hover the text ends before the close button.
                             .nookTrailingFade(reserving: isHovering ? NookDesign.Size.row + (showsReset ? NookDesign.Size.rowButton : 0) : 0)
                             .textSelection(.disabled)
-                            .opacity(isUnloaded ? NookDesign.Surface.unloadedOpacity : 1)
+                            // Albor (owner, 19 Dec 2026): a sleeping tab's title is not faded; only its icon is.
                     }
                 }
             }
@@ -198,15 +226,15 @@ public struct SpaceTab: View {
                         // Resets a pinned tab whose page left its pinned URL; sits left of close and fades in with it.
                         if showsReset {
                             Button { tabs.resetToHome(item.id) } label: {
-                                Image(systemName: "arrow.uturn.backward")
-                                    .font(NookDesign.Font.secondary)
+                                AlborIcon(.undo, size: 13)
                                     .foregroundStyle(.primary)
                                     .frame(width: NookDesign.Size.rowButton, height: NookDesign.Size.rowButton)
                                     .background(isResetHovering ? NookDesign.Surface.fillPressed : Color.clear)
                                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
+                                    .contentShape(AlborHitArea(lean: .leading))
                             }
                             .buttonStyle(.plain)
-                            .help("Reset to Pinned URL")
+                            .help("Back to Pinned Page")
                             .onHoverTracking { isResetHovering = $0 }
                         }
                         // Synced loaded tabs: "-" unloads the page; unloaded synced tabs: "x" removes the item;
@@ -217,15 +245,15 @@ public struct SpaceTab: View {
                             // The next row slides under the pointer; let it show its close button.
                             HoverResync.request(after: NookDesign.Motion.tabCloseDuration)
                         }) {
-                            Image(systemName: useUnload ? "minus" : "xmark")
-                                .font(NookDesign.Font.secondary)
-                                .foregroundColor(.primary)
+                            AlborIcon(useUnload ? .minus : .close, size: 13)
+                                .foregroundStyle(.primary)
                                 .frame(width: NookDesign.Size.rowButton, height: NookDesign.Size.rowButton)
                                 .background(isCloseHovering ? NookDesign.Surface.fillPressed : Color.clear)
                                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
+                                .contentShape(AlborHitArea(lean: showsReset ? .trailing : .center))
                         }
                         .buttonStyle(PlainButtonStyle())
-                        .help(useUnload ? "Unload" : "Close")
+                        .help(useUnload ? "Put to Sleep" : "Close")
                         .onHoverTracking { hovering in
                             isCloseHovering = hovering
                         }
@@ -241,6 +269,12 @@ public struct SpaceTab: View {
                         .strokeBorder(accentColor, lineWidth: NookDesign.Size.hairlineWidth)
                 }
             }
+            // Albor: over the surface, under the icon.
+            .background {
+                if isCurrentTab, let favoriteDimmed, let page = item.url {
+                    AlborFavoriteGlow(page: page, hovered: isHovering, dimmed: favoriteDimmed)
+                }
+            }
             .nookTabSurface(selected: isCurrentTab || isMultiSelected, hovered: isHovering)
             .help(compact ? title : "")
             // Developer Mode on this tab's site, marked as Arc marks it.
@@ -254,6 +288,14 @@ public struct SpaceTab: View {
         // Albor (28 Nov 2026): selects on release, not on press, so dragging a tab onto the page
         // for a split keeps you on the tab you were on.
         .buttonStyle(NookTabButtonStyle())
+        // Albor: the top row's tabs for VoiceOver.
+        .modifier(AlborTabVoice(on: across, renaming: isRenaming, title: tabs.title(for: item),
+                                value: voiceValue, selected: isCurrentTab,
+                                select: {
+                                    windowState.multiSelection.clear()
+                                    tabs.select(item.id, in: windowState)
+                                },
+                                actions: { voiceActions }))
         .padding(.vertical, NookDesign.Tab.verticalInset)
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
@@ -275,10 +317,37 @@ public struct SpaceTab: View {
             if renaming { draftName = title }
         }
         .contextMenu {
-            TabContextMenu(itemID: item.id, context: menuContext)
+            TabContextMenu(itemID: item.id, context: menuContext, across: across)
                 .environment(windowState)
                 .environment(tabs)
                 .environment(\.tabActions, actions)
+        }
+    }
+
+    /// "Tab, 2 of 7, muted, asleep".
+    private var voiceValue: String {
+        var parts = [compact ? "Favourite" : "Tab"]
+        if let index = tabOrder.firstIndex(of: item.id) { parts.append("\(index + 1) of \(tabOrder.count)") }
+        if session?.isAudioMuted == true { parts.append("muted") }
+        if isUnloaded { parts.append("asleep") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// What the row's own buttons do.
+    @ViewBuilder
+    private var voiceActions: some View {
+        let useUnload = tabs.isSynced(item.id) && !isUnloaded
+        // A favourite has no close button, and closing a sleeping one would remove it.
+        if useUnload {
+            Button("Put to Sleep") { tabs.unload(item.id) }
+        } else if !compact {
+            Button("Close Tab") { tabs.remove(item.id) }
+        }
+        if let session, session.hasAudioContent || session.hasPlayingAudio || session.isAudioMuted {
+            Button(session.isAudioMuted ? "Unmute" : "Mute") { session.toggleMute() }
+        }
+        if showsReset {
+            Button("Back to Pinned Page") { tabs.resetToHome(item.id) }
         }
     }
 
@@ -300,6 +369,14 @@ public struct SpaceTab: View {
         #if os(macOS)
         let flags = NSEvent.modifierFlags
         return key == .command ? flags.contains(.command) : flags.contains(.shift)
+        #else
+        return false
+        #endif
+    }
+
+    private var isDoubleClick: Bool {
+        #if os(macOS)
+        return NSApp.currentEvent?.clickCount == 2
         #else
         return false
         #endif
@@ -334,6 +411,31 @@ public struct SpaceTab: View {
         isTextFieldFocused = false
         if name != tabs.title(for: item) || name.isEmpty {
             tabs.rename(item.id, name.isEmpty ? nil : name)
+        }
+    }
+}
+
+/// Albor: one VoiceOver element for a tab, in place of the row's separate parts.
+private struct AlborTabVoice<Actions: View>: ViewModifier {
+    let on: Bool
+    let renaming: Bool
+    let title: String
+    let value: String
+    let selected: Bool
+    let select: () -> Void
+    @ViewBuilder let actions: () -> Actions
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .accessibilityElement(children: renaming ? .contain : .ignore)   // the name field stays reachable
+                .accessibilityLabel(title)
+                .accessibilityValue(value)
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { select() }
+                .accessibilityActions(actions)
+        } else {
+            content
         }
     }
 }

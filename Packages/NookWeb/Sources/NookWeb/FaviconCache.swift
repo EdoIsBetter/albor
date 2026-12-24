@@ -44,6 +44,88 @@ public final class FaviconCache: @unchecked Sendable {
         return "\(host)_\(port)"
     }
 
+    // MARK: - Pages (Albor, owner 19 Dec 2026)
+
+    // Each page remembers the icon it declared, as Chromium's icon mapping and Firefox's
+    // moz_pages_w_icons do: Docs, Sheets and Slides share docs.google.com but not an icon.
+    // Images are saved under their icon's address; the host's own entry stays the fallback
+    // for a page with no record.
+
+    /// A page's key: the host key plus the path, without query or fragment.
+    public static func pageKey(for url: URL) -> String? {
+        guard let host = key(for: url) else { return nil }
+        return host + (url.path.isEmpty ? "/" : url.path)
+    }
+
+    /// An icon's key: a stable hash of its address.
+    public static func iconKey(for iconURL: URL) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325   // FNV-1a
+        for byte in iconURL.absoluteString.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        return "icon-" + String(hash, radix: 16)
+    }
+
+    private var pages: [String: String]?
+    private var pagesURL: URL { directory.appendingPathComponent("pages.json") }
+
+    private func loadPages() -> [String: String] {
+        if let pages { return pages }
+        let loaded = (try? Data(contentsOf: pagesURL)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        pages = loaded
+        return loaded
+    }
+
+    /// The key an icon for `url` is read from: the page's own icon, else the host's.
+    public func resolvedKey(forPage url: URL) -> String? {
+        if let page = Self.pageKey(for: url), let icon = lock.withLock({ loadPages()[page] }),
+           image(for: icon) != nil || FileManager.default.fileExists(atPath: fileURL(icon).path) {
+            return icon
+        }
+        return Self.key(for: url)
+    }
+
+    /// Memory only, the page's icon or the host's.
+    public func image(forPage url: URL) -> PlatformImage? {
+        resolvedKey(forPage: url).flatMap { image(for: $0) }
+    }
+
+    public func swiftUIImage(forPage url: URL) -> SwiftUI.Image? {
+        resolvedKey(forPage: url).flatMap { swiftUIImage(for: $0) }
+    }
+
+    public func cachedImage(forPage url: URL) async -> PlatformImage? {
+        guard let key = resolvedKey(forPage: url) else { return nil }
+        if let hit = await cachedImage(for: key) { return hit }
+        guard let host = Self.key(for: url), host != key else { return nil }
+        return await cachedImage(for: host)
+    }
+
+    public func imageFromDiskSync(forPage url: URL) -> PlatformImage? {
+        resolvedKey(forPage: url).flatMap { image(for: $0) ?? imageFromDiskSync(for: $0) }
+    }
+
+    /// Saves a page's icon under its icon address and records it for the page. The host's
+    /// entry takes it too when this is the site's home page or the host has none yet.
+    public func store(_ image: PlatformImage, iconURL: URL?, forPage url: URL, toDisk: Bool = true) {
+        guard let host = Self.key(for: url) else { return }
+        let icon = iconURL.map(Self.iconKey) ?? host
+        store(image, for: icon, toDisk: toDisk)
+        let onHome = url.path.isEmpty || url.path == "/"
+        if icon != host, onHome || (self.image(for: host) == nil && !FileManager.default.fileExists(atPath: fileURL(host).path)) {
+            store(image, for: host, toDisk: toDisk)
+        }
+        guard toDisk, let page = Self.pageKey(for: url) else { return }
+        let snapshot: [String: String] = lock.withLock {
+            var map = loadPages()
+            map[page] = icon
+            pages = map
+            return map
+        }
+        let target = pagesURL
+        queue.async(flags: .barrier) {
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: target) }
+        }
+    }
+
     // MARK: - Lookup
 
     /// Memory cache only, synchronous.
@@ -77,8 +159,10 @@ public final class FaviconCache: @unchecked Sendable {
 
     /// How long a stored favicon is trusted before a visit fetches it again.
     public static let maxAge: TimeInterval = 24 * 60 * 60
-    /// 12 Dec 2026, 14:00 UTC (15:00 Amsterdam): when icons began to come from the open page.
-    static let trustedSince = Date(timeIntervalSince1970: 1_797_084_000)
+    /// 19 Dec 2026, 15:00 UTC: when icons began to be saved per page and at full resolution
+    /// (was 12 Dec, when they began to come from the open page). Older ones are refetched on the
+    /// next visit while they stay on screen.
+    static let trustedSince = Date(timeIntervalSince1970: 1_797_692_400)
 
     /// True when the disk copy is older than `maxAge`. Memory-only entries (private pages) are never stale.
     public func isStale(_ key: String) async -> Bool {
@@ -117,6 +201,7 @@ public final class FaviconCache: @unchecked Sendable {
         lock.withLock {
             memory.removeAll()
             order.removeAll()
+            pages = [:]
         }
         let dir = directory
         queue.async(flags: .barrier) {

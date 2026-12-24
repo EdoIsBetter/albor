@@ -45,9 +45,7 @@ public struct DeviceState: Codable, Equatable, Sendable {
         for i in windows.indices {
             if let spaceID = windows[i].spaceID, tree.space(spaceID) == nil { windows[i].spaceID = nil }
             windows[i].selectedItemBySpace = windows[i].selectedItemBySpace.filter { tree.space($0.key) != nil && tree.item($0.value) != nil }
-            if let split = windows[i].split, tree.item(split.leftItemID) == nil || tree.item(split.rightItemID) == nil {
-                windows[i].split = nil
-            }
+            windows[i].split = windows[i].split?.removing { tree.item($0) == nil }
         }
     }
 }
@@ -76,17 +74,5 @@ public struct WindowRecord: Codable, Hashable, Sendable, Identifiable {
         self.selectedItemBySpace = selectedItemBySpace
         self.split = split
         self.frame = frame
-    }
-}
-
-public struct SplitRecord: Codable, Hashable, Sendable {
-    public var leftItemID: UUID
-    public var rightItemID: UUID
-    public var fraction: Double
-
-    public init(leftItemID: UUID, rightItemID: UUID, fraction: Double) {
-        self.leftItemID = leftItemID
-        self.rightItemID = rightItemID
-        self.fraction = fraction
     }
 }

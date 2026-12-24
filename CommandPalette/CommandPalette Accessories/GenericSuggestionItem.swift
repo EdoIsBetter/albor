@@ -8,19 +8,17 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct GenericSuggestionItem: View {
-    let icon: Image
+    let icon: AlborIconName
     let text: String
     var isSelected: Bool = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             ZStack {
-                icon
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 14, height: 14)
+                AlborIcon(icon, size: 14)
                     .foregroundStyle(isSelected ? .white : .secondary)
             }
             .frame(width: 24, height: 24)

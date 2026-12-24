@@ -3,16 +3,17 @@
 //  AI.swift
 //  Nook
 //
-//  AI settings — flat Form layout matching other settings tabs
+//  The other AI services: providers, models, browser tools and MCP servers (Settings › Advanced).
+//  Albor's own AI settings are AlborAISections.
 //
 
+import AppKit
 import NookSettings
 import SwiftUI
 import NookDesign
 import NookUI
 
-struct SettingsAITab: View {
-    @AppStorage("albor.ai.showAdvanced") private var showAdvanced = false
+struct SettingsAIServicesPage: View {
     @Environment(\.nookSettings) var nookSettings
     @Environment(AIConfigService.self) var configService
     @Environment(MCPManager.self) var mcpManager
@@ -32,106 +33,7 @@ struct SettingsAITab: View {
     @State private var showFetchedModels: Bool = false
 
     var body: some View {
-        @Bindable var settings = nookSettings
         Form {
-            // Albor: your own agent for the heavier work; Apple's model keeps the quick things.
-            Section {
-                AlborAgentConnect()
-                    .padding(.vertical, 6)
-            } header: {
-                Text("Your agent")
-            } footer: {
-                Text("Albor AI runs on this Mac with Apple Intelligence for quick things: this page, your tabs, tidying text, getting around Albor. Connect Claude, ChatGPT or Gemini for web searches and bigger tasks.")
-            }
-            Section {
-                Toggle(isOn: $settings.showAIAssistant) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("AI Assistant")
-                            .font(NookDesign.Font.body)
-                        Text("Shows the chat button in the sidebar and toolbar")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Toggle(isOn: $settings.lookupEnabled) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Look It Up")
-                            .font(NookDesign.Font.body)
-                        Text("Shift-Return in the address bar searches DuckDuckGo, reads the top pages and writes one page from them.")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            // MARK: - Tab Organizer
-            Section {
-                if let note = TabOrganizationModel.unavailableNote {
-                    Text(note)
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Toggle(isOn: $settings.tabOrganizerEnabled) {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Tab Organizer")
-                                .font(NookDesign.Font.body)
-                            Text("Uses Apple Intelligence on this Mac to group, rename, sort, and deduplicate tabs")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $settings.autoRenamePinnedTabs) {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Rename Pinned Tabs")
-                                .font(NookDesign.Font.body)
-                            Text("Shortens a tab's title when you pin it to a space")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $settings.linkPreviews) {
-                        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                            Text("Link Previews")
-                                .font(NookDesign.Font.body)
-                            Text("Hold Shift while hovering a link to see a short summary of the page")
-                                .font(NookDesign.Font.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            } header: {
-                Text("Tab Organizer")
-            } footer: {
-                if nookSettings.tabOrganizerEnabled, TabOrganizationModel.unavailableNote == nil {
-                    Text("Right-click a space or press \u{2318}\u{21E7}\u{2325}O to organize tabs")
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-
-            // MARK: - Downloads
-            Section {
-                Toggle(isOn: $settings.tidyDownloads) {
-                    VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-                        Text("Tidy Downloads")
-                            .font(NookDesign.Font.body)
-                        Text("Renames downloads with meaningless names, such as 387494876.pdf, after the page they came from")
-                            .font(NookDesign.Font.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .disabled(TabOrganizationModel.unavailableNote != nil)
-                if let note = TabOrganizationModel.unavailableNote {
-                    Text(note)
-                        .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Downloads")
-            }
-
-            // MARK: - Providers
-            if showAdvanced {
             Section("Providers") {
                 ForEach(configService.providers.filter { $0.providerType != .appleIntelligence || AppleIntelligenceProvider.isAvailable }) { provider in
                     providerRow(provider)
@@ -492,15 +394,8 @@ struct SettingsAITab: View {
                     }
                 }
             }
-            }
-            // Albor: one switch for the rest, so "Your agent" is the AI setup people see.
-            Section {
-                Toggle("Show advanced settings", isOn: $showAdvanced)
-            } footer: {
-                Text("Other providers (OpenRouter, a local model, any OpenAI-compatible service), models, the system prompt, browser tools and MCP servers.")
-            }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
     }
 
     // MARK: - Provider Row

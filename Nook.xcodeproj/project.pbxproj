@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		75AB3E071295450B80000003 /* AlborYabPanel in Frameworks */ = {isa = PBXBuildFile; productRef = 75AB3E071295450B80000002 /* AlborYabPanel */; };
 		2C16A0262E87430B0070894B /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 2C16A0252E87430B0070894B /* Sparkle */; };
 		3600212C2EC6EADB0016A41E /* (null) in Frameworks */ = {isa = PBXBuildFile; };
 		3600212E2EC6EADB0016A41E /* (null) in Frameworks */ = {isa = PBXBuildFile; };
@@ -168,6 +169,7 @@
 				C0DE7AB50000000000000043 /* NookTweaks in Frameworks */,
 				C0DE7AB50000000000000053 /* NookWeb in Frameworks */,
 				C0DE7AB50000000000000063 /* NookUI in Frameworks */,
+				75AB3E071295450B80000003 /* AlborYabPanel in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -222,6 +224,7 @@
 				7F8340F82E37F39400674A5D /* Sources */,
 				7F8340F92E37F39400674A5D /* Frameworks */,
 				7F8340FA2E37F39400674A5D /* Resources */,
+				75AB3E071295450B80000010 /* Embed Yab panel */,
 			);
 			buildRules = (
 			);
@@ -246,6 +249,7 @@
 				C0DE7AB50000000000000042 /* NookTweaks */,
 				C0DE7AB50000000000000052 /* NookWeb */,
 				C0DE7AB50000000000000062 /* NookUI */,
+				75AB3E071295450B80000002 /* AlborYabPanel */,
 			);
 			productName = Pulse;
 			productReference = 7F8340FC2E37F39400674A5D /* Nook.app */;
@@ -315,6 +319,7 @@
 				C0DE7AB50000000000000041 /* XCLocalSwiftPackageReference "Packages/NookTweaks" */,
 				C0DE7AB50000000000000051 /* XCLocalSwiftPackageReference "Packages/NookWeb" */,
 				C0DE7AB50000000000000061 /* XCLocalSwiftPackageReference "Packages/NookUI" */,
+				75AB3E071295450B80000001 /* XCLocalSwiftPackageReference "vendor/YabAIPanel" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7F8340FD2E37F39400674A5D /* Products */;
@@ -343,6 +348,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		75AB3E071295450B80000010 /* Embed Yab panel */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Yab panel";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/zsh;
+			shellScript = "\"$SRCROOT/scripts/albor/build-yab-panel\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		7F8340F82E37F39400674A5D /* Sources */ = {
@@ -515,6 +542,7 @@
 				);
 				MARKETING_VERSION = 0.4.25;
 				PRODUCT_BUNDLE_IDENTIFIER = org.alborbrowser.albor.debug;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				PRODUCT_MODULE_NAME = Nook;
 				PRODUCT_NAME = Albor;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -704,6 +732,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/NookUI;
 		};
+		75AB3E071295450B80000001 /* XCLocalSwiftPackageReference "vendor/YabAIPanel" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = vendor/YabAIPanel;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -734,6 +766,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		75AB3E071295450B80000002 /* AlborYabPanel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 75AB3E071295450B80000001 /* XCLocalSwiftPackageReference "vendor/YabAIPanel" */;
+			productName = AlborYabPanel;
+		};
 		2C16A0252E87430B0070894B /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2C16A0242E87430B0070894B /* XCRemoteSwiftPackageReference "Sparkle" */;

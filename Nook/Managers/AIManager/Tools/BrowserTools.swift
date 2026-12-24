@@ -223,12 +223,50 @@ enum BrowserTools {
         ]
     )
 
+    // Albor AI as the browser assistant (step 5, 20 Dec 2026). Each shows its results to the person
+    // as cards under the reply: live settings, tabs to switch to.
+    static let findSettings = AIToolDefinition(
+        name: "findSettings",
+        description: "Find an Albor setting the person asks about (how to change, turn on or off something in Albor). The matching settings appear under your reply as live controls the person can change there.",
+        parameters: [
+            "type": "object",
+            "properties": [
+                "query": ["type": "string", "description": "What the setting is about, in a few words"]
+            ],
+            "required": ["query"]
+        ]
+    )
+
+    static let findTabs = AIToolDefinition(
+        name: "findTabs",
+        description: "Find a tab by what it's about, in every space and in recent history. The matches appear under your reply as buttons the person clicks to go there.",
+        parameters: [
+            "type": "object",
+            "properties": [
+                "query": ["type": "string", "description": "Words from the tab's title or site"]
+            ],
+            "required": ["query"]
+        ]
+    )
+
+    static let findEmails = AIToolDefinition(
+        name: "findEmails",
+        description: "Search the person's webmail for emails and read the list of results.",
+        parameters: [
+            "type": "object",
+            "properties": [
+                "query": ["type": "string", "description": "What to search the mailbox for: sender, subject or words"]
+            ],
+            "required": ["query"]
+        ]
+    )
+
     static let allTools: [AIToolDefinition] = [
         navigateToURL, readPageContent, clickElement, fillField,
         getInteractiveElements,
         extractStructuredData, summarizePage, searchInPage,
         getTabList, switchTab, createTab, reorganizeTabs, organizeTabs, getSelectedText,
-        executeJavaScript
+        executeJavaScript, findSettings, findTabs, findEmails
     ]
 
     static let toolsByName: [String: AIToolDefinition] = {

@@ -8,6 +8,7 @@
 
 import Foundation
 import OSLog
+import NookSettings
 import NookTabsCore
 import SwiftUI
 
@@ -69,7 +70,7 @@ public class BrowserWindowState {
     public var sidebarMenuSelectedTab: SidebarMenuTab = .history
 
     /// Whether the AI chat panel is visible in this window
-    public var isSidebarAIChatVisible: Bool = false
+    public var isSidebarAIChatVisible: Bool = true
 
     /// The right column's tab while Developer Mode is on. The column is the AI chat otherwise.
     public var devPanelTab: DevPanelTab = .agent
@@ -152,8 +153,18 @@ public class BrowserWindowState {
     /// The ephemeral, non-persistent data store this incognito window's pages use.
     /// Only set when isIncognito is true.
     public var ephemeralProfile: Profile?
+    /// Albor: a private window's camera and microphone choices; in memory, gone with the window.
+    public var privateSiteChoices = PrivateSiteChoices()
     /// A private window's extension set, that of the window it was opened from. Nil is the default.
     @ObservationIgnored public var privateExtensionSetID: UUID?
+    /// The regular space a private window was opened from, so its bookmarks carry over.
+    public var privateSourceSpaceID: UUID?
+
+    /// The space whose bookmarks apply to this window: the originating regular space for private
+    /// windows, otherwise the active space.
+    public var bookmarkSpaceID: UUID? {
+        isIncognito ? (privateSourceSpaceID ?? spaceID) : spaceID
+    }
 
     /// Whether the download warning has been shown in this incognito session
     var hasShownDownloadWarning: Bool = false
@@ -185,8 +196,9 @@ public class BrowserWindowState {
     /// Tab rows picked with Cmd-click or Shift-click. Never saved.
     public var multiSelection = TabSelection()
 
-    /// The split pair shown in this window, if any.
+    /// This window's split, if any. It shows while one of its panes is selected (`shownSplit`).
     public var split: SplitRecord?
+    public var shownSplit: SplitRecord? { split.flatMap { $0.contains(selectedItemID) ? $0 : nil } }
 
     /// A private window's in-memory tree: one temporary space. Never saved. nil for regular windows.
     public var privateTree: TabTree?

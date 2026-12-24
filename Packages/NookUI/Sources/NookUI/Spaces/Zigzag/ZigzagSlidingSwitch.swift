@@ -5,6 +5,7 @@
 // Changes from the original: `Label` is `ZigzagLabel`, so it does not hide SwiftUI's; its support types come from
 // ZigzagSupport.swift.
 
+import AlborYabPanel
 import AppKit
 
 /// A few choices on one soft track, the chosen one on a raised pill that slides to it. Words or icons; every
@@ -58,7 +59,7 @@ final class SlidingSwitch: NSView {
             case .symbol(let name, let tip):
                 let icon = NSImageView(image: Tokens.Symbol.image(name))
                 icon.imageScaling = .scaleNone
-                icon.toolTip = tip
+                icon.yabTip(tip)   // Albor: its own tooltip
                 icons.append(icon)
                 addSubview(icon)
             }

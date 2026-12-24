@@ -34,8 +34,7 @@ public struct ShortcutConflictToast: View {
         ToastView {
             HStack(spacing: 10) {
                 // Keyboard icon
-                Image(systemName: "keyboard")
-                    .font(NookDesign.Font.body)
+                AlborIcon(.keyboard, size: 16)
                     .foregroundStyle(.primary)
                     .frame(width: 18, height: 18)
                     .padding(5)

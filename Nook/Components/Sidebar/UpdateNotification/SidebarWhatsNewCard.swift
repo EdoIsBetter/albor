@@ -36,7 +36,7 @@ struct SidebarWhatsNewCard: View {
                         .foregroundStyle(.primary)
                     Text("See what changed")
                         .font(NookDesign.Font.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(NookDesign.Surface.glassSecondaryText)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, NookDesign.Spacing.lg)
@@ -51,7 +51,7 @@ struct SidebarWhatsNewCard: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(NookDesign.Font.micro)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(NookDesign.Surface.glassSecondaryText)
                             .frame(width: NookDesign.Size.cornerButton, height: NookDesign.Size.cornerButton)
                     }
                     .buttonStyle(.plain)

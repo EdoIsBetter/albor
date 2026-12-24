@@ -3,15 +3,14 @@
 //  SplitPaneView.swift
 //  Nook
 //
-//  One pane of the split view: the page, with controls floating over it. The compositor keeps
-//  panes across refreshes so a web view never leaves its superview while the pair holds.
+//  One pane's page in the split view, under its own toolbar (AlborSplitView). The compositor keeps
+//  panes across refreshes so a web view never leaves its superview while its pane is shown.
 //
 
 import AppKit
 import SwiftUI
 import NookDesign
 import NookSettings
-import NookTabsCore
 import NookUI
 import NookWeb
 
@@ -19,31 +18,53 @@ final class SplitPaneView: NSView {
     // A CGColor is frozen at creation; re-resolve it when light/dark changes.
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NookDesign.Surface.alborWin.cgColor
-        }
+        fill()
     }
 
-    let side: SplitViewManager.Side
+    /// The page's own colour: a page growing with its pane draws a moment after it.
+    private func fill() {
+        let page = tabs?.session(for: itemID)
+        let color = page?.pageBackgroundColor ?? page?.topBarBackgroundColor ?? NookDesign.Surface.alborWin
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = color.cgColor
+        }
+        if color != ground, let view = page?.webView {
+            ground = color
+            view.setGround(color)
+        }
+    }
+    private weak var tabs: TabsController?
+    private var ground: NSColor?
+
     let itemID: UUID
-    /// The page view's parent. It fills the pane; the controls float over it.
+    /// The page view's parent.
     let content = NSView()
+    /// The first and the last pane have a corner on the window's edge.
+    var ends: (first: Bool, last: Bool) = (false, false) {
+        didSet { if ends != oldValue { updateMask() } }
+    }
+    /// Less inside a coloured split (AlborSplitMetrics.radius).
+    var radius = NookDesign.Radius.card {
+        didSet { if radius != oldValue { updateMask() } }
+    }
     private let maskLayer = CAShapeLayer()
     private weak var settings: NookSettingsService?
+    private let windowID: UUID
 
-    init(frame: NSRect, side: SplitViewManager.Side, itemID: UUID, browserManager: BrowserManager, windowState: BrowserWindowState, hoverManager: HoverSidebarManager) {
-        self.side = side
+    init(itemID: UUID, browserManager: BrowserManager, windowState: BrowserWindowState) {
         self.itemID = itemID
         self.settings = browserManager.nookSettings
-        super.init(frame: frame)
+        self.windowID = windowState.id
+        self.tabs = browserManager.tabs
+        super.init(frame: .zero)
         wantsLayer = true
         layer?.mask = maskLayer
         viewDidChangeEffectiveAppearance()
         content.frame = bounds
-        content.autoresizingMask = [.width, .height]
+        content.autoresizingMask = [.height]
         addSubview(content)
 
-        // The error page and the blocked-page card: over the page, under the controls.
+        // The error page and the blocked-page card, over the page.
         let cover = SplitCoverHostingView(rootView: SplitPaneCover(itemID: itemID)
             .environment(browserManager.tabs)
             .environment(browserManager.lookupManager)
@@ -57,34 +78,6 @@ final class SplitPaneView: NSView {
         cover.frame = bounds
         cover.autoresizingMask = [.width, .height]
         addSubview(cover)
-
-        // Each control is its own hosting view sized to its content, so the rest of the pane
-        // passes clicks to the page.
-        func host(_ view: some View, textCursor: Bool = false) -> NSView {
-            let host = SplitControlHostingView(rootView: view
-                .environment(browserManager.tabs)
-                .environment(windowState)
-                .environment(\.tabActions, browserManager))
-            host.usesTextCursor = textCursor
-            host.translatesAutoresizingMaskIntoConstraints = false
-            host.safeAreaRegions = []
-            addSubview(host)
-            return host
-        }
-        let title = host(URLBarView(isSidebarHovered: false, splitItemID: itemID)
-            .environmentObject(browserManager)
-            .environmentObject(hoverManager), textCursor: true)
-        let buttons = host(SplitPaneButtons(itemID: itemID))
-        let inset = NookDesign.Spacing.md
-        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: buttons.leadingAnchor, constant: -inset),
-            buttons.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-            buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-        ])
-        updateMask()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -100,21 +93,72 @@ final class SplitPaneView: NSView {
         view.isHidden = false
     }
 
+    /// The page has the width its pane is going to at once, and the pane's edge uncovers it: laid out again
+    /// on every step, it fell behind and left a blank strip. `still` is how it was, fading over the change.
+    func settle(at width: CGFloat, still: () -> CGImage?) {
+        guard abs(content.frame.width - width) > 0.25 || content.frame.height != bounds.height else { return }
+        let old = content.frame.size, isNew = old.width < 2 || abs(old.width - width) < 40 || old.height != bounds.height
+        // A page that was on its own shows nothing for a moment in its new place: its picture is there meanwhile.
+        let isEntering = old.width < 2
+        if !isNew || isEntering, window != nil, let still = still() {
+            let size = isEntering ? CGSize(width: width, height: width * CGFloat(still.height) / CGFloat(max(1, still.width))) : old
+            veil?.removeFromSuperlayer()
+            let veil = CALayer()
+            veil.contents = still
+            veil.contentsGravity = .resize
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            veil.frame = CGRect(origin: CGPoint(x: 0, y: isEntering ? bounds.height - size.height : 0), size: size)
+            veil.zPosition = 1
+            layer?.addSublayer(veil)
+            // Past the page while the edge is on its way, its last column goes on, whatever colours it has.
+            edge.contents = still
+            edge.contentsGravity = .resize
+            edge.contentsRect = CGRect(x: 1 - 1 / CGFloat(still.width), y: 0, width: 1 / CGFloat(still.width), height: 1)
+            edge.frame = CGRect(x: 0, y: 0, width: max(size.width, width), height: bounds.height)
+            edge.zPosition = -1
+            if edge.superlayer == nil { layer?.addSublayer(edge) }
+            veil.opacity = 0
+            CATransaction.setCompletionBlock { [weak veil] in veil?.removeFromSuperlayer() }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            // A moment for the page to be ready under it.
+            fade.beginTime = CACurrentMediaTime() + (isEntering ? 0.2 : 0.05)
+            fade.duration = 0.18
+            fade.fillMode = .backwards
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            veil.add(fade, forKey: "opacity")
+            CATransaction.commit()
+            self.veil = veil
+        } else if !isNew, edge.contents != nil, edge.superlayer == nil {
+            layer?.addSublayer(edge)
+        }
+        content.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
+    }
+    private weak var veil: CALayer?
+    private let edge = CALayer()
+
+    /// It has arrived: nothing is past the page any more.
+    func rest() { if edge.superlayer != nil { edge.removeFromSuperlayer() } }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         updateMask()
+        fill()
     }
 
     private func updateMask() {
-        let radius = NookDesign.Radius.page
+        let radius = self.radius
         // Toggling the border resizes the pane, so this reruns through setFrameSize.
-        let outer = settings?.hideWebContentBorder == true ? 0 : radius
+        let outer = AlborLayout.pageIsCard(in: windowID, settings: settings) ? radius : 0
+        // Square at the top, where the page meets its toolbar.
         maskLayer.path = TabCompositorWrapper.createUnevenRoundedRectPath(
             rect: bounds,
-            topLeadingRadius: side == .left ? 0 : radius,
-            bottomLeadingRadius: side == .left ? outer : radius,
-            bottomTrailingRadius: side == .right ? outer : radius,
-            topTrailingRadius: side == .right ? 0 : radius
+            topLeadingRadius: 0,
+            bottomLeadingRadius: ends.first ? outer : radius,
+            bottomTrailingRadius: ends.last ? outer : radius,
+            topTrailingRadius: 0
         )
     }
 }
@@ -143,80 +187,5 @@ private final class SplitCoverHostingView<Content: View>: NSHostingView<Content>
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         covers() ? super.hitTest(point) : nil
-    }
-}
-
-/// Separate and close, floating at the pane's top trailing corner in one group.
-private struct SplitPaneButtons: View {
-    let itemID: UUID
-
-    @Environment(TabsController.self) private var tabs
-    @Environment(BrowserWindowState.self) private var windowState
-    @Environment(\.tabActions) private var actions
-
-    var body: some View {
-        HStack(spacing: NookDesign.Spacing.xxs) {
-            SplitPaneButton(systemImage: "rectangle.split.2x1.slash", help: "Separate Tabs") {
-                actions?.separateSplit(in: windowState)
-            }
-            SplitPaneButton(systemImage: "xmark", help: "Close Tab") {
-                tabs.close(itemID)
-            }
-        }
-        .padding(.horizontal, NookDesign.Spacing.xs)
-        .frame(height: NookDesign.Size.navRow)
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.md))
-    }
-}
-
-private struct SplitPaneButton: View {
-    let systemImage: String
-    let help: String
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(NookDesign.Font.secondary)
-                .foregroundStyle(.primary)
-                .frame(width: NookDesign.Size.rowButton, height: NookDesign.Size.rowButton)
-                .background(isHovering ? NookDesign.Surface.fillPressed : Color.clear)
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
-        }
-        .buttonStyle(PlainButtonStyle())
-        .help(help)
-        .onHoverTracking { isHovering = $0 }
-    }
-}
-
-/// The title is hosted above WKWebView, which manages its own cursors. Register the
-/// text cursor on that native host so the page and SwiftUI button cannot replace it.
-private final class SplitControlHostingView<Content: View>: NSHostingView<Content> {
-    var usesTextCursor = false
-    private var textCursorTracking: NSTrackingArea?
-
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        if usesTextCursor { addCursorRect(bounds, cursor: .iBeam) }
-    }
-
-    override func updateTrackingAreas() {
-        if let textCursorTracking { removeTrackingArea(textCursorTracking) }
-        textCursorTracking = nil
-        super.updateTrackingAreas()
-        if usesTextCursor {
-            let area = NSTrackingArea(rect: .zero,
-                                      options: [.cursorUpdate, .activeAlways, .inVisibleRect],
-                                      owner: self, userInfo: nil)
-            addTrackingArea(area)
-            textCursorTracking = area
-        }
-    }
-
-    override func cursorUpdate(with event: NSEvent) {
-        if usesTextCursor { NSCursor.iBeam.set() }
-        else { super.cursorUpdate(with: event) }
     }
 }

@@ -41,7 +41,7 @@ enum AlborExportSpaces {
         for space in tabs.orderedSpaces where !space.isAgent {
             out += folder(space.name, depth: 1) { body in
                 let favorites = tabs.favorites(of: space.id)
-                if !favorites.isEmpty { body += folder("Favorites", depth: 2) { $0 += items(favorites, tabs, depth: 3) } }
+                if !favorites.isEmpty { body += folder("Favourites", depth: 2) { $0 += items(favorites, tabs, depth: 3) } }
                 body += items(tabs.children(of: .pinned(spaceID: space.id)), tabs, depth: 2)
                 let open = tabs.children(of: .tabs(spaceID: space.id))
                 if !open.isEmpty { body += folder("Open tabs", depth: 2) { $0 += items(open, tabs, depth: 3) } }

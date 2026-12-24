@@ -230,6 +230,59 @@ enum TabOrganizationModel {
         return x.isSubset(of: y) || y.isSubset(of: x)
     }
 
+    // MARK: - Grouping on Claude Haiku
+
+    /// Albor: whether the person's Claude plan can name the groups when Apple's model is not there.
+    @MainActor static var haikuReady: Bool { AlborWarmHaiku.shared.canAsk }
+
+    /// The job's own instructions, after Yab's Tidy Tabs (TidyTabs.swift, Apache-2.0).
+    private static let haikuInstructions = """
+        Sort the user's open browser tabs into a few groups by what they are about, as Arc's Tidy Tabs does. \
+        Give each group a short, specific name of one to three words in Title Case, in the titles' own language, \
+        such as "Travel Planning", "Baking" or "Rust Docs". No site names unless the site is the subject. \
+        A group has at least two tabs; leave a tab out when it fits no group. At most six groups. \
+        Reply with JSON only, nothing else: {"groups":[{"name":"Travel Planning","tabs":[1,2,3]}]} \
+        where the numbers are the tabs' numbers in the list.
+        """
+
+    /// Groups the loose tabs with Claude Haiku: titles and sites in, group names out. New groups only;
+    /// the existing folders are not offered to it.
+    @MainActor
+    static func haikuGroups(for inputs: [TabInput], guidance: String? = nil) async throws -> [TabOrganizationPlan.Group] {
+        guard !inputs.isEmpty else { return [] }
+        let known = Set(inputs.map(\.index))
+        let lines = inputs.map { input -> String in
+            var host = input.url.host ?? ""
+            if host.hasPrefix("www.") { host.removeFirst(4) }
+            let title = clean(input.title, limit: 80)
+            return "\(input.index). " + (title.isEmpty ? host : title) + (host.isEmpty ? "" : " (\(host))")
+        }
+        let asked = guidance.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+        let said = try await AlborWarmHaiku.shared.ask(
+            "Tabs:\n" + lines.joined(separator: "\n"),
+            system: haikuInstructions + (asked.map { "\nThe person asked for the groups to be made this way: \($0). Name and fill them by that." } ?? "")
+        )
+        guard let start = said.firstIndex(of: "{"), let end = said.lastIndex(of: "}"), start < end,
+              let object = try? JSONSerialization.jsonObject(with: Data(said[start...end].utf8)) as? [String: Any],
+              let list = object["groups"] as? [[String: Any]] else { return [] }
+        var seen = Set<Int>()
+        var names = Set<String>()
+        var groups: [TabOrganizationPlan.Group] = []
+        for item in list.prefix(8) {
+            let name = clean(item["name"] as? String ?? "", limit: maxFolderNameLength)
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"\u{201C}\u{201D}.")))
+            guard !name.isEmpty, name.caseInsensitiveCompare(unrelated) != .orderedSame,
+                  !genericNames.contains(name.lowercased()), names.insert(name.lowercased()).inserted else { continue }
+            let numbers = (item["tabs"] as? [Any] ?? []).compactMap { ($0 as? Int) ?? ($0 as? String).flatMap(Int.init) }
+            var tabs: [Int] = []
+            for n in numbers where known.contains(n) && !seen.contains(n) && !tabs.contains(n) { tabs.append(n) }
+            guard tabs.count >= 2 else { continue }
+            seen.formUnion(tabs)
+            groups.append(TabOrganizationPlan.Group(name: name, existingFolderID: nil, tabs: tabs.sorted()))
+        }
+        return groups
+    }
+
     // MARK: - Renaming
 
     /// Short sidebar titles for the given tabs. Pass only tabs whose titles need it.

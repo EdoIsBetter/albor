@@ -33,7 +33,7 @@ struct AlborTranslateButton: View {
                 }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(color)
-                .buttonStyle(NookIconButtonStyleAlbor(on: translated, radius: TopBarMetrics.buttonRadius))
+                .buttonStyle(NookIconButtonStyleAlbor(on: translated, radius: TopBarMetrics.buttonRadius, side: TopBarMetrics.control))
                 .alborHelp(translated ? "Show original" : "Translate page")
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }

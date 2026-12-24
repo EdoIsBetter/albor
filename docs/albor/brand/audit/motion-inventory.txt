@@ -1,0 +1,668 @@
+
+## App/Albor/AlborAppMenu.swift (4)
+  140: withAnimation(NookDesign.Motion.standard) {
+  193: .animation(NookDesign.Motion.hover(hovering), value: hovering)
+  221: withAnimation(NookDesign.Motion.standard) {
+  254: withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).libraryPanel = nil }   ⟵ and the same column width, so switching between them doesn't move the page.
+
+## App/Albor/AlborAskPage.swift (2)
+  123: withAnimation(NookDesign.Motion.standard) { ui.askOpen = false }
+  201: withAnimation(NookDesign.Motion.standard) { ui.askOpen = false }
+
+## App/Albor/AlborBookmarkCard.swift (6)
+  230: .animation(NookDesign.Motion.hover(hovering), value: hovering)
+  267: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  268: .animation(NookDesign.Motion.hover(hovering), value: hovering)
+  308: withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }
+  313: .transition(.opacity)
+  322: withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
+
+## App/Albor/AlborBrandViews.swift (2)
+  79: withAnimation(.easeInOut(duration: 0.85)) { risen = true }
+  91: .animation(.easeInOut(duration: 0.85).delay(delay), value: risen)   ⟵ The welcome copy fades in after the sun has settled, without moving.
+
+## App/Albor/AlborDownloadsButton.swift (3)
+  49: .transition(.scale(scale: 0.8).combined(with: .opacity))
+  52: .animation(NookDesign.Motion.spring, value: current != nil || recentlyFinished)
+  84: withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }
+
+## App/Albor/AlborEdgeChip.swift (2)
+  69: .transition(.move(edge: .trailing).combined(with: .opacity))   ⟵ Never hit-tested: the page's own scroll bar lives on this edge.
+  140: withAnimation(.easeInOut(duration: 0.15)) { shown = value }
+
+## App/Albor/AlborExtensionPanel.swift (5)
+  249: let spring = CASpringAnimation(perceptualDuration: opening ? 0.5 : 0.38, bounce: opening ? 0.12 : 0)   ⟵ SwiftUI's .smooth spring (0.5 s) with a little bounce opening, none closing.
+  251: func springy(_ key: String, _ a: Any, _ b: Any) -> CASpringAnimation {   ⟵ SwiftUI's .smooth spring (0.5 s) with a little bounce opening, none closing.
+  252: let anim = spring.copy() as! CASpringAnimation   ⟵ SwiftUI's .smooth spring (0.5 s) with a little bounce opening, none closing.
+  261: func keyframes(_ key: String, _ values: [Any], _ times: [NSNumber], length: CFTimeInterval) -> CAKeyframeAnimation {
+  262: let anim = CAKeyframeAnimation(keyPath: key)
+
+## App/Albor/AlborFocusPanels.swift (9)
+  78: NSAnimationContext.runAnimationGroup { ctx in
+  81: panel.animator().setFrameOrigin(target)
+  134: .transition(.opacity)
+  137: .onHover { h in withAnimation(NookDesign.Motion.quick) { hovering = h } }
+  220: withAnimation(.easeInOut(duration: 1.4)) { level = 0.8 }
+  222: withAnimation(.easeInOut(duration: 1.4)) { level = 0 }
+  226: withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.72)) { level = 1 }
+  228: withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.88)) { level = 0.15 }
+  231: withAnimation(.easeOut(duration: 1.2)) { level = 0 }
+
+## App/Albor/AlborFocusViews.swift (7)
+  56: .animation(.linear(duration: 0.25), value: fraction)
+  108: withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glow = true }   ⟵ Breathes until clicked; still under Reduce Motion.
+  110: .transition(.opacity.combined(with: .scale(scale: 0.9)))   ⟵ Breathes until clicked; still under Reduce Motion.
+  292: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  293: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  344: .onTapGesture { withAnimation(NookDesign.Motion.quick) { action() } }
+  345: .animation(NookDesign.Motion.quick, value: isOn)
+
+## App/Albor/AlborGlanceChip.swift (1)
+  81: .transition(.opacity.combined(with: .scale(scale: 0.9)))
+
+## App/Albor/AlborHelp.swift (2)
+  149: NSAnimationContext.runAnimationGroup { ctx in
+  151: panel.animator().alphaValue = 1
+
+## App/Albor/AlborIntro.swift (7)
+  110: NSAnimationContext.runAnimationGroup({ context in
+  112: panel.animator().alphaValue = 0
+  137: NSAnimationContext.runAnimationGroup { context in   ⟵ The fold: the screen of light shrinks into the onboarding window, corners rounding.
+  141: panel.animator().setFrame(window.frame, display: true)
+  174: TimelineView(.animation) { context in
+  369: TimelineView(.animation) { context in
+  509: TimelineView(.animation) { context in
+
+## App/Albor/AlborIntroHandoff.swift (1)
+  176: TimelineView(.animation) { _ in
+
+## App/Albor/AlborNewTabPage.swift (3)
+  232: .animation(.spring(duration: 0.35, bounce: 0.12), value: orderValue)
+  609: withAnimation(.spring(duration: 0.35, bounce: 0.15)) {
+  703: withAnimation(NookDesign.Motion.standard) { ui.notesOpen = true }
+
+## App/Albor/AlborNotes.swift (3)
+  179: withAnimation(NookDesign.Motion.standard) { ui.notesOpen = false }
+  203: withAnimation(NookDesign.Motion.spring) {
+  257: withAnimation(NookDesign.Motion.standard) { ui.notesOpen.toggle() }
+
+## App/Albor/AlborPageFullScreen.swift (2)
+  83: NSAnimationContext.runAnimationGroup { $0.duration = 0.2; notice.animator().alphaValue = 1 }
+  85: NSAnimationContext.runAnimationGroup({ $0.duration = 0.4; notice.animator().alphaValue = 0 },
+
+## App/Albor/AlborPaletteFooter.swift (1)
+  42: withAnimation(NookDesign.Motion.quick) { askMode.toggle() }
+
+## App/Albor/AlborPaperWidgets.swift (2)
+  233: .animation(.linear(duration: 0.25), value: focus.fraction)
+  387: .animation(.easeOut(duration: 0.12), value: hovering)
+
+## App/Albor/AlborPasswordViews.swift (2)
+  41: .transition(.move(edge: .top).combined(with: .opacity))
+  52: .animation(NookDesign.Motion.standard, value: state.pendingSave)
+
+## App/Albor/AlborQuickAnswer.swift (1)
+  268: .animation(NookDesign.Motion.quick, value: hovering)
+
+## App/Albor/AlborQuickPanel.swift (1)
+  157: withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }   ⟵ Opens the Library page on a section.
+
+## App/Albor/AlborRambleUI.swift (5)
+  34: if listening { VoiceMeter(level: ramble.level).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))   ⟵ The sound being picked up, beside the mic: it slides in when you start and out when you stop.
+  35: else if ramble.phase == .tidying { TidyingDots().transition(.opacity) }   ⟵ The sound being picked up, beside the mic: it slides in when you start and out when you stop.
+  52: .animation(NookDesign.Motion.quick, value: ramble.phase)
+  67: TimelineView(.animation) { context in
+  92: TimelineView(.animation) { context in   ⟵ Three dots that rise one after another while what was said is tidied.
+
+## App/Albor/AlborSpaceBackground.swift (3)
+  147: NSAnimationContext.runAnimationGroup { context in   ⟵ base fill; these fade under it. A short hold so the base gets there first.
+  150: self.previousHost.animator().alphaValue = 0
+  151: self.nextHost.animator().alphaValue = 0
+
+## App/Albor/AlborTabCard.swift (2)
+  172: .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: card.placement == .trailing ? .leading : .top)))
+  176: .animation(NookDesign.Motion.quick, value: card.itemID)
+
+## App/Albor/AlborToasts.swift (10)
+  357: .transition(.alborToast)
+  366: .transition(.alborToast)   ⟵ Tidy Downloads rename, in the window it started from
+  384: .animation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86)), value: mine.map(\.id))
+  385: .animation(.smooth(duration: 0.25), value: browserManager.showTabClosureToast)
+  386: .animation(.smooth(duration: 0.25), value: windowState.isShowingCopyURLToast)
+  387: .animation(.smooth(duration: 0.25), value: browserManager.downloadManager.lastTidied?.id)
+  388: .animation(.smooth(duration: 0.25), value: windowState.isShowingShortcutConflictToast)
+  493: .animation(NookDesign.Motion.quick, value: fraction)
+  523: .animation(NookDesign.Motion.quick, value: hovering)
+  524: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## App/Albor/AlborTopTabs.swift (2)
+  86: withAnimation(NookDesign.Motion.standard) { reader.scrollTo(id, anchor: .center) }   ⟵ The chosen tab is always in sight.
+  110: .animation(NookDesign.Motion.standard, value: windowState.isSidebarMenuVisible)   ⟵ is out: then they are over the library and the bar starts at its own edge.
+
+## App/Albor/AlborTranslateButton.swift (3)
+  38: .transition(.scale(scale: 0.8).combined(with: .opacity))
+  41: .animation(NookDesign.Motion.spring, value: shown)
+  42: .animation(NookDesign.Motion.quick, value: translated)
+
+## App/Albor/AlborUpdateChip.swift (5)
+  85: .transition(.asymmetric(
+  99: withAnimation(NookDesign.Motion.spring) {
+  105: .animation(NookDesign.Motion.standard, value: isVisible)
+  106: .animation(NookDesign.Motion.standard, value: expanded)
+  109: withAnimation(.linear(duration: gradientAnimationDuration).repeatForever(autoreverses: false)) {
+
+## App/Albor/AlborUpdatePrompt.swift (3)
+  57: .transition(.opacity)
+  59: .transition(.scale(scale: 0.94).combined(with: .opacity))
+  62: .animation(.spring(response: 0.34, dampingFraction: 0.86), value: prompt.windowID == windowState.id)
+
+## App/Albor/AlborWidgets.swift (1)
+  255: TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { ctx in
+
+## App/Window/WindowView.swift (11)
+  537: .animation(NookDesign.Motion.quick, value: windowState.tabSwitcher == nil)   ⟵ Control-Tab's card of recent tabs.
+  570: .transition(.scale(scale: 0.0, anchor: .top))
+  571: .animation(.spring(response: 0.5, dampingFraction: 0.8), value: browserManager.shouldShowZoomPopup)
+  694: .animation(NookDesign.Motion.standard, value: windowState.spaceID)   ⟵ Albor: follows a space swipe under the fingers instead of switching once it settles.
+  695: .animation(NookDesign.Motion.standard, value: windowState.spaceDraftTheme == nil)   ⟵ Albor: follows a space swipe under the fingers instead of switching once it settles.
+  703: .animation(NookDesign.Motion.standard, value: isActive)   ⟵ So is the Agent space, with its fixed gradient.
+  780: .transition(.move(edge: .trailing).combined(with: .opacity))   ⟵ It sits on the space's chrome, so it takes the theme's forced light or dark, as the sidebar does.
+  889: .transition(.opacity.animation(.easeInOut(duration: 0.3)))
+  951: .transition(.opacity.combined(with: .scale(scale: 0.98)))
+  961: .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
+  986: .transition(
+
+## Nook/Components/Boost/BoostOverlay.swift (1)
+  50: .transition(.opacity)   ⟵ A different site is a different panel, with its own draft.
+
+## Nook/Components/Browser/DetachedPageView.swift (2)
+  82: .animation(NookDesign.Motion.quick, value: progress)
+  83: .animation(NookDesign.Motion.quick, value: isLoading)
+
+## Nook/Components/Browser/Window/SplitCardView.swift (1)
+  48: .animation(NookDesign.Motion.standard, value: currentTextColor)
+
+## Nook/Components/DevTools/DevPanelColumn.swift (1)
+  73: withAnimation(NookDesign.Motion.standard) {
+
+## Nook/Components/DevTools/DeveloperBar.swift (4)
+  62: withAnimation(NookDesign.Motion.quick) { copied = true }
+  65: withAnimation(NookDesign.Motion.quick) { copied = false }
+  70: withAnimation(NookDesign.Motion.spring) { windowState.isPortraitCaptureVisible.toggle() }
+  90: .transition(.move(edge: .top).combined(with: .opacity))
+
+## Nook/Components/DevTools/PortraitCaptureView.swift (9)
+  55: .transition(.blurReplace)
+  87: .transition(.blurReplace)
+  100: .animation(NookDesign.Motion.standard, value: backdrop)
+  101: .onChange(of: backdrop) { _, _ in withAnimation(NookDesign.Motion.quick) { captured = nil } }
+  105: withAnimation(NookDesign.Motion.quick) { backdrop = .neutral }
+  118: withAnimation(NookDesign.Motion.quick) { backdrop = .wallpaper }
+  195: withAnimation(NookDesign.Motion.spring) { captured = image }
+  215: withAnimation(NookDesign.Motion.spring) { windowState.isPortraitCaptureVisible = false }
+  380: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## Nook/Components/Dialog/DialogView.swift (3)
+  21: .transition(.asymmetric(
+  28: .animation(NookDesign.Motion.spring, value: browserManager.dialogManager.isVisible)
+  47: .transition(.opacity)
+
+## Nook/Components/DragDrop/NookDragPreviewWindow.swift (2)
+  79: NSAnimationContext.runAnimationGroup { context in
+  82: animator().setFrame(frame, display: true)
+
+## Nook/Components/Extensions/ExtensionLibraryButton.swift (1)
+  21: withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) {   ⟵ Arc's site controls button; the panel springs out of it.
+
+## Nook/Components/Extensions/ExtensionLibraryOverlay.swift (4)
+  93: withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) { appeared = true }   ⟵ Grows out of the button rather than appearing whole.
+  100: .animation(NookDesign.Motion.quick, value: isShowingMoreMenu)
+  101: .transition(.opacity)
+  120: withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
+
+## Nook/Components/Extensions/ExtensionLibraryView.swift (7)
+  94: withAnimation(NookDesign.Motion.spring) { windowState.isPortraitCaptureVisible = true }
+  186: withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
+  338: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  339: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  514: .onTapGesture { withAnimation(NookDesign.Motion.quick) { action?() } }
+  515: .animation(NookDesign.Motion.quick, value: isOn)
+  546: .animation(NookDesign.Motion.hover(shown), value: shown)
+
+## Nook/Components/FindBar/FindBarView.swift (4)
+  92: withAnimation(NookDesign.Motion.hover(hovering)) {
+  110: withAnimation(NookDesign.Motion.hover(hovering)) {
+  132: withAnimation(NookDesign.Motion.hover(hovering)) {
+  156: .animation(NookDesign.Motion.standard, value: findManager.isFindBarVisible)   ⟵ Fade and blur out on hide
+
+## Nook/Components/History/HistoryPageView.swift (5)
+  44: withAnimation(NookDesign.Motion.standard) { windowState.sidebarMenuSelectedTab = tab }
+  142: Button("Cancel") { withAnimation(NookDesign.Motion.standard) { selection.removeAll() } }
+  241: withAnimation(NookDesign.Motion.standard) {   ⟵ Rows leave in place, so paging by offset stays lined up with the store.
+  254: withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = false }
+  334: withAnimation(NookDesign.Motion.hover(hovered)) { isHovered = hovered }
+
+## Nook/Components/MiniWindow/MiniWindowButtonStyle.swift (3)
+  27: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  62: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  97: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## Nook/Components/Peek/PeekOverlayView.swift (3)
+  38: .transition(.opacity)
+  40: .transition(.scale(scale: 0.001).combined(with: .opacity))
+  45: .animation(NookDesign.Motion.spring, value: page?.itemID)
+
+## Nook/Components/PulseTextField/PulseTextField.swift (2)
+  67: .animation(NookDesign.Motion.quick, value: isFocused)
+  68: .animation(NookDesign.Motion.quick, value: hasError)
+
+## Nook/Components/Settings/SettingsWindow.swift (1)
+  229: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+
+## Nook/Components/Sidebar/AIChat/AISidebarResizeView.swift (2)
+  48: .animation(NookDesign.Motion.quick, value: isResizing)
+  49: .animation(NookDesign.Motion.quick, value: isHovering)
+
+## Nook/Components/Sidebar/AIChat/SidebarAIChat.swift (7)
+  149: .transition(.blur.animation(NookDesign.Motion.standard))
+  165: withAnimation(NookDesign.Motion.standard) {   ⟵ With Developer Mode on, the panel's tab bar has the close button.
+  300: withAnimation(NookDesign.Motion.standard) {   ⟵ MARK: - Web Search Toggle
+  538: withAnimation(NookDesign.Motion.standard) {
+  661: .transition(.opacity.combined(with: .scale(scale: 0.8)))
+  680: withAnimation(NookDesign.Motion.hover(hovering)) {
+  867: withAnimation(NookDesign.Motion.hover(hovering)) {
+
+## Nook/Components/Sidebar/MediaControls/MediaControlsView.swift (9)
+  26: .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
+  127: withAnimation(NookDesign.Motion.quick) { isHovering = hovering }
+  138: .transition(.opacity.combined(with: .move(edge: .bottom)))
+  141: .animation(NookDesign.Motion.standard, value: hasActiveMedia)
+  142: .animation(NookDesign.Motion.standard, value: shouldShowFavicon)
+  143: .animation(NookDesign.Motion.standard, value: shouldShowPreviousButton)
+  334: .animation(.linear(duration: 1), value: info.position)
+  378: .animation(NookDesign.Motion.quick, value: isHovering)
+  418: TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in   ⟵ Three bars that dance while something plays and rest when paused.
+
+## Nook/Components/Sidebar/MediaControls/SidebarPiPPanel.swift (10)
+  96: withAnimation(NookDesign.Motion.spring) {   ⟵ update and the page never goes hidden. The slot stays clear until the video is ready.
+  128: withAnimation(NookDesign.Motion.spring) { self.isReady = true }
+  275: NSAnimationContext.runAnimationGroup { context in
+  277: panel.animator().setFrame(free, display: true)
+  352: NSAnimationContext.runAnimationGroup { context in   ⟵ Shrinks into the box on the way in, grows back under the pointer on the way out.
+  354: window.animator().setFrame(over ? zone ?? free : free, display: true)   ⟵ Shrinks into the box on the way in, grows back under the pointer on the way out.
+  668: withAnimation(NookDesign.Motion.quick) { isHovering = hovering }   ⟵ The video is watched from other apps, so hover must not wait for a click.
+  677: .transition(.asymmetric(insertion: .identity, removal: .collapseIntoBar))   ⟵ rises out of the bar once its isolated frame is on screen.
+  695: withAnimation(NookDesign.Motion.quick) {
+  700: .transition(.opacity)
+
+## Nook/Components/Sidebar/Menu/DownloadFlightOverlay.swift (1)
+  87: withAnimation(NookDesign.Motion.flight) {
+
+## Nook/Components/Sidebar/Menu/DownloadIndicator.swift (3)
+  25: .transition(.slideFromTop)
+  28: .animation(NookDesign.Motion.spring, value: currentDownload?.id)
+  70: .animation(NookDesign.Motion.standard, value: progress)
+
+## Nook/Components/Sidebar/Menu/DownloadPreviewOverlay.swift (4)
+  62: withAnimation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.88))) { appeared = true }
+  89: .transition(.blurReplace)
+  137: .animation(NookDesign.Motion.quick, value: download.id)
+  169: withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) { appeared = false }
+
+## Nook/Components/Sidebar/Menu/LibraryOverlay.swift (6)
+  25: static let open = Animation.interpolatingSpring(NookDesign.Motion.librarySpring)   ⟵ The pager's spring: response 0.25, critically damped.
+  40: withAnimation(.interpolatingSpring(NookDesign.Motion.librarySpring, initialVelocity: relativeVelocity)) {
+  51: withAnimation(NookDesign.Motion.standard) { windowState.isHistoryPageVisible = true }   ⟵ Albor: the panel is off; everything it held opens on the full Library page instead.
+  54: withAnimation(open) {   ⟵ Albor: the panel is off; everything it held opens on the full Library page instead.
+  61: withAnimation(dismiss) {
+  198: .transition(.identity)   ⟵ scale: those flatten the AppKit views inside into a picture (see LibraryFade).
+
+## Nook/Components/Sidebar/Menu/SidebarMenu.swift (6)
+  73: withAnimation(NookDesign.Motion.standard) {
+  80: withAnimation(NookDesign.Motion.standard) {
+  141: withAnimation(NookDesign.Motion.standard) { windowState.sidebarMenuSelectedTab = tab }
+  147: if isActive { Text(title).lineLimit(1).fixedSize().transition(.opacity) }   ⟵ on hover. Five sections never squeeze, and the open one's pill is the widest.
+  165: .matchedGeometryEffect(id: "pill", in: pill)   ⟵ Active is shown by raising, never by colour.
+  172: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+
+## Nook/Components/Sidebar/Menu/SidebarMenuArchiveTab.swift (2)
+  94: withAnimation(NookDesign.Motion.standard) { browserManager.tabs.removeFromArchive(entry.id) }
+  136: withAnimation(NookDesign.Motion.hover(hovered)) { isHovered = hovered }
+
+## Nook/Components/Sidebar/Menu/SidebarMenuBookmarksTab.swift (3)
+  140: withAnimation(NookDesign.Motion.standard) {
+  252: withAnimation(NookDesign.Motion.standard) { store.delete(mark.id) }
+  259: withAnimation(NookDesign.Motion.standard) {
+
+## Nook/Components/Sidebar/Menu/SidebarMenuDownloadsHover.swift (6)
+  29: .animation(
+  30: .interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86))
+  141: .transition(.blurReplace)
+  169: .transition(.opacity)   ⟵ 24 round, its right edge on the row's 4pt inset, mirroring the tile on the left.
+  177: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  197: withAnimation(NookDesign.Motion.standard) { DownloadManager.shared.removeDownload(download.id) }   ⟵ Removes a download from the list; the file stays where it is (Move to Trash is in the menu).
+
+## Nook/Components/Sidebar/Menu/SidebarMenuDownloadsTab.swift (6)
+  56: .transition(.opacity.combined(with: .move(edge: .leading)))
+  193: .transition(.blurReplace)
+  199: .transition(.scale(scale: 0.5).combined(with: .opacity))
+  241: .transition(.opacity)
+  243: .transition(.opacity)
+  251: withAnimation(NookDesign.Motion.hover(state)) {
+
+## Nook/Components/Sidebar/Menu/SidebarMenuHistoryTab.swift (8)
+  104: .animation(NookDesign.Motion.quick, value: isShowingFilters)
+  105: .animation(NookDesign.Motion.quick, value: isFiltersHovered)
+  224: withAnimation(NookDesign.Motion.standard) {
+  318: withAnimation(NookDesign.Motion.standard) {   ⟵ lined up with the store; reloading from the top lost every page past the first.
+  367: .transition(.opacity)
+  375: withAnimation(NookDesign.Motion.hover(hovered)) {
+  484: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  485: .animation(NookDesign.Motion.standard, value: isActive)
+
+## Nook/Components/Sidebar/Menu/SidebarMenuSpacesTab.swift (5)
+  65: withAnimation(NookDesign.Motion.quick) {   ⟵ Albor: a column cut by the library's edge fades out instead, hinting there is more.
+  90: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  122: withAnimation(NookDesign.Motion.standard) { tabs.moveSpace(space.id, after: after) }   ⟵ Puts this space at `position` in the order (`moveSpace` places it after another).
+  226: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  242: withAnimation(NookDesign.Motion.standard) { tabs.moveSpace(dragged, after: after) }   ⟵ Dropped on a space: take its place (after it when coming from its left).
+
+## Nook/Components/Sidebar/Menu/SidebarMenuTab.swift (2)
+  57: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)   ⟵ The chosen tab takes the selected sidebar row's surface, so it takes no hover fill.
+  58: .animation(NookDesign.Motion.standard, value: isActive)   ⟵ The chosen tab takes the selected sidebar row's surface, so it takes no hover fill.
+
+## Nook/Components/Sidebar/PinnedButtons/FavoritePreview.swift (2)
+  151: .transition(.opacity)
+  154: .animation(NookDesign.Motion.quick, value: preview.itemID)
+
+## Nook/Components/Sidebar/PinnedButtons/PinnedGrid.swift (4)
+  92: .animation(NookDesign.Motion.quick, value: isDragging)
+  114: .animation(NookDesign.Motion.spring, value: displayedIDs)
+  118: .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: colsCount)
+  119: .animation(shouldAnimate ? NookDesign.Motion.standard : nil, value: items.count)
+
+## Nook/Components/Sidebar/SidebarHoverOverlayView.swift (2)
+  37: withAnimation(NookDesign.Motion.quick) {   ⟵ Edge hover hotspot
+  73: .transition(
+
+## Nook/Components/Sidebar/SidebarResizeView.swift (1)
+  234: let fade = CABasicAnimation(keyPath: "opacity")
+
+## Nook/Components/Sidebar/SpaceCreation/SpaceCreationSidebar.swift (4)
+  117: .animation(NookDesign.Motion.standard, value: theme.points)
+  273: withAnimation(NookDesign.Motion.standard) {
+  280: withAnimation(NookDesign.Motion.standard) { windowState.spaceDraftTheme = nil }
+  293: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## Nook/Components/Sidebar/SpaceSection/SpaceSwitcherTitle.swift (1)
+  103: withAnimation(NookDesign.Motion.standard) {
+
+## Nook/Components/Sidebar/SpaceSection/SpaceView.swift (8)
+  74: .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))   ⟵ An empty pinned section shows a drop slot only while a drag is on.
+  83: .animation(reduceMotion || dragSession.isDragging ? nil : NookDesign.Motion.tabClose, value: pinned.isEmpty)   ⟵ Albor: New Tab is the list's first row, so rows keep their 2pt stride below it.
+  147: .transition(.asymmetric(
+  157: .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: dragSession.isFinishingDrag)   ⟵ with the native floating card's 100ms landing animation.
+  166: .animation(reduceMotion ? nil : NookDesign.Motion.tabClose, value: rows.map(\.id))   ⟵ Apply the same layout animation to temporary and pinned rows.
+  189: .animation(reduceMotion ? nil : NookDesign.Motion.tabReorder, value: gap)
+  212: .animation(NookDesign.Motion.quick, value: isActive)
+  343: withAnimation(NookDesign.Motion.hover(hovering)) { isNewTabHovering = hovering }
+
+## Nook/Components/Sidebar/TopBar/TopBarView.swift (7)
+  132: .animation(
+  184: .animation(   ⟵ Albor (polish, 12 Dec 2026): back and forward show only when they can be used.
+  203: .animation(
+  232: .animation(
+  316: .animation(
+  326: .animation(NookDesign.Motion.hover(fieldButtonsShown), value: fieldButtonsShown)   ⟵ text; the buttons inside keep their own clicks.
+  334: withAnimation(NookDesign.Motion.hover(hovering)) {
+
+## Nook/Components/Sidebar/URLBarView.swift (4)
+  71: withAnimation(NookDesign.Motion.hover(hovering)) {
+  235: .transition(.opacity.combined(with: .scale(scale: 0.9)))
+  570: withAnimation(NookDesign.Motion.standard) {   ⟵ Show checkmark icon briefly
+  579: withAnimation(NookDesign.Motion.standard) {   ⟵ Reset checkmark after 1 second
+
+## Nook/Components/Sidebar/UpdateNotification/SidebarUpdateNotification.swift (6)
+  107: .transition(.asymmetric(
+  120: withAnimation(NookDesign.Motion.spring) {
+  127: .animation(NookDesign.Motion.standard, value: isVisible)
+  128: .animation(NookDesign.Motion.standard, value: notificationOffset)
+  129: .animation(NookDesign.Motion.standard, value: isExpanded)
+  132: withAnimation(.linear(duration: gradientAnimationDuration).repeatForever(autoreverses: false)) {
+
+## Nook/Components/Sidebar/UpdateNotification/SidebarWhatsNewCard.swift (2)
+  63: .animation(NookDesign.Motion.quick, value: isHovering)
+  64: .transition(.opacity.combined(with: .move(edge: .bottom)))
+
+## Nook/Components/TabSwitcher/TabSwitcher.swift (2)
+  52: withAnimation(NookDesign.Motion.quick) { window.tabSwitcher = state }
+  127: .transition(.opacity.combined(with: .scale(scale: 0.97)))
+
+## Nook/Components/WebsiteView/LinkPreviewCard.swift (7)
+  55: withAnimation(NookDesign.Motion.quick) { shown = target }
+  68: withAnimation(NookDesign.Motion.quick) { shown = nil }
+  98: .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: below ? .top : .bottom)))
+  136: .transition(.opacity)
+  156: .animation(NookDesign.Motion.standard, value: state)   ⟵ On screen a rounded floating card; the copied image is a plain rectangle, as Arc's is.
+  157: .animation(NookDesign.Motion.standard, value: service.images[url] != nil)   ⟵ On screen a rounded floating card; the copied image is a plain rectangle, as Arc's is.
+  317: .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: phase)
+
+## Nook/Components/WebsiteView/LookupProgressView.swift (2)
+  60: .animation(NookDesign.Motion.settle, value: stage)
+  73: TimelineView(.animation(paused: reduceMotion)) { timeline in   ⟵ organizer. Reduce Motion leaves it a still rule.
+
+## Nook/Components/WebsiteView/NookCornerScene.swift (1)
+  20: TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !appearsActive)) { timeline in
+
+## Nook/Components/WebsiteView/PDFControlsView.swift (1)
+  55: .animation(NookDesign.Motion.standard, value: isVisible)
+
+## Nook/Components/WebsiteView/PageLoadingProgressBar.swift (2)
+  38: .animation(NookDesign.Motion.quick, value: observer.progress)
+  43: .animation(NookDesign.Motion.quick, value: observer.isLoading)
+
+## Nook/Components/WebsiteView/WebsiteLoadingIndicator.swift (7)
+  42: TimelineView(.animation(paused: !line.breathing)) { timeline in   ⟵ Suspense: past 70% the light breathes while it waits for the page.
+  134: private static let growth = Animation.spring(response: 0.55, dampingFraction: 1)   ⟵ While loading the line stays inside this share, so the finish always has somewhere to go.
+  193: withAnimation(Self.growth) {
+  235: withAnimation(Self.anticipation) {   ⟵ The held breath: drawn in a little and dimmed.
+  243: withAnimation(Self.rush) {   ⟵ The burst to both edges; the swell and flash peak right on arrival.
+  249: withAnimation(.easeIn(duration: 0.13)) {
+  256: withAnimation(Self.release) {
+
+## Nook/Components/WebsiteView/WebsiteView.swift (5)
+  42: .animation(NookDesign.Motion.standard, value: shouldShow)
+  316: .transition(.opacity.combined(with: .scale(scale: 0.99)))   ⟵ top corners left dark wedges there).
+  326: .animation(
+  523: .animation(
+  527: .transition(.asymmetric(
+
+## Nook/Components/Window/ToolExecutionGlowView.swift (3)
+  66: withAnimation(.linear(duration: rotation1Duration).repeatForever(autoreverses: false)) {
+  69: withAnimation(.linear(duration: rotation2Duration).repeatForever(autoreverses: false)) {
+  72: withAnimation(.linear(duration: rotation3Duration).repeatForever(autoreverses: false)) {
+
+## Nook/Components/ZoomControls/ZoomPopupView.swift (1)
+  96: .animation(NookDesign.Motion.spring, value: isVisible)
+
+## Nook/Managers/BrowserManager/BrowserManager+Lookup.swift (1)
+  46: withAnimation(NookDesign.Motion.standard) {   ⟵ Puts `text` in the chat's compose box in `window` and shows the chat. Nothing is sent.
+
+## Nook/Managers/BrowserManager/BrowserManager.swift (7)
+  667: withAnimation(.easeInOut(duration: 0.1)) {
+  681: withAnimation(NookDesign.Motion.standard) {   ⟵ a strip of icons, and ⌘S again brings the titles back at their old width.
+  695: withAnimation(slides ? NookDesign.Motion.standard : (NookDesign.Motion.isReduced ? .linear(duration: 0) : .easeInOut(dur   ⟵ Albor: Slide the column in and out: a gentler slide; off, the quick fold Nook had.
+  719: withAnimation(NookDesign.Motion.standard) {   ⟵ Opens the right column on a dev tab, or closes it when that tab is already showing.
+  733: withAnimation(.easeInOut(duration: 0.2)) {
+  766: withAnimation(.easeInOut(duration: 0.2)) {
+  1278: withAnimation(NookDesign.Motion.standard) {   ⟵ Albor: the page also holds closed tabs, bookmarks and downloads; ⌘Y opens it on History.
+
+## Nook/Managers/DialogManager/DialogManager.swift (1)
+  441: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## Nook/Managers/DownloadManager/DownloadManager.swift (3)
+  434: withAnimation(NookDesign.Motion.standard) { self?.removeDownload(download.id) }
+  570: withAnimation(.smooth(duration: 0.45)) { lastTidied = download }   ⟵ The file was named before it was written; once it is complete, offer the undo.
+  579: withAnimation(.smooth(duration: 0.45)) {   ⟵ Puts the file back under the name it downloaded with.
+
+## Nook/Managers/ExternalMiniWindowManager/MiniBrowserWindowView.swift (1)
+  33: .animation(.smooth(duration: 0.25), value: showCopyToast)
+
+## Nook/Managers/HoverSidebarManager/HoverSidebarManager.swift (1)
+  164: withAnimation(.easeInOut(duration: 0.15)) {   ⟵ Show sidebar if: in trigger zone, OR (sidebar visible AND (in keep-open zone OR over sidebar content))
+
+## Packages/NookDesign/Sources/NookDesign/NookDesign.swift (1)
+  216: public static let pageSettle = Animation.spring(response: 0.25, dampingFraction: 1)  // the space pager's settle, so the
+
+## Packages/NookDesign/Sources/NookDesign/View+Surface.swift (1)
+  87: .animation(reduceMotion ? nil : NookDesign.Motion.quick, value: configuration.isPressed)   ⟵ `onPress` runs as the button goes down, ahead of the action on release.
+
+## Packages/NookUI/Sources/NookUI/AlborButtons.swift (2)
+  36: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  58: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+
+## Packages/NookUI/Sources/NookUI/AlborIcon/AlborFolderIcon.swift (1)
+  30: .animation(.spring(response: 0.32, dampingFraction: 0.62), value: open)
+
+## Packages/NookUI/Sources/NookUI/AlborIcon/AlborIcon.swift (4)
+  77: case let .spring(to, k, c, m, delay):
+  90: case let .spring(_, k, c, m, delay): delay + AlborSpring(stiffness: k, damping: c, mass: m).settleTime   ⟵ Seconds until it stops moving (nil: keeps moving while hovered).
+  97: if case let .spring(_, k, c, m, _) = self { return AlborSpring(stiffness: k, damping: c, mass: m) }   ⟵ Leaving hover: springs spring back with their own physics, the rest ease back.
+  210: TimelineView(.animation(paused: !model.running)) { context in
+
+## Packages/NookUI/Sources/NookUI/AlborIcon/AlborIconSpecs.swift (29)
+  149: ], whole: [.rotate: .spring(to: 50, stiffness: 250, damping: 25)])   ⟵ refresh-cw
+  169: ], whole: [.rotate: .spring(to: 180, stiffness: 100, damping: 15)])   ⟵ plus
+  189: AlborIconPart("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z", anim: [.x: .spring(to:   ⟵ copy
+  190: AlborIconPart("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", anim: [.x: .spring(to: 3, stiffness: 160, dampi   ⟵ copy
+  196: AlborIconPart("M7 10L12 15L17 10", anim: [.y: .spring(to: 2, stiffness: 200, damping: 10)]),   ⟵ download
+  197: AlborIconPart("M12 15L12 3", anim: [.y: .spring(to: 2, stiffness: 200, damping: 10)]),   ⟵ download
+  202: AlborIconPart("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", origin: UnitPoint(x: 0.5, y: 0.5), anim: [.rotate: .s   ⟵ history
+  203: AlborIconPart("M3 3v5h5", origin: UnitPoint(x: 1.8, y: 1.8), anim: [.rotate: .spring(to: -50, stiffness: 250, damping: 2   ⟵ history
+  210: AlborIconPart("M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z", anim: [.y: .spring(to: -1   ⟵ archive
+  217: AlborIconPart("M3 6h18", anim: [.y: .spring(to: -1.5, stiffness: 500, damping: 30)]),   ⟵ trash
+  219: AlborIconPart("M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", anim: [.y: .spring(to: -1.5, stiffness: 500, damping: 30)]),   ⟵ trash
+  235: ], whole: [.rotate: .spring(to: 180, stiffness: 50, damping: 10)])   ⟵ settings
+  289: AlborIconPart("M14 3h7v7h-7z", anim: [.x: .spring(to: -4, stiffness: 300, damping: 25), .y: .spring(to: 4, stiffness: 30   ⟵ blocks
+  300: AlborIconPart("M21 4L14 4", line: (21.0, 4.0, 14.0, 4.0), anim: [.x2: .spring(to: 10, stiffness: 100, damping: 12, mass:   ⟵ sliders-horizontal
+  301: AlborIconPart("M10 4L3 4", line: (10.0, 4.0, 3.0, 4.0), anim: [.x1: .spring(to: 5, stiffness: 100, damping: 12, mass: 0.   ⟵ sliders-horizontal
+  302: AlborIconPart("M21 12L12 12", line: (21.0, 12.0, 12.0, 12.0), anim: [.x2: .spring(to: 18, stiffness: 100, damping: 12, m   ⟵ sliders-horizontal
+  303: AlborIconPart("M8 12L3 12", line: (8.0, 12.0, 3.0, 12.0), anim: [.x1: .spring(to: 13, stiffness: 100, damping: 12, mass:   ⟵ sliders-horizontal
+  304: AlborIconPart("M3 20L12 20", line: (3.0, 20.0, 12.0, 20.0), anim: [.x2: .spring(to: 4, stiffness: 100, damping: 12, mass   ⟵ sliders-horizontal
+  305: AlborIconPart("M16 20L21 20", line: (16.0, 20.0, 21.0, 20.0), anim: [.x1: .spring(to: 8, stiffness: 100, damping: 12, ma
+  306: AlborIconPart("M14 2L14 6", line: (14.0, 2.0, 14.0, 6.0), anim: [.x1: .spring(to: 9, stiffness: 100, damping: 12, mass: 
+  307: AlborIconPart("M8 10L8 14", line: (8.0, 10.0, 8.0, 14.0), anim: [.x1: .spring(to: 14, stiffness: 100, damping: 12, mass:
+  308: AlborIconPart("M16 18L16 22", line: (16.0, 18.0, 16.0, 22.0), anim: [.x1: .spring(to: 8, stiffness: 100, damping: 12, ma
+  313: AlborIconPart("m21 21-6-6m6 6v-4.8m0 4.8h-4.8", anim: [.x: .spring(to: 2, stiffness: 250, damping: 25), .y: .spring(to:    ⟵ expand
+  314: AlborIconPart("M3 16.2V21m0 0h4.8M3 21l6-6", anim: [.x: .spring(to: -2, stiffness: 250, damping: 25), .y: .spring(to: 2,   ⟵ expand
+  315: AlborIconPart("M21 7.8V3m0 0h-4.8M21 3l-6 6", anim: [.x: .spring(to: 2, stiffness: 250, damping: 25), .y: .spring(to: -2   ⟵ expand
+  316: AlborIconPart("M3 7.8V3m0 0h4.8M3 3l6 6", anim: [.x: .spring(to: -2, stiffness: 250, damping: 25), .y: .spring(to: -2, s   ⟵ expand
+  349: AlborIconPart("M16 5h6", anim: [.rotate: .spring(to: 90, stiffness: 200, damping: 20, delay: 0.1), .scale: .spring(to: 1   ⟵ smile-plus
+  350: AlborIconPart("M19 2v6", anim: [.rotate: .spring(to: 90, stiffness: 200, damping: 20, delay: 0.1), .scale: .spring(to: 1
+  351: ], whole: [.scale: .spring(to: 1.1, stiffness: 200, damping: 20)])
+
+## Packages/NookUI/Sources/NookUI/AlborPreviews.swift (1)
+  167: .animation(.easeOut(duration: 0.12), value: selected)
+
+## Packages/NookUI/Sources/NookUI/EmptyWebsiteView.swift (1)
+  33: .animation(NookDesign.Motion.standard, value: isActive)
+
+## Packages/NookUI/Sources/NookUI/NavButton.swift (4)
+  44: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  45: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+  99: .animation(NookDesign.Motion.quick, value: configuration.isPressed)
+  100: .animation(NookDesign.Motion.hover(isHovering), value: isHovering)
+
+## Packages/NookUI/Sources/NookUI/NookSwitch.swift (1)
+  34: .animation(NookDesign.Motion.quick, value: configuration.isOn)
+
+## Packages/NookUI/Sources/NookUI/Pulse.swift (2)
+  56: let fade = CABasicAnimation(keyPath: "opacity")
+  82: .animation(active ? NookDesign.Motion.pulse : NookDesign.Motion.quick, value: active)
+
+## Packages/NookUI/Sources/NookUI/Rows/PinnedTabView.swift (2)
+  87: .animation(NookDesign.Motion.hover(isHovered), value: isHovered)
+  137: .transition(.scale.combined(with: .opacity))   ⟵ Albor: inside the corner. Above it, the sidebar's paging view cut it off.
+
+## Packages/NookUI/Sources/NookUI/Rows/SpaceSeparator.swift (6)
+  42: TimelineView(.animation(paused: !isWaving)) { timeline in   ⟵ The rule itself is the progress indicator: it ripples while the organizer works.
+  55: .animation(NookDesign.Motion.settle, value: isWaving)
+  56: .animation(NookDesign.Motion.quick, value: isHovering)
+  66: .transition(.blur.animation(NookDesign.Motion.quick))   ⟵ Reduce Motion keeps the spinner in place of the wave.
+  81: .transition(.blur.animation(NookDesign.Motion.quick))
+  102: .transition(.blur.animation(NookDesign.Motion.quick))
+
+## Packages/NookUI/Sources/NookUI/Rows/SpaceTab.swift (6)
+  69: withAnimation(NookDesign.Motion.spring) { tabs.toggleFolder(item.id) }   ⟵ The folder row's chevron; clicking it collapses the trail without selecting the tab.
+  75: .animation(NookDesign.Motion.standard, value: isOpen)
+  172: .transition(.blurReplace)   ⟵ Albor: Settings › Appearance › High contrast tab titles.
+  175: .animation(NookDesign.Motion.spring, value: item.customTitle)   ⟵ Only a rename animates; a page changing its own title swaps without motion.
+  192: .transition(.opacity)
+  259: withAnimation(NookDesign.Motion.hover(hovering)) {   ⟵ for a split keeps you on the tab you were on.
+
+## Packages/NookUI/Sources/NookUI/Rows/SplitHalfLabel.swift (1)
+  63: withAnimation(NookDesign.Motion.hover(hovering)) {
+
+## Packages/NookUI/Sources/NookUI/Rows/TabFolderView.swift (3)
+  46: withAnimation(NookDesign.Motion.spring) {
+  109: .animation(NookDesign.Motion.standard, value: isOpen)   ⟵ Albor (polish, 12 Dec 2026): no child count; open/closed shows on hover.
+  135: withAnimation(NookDesign.Motion.hover(hovering)) {
+
+## Packages/NookUI/Sources/NookUI/Settings/AlborSettingsKit.swift (1)
+  179: .animation(NookDesign.Motion.quick, value: selection)
+
+## Packages/NookUI/Sources/NookUI/Settings/Boosts.swift (5)
+  85: if showingAdjust { adjustments.transition(.opacity.combined(with: .move(edge: .top))) }
+  93: if showingCode { codeTab.transition(.opacity.combined(with: .move(edge: .top))) }
+  102: .animation(NookDesign.Motion.standard, value: showingAdjust)
+  103: .animation(NookDesign.Motion.standard, value: showingCode)
+  629: .animation(NookDesign.Motion.quick, value: configuration.isPressed)   ⟵ Arc's keys press in a little.
+
+## Packages/NookUI/Sources/NookUI/Spaces/AlborZenSpaceMark.swift (3)
+  46: .animation(.easeInOut(duration: 0.15), value: showsIcon)
+  51: .animation(.easeInOut(duration: 0.15), value: showsIcon)
+  55: .animation(.easeInOut(duration: 0.2), value: lit)   // CSS transition default: ease, 0.2s
+
+## Packages/NookUI/Sources/NookUI/Spaces/SpaceThemeEditor.swift (7)
+  159: .animation(.spring(response: 0.3, dampingFraction: 0.8), value: active)
+  193: withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+  213: withAnimation(.spring(response: 0.3, dampingFraction: 1)) { theme.colorCount -= 1 }   ⟵ MARK: Add / remove a color
+  221: withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
+  231: withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { theme.colorCount += 1 }
+  259: withAnimation(NookDesign.Motion.standard) { mode = value }
+  334: withAnimation(NookDesign.Motion.quick) { theme.overlay = next }
+
+## Packages/NookUI/Sources/NookUI/Spaces/SpacesList.swift (2)
+  55: .transition(.asymmetric(
+  70: .animation(NookDesign.Motion.standard, value: visibleSpaces.count)
+
+## Packages/NookUI/Sources/NookUI/Spaces/SpacesListItem.swift (3)
+  64: withAnimation(NookDesign.Motion.standard) {   ⟵ second one on release felt like a double click. Swipes keep theirs.
+  123: .animation(NookDesign.Motion.standard, value: isActive)
+  138: .animation(NookDesign.Motion.standard, value: isActive)
+
+## Packages/NookUI/Sources/NookUI/Spaces/Zigzag/ZigzagSupport.swift (2)
+  266: NSAnimationContext.runAnimationGroup { context in   ⟵ Zigzag glides a selection pill's layer; here the view's frame eases there.
+  269: view.animator().frame = frame   ⟵ Zigzag glides a selection pill's layer; here the view's frame eases there.
+
+## Packages/NookUI/Sources/NookUI/Toasts/AlborToastStyle.swift (2)
+  76: .animation(.interpolatingSpring(Spring(response: 0.32, dampingRatio: 0.86))),   ⟵ (the Library downloads list: 0.32 response, 0.86 damping). Leaving: 0.8× and calmer.
+  78: .animation(.interpolatingSpring(Spring(response: 0.26, dampingRatio: 0.96)))   ⟵ (the Library downloads list: 0.32 response, 0.86 damping). Leaving: 0.8× and calmer.
+
+## Packages/NookUI/Sources/NookUI/Toasts/BackgroundTabToast.swift (1)
+  43: .transition(.toast)
+
+## Packages/NookUI/Sources/NookUI/Toasts/CopyURLToast.swift (1)
+  42: .transition(.toast)
+
+## Packages/NookUI/Sources/NookUI/Toasts/ShortcutConflictToast.swift (1)
+  75: .transition(.toast)
+
+## Packages/NookUI/Sources/NookUI/Toasts/TabClosureToast.swift (1)
+  45: .transition(.toast)
+
+## Packages/NookWeb/Sources/NookWeb/SearchManager.swift (2)
+  429: withAnimation(.easeInOut(duration: 0.25)) {
+  473: withAnimation(.easeInOut(duration: 0.2)) {
+
+TOTAL 426

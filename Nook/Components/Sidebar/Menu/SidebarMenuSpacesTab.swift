@@ -160,12 +160,13 @@ private struct SpaceColumn: View {
                     Button("Move to Start") { move(to: 0) }.disabled(index == 0)
                     Button("Move to End") { move(to: order.count - 1) }.disabled(index >= order.count - 1)
                 } label: {
-                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
-                        .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                    Color.clear.frame(width: NookDesign.Size.rowGlyph, height: NookDesign.Size.rowGlyph)
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                // Albor: live icon over the Menu (its label is drawn as a still image)
+                .alborMenuIcon { AlborIcon(.move, size: NookDesign.Size.rowGlyph) }
                 .help("Move this space")
                 Spacer()
                 Button {
@@ -201,7 +202,7 @@ private struct SpaceColumn: View {
             .confirmationDialog("Delete “\(space.name)”?", isPresented: $confirmDelete) {
                 Button("Delete Space", role: .destructive) { tabs.deleteSpace(space.id) }
             } message: {
-                Text("Its tabs, pinned tabs, favorites and folders close with it.")
+                Text("Its tabs, pinned tabs, favourites and folders close with it.")
             }
         }
         .padding(NookDesign.Spacing.lg)
@@ -270,11 +271,11 @@ private struct SpaceColumn: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Button("Edit Theme Color…", systemImage: "paintbrush.pointed") { showThemeEditor = true }
+            Button("Edit Theme Colour…", systemImage: "paintbrush.pointed") { showThemeEditor = true }
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton))
                 .foregroundStyle(.secondary)
-                .help("Edit Theme Color…")
+                .help("Edit Theme Colour…")
                 .popover(isPresented: $showThemeEditor, arrowEdge: .bottom) {
                     SpaceThemeEditor(space: space)
                         .environment(tabs)

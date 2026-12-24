@@ -318,10 +318,10 @@ public final class AlborFolderSync {
     // old sync files, new exports and merges before accepting a remote timestamp.
     private typealias KeyName = AlborPrefs.Key
     private static let switches: Set<String> = [
-        KeyName.darkenLightPages, KeyName.highContrastTabTitles, KeyName.showLoadingLine,
+        KeyName.highContrastTabTitles, KeyName.showLoadingLine,
         KeyName.showChatButton, KeyName.showNotesButton, KeyName.showSiteControlsButton,
         KeyName.addressOnCurrentTab, KeyName.tabNumbers, KeyName.pageCard, KeyName.pageCardFullScreen,
-        KeyName.shortTabBar, KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.showBackButton,
+        KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.showBackButton,
         KeyName.showForwardButton, KeyName.showReloadButton, KeyName.showSidebarButton,
         KeyName.showLibraryButton, KeyName.showSpaceIcons, KeyName.showNewSpaceButton,
         KeyName.commandSIconsOnly, KeyName.slideColumn, KeyName.tabsShowLetter, KeyName.pinCounts,
@@ -332,7 +332,7 @@ public final class AlborFolderSync {
 
     static let allowedSettings = switches.union([
         KeyName.glassStyle, "albor.tabLayout", KeyName.glassClear, KeyName.glassGrain,
-        KeyName.addressWidth, KeyName.defaultPageZoom
+        KeyName.defaultPageZoom
     ])
 
     static func accepts(_ value: Any, for key: String) -> Bool {
@@ -348,7 +348,6 @@ public final class AlborFolderSync {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
         switch key {
         case KeyName.glassClear, KeyName.glassGrain: return (0...1).contains(number.doubleValue)
-        case KeyName.addressWidth: return (160...420).contains(number.doubleValue)
         case KeyName.defaultPageZoom: return AlborPrefs.zoomSteps.contains(number.doubleValue)
         default: return false
         }

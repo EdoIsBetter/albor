@@ -56,6 +56,53 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     case translate
     case mic
     case command
+    case chevronUp
+    case chevronsUpDown
+    case check
+    case circleCheck
+    case circleX
+    case circleArrowDown
+    case arrowLeft
+    case arrowRight
+    case arrowDown
+    case arrowUpRight
+    case arrowLeftRight
+    case star
+    case play
+    case pause
+    case stop
+    case skipForward
+    case rotateCcw
+    case timer
+    case globe
+    case minus
+    case copy
+    case share
+    case camera
+    case volume
+    case volumeOff
+    case lockOpen
+    case equal
+    case pip
+    case pipExit
+    case keyboard
+    case triangleAlert
+    case listFilter
+    case moonStar
+    case cornerDownLeft
+    case copyPlus
+    case paintbrush
+    case repeatAll
+    case moon
+    case sun
+    case bell
+    case bellOff
+    case contrast
+    case move
+    case wandSparkles
+    case hand
+    case hammer
+    case gitPull
 
     public var spec: AlborIconSpec {
         switch self {
@@ -108,6 +155,53 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         case .translate: Self.translateSpec
         case .mic: Self.micSpec
         case .command: Self.commandSpec
+        case .chevronUp: Self.chevronUpSpec
+        case .chevronsUpDown: Self.chevronsUpDownSpec
+        case .check: Self.checkSpec
+        case .circleCheck: Self.circleCheckSpec
+        case .circleX: Self.circleXSpec
+        case .circleArrowDown: Self.circleArrowDownSpec
+        case .arrowLeft: Self.arrowLeftSpec
+        case .arrowRight: Self.arrowRightSpec
+        case .arrowDown: Self.arrowDownSpec
+        case .arrowUpRight: Self.arrowUpRightSpec
+        case .arrowLeftRight: Self.arrowLeftRightSpec
+        case .star: Self.starSpec
+        case .play: Self.playSpec
+        case .pause: Self.pauseSpec
+        case .stop: Self.stopSpec
+        case .skipForward: Self.skipForwardSpec
+        case .rotateCcw: Self.rotateCcwSpec
+        case .timer: Self.timerSpec
+        case .globe: Self.globeSpec
+        case .minus: Self.minusSpec
+        case .copy: Self.copySpec
+        case .share: Self.shareSpec
+        case .camera: Self.cameraSpec
+        case .volume: Self.volumeSpec
+        case .volumeOff: Self.volumeOffSpec
+        case .lockOpen: Self.lockOpenSpec
+        case .equal: Self.equalSpec
+        case .pip: Self.pipSpec
+        case .pipExit: Self.pipExitSpec
+        case .keyboard: Self.keyboardSpec
+        case .triangleAlert: Self.triangleAlertSpec
+        case .listFilter: Self.listFilterSpec
+        case .moonStar: Self.moonStarSpec
+        case .cornerDownLeft: Self.cornerDownLeftSpec
+        case .copyPlus: Self.copyPlusSpec
+        case .paintbrush: Self.paintbrushSpec
+        case .repeatAll: Self.repeatAllSpec
+        case .moon: Self.moonSpec
+        case .sun: Self.sunSpec
+        case .bell: Self.bellSpec
+        case .bellOff: Self.bellOffSpec
+        case .contrast: Self.contrastSpec
+        case .move: Self.moveSpec
+        case .wandSparkles: Self.wandSparklesSpec
+        case .hand: Self.handSpec
+        case .hammer: Self.hammerSpec
+        case .gitPull: Self.gitPullSpec
         }
     }
 
@@ -127,13 +221,13 @@ public enum AlborIconName: String, CaseIterable, Sendable {
 
     // chevron-left
     private static let backSpec = AlborIconSpec(parts: [
-        AlborIconPart("m15 18-6-6 6-6", anim: [.x: .keys([0, -2, 0], times: [0, 0.4, 1], duration: 0.5)]),
-    ], whole: [:])
+        AlborIconPart("m15 18-6-6 6-6", anim: [.x: .keys([0, -5, 1, 0], times: [0, 0.35, 0.75, 1], duration: 0.5, ease: .easeOut)]),
+    ], whole: [:], hint: [.x: .spring(to: -1.5, stiffness: 300, damping: 22)])   // Albor: leans on hover, darts on click
 
     // chevron-right
     private static let forwardSpec = AlborIconSpec(parts: [
-        AlborIconPart("m9 18 6-6-6-6", anim: [.x: .keys([0, 2, 0], times: [0, 0.4, 1], duration: 0.5)]),
-    ], whole: [:])
+        AlborIconPart("m9 18 6-6-6-6", anim: [.x: .keys([0, 5, -1, 0], times: [0, 0.35, 0.75, 1], duration: 0.5, ease: .easeOut)]),
+    ], whole: [:], hint: [.x: .spring(to: 1.5, stiffness: 300, damping: 22)])
 
     // chevron-down
     private static let chevronDownSpec = AlborIconSpec(parts: [
@@ -146,7 +240,8 @@ public enum AlborIconName: String, CaseIterable, Sendable {
         AlborIconPart("M21 3v5h-5"),
         AlborIconPart("M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"),
         AlborIconPart("M8 16H3v5"),
-    ], whole: [.rotate: .spring(to: 50, stiffness: 250, damping: 25)])
+    ], whole: [.rotate: .spring(to: 360, stiffness: 120, damping: 15)], oneWay: true,
+       hint: [.rotate: .spring(to: 30, stiffness: 260, damping: 18)])   // Albor: a small turn on hover, a full spin on click
 
     // book-text
     private static let notesSpec = AlborIconSpec(parts: [
@@ -166,7 +261,7 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     private static let plusSpec = AlborIconSpec(parts: [
         AlborIconPart("M5 12h14"),
         AlborIconPart("M12 5v14"),
-    ], whole: [.rotate: .spring(to: 180, stiffness: 100, damping: 15)])
+    ], whole: [.rotate: .spring(to: 180, stiffness: 100, damping: 15)], oneWay: true)   // Albor: turns once, never back
 
     // folder-open
     private static let folderSpec = AlborIconSpec(parts: [
@@ -244,7 +339,7 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     private static let closeSpec = AlborIconSpec(parts: [
         AlborIconPart("M18 6 6 18", anim: [.pathLength: .keys([0, 1], duration: 0.3), .opacity: .keys([0, 1], duration: 0.3)]),
         AlborIconPart("m6 6 12 12", anim: [.pathLength: .keys([0, 1], duration: 0.3, delay: 0.2), .opacity: .keys([0, 1], duration: 0.3, delay: 0.2)]),
-    ], whole: [:])
+    ], whole: [:], hint: [.rotate: .spring(to: 90, stiffness: 260, damping: 20)])   // Albor: stop gives a quarter turn on hover
 
     // eye
     private static let eyeSpec = AlborIconSpec(parts: [
@@ -452,5 +547,332 @@ public enum AlborIconName: String, CaseIterable, Sendable {
     private static let commandSpec = AlborIconSpec(parts: [
         AlborIconPart("M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"),
     ], whole: [.rotate: .keys([0, -6, 4, 0], duration: 0.5)])
+
+    // chevron-up
+    private static let chevronUpSpec = AlborIconSpec(parts: [
+        AlborIconPart("m18 15-6-6-6 6"),
+    ], whole: [:])
+
+    // chevrons-up-down
+    private static let chevronsUpDownSpec = AlborIconSpec(parts: [
+        AlborIconPart("m7 15 5 5 5-5"),
+        AlborIconPart("m7 9 5-5 5 5"),
+    ], whole: [:])
+
+    // check
+    private static let checkSpec = AlborIconSpec(parts: [
+        AlborIconPart("M20 6 9 17l-5-5"),
+    ], whole: [:])
+
+    // circle-check
+    private static let circleCheckSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", role: .solid),
+        AlborIconPart("m9 12 2 2 4-4", role: .hole),
+    ], whole: [:])
+
+    // circle-x
+    private static let circleXSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", role: .solid),
+        AlborIconPart("m15 9-6 6", role: .hole),
+        AlborIconPart("m9 9 6 6", role: .hole),
+    ], whole: [:])
+
+    // circle-arrow-down
+    private static let circleArrowDownSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"),
+        AlborIconPart("M12 8v8"),
+        AlborIconPart("m8 12 4 4 4-4"),
+    ], whole: [:])
+
+    // arrow-left
+    private static let arrowLeftSpec = AlborIconSpec(parts: [
+        AlborIconPart("m12 19-7-7 7-7"),
+        AlborIconPart("M19 12H5"),
+    ], whole: [:])
+
+    // arrow-right
+    private static let arrowRightSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 12h14"),
+        AlborIconPart("m12 5 7 7-7 7"),
+    ], whole: [:])
+
+    // arrow-down
+    private static let arrowDownSpec = AlborIconSpec(parts: [
+        AlborIconPart("M12 5v14"),
+        AlborIconPart("m19 12-7 7-7-7"),
+    ], whole: [:])
+
+    // arrow-up-right
+    private static let arrowUpRightSpec = AlborIconSpec(parts: [
+        AlborIconPart("M7 7h10v10"),
+        AlborIconPart("M7 17 17 7"),
+    ], whole: [:])
+
+    // arrow-left-right
+    private static let arrowLeftRightSpec = AlborIconSpec(parts: [
+        AlborIconPart("M8 3 4 7l4 4"),
+        AlborIconPart("M4 7h16"),
+        AlborIconPart("m16 21 4-4-4-4"),
+        AlborIconPart("M20 17H4"),
+    ], whole: [:])
+
+    // star
+    private static let starSpec = AlborIconSpec(parts: [
+        AlborIconPart("M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z", role: .solid),
+    ], whole: [:])
+
+    // play
+    private static let playSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z", role: .solid),
+    ], whole: [:])
+
+    // pause
+    private static let pauseSpec = AlborIconSpec(parts: [
+        AlborIconPart("M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z", role: .solid),
+        AlborIconPart("M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z", role: .solid),
+    ], whole: [:])
+
+    // square
+    private static let stopSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z", role: .solid),
+    ], whole: [:])
+
+    // skip-forward
+    private static let skipForwardSpec = AlborIconSpec(parts: [
+        AlborIconPart("M21 4v16"),
+        AlborIconPart("M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"),
+    ], whole: [:])
+
+    // rotate-ccw
+    private static let rotateCcwSpec = AlborIconSpec(parts: [
+        AlborIconPart("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),
+        AlborIconPart("M3 3v5h5"),
+    ], whole: [:])
+
+    // timer
+    private static let timerSpec = AlborIconSpec(parts: [
+        AlborIconPart("M10 2L14 2"),
+        AlborIconPart("M12 14L15 11"),
+        AlborIconPart("M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"),
+    ], whole: [:])
+
+    // globe
+    private static let globeSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"),
+        AlborIconPart("M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"),
+        AlborIconPart("M2 12h20"),
+    ], whole: [:])
+
+    // minus
+    private static let minusSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 12h14"),
+    ], whole: [:])
+
+    // copy
+    private static let copySpec = AlborIconSpec(parts: [
+        AlborIconPart("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"),
+        AlborIconPart("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"),
+    ], whole: [:])
+
+    // share
+    private static let shareSpec = AlborIconSpec(parts: [
+        AlborIconPart("M12 2v13"),
+        AlborIconPart("m16 6-4-4-4 4"),
+        AlborIconPart("M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"),
+    ], whole: [:])
+
+    // camera
+    private static let cameraSpec = AlborIconSpec(parts: [
+        AlborIconPart("M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"),
+        AlborIconPart("M9 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"),
+    ], whole: [:])
+
+    // volume-2
+    private static let volumeSpec = AlborIconSpec(parts: [
+        AlborIconPart("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"),
+        AlborIconPart("M16 9a5 5 0 0 1 0 6"),
+        AlborIconPart("M19.364 18.364a9 9 0 0 0 0-12.728"),
+    ], whole: [:])
+
+    // volume-x
+    private static let volumeOffSpec = AlborIconSpec(parts: [
+        AlborIconPart("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"),
+        AlborIconPart("M22 9L16 15"),
+        AlborIconPart("M16 9L22 15"),
+    ], whole: [:])
+
+    // lock-open
+    private static let lockOpenSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2z"),
+        AlborIconPart("M7 11V7a5 5 0 0 1 9.9-1"),
+    ], whole: [:])
+
+    // equal
+    private static let equalSpec = AlborIconSpec(parts: [
+        AlborIconPart("M5 9L19 9"),
+        AlborIconPart("M5 15L19 15"),
+    ], whole: [:])
+
+    // picture-in-picture-2
+    private static let pipSpec = AlborIconSpec(parts: [
+        AlborIconPart("M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"),
+        AlborIconPart("M14 13h6a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2z"),
+    ], whole: [:])
+
+    // picture-in-picture
+    private static let pipExitSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 10h6V4"),
+        AlborIconPart("m2 4 6 6"),
+        AlborIconPart("M21 10V7a2 2 0 0 0-2-2h-7"),
+        AlborIconPart("M3 14v2a2 2 0 0 0 2 2h3"),
+        AlborIconPart("M13 14h8a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z"),
+    ], whole: [:])
+
+    // keyboard
+    private static let keyboardSpec = AlborIconSpec(parts: [
+        AlborIconPart("M10 8h.01"),
+        AlborIconPart("M12 12h.01"),
+        AlborIconPart("M14 8h.01"),
+        AlborIconPart("M16 12h.01"),
+        AlborIconPart("M18 8h.01"),
+        AlborIconPart("M6 8h.01"),
+        AlborIconPart("M7 16h10"),
+        AlborIconPart("M8 12h.01"),
+        AlborIconPart("M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"),
+    ], whole: [:])
+
+    // triangle-alert
+    private static let triangleAlertSpec = AlborIconSpec(parts: [
+        AlborIconPart("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"),
+        AlborIconPart("M12 9v4"),
+        AlborIconPart("M12 17h.01"),
+    ], whole: [:])
+
+    // list-filter
+    private static let listFilterSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 5h20"),
+        AlborIconPart("M6 12h12"),
+        AlborIconPart("M9 19h6"),
+    ], whole: [:])
+
+    // moon-star
+    private static let moonStarSpec = AlborIconSpec(parts: [
+        AlborIconPart("M18 5h4"),
+        AlborIconPart("M20 3v4"),
+        AlborIconPart("M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"),
+    ], whole: [:])
+
+    // corner-down-left
+    private static let cornerDownLeftSpec = AlborIconSpec(parts: [
+        AlborIconPart("M20 4v7a4 4 0 0 1-4 4H4"),
+        AlborIconPart("m9 10-5 5 5 5"),
+    ], whole: [:])
+
+    // copy-plus
+    private static let copyPlusSpec = AlborIconSpec(parts: [
+        AlborIconPart("M15 12L15 18"),
+        AlborIconPart("M12 15L18 15"),
+        AlborIconPart("M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z"),
+        AlborIconPart("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"),
+    ], whole: [:])
+
+    // paintbrush
+    private static let paintbrushSpec = AlborIconSpec(parts: [
+        AlborIconPart("m14.622 17.897-10.68-2.913"),
+        AlborIconPart("M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"),
+        AlborIconPart("M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"),
+    ], whole: [:])
+
+    // repeat
+    private static let repeatAllSpec = AlborIconSpec(parts: [
+        AlborIconPart("m17 2 4 4-4 4"),
+        AlborIconPart("M3 11v-1a4 4 0 0 1 4-4h14"),
+        AlborIconPart("m7 22-4-4 4-4"),
+        AlborIconPart("M21 13v1a4 4 0 0 1-4 4H3"),
+    ], whole: [:])
+
+    // moon
+    private static let moonSpec = AlborIconSpec(parts: [
+        AlborIconPart("M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401", role: .solid),
+    ], whole: [:])
+
+    // sun
+    private static let sunSpec = AlborIconSpec(parts: [
+        AlborIconPart("M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"),
+        AlborIconPart("M12 2v2"),
+        AlborIconPart("M12 20v2"),
+        AlborIconPart("m4.93 4.93 1.41 1.41"),
+        AlborIconPart("m17.66 17.66 1.41 1.41"),
+        AlborIconPart("M2 12h2"),
+        AlborIconPart("M20 12h2"),
+        AlborIconPart("m6.34 17.66-1.41 1.41"),
+        AlborIconPart("m19.07 4.93-1.41 1.41"),
+    ], whole: [:])
+
+    // bell
+    private static let bellSpec = AlborIconSpec(parts: [
+        AlborIconPart("M10.268 21a2 2 0 0 0 3.464 0"),
+        AlborIconPart("M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"),
+    ], whole: [:])
+
+    // bell-off
+    private static let bellOffSpec = AlborIconSpec(parts: [
+        AlborIconPart("M10.268 21a2 2 0 0 0 3.464 0"),
+        AlborIconPart("M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742"),
+        AlborIconPart("m2 2 20 20"),
+        AlborIconPart("M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"),
+    ], whole: [:])
+
+    // contrast
+    private static let contrastSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0"),
+        AlborIconPart("M12 18a6 6 0 0 0 0-12v12z"),
+    ], whole: [:])
+
+    // move
+    private static let moveSpec = AlborIconSpec(parts: [
+        AlborIconPart("M12 2v20"),
+        AlborIconPart("m15 19-3 3-3-3"),
+        AlborIconPart("m19 9 3 3-3 3"),
+        AlborIconPart("M2 12h20"),
+        AlborIconPart("m5 9-3 3 3 3"),
+        AlborIconPart("m9 5 3-3 3 3"),
+    ], whole: [:])
+
+    // wand-sparkles
+    private static let wandSparklesSpec = AlborIconSpec(parts: [
+        AlborIconPart("m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"),
+        AlborIconPart("m14 7 3 3"),
+        AlborIconPart("M5 6v4"),
+        AlborIconPart("M19 14v4"),
+        AlborIconPart("M10 2v2"),
+        AlborIconPart("M7 8H3"),
+        AlborIconPart("M21 16h-4"),
+        AlborIconPart("M11 3H9"),
+    ], whole: [:])
+
+    // hand
+    private static let handSpec = AlborIconSpec(parts: [
+        AlborIconPart("M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"),
+        AlborIconPart("M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"),
+        AlborIconPart("M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"),
+        AlborIconPart("M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"),
+    ], whole: [:])
+
+    // hammer
+    private static let hammerSpec = AlborIconSpec(parts: [
+        AlborIconPart("m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"),
+        AlborIconPart("m18 15 4-4"),
+        AlborIconPart("m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"),
+    ], whole: [:])
+
+    // git-pull-request-arrow
+    private static let gitPullSpec = AlborIconSpec(parts: [
+        AlborIconPart("M2 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"),
+        AlborIconPart("M5 9v12"),
+        AlborIconPart("M16 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"),
+        AlborIconPart("m15 9-3-3 3-3"),
+        AlborIconPart("M12 6h5a2 2 0 0 1 2 2v7"),
+    ], whole: [:])
 
 }

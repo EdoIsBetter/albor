@@ -17,6 +17,8 @@ public struct SpaceSeparator: View {
     let clearCount: Int
     @State private var isClearHovered: Bool = false
     @State private var isOrganizeHovered: Bool = false
+    /// Albor (owner, 19 Dec 2026): Clear shows only while the pointer is on the divider row, as in Arc.
+    @State private var isRowHovered: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
@@ -68,8 +70,7 @@ public struct SpaceSeparator: View {
                 } else if let onOrganize {
                     Button(action: onOrganize) {
                         HStack(spacing: NookDesign.Spacing.xs) {
-                            Image(systemName: "wand.and.stars")
-                                .font(NookDesign.Font.caption)
+                            AlborIcon(.wandSparkles, size: 13)
                             Text("Organize")
                                 .font(NookDesign.Font.caption)
                         }
@@ -86,11 +87,10 @@ public struct SpaceSeparator: View {
             }
 
             // Clear button (trailing side)
-            if clearCount > 0 && isHovering {
+            if clearCount > 0 && isHovering && isRowHovered {
                 Button(action: onClear) {
                     HStack(spacing: NookDesign.Spacing.xs) {
-                        Image(systemName: "arrow.down")
-                            .font(NookDesign.Font.caption)
+                        AlborIcon(.arrowDown, size: 13)
                         Text("Clear")
                             .font(NookDesign.Font.caption)
                     }
@@ -107,6 +107,10 @@ public struct SpaceSeparator: View {
         }
         .frame(height: NookDesign.Size.rowGlyph + NookDesign.Spacing.xxs)
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .onHoverTracking { state in
+            withAnimation(NookDesign.Motion.quick) { isRowHovered = state }
+        }
     }
 
     private var isWaving: Bool { isOrganizing && !reduceMotion }

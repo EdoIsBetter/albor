@@ -15,7 +15,7 @@ import NookWeb
 import NookUI
 
 // Albor: the toolbar is its own first-level card (docs/albor/spacing-plan.md §2).
-// Card 44, inset 4 → controls 36 (radius 16) → buttons 28 (radius 12). Concentric with R 20.
+// Sizes: see TopBarMetrics.
 enum TopBarMetrics {
     // Albor: the thin bar (spacing plan §2b): padding stays 4, the controls shrink to 32.
     // Albor (owner, 12 Dec 2026): 40 tall like Dia's (was 44), so its centre line is 26 (6 + 20);
@@ -23,33 +23,48 @@ enum TopBarMetrics {
     static let height: CGFloat = 40
     static let horizontalPadding: CGFloat = 4
     static let verticalPadding: CGFloat = 4
-    static let barRadius: CGFloat = 20        // the page card's radius
-    static let control: CGFloat = 32          // nav well and address field height
-    static let controlRadius: CGFloat = 16    // 20 − 4
-    static let groupInset: CGFloat = 2        // nav well padding → buttons 28
-    static let buttonWidth: CGFloat = 32
-    static let buttonHeight: CGFloat = 28
-    static let buttonRadius: CGFloat = 14     // 16 − 2
-    static let toolGroupGap: CGFloat = 8      // extra before Notes: 8 + 8 = 16 from the extensions
-    static let fieldLeading: CGFloat = 10     // address text inset
-    // Albor (owner, 12 Dec 2026): the address field a little tighter than the bar's other controls,
-    // 30 tall (5 from the bar's top and bottom), its radius concentric with the bar's corner.
-    static let field: CGFloat = 30
-    static let fieldRadius: CGFloat = 15      // 20 − 5
-    static let fieldTrailing: CGFloat = 1     // buttons inside the field: 28 centred in 30, r14 = 15 − 1
-    static let trailingMargin: CGFloat = 2    // a last 28 button sits 6 from the bar's edge, as from its top
+    static let barRadius: CGFloat = NookDesign.Radius.card   // the page card's radius (owner, 19 Dec 2026: 11, concentric; was 20)
+    // Albor (owner, 22 Dec 2026, "uncohesive"): every control has the tabs' shape. 32 tall, r12
+    // (`NookDesign.Tab.radius`), 4 from the bar's edges and 4 apart; the field's soft fill
+    // shows under the pointer. Before: a 30 pt capsule, r14 buttons, gaps of 8 and 2.
+    static let control: CGFloat = 32          // buttons and address field
+    static let gap: CGFloat = 4
+    static let buttonRadius: CGFloat = NookDesign.Tab.radius       // 12
+    static let buttonHeight: CGFloat = 28     // buttons inside the field, and the chips
+    static let fieldButtonRadius: CGFloat = 10                     // 12 − 2
+    static let fieldLeading: CGFloat = NookDesign.Spacing.rowPadding   // 8, as a tab's icon
+    static let fieldTrailing: CGFloat = 2     // buttons inside the field: 28 centred in 32
+}
+
+/// Albor: views in a row, each after a `gap`; one with nothing to show (no width) takes no gap.
+struct AlborToolsRow: Layout {
+    let gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }.filter { $0.width > 0 }
+        return CGSize(width: sizes.reduce(0) { $0 + $1.width + gap }, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if size.width > 0 { x += gap }
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
+            x += size.width
+        }
+    }
 }
 
 struct TopBarView: View {
     @Environment(\.alborSpaceTint) private var spaceTint
     @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
     @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
-    /// Albor (owner, 12 Dec 2026, after Zen): while the sidebar is docked open on the left, its
-    /// toggle sits in the sidebar beside the window buttons; in the toolbar only otherwise
-    /// (sidebar hidden or auto-hiding, tabs on top, sidebar on the right).
+    /// Albor (owner, 12 Dec 2026, after Zen): while the sidebar is docked open, its toggle
+    /// sits in the sidebar (on the left, beside the window buttons); in the toolbar only otherwise.
     private var sidebarButtonInToolbar: Bool {
-        !(windowState.isSidebarVisible && tabLayout != AlborTabLayout.top.rawValue
-          && nookSettings.sidebarPosition == .left)
+        pane == nil && tabLayout != AlborTabLayout.top.rawValue   // Albor (top-tabs plan): no sidebar to show with tabs on top
+        && !windowState.isSidebarVisible
     }
     @AppStorage(AlborPrefs.Key.showBackButton) private var showBackButton = true
     @AppStorage(AlborPrefs.Key.showForwardButton) private var showForwardButton = true
@@ -68,51 +83,95 @@ struct TopBarView: View {
     /// card's top corners are round, and the bookmarks bar sits under the bar on the same colour.
     var inCard: Bool = false
     var showsBookmarks: Bool = false
+    /// The row of tabs is out over the toolbar: on glass, the controls would show through its tabs.
+    var covered: Bool = false
+    /// The top corners: the card's, or none edge to edge.
+    var radius: CGFloat = TopBarMetrics.barRadius
+    /// Edge to edge the bar runs up to the window's top, over the gap a card would leave, with its controls in
+    /// the middle of the whole height (owner, 23 Dec 2026). The window buttons follow (`AlborLayout.lineLift`).
+    var topInset: CGFloat = 0
+    /// In split view, the tab this toolbar belongs to: each pane has its own (AlborSplitView).
+    var pane: UUID? = nil
+    var paneWidth: CGFloat = .infinity
+    /// The top right corner, when it differs from the left one.
+    var trailingRadius: CGFloat? = nil
+
+    /// The page it is about: the pane's, or the one the window shows.
+    private var shownSession: PageSession? {
+        if let pane { return browserManager.tabs.session(for: pane) }
+        return browserManager.tabs.selectedSession(in: windowState)
+    }
+
+    /// False in a pane you're not using: its toolbar is quieter and leaves out the tools.
+    private var isActive: Bool { pane == nil || windowState.selectedItemID == pane }
 
     var body: some View {
-        let cornerRadius: CGFloat = nookSettings.hideWebContentBorder ? 0 : TopBarMetrics.barRadius
 
         ZStack {
           VStack(spacing: 0) {
             // Main content
             ZStack {
-                HStack(spacing: 8) {
-                    if (showSidebarButton && sidebarButtonInToolbar) || showBackButton || showForwardButton || showReloadButton { navigationControls }
+                HStack(spacing: 0) {
+                    HStack(spacing: TopBarMetrics.gap) {
+                        if let pane { AlborSplitGrip(itemID: pane).foregroundStyle(navButtonColor) }
+                        if paneWidth >= AlborSplitMetrics.widthForNavigation, (showSidebarButton && sidebarButtonInToolbar) || showBackButton || showForwardButton || showReloadButton { navigationControls }
 
-                    urlBar
+                        urlBar
+                    }
 
-                    // Albor (owner, 6 Dec 2026): pinned extensions outside the field, so they don't
-                    // split its own buttons; 8 from the field like the other tools on the bar.
-                    pinnedExtensionButtons
+                    // Albor: tools that come and go. An empty one must not leave its gap behind.
+                    AlborToolsRow(gap: TopBarMetrics.gap) {
+                        // Albor (owner, 6 Dec 2026): pinned extensions outside the field, so they don't
+                        // split its own buttons.
+                        if isActive, paneWidth >= AlborSplitMetrics.widthForExtensions { pinnedExtensionButtons }
 
-                    // Albor (owner, 16 Dec 2026): translate, while the page is in a foreign language.
-                    AlborTranslateButton(color: navButtonColor)
-                        .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+                        // Albor (owner, 16 Dec 2026): translate, while the page is in a foreign language.
+                        if isActive {
+                            AlborTranslateButton(color: navButtonColor)
+                                .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+                        }
 
-                    // Albor: the update notice, first of the tools on the right.
-                    // Albor: the focus timer while a session runs.
-                    AlborGlanceChip(height: TopBarMetrics.buttonHeight)
-                    AlborFocusChip(height: TopBarMetrics.buttonHeight)
-                    AlborControlIndicator()
-                    // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
-                    // With tabs across the top (no sidebar) it stays in the tab bar (AlborTopTabs).
-                    // Albor (owner, 15 Dec 2026): downloads moved to the sidebar footer.
+                        // Albor: the update notice, first of the tools on the right.
+                        // Albor: the focus timer while a session runs.
+                        // In split view what belongs to the window is in the row above (AlborSplitHeader).
+                        if pane == nil {
+                            AlborGlanceChip(height: TopBarMetrics.buttonHeight)
+                            AlborFocusChip(height: TopBarMetrics.buttonHeight)
+                            AlborControlIndicator()
+                        }
+                        // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
+                        // Albor (owner, 15 Dec 2026): downloads moved to the sidebar footer.
+                        // With tabs across the top there is no sidebar: both are here, while they have
+                        // something to show (owner, 22 Dec 2026, top-tabs plan).
+                        if pane == nil, tabLayout == AlborTabLayout.top.rawValue {
+                            AlborUpdateChip(height: TopBarMetrics.buttonHeight)
+                            AlborMediaButton(color: navButtonColor)
+                            AlborDownloadsButton(color: navButtonColor)
+                        }
+                    }
 
                     // Albor (owner, 15 Dec 2026): Notes and Ask Albor moved to the page's right-edge chip
-                    // (AlborEdgeChip); the bar ends in the application menu, 6 from its corner.
-                    AlborAppMenuButton(color: navButtonColor, buttonScheme: toolbarIsDark ? .dark : .light)
-                        .padding(.leading, TopBarMetrics.toolGroupGap)
-                        .padding(.trailing, TopBarMetrics.trailingMargin)
+                    // (AlborEdgeChip); the bar ends in the application menu, 4 from its edge.
+                    if let pane {
+                        AlborSplitPaneButtons(itemID: pane, color: navButtonColor, minimises: paneWidth >= AlborSplitMetrics.widthForMinimise)
+                            .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
+                            .padding(.leading, TopBarMetrics.gap)
+                    } else {
+                        AlborAppMenuButton(color: navButtonColor, buttonScheme: toolbarIsDark ? .dark : .light)
+                            .padding(.leading, TopBarMetrics.gap)
+                    }
 
                 }
                 // Albor (owner, 12 Dec 2026): the toolbar's icons in a finer line, 1.0 pt at 16 pt.
                 .environment(\.alborIconStroke, 1.5)
 
             }
+            .opacity(covered ? 0 : isActive ? 1 : 0.7)   // 0.7 keeps the address over 4.5:1
+            .padding(.leading, lightsRoom)
             .padding(.horizontal, TopBarMetrics.horizontalPadding)
             .padding(.vertical, TopBarMetrics.verticalPadding)
             .frame(maxWidth: .infinity)
-            .frame(height: TopBarMetrics.height)
+            .frame(height: TopBarMetrics.height + topInset)
 
             if inCard && showsBookmarks {
                 AlborBookmarksBarView()
@@ -128,17 +187,18 @@ struct TopBarView: View {
                     .environment(\.colorScheme, toolbarIsDark ? .dark : .light)   // its text follows the bar
             }
           }
-            .background(topBarBackgroundColor)
+            // Not into the title band above: in split view that is the row with Add, and this took its clicks.
+            .background(topBarBackgroundColor, ignoresSafeAreaEdges: [])
             .animation(
                 shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
                 value: topBarBackgroundColor
             )
             // Albor: a whole card, no rule along the bottom; in the one card only its top corners round.
             .clipShape(inCard
-                ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: NookDesign.Radius.page, bottomLeadingRadius: 0,
-                                                  bottomTrailingRadius: 0, topTrailingRadius: NookDesign.Radius.page,
+                ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: 0,
+                                                  bottomTrailingRadius: 0, topTrailingRadius: trailingRadius ?? radius,
                                                   style: .continuous))
-                : AnyShape(NookDesign.Radius.shape(cornerRadius)))
+                : AnyShape(NookDesign.Radius.shape(radius)))
         }
         .background(
             GeometryReader { geometry in
@@ -149,6 +209,17 @@ struct TopBarView: View {
                     )
             }
         )
+        // One lock in the window: its panel hangs off the one in use.
+        .transformPreference(AlborSiteLockAnchorKey.self) { if !isActive { $0 = nil } }
+        .onChange(of: toolbarIsDark, initial: true) { _, dark in
+            if pane == nil { AlborWindowUI.of(windowState.id).toolbarDark = dark }
+        }
+        .onChange(of: topBarBackgroundColor, initial: true) { _, color in
+            guard pane == nil else { return }
+            withAnimation(shouldAnimateColorChange ? NookDesign.Motion.standard : nil) {
+                AlborWindowUI.of(windowState.id).toolbarColor = color
+            }
+        }
         .onAppear {
             // Initialize previousTabId to the selection so the first color change doesn't animate
             previousTabId = windowState.selectedItemID
@@ -177,7 +248,7 @@ struct TopBarView: View {
 
             // Albor (polish, 12 Dec 2026): back and forward show only when they can be used.
             if showBackButton, session?.canGoBackOrReturn ?? false {
-            Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back) } }
+            Button(action: goBack) { Label { Text("Go Back") } icon: { AlborIcon(.back, hoverCue: true) } }
                 .alborHelp("Go back", .goBack)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
@@ -196,7 +267,7 @@ struct TopBarView: View {
             }
 
             if showForwardButton, session?.canGoForward ?? false {
-            Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward) } }
+            Button(action: goForward) { Label { Text("Go Forward") } icon: { AlborIcon(.forward, hoverCue: true) } }
                 .alborHelp("Go forward", .goForward)
             .labelStyle(.iconOnly)
             .foregroundStyle(navButtonColor)
@@ -223,8 +294,7 @@ struct TopBarView: View {
                 }
             } label: {
                 // No `.symbolEffect(.replace)` here: it held the main thread about 130 ms at each end of a load.
-                AlborIcon(session?.isLoading == true ? .close : .reload)
-                    .id(session?.isLoading == true)
+                AlborReloadIcon(isLoading: session?.isLoading == true)   // Albor: turns once, then stop
             }
             .labelStyle(.iconOnly)
             .alborHelp(session?.isLoading == true ? "Stop loading" : "Reload this page", session?.isLoading == true ? .stopLoading : .refresh)
@@ -235,18 +305,25 @@ struct TopBarView: View {
             )
             }
         }
-        .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.buttonHeight, width: TopBarMetrics.buttonWidth, radius: TopBarMetrics.buttonRadius))
-        .padding(TopBarMetrics.groupInset)
-        .frame(height: TopBarMetrics.control)
+        .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.control, radius: TopBarMetrics.buttonRadius))
         // Albor (owner, 12 Dec 2026): no well behind the buttons: they sit bare, as in Zen (it read
-        // as extra noise). The 2 inset stays, so each button's r14 hover stays concentric (16 − 2).
+        // as extra noise).
         // The bar takes the page's colour, so the control follows that, not the system appearance.
         .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
     }
 
     private var urlBar: some View {
         HStack(spacing: 8) {
-            if browserManager.tabs.selectedSession(in: windowState) != nil {
+            // Albor: on a web page the icon is the lock button (AlborSiteInfo); else only a picture.
+            if let page = sitePage {
+                AlborSiteLockButton(session: page)
+            } else {
+                AlborIcon(fieldIcon, size: 14)
+                    .foregroundStyle(.secondary)
+                    .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+                    .accessibilityHidden(true)
+            }
+            if shownSession != nil {
                 // URL text area — tappable to open command palette
                 // Two texts so a narrow bar cuts the path or title first and then the host's
                 // head: `accounts.google.com.x.evil.tld` must keep `evil.tld`.
@@ -255,7 +332,7 @@ struct TopBarView: View {
                         Text("Settings").foregroundStyle(toolbarIsDark ? Color.white.opacity(0.8) : Color.black.opacity(0.7))
                     } else if isOnNewTab {
                         Text("Search or enter address")   // Albor: wireframe placeholder
-                            .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
+                            .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.6))
                     } else {
                         Text(displayURL.host)
                             .truncationMode(.head)
@@ -274,7 +351,7 @@ struct TopBarView: View {
                 // Albor (owner, 5 Dec 2026): copy link, split, bookmark and site controls fade in
                 // while the pointer is over the field, as in Dia. They keep their place at rest so
                 // nothing shifts; pinned extensions stay shown.
-                if !isOnSettings && !isOnNewTab {
+                if !isOnSettings && !isOnNewTab && showsFieldButtons {
                     AlborFieldHoverButtons(size: TopBarMetrics.buttonHeight)
                         .opacity(fieldButtonsShown ? 1 : 0)
                         .allowsHitTesting(fieldButtonsShown)
@@ -283,9 +360,9 @@ struct TopBarView: View {
                 // Site controls, the field's fourth hover button. Pinned extensions sit outside
                 // the field, to its right (owner, 6 Dec 2026).
                 if let extensionManager = browserManager.extensionManager(for: windowState) {
-                    if showSiteControlsButton {
-                    // Albor (owner, 12 Dec 2026): r14, concentric with the field's end, like its neighbours.
-                    ExtensionLibraryButton(radius: TopBarMetrics.buttonRadius)
+                    if showSiteControlsButton && showsFieldButtons {
+                    // Albor: concentric with the field's corner, like its neighbours.
+                    ExtensionLibraryButton(radius: TopBarMetrics.fieldButtonRadius)
                         .environmentObject(browserManager)
                         .opacity(fieldButtonsShown ? 1 : 0)   // Albor: hover
                         .allowsHitTesting(fieldButtonsShown)
@@ -301,7 +378,7 @@ struct TopBarView: View {
                 // Albor: no tab open (the start page): the field still opens the address panel.
                 Text("Search or enter address")
                     .font(NookDesign.Font.body)
-                    .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.45))
+                    .foregroundStyle(toolbarIsDark ? Color.white.opacity(0.5) : Color.black.opacity(0.6))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -311,24 +388,25 @@ struct TopBarView: View {
         .frame(maxWidth: .infinity)
         .padding(.leading, TopBarMetrics.fieldLeading)
         .padding(.trailing, TopBarMetrics.fieldTrailing)
-        .frame(height: TopBarMetrics.field)
+        .frame(height: TopBarMetrics.control)
         .background(urlBarBackgroundColor)
         .animation(
             shouldAnimateColorChange ? NookDesign.Motion.standard : nil,
             value: urlBarBackgroundColor
         )
-        .clipShape(NookDesign.Radius.shape(TopBarMetrics.fieldRadius))
+        .clipShape(NookDesign.Radius.shape(TopBarMetrics.buttonRadius))
         // Albor (owner, 5 Dec 2026): the whole grey shape opens the address panel, not just the
         // text; the buttons inside keep their own clicks.
-        .contentShape(NookDesign.Radius.shape(TopBarMetrics.fieldRadius))
+        .contentShape(NookDesign.Radius.shape(TopBarMetrics.buttonRadius))
         .onTapGesture { openAddressPanel() }
         .pointerStyle(.horizontalText)
         .animation(NookDesign.Motion.hover(fieldButtonsShown), value: fieldButtonsShown)
         // Albor: where the address panel grows from.
         .background(GeometryReader { geo in
             Color.clear
-                .onAppear { AlborWindowUI.of(windowState.id).addressFrame = geo.frame(in: .global) }
-                .onChange(of: geo.frame(in: .global)) { _, frame in AlborWindowUI.of(windowState.id).addressFrame = frame }
+                .onChange(of: AddressPlace(frame: geo.frame(in: .global), active: isActive), initial: true) { _, place in
+                    if place.active { AlborWindowUI.of(windowState.id).addressFrame = place.frame }
+                }
         })
         .onHoverTracking { hovering in
             withAnimation(NookDesign.Motion.hover(hovering)) {
@@ -338,7 +416,7 @@ struct TopBarView: View {
     }
 
     @ViewBuilder private var pinnedExtensionButtons: some View {
-        if browserManager.tabs.selectedSession(in: windowState) != nil,
+        if shownSession != nil,
            let extensionManager = browserManager.extensionManager(for: windowState) {
             let pinnedIDs = browserManager.nookSettings?.pinnedExtensionIDs ?? []
             let pinnedExtensions = extensionManager.installedExtensions.filter { pinnedIDs.contains($0.id) && $0.isEnabled }
@@ -354,17 +432,28 @@ struct TopBarView: View {
     /// panels (site controls, the bookmark card) is open.
     private var fieldButtonsShown: Bool {
         isHovering || windowState.isExtensionLibraryVisible || AlborWindowUI.of(windowState.id).bookmarkCardOpen
+            || AlborWindowUI.of(windowState.id).siteInfoHost != nil
     }
+
+    /// Albor: the http(s) page the lock speaks for. A page that failed to load or was blocked has
+    /// no connection to describe.
+    private var sitePage: PageSession? { AlborSiteInfo.page(shownSession) }
+
+    /// A narrow pane keeps its field for the address.
+    private var showsFieldButtons: Bool { isActive && paneWidth >= AlborSplitMetrics.widthForFieldButtons }
+
+    private struct AddressPlace: Equatable { let frame: CGRect; let active: Bool }
 
     /// Albor: the panel grows from the field (Dia-style); a new tab starts empty.
     private func openAddressPanel() {
-        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+        let url = shownSession?.url
         commandPalette.openFromAddressField(url.map { AlborNewTab.isNewTab($0) ? nil : $0 } ?? nil)
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.
     private var session: PageSession? {
-        browserManager.tabs.controllableSession(in: windowState)
+        guard let pane else { return browserManager.tabs.controllableSession(in: windowState) }
+        return browserManager.tabs.isPageShownElsewhere(pane, from: windowState) ? nil : shownSession
     }
 
     /// This window's own view of the page, so a clone navigates in its window.
@@ -386,21 +475,22 @@ struct TopBarView: View {
 
     // Determine if we should animate color changes (within same tab) or snap (tab switch)
     private var shouldAnimateColorChange: Bool {
-        let selectedItemID = browserManager.tabs.selectedSession(in: windowState)?.id
+        if pane != nil { return true }
+        let selectedItemID = shownSession?.id
         return selectedItemID == previousTabId
     }
 
     // Top bar background color - matches top-right pixel of webview
     private var topBarBackgroundColor: Color {
-        // Albor: on a new tab the bar matches the new tab page, not the blank page under it.
-        if isOnNewTab { return Color(nsColor: NookDesign.Surface.alborSurface) }
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        // Albor: on a page Albor draws, the bar matches that page, not the blank one under it.
+        if isOnAlborPage { return Color(nsColor: NookDesign.Surface.alborSurface) }
+        if let currentTab = shownSession,
             let topBarColor = currentTab.topBarBackgroundColor
         {
             return Color(nsColor: topBarColor)
         }
         // Fallback to page background color if top bar color not available yet
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        if let currentTab = shownSession,
             let pageColor = currentTab.pageBackgroundColor
         {
             return Color(nsColor: pageColor)
@@ -413,12 +503,15 @@ struct TopBarView: View {
 
     /// A page Albor draws itself: the new tab page or Settings (they share the bar's colours).
     private var isOnNewTab: Bool {
-        let url = browserManager.tabs.selectedSession(in: windowState)?.url
+        let url = shownSession?.url
         return AlborNewTab.isNewTab(url) || AlborSettingsTab.isSettings(url)
     }
 
+    /// The above, or the page for a load that failed: all on the same paper, so the same bar.
+    private var isOnAlborPage: Bool { isOnNewTab || shownSession?.loadError != nil }
+
     private var isOnSettings: Bool {
-        AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url)
+        AlborSettingsTab.isSettings(shownSession?.url)
     }
 
     private var showsChat: Bool {
@@ -426,9 +519,15 @@ struct TopBarView: View {
     }
 
     /// Albor: whether the bar is drawn dark (the page's colour), for the nav well.
+    /// Room for the window buttons when they sit on the bar. Its edge is the window's, or 6 in as a card.
+    private var lightsRoom: CGFloat {
+        guard AlborLayout.lightsOnToolbar(in: windowState, settings: nookSettings) else { return 0 }
+        return AlborLayout.afterLights - TopBarMetrics.horizontalPadding - (radius > 0 ? NookDesign.Chrome.pageInset : 0)
+    }
+
     private var toolbarIsDark: Bool {
-        if isOnNewTab { return colorScheme == .dark }
-        if let tab = browserManager.tabs.selectedSession(in: windowState) {
+        if isOnAlborPage { return colorScheme == .dark }
+        if let tab = shownSession {
             if let color = tab.topBarBackgroundColor { return color.isPerceivedDark }
             if let color = tab.pageBackgroundColor { return color.isPerceivedDark }
         }
@@ -437,15 +536,15 @@ struct TopBarView: View {
 
     // Nav button color - light on dark backgrounds, dark on light backgrounds
     private var navButtonColor: Color {
-        if isOnNewTab { return .primary }
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        if isOnAlborPage { return .primary }
+        if let currentTab = shownSession,
             let topBarColor = currentTab.topBarBackgroundColor
         {
             return topBarColor.isPerceivedDark
                 ? Color.white.opacity(0.9) : Color.black.opacity(0.8)
         }
         // Fallback to page background color
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        if let currentTab = shownSession,
             let pageColor = currentTab.pageBackgroundColor
         {
             return pageColor.isPerceivedDark
@@ -459,8 +558,16 @@ struct TopBarView: View {
     // Albor: the field is the bar itself at rest; hovering lifts it a little lighter (a tint over
     // the bar, never a new colour: the blank page under a new tab used to turn it white).
     private var urlBarBackgroundColor: Color {
+        // Only under the pointer (owner, 22 Dec 2026): at rest the address sits bare on the bar.
         guard isHovering else { return .clear }
-        return toolbarIsDark ? Color.white.opacity(0.08) : Color.black.opacity(0.04)
+        return toolbarIsDark ? Color.white.opacity(0.07) : Color.black.opacity(0.045)
+    }
+
+    /// Before the address, where there is no lock button (see `sitePage`).
+    private var fieldIcon: AlborIconName {
+        if isOnSettings { return .gear }
+        guard shownSession != nil, !isOnNewTab else { return .search }
+        return .globe
     }
 
     // Text color for URL bar - ensures proper contrast with the bar it sits on.
@@ -470,7 +577,7 @@ struct TopBarView: View {
 
     // Bottom border color - lighter when dark, darker when light
     private var bottomBorderColor: Color {
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        if let currentTab = shownSession,
             let topBarColor = currentTab.topBarBackgroundColor
         {
             let baseColor = Color(nsColor: topBarColor)
@@ -481,7 +588,7 @@ struct TopBarView: View {
             )
         }
         // Fallback to page background color
-        if let currentTab = browserManager.tabs.selectedSession(in: windowState),
+        if let currentTab = shownSession,
             let pageColor = currentTab.pageBackgroundColor
         {
             let baseColor = Color(nsColor: pageColor)
@@ -521,7 +628,7 @@ struct TopBarView: View {
     }
 
     private var displayURL: (host: AttributedString, rest: AttributedString) {
-        guard let currentTab = browserManager.tabs.selectedSession(in: windowState)
+        guard let currentTab = shownSession
         else {
             return ("", "")
         }
@@ -557,7 +664,7 @@ struct TopBarView: View {
                 pathString += AttributedString("?" + query)
             }
 
-            pathString.foregroundColor = urlBarTextColor.opacity(0.35)
+            pathString.foregroundColor = urlBarTextColor.opacity(0.75)
 
             return (hostString, pathString)
         }
@@ -569,14 +676,9 @@ struct TopBarView: View {
         let cleanHost =
             host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
 
-        if url.path.isEmpty || url.path == "/" {
-            return (AttributedString(cleanHost), "")
-        } else {
-            let displayTitle = title ?? cleanHost
-            var titlePart = AttributedString(" / " + displayTitle)
-            titlePart.foregroundColor = urlBarTextColor.opacity(0.35)
-            return (AttributedString(cleanHost), titlePart)
-        }
+        // Albor (owner, 19 Dec 2026): at rest the site alone, as Safari shows it; the path on
+        // hover, the full address in the field.
+        return (AttributedString(cleanHost), "")
     }
 }
 
@@ -588,24 +690,35 @@ struct ChatButton: View {
 
     var navButtonColor: Color
     /// Albor: concentric with the bar's corner it sits in.
-    var radius: CGFloat = TopBarMetrics.controlRadius
+    var radius: CGFloat = TopBarMetrics.buttonRadius
     /// The hover highlight's corner: concentric with whatever the button sits in.
     var buttonRadius: CGFloat = TopBarMetrics.buttonRadius
 
+    /// Albor (owner, 21 Dec 2026): the AI panel is open (not the column on a developer tab).
+    private var isOpen: Bool {
+        windowState.isSidebarAIChatVisible
+            && (browserManager.nookSettings?.developerModeEnabled != true || windowState.devPanelTab == .agent)
+    }
+
     var body: some View {
         Button {
-            browserManager.toggleAISidebar(for: windowState)
+            if windowState.isSidebarAIChatVisible, !isOpen {
+                withAnimation(NookDesign.Motion.standard) { windowState.devPanelTab = .agent }
+            } else {
+                browserManager.toggleAISidebar(for: windowState)
+            }
         } label: {
             // Albor (polish, 12 Dec 2026): an icon like Notes beside it, not a labelled chip;
             // the name is in the hover hint.
             // Owner, 12 Dec 2026: the same 28 r14 hover background as Notes beside it.
             // Owner, 15 Dec 2026: the brand's chat icon, drawn and highlighted like Notes beside it.
-            Label { Text("Open Albor AI") } icon: { AlborIcon(.chat, animated: false) }
+            // Owner, 21 Dec 2026: filled and raised while the panel is open, as Notes is.
+            Label { Text(isOpen ? "Close Albor AI" : "Open Albor AI") } icon: { AlborIcon(.chat, filled: isOpen, animated: false) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(navButtonColor)
         }
-        .buttonStyle(NookIconButtonStyleAlbor(radius: buttonRadius))
-        .alborHelp("Open Albor AI", .toggleAIAssistant)
+        .buttonStyle(NookIconButtonStyleAlbor(on: isOpen, radius: buttonRadius))
+        .alborHelp(isOpen ? "Close Albor AI" : "Open Albor AI", .toggleAIAssistant)
 
     }
     

@@ -30,7 +30,7 @@ struct SiteSettingsButton: View {
 
     var body: some View {
         if let host {
-            Button("Site Settings", systemImage: "switch.2") { isPresented = true }
+            Button { isPresented = true } label: { Label { Text("Site Settings") } icon: { AlborIcon(.wand, size: 14) } }
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
                 .foregroundStyle(Color.primary)
@@ -106,7 +106,7 @@ private struct SiteSettingsPopover: View {
                 Toggle("Block ads and trackers", isOn: Binding(get: { blocksAds }, set: setBlocksAds))
                     .disabled(ruleIsParent)
                 if let rule = coveringRule, ruleIsParent {
-                    Text("Allowed by a rule for \(rule) in Settings > Ad Blocker.")
+                    Text("Allowed by a rule for \(rule) in Settings \u{203A} Privacy.")
                         .font(NookDesign.Font.micro).foregroundStyle(.secondary)
                 }
             }

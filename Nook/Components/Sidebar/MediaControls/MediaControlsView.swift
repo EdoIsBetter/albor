@@ -28,6 +28,19 @@ private struct MediaControlsTabTitle: View {
 }
 
 struct MediaControlsView: View {
+    /// Albor: the card in the sidebar, or, with tabs across the top, a toolbar button that opens it.
+    enum Presentation {
+        case sidebar
+        case toolbar(Color)
+    }
+
+    private let presentation: Presentation
+    @State private var showsCard = false
+
+    init(presentation: Presentation = .sidebar) {
+        self.presentation = presentation
+    }
+
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @Environment(WindowRegistry.self) private var windowRegistry
@@ -83,64 +96,109 @@ struct MediaControlsView: View {
         windowState.sidebarPiPController?.isShowing == true
     }
 
-    var body: some View {
-        Group {
-            // The tab just returned to is in view; its bar would pop back for one debounce.
-            if hasActiveMedia, !isVideoShowing, let tab = activeMediaTab, tab.itemID != windowState.selectedItemID {
-                // Albor (28 Nov 2026): the What's playing card. The artwork, blurred, lights the
-                // card from behind; equaliser bars move while it plays; a thin line shows how far in.
-                AlborNowPlayingCard(
-                    tab: tab,
-                    info: nowPlaying,
-                    isPlaying: isPlaying,
-                    isMuted: isMuted,
-                    isHovering: isHovering,
-                    canMaximize: tab.hasVideoContent || tab.hasPlayingVideo,
-                    onPrevious: { run { await $0.previous(tab: tab) } },
-                    onPlayPause: {
-                        Task {
-                            guard let manager = mediaControlsManager else { return }
-                            let newState = await manager.playPause(tab: tab)
-                            await MainActor.run {
-                                if let newState { overrideIsPlaying = newState }
-                                updateMediaState()
-                            }
-                        }
-                    },
-                    onNext: { run { await $0.next(tab: tab) } },
-                    onReturn: { browserManager.tabs.select(tab.itemID, in: windowState) },
-                    onMute: {
-                        Task {
-                            guard let manager = mediaControlsManager else { return }
-                            let newMuted = await manager.toggleMute(tab: tab)
-                            await MainActor.run {
-                                if let newMuted { overrideIsMuted = newMuted }
-                                updateMediaState()
-                            }
-                        }
-                    },
-                    onMaximize: { maximize(tab) }
-                )
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity)
-                .onHoverTracking { hovering in
-                    withAnimation(NookDesign.Motion.quick) { isHovering = hovering }
-                }
-                // Polls the page for its title, artwork and position while the card shows.
-                .task(id: tab.itemID) {
-                    while !Task.isCancelled {
-                        if let manager = mediaControlsManager, let info = await manager.nowPlaying(for: tab) {
-                            if info != nowPlaying { nowPlaying = info }
-                        }
-                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+    /// The tab the card is about, or nil while there is no card.
+    private var cardTab: PageSession? {
+        // The tab just returned to is in view; its bar would pop back for one debounce.
+        guard hasActiveMedia, !isVideoShowing, let tab = activeMediaTab, tab.itemID != windowState.selectedItemID else { return nil }
+        return tab
+    }
+
+    /// Albor (28 Nov 2026): the What's playing card. The artwork, blurred, lights the
+    /// card from behind; equaliser bars move while it plays; a thin line shows how far in.
+    private func card(_ tab: PageSession) -> some View {
+        AlborNowPlayingCard(
+            tab: tab,
+            info: nowPlaying,
+            isPlaying: isPlaying,
+            isMuted: isMuted,
+            isHovering: isHovering,
+            canMaximize: tab.hasVideoContent || tab.hasPlayingVideo,
+            maximizeLabel: AlborTabLayout.isTop ? "Show video in picture in picture" : "Show video in the sidebar",
+            onPrevious: { run { await $0.previous(tab: tab) } },
+            onPlayPause: {
+                Task {
+                    guard let manager = mediaControlsManager else { return }
+                    let newState = await manager.playPause(tab: tab)
+                    await MainActor.run {
+                        if let newState { overrideIsPlaying = newState }
+                        updateMediaState()
                     }
                 }
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            },
+            onNext: { run { await $0.next(tab: tab) } },
+            onReturn: {
+                showsCard = false
+                browserManager.tabs.select(tab.itemID, in: windowState)
+            },
+            onMute: {
+                Task {
+                    guard let manager = mediaControlsManager else { return }
+                    let newMuted = await manager.toggleMute(tab: tab)
+                    await MainActor.run {
+                        if let newMuted { overrideIsMuted = newMuted }
+                        updateMediaState()
+                    }
+                }
+            },
+            onMaximize: { maximize(tab) }
+        )
+    }
+
+    /// Hover, and the poll for the page's title, artwork and position while the card shows.
+    private func live(_ card: some View, for tab: PageSession) -> some View {
+        card
+            .onHoverTracking { hovering in
+                withAnimation(NookDesign.Motion.quick) { isHovering = hovering }
             }
+            .task(id: tab.itemID) {
+                while !Task.isCancelled {
+                    if let manager = mediaControlsManager, let info = await manager.nowPlaying(for: tab) {
+                        if info != nowPlaying { nowPlaying = info }
+                    }
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var presented: some View {
+        switch presentation {
+        case .sidebar:
+            Group {
+                if let tab = cardTab {
+                    live(card(tab).padding(.horizontal, 8).frame(maxWidth: .infinity), for: tab)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
+            .animation(NookDesign.Motion.standard, value: hasActiveMedia)
+            .animation(NookDesign.Motion.standard, value: shouldShowFavicon)
+            .animation(NookDesign.Motion.standard, value: shouldShowPreviousButton)
+        case .toolbar(let color):
+            // A stack, not a Group: it stays in the window while empty, so what watches for
+            // media keeps running. The tools row gives an empty one no gap.
+            ZStack {
+                if let tab = cardTab {
+                    AlborMediaToolbarButton(color: color, playing: isPlaying, isOpen: $showsCard) {
+                        live(card(tab), for: tab)
+                    }
+                }
+            }
+            .animation(NookDesign.Motion.spring, value: cardTab != nil)
+            .onChange(of: cardTab == nil) { _, gone in
+                if gone { showsCard = false }
+            }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: .alborDebugCommand)) { note in
+                if note.object as? String == "media-card" { showsCard.toggle() }
+            }
+            #endif
+            // This button arrives with the top layout: a video still docked has lost its sidebar.
+            .onAppear { browserManager.sidebarPiPSidebarHidden(in: windowState) }
         }
-        .animation(NookDesign.Motion.standard, value: hasActiveMedia)
-        .animation(NookDesign.Motion.standard, value: shouldShowFavicon)
-        .animation(NookDesign.Motion.standard, value: shouldShowPreviousButton)
+    }
+
+    var body: some View {
+        presented
         .onAppear {
             if mediaControlsManager == nil {
                 let manager = MediaControlsManager(browserManager: browserManager, windowState: windowState)
@@ -185,7 +243,7 @@ struct MediaControlsView: View {
             !browserManager.tabs.isOnScreen(tab.itemID),
             let webView = browserManager.getWebView(for: tab.itemID, in: windowState.id) ?? tab.assignedWebView
         else { return }
-        guard windowState.isSidebarVisible else { return PiPManager.shared.setPiP(true, for: tab, webView: webView) }
+        guard windowState.sidebarShown else { return PiPManager.shared.setPiP(true, for: tab, webView: webView) }
         if tab.hasPiPActive { PiPManager.shared.setPiP(false, for: tab, webView: webView) }
         controller.enter(session: tab, webView: webView, automatic: false) {
             PiPManager.shared.setPiP(true, for: tab, webView: webView)
@@ -276,6 +334,7 @@ private struct AlborNowPlayingCard: View {
     let isMuted: Bool
     let isHovering: Bool
     let canMaximize: Bool
+    let maximizeLabel: String
     let onPrevious: () -> Void
     let onPlayPause: () -> Void
     let onNext: () -> Void
@@ -298,7 +357,7 @@ private struct AlborNowPlayingCard: View {
             HStack(spacing: 10) {
                 artwork
                     .frame(width: 42, height: 42)
-                    .clipShape(NookDesign.Radius.shape(10))
+                    .clipShape(NookDesign.Radius.shape(4))   // concentric: the card's 16 less its 12 padding
                     .overlay(alignment: .bottomTrailing) {
                         AlborEqualizer(playing: isPlaying)
                             .frame(width: 14, height: 11)
@@ -353,7 +412,7 @@ private struct AlborNowPlayingCard: View {
                 control(isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", isMuted ? "Unmute" : "Mute", action: onMute)
                 if canMaximize {
                     Spacer(minLength: 0)
-                    control("pip.exit", "Show video in the sidebar", action: onMaximize)
+                    control("pip.exit", maximizeLabel, action: onMaximize)
                 }
             }
         }
@@ -411,8 +470,9 @@ private struct AlborNowPlayingCard: View {
 }
 
 /// Three bars that dance while something plays and rest when paused.
-private struct AlborEqualizer: View {
+struct AlborEqualizer: View {
     let playing: Bool
+    var color: Color = .white
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing)) { context in
@@ -420,7 +480,7 @@ private struct AlborEqualizer: View {
             HStack(alignment: .bottom, spacing: 1.5) {
                 ForEach(0..<3, id: \.self) { i in
                     let phase = sin(t * (5.5 + Double(i) * 1.7) + Double(i) * 1.3)
-                    Capsule().fill(.white)
+                    Capsule().fill(color)
                         .frame(height: playing ? 3 + 8 * (0.5 + 0.5 * phase) : 3)
                 }
             }

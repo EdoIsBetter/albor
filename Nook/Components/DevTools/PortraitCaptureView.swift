@@ -165,7 +165,7 @@ struct PortraitCaptureView: View {
         }
         .frame(height: swatch)
         .accessibilityElement()
-        .accessibilityLabel("Backdrop color")
+        .accessibilityLabel("Backdrop colour")
         .accessibilityAdjustableAction { direction in
             let current = hue ?? lastHue
             switch direction {

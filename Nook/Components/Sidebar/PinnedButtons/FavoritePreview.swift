@@ -73,9 +73,12 @@ final class FavoritePreview {
 
     func dismiss() {
         pending?.cancel()
+        pointerOverCard = false   // Albor: as AlborTabCard
+        guard itemID != nil else { return }
         itemID = nil
         windowID = nil
         rows = []
+        NotificationCenter.default.post(name: .alborHoverCardClosed, object: nil)
     }
 
     private func closeSoon() {
@@ -127,9 +130,8 @@ struct FavoritePreviewOverlay: View {
                             open(row.url, in: itemID)
                         } label: {
                             HStack(spacing: NookDesign.Spacing.md) {
-                                Image(systemName: "arrow.triangle.pull")
-                                    .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
-                                    .foregroundStyle(.secondary)
+                                AlborIcon(.gitPull, size: NookDesign.Size.rowGlyph)
+                                    .foregroundStyle(NookDesign.Surface.glassSecondaryText)
                                 Text(row.title)
                                     .font(NookDesign.Font.secondary)
                                     .lineLimit(1)

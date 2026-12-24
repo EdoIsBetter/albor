@@ -178,7 +178,7 @@ enum AIProviderError: LocalizedError {
         case .ollamaNotRunning(let url):
             // Albor: users see Albor AI, never the engine's name.
             _ = url
-            return "Albor AI's local model isn't running on this Mac. Choose Apple Intelligence in Settings › AI to use Albor AI on this Mac, then try again."
+            return "Albor AI's local model isn't running on this Mac. Choose Apple Intelligence in Settings › Advanced › Other AI services to use Albor AI on this Mac, then try again."
         }
     }
 }

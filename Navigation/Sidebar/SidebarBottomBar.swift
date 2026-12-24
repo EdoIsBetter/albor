@@ -153,10 +153,12 @@ struct SidebarBottomBar: View {
             .keyboardShortcut("n", modifiers: [.command, .option])
         } label: {
             // Albor (owner, 12 Dec 2026): much quieter: smaller and faint, so the space icons lead.
-            Label { Text("Actions") } icon: { AlborIcon(.plus, size: 13).foregroundStyle(.secondary) }
+            Label { Text("Actions") } icon: { Color.clear.frame(width: 13, height: 13) }
         }
         .menuStyle(.button)
         .nookSidebarIconButtons()
+        // Albor: live icon over the Menu (its label is drawn as a still image)
+        .alborMenuIcon { AlborIcon(.plus, size: 13).foregroundStyle(.secondary) }
         .alborHelp("New tab, folder, space and more")
     }
 

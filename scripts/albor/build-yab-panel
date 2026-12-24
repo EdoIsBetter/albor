@@ -1,0 +1,30 @@
+#!/bin/zsh
+# Albor: builds the original Yab panel library from vendor/YabOriginal and puts it, with Yab's
+# resources, inside the app being built. Run by the Nook target's "Embed Yab panel" build phase.
+# Debug builds only for now; Release (the installed Albor) is left as it is.
+# Same steps as the preview's update-preview.sh: swift build, then copy the dylib into
+# Contents/Frameworks and the staged resources into Contents/Resources.
+set -euo pipefail
+
+[[ "${CONFIGURATION:-Debug}" == Debug ]] || { echo "Yab panel: skipped for $CONFIGURATION"; exit 0; }
+
+root="${SRCROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+yab="$root/vendor/YabOriginal"
+scratch="$root/build/yab"
+
+# A clean environment: Xcode's own variables (SDKROOT, TOOLCHAINS, ARCHS…) confuse SwiftPM.
+env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" DEVELOPER_DIR="${DEVELOPER_DIR:-}" \
+    /usr/bin/xcrun swift build --package-path "$yab" --scratch-path "$scratch" --product YabOriginalPanel
+
+dylib="$scratch/out/Products/Debug/libYabOriginalPanel.dylib"
+[[ -f "$dylib" ]] || { echo "error: Yab panel library not built at $dylib" >&2; exit 1; }
+
+# Without Xcode (run by hand), there is nothing to copy into.
+[[ -n "${TARGET_BUILD_DIR:-}" ]] || { echo "Yab panel built: $dylib"; exit 0; }
+
+frameworks="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+mkdir -p "$frameworks" "$resources"
+cp -f "$dylib" "$frameworks/libYabOriginalPanel.dylib"
+rsync -a "$yab/AlborResources/" "$resources/"
+echo "Yab panel embedded"

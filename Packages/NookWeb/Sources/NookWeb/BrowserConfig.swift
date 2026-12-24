@@ -105,7 +105,7 @@ public class BrowserConfiguration {
         for script in webViewConfiguration.userContentController.userScripts.nookOwned {
             controller.addUserScript(script)
         }
-        // Albor: the page scripts behind its settings (Backspace goes back, darken light pages),
+        // Albor: the page scripts behind its settings (Backspace goes back, video keys),
         // and saved passwords in sign-in forms.
         AlborPageScripts.scripts().forEach(controller.addUserScript)
         MainActor.assumeIsolated { AlborFormsBridge.install(on: controller) }

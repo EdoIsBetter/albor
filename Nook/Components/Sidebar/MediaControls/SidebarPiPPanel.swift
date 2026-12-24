@@ -283,7 +283,7 @@ final class SidebarPiPController: PictureInPictureHolder {
     /// sidebar has no host, so the video stays afloat.
     /// `remember` is false when the panel sits snapped in the dock box, which is not its place.
     func dock(remember: Bool = true) {
-        guard isFloating, windowState?.isSidebarVisible == true else { return }
+        guard isFloating, windowState?.sidebarShown == true else { return }
         closeFloat(remember: remember)
         isFloating = false
     }

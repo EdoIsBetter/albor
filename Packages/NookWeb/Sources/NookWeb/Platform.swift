@@ -25,6 +25,11 @@ public enum PlatformUserAgent {
 extension WKWebView {
     /// AppKit's web view takes this through KVC only.
     public func setDrawsPageBackground(_ draws: Bool) { setValue(draws, forKey: "drawsBackground") }
+    /// What shows where a page being resized has not drawn yet; WebKit's own is near black in dark mode.
+    public func setGround(_ color: NSColor) {
+        guard responds(to: NSSelectorFromString("_setBackgroundColor:")) else { return }
+        setValue(color, forKey: "backgroundColor")
+    }
 }
 
 /// The default-output-device listener PageSession keeps; see PageSession+AudioDevice+macOS.swift.

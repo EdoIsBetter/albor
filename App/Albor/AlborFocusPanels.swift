@@ -14,6 +14,7 @@
 import AppKit
 import NookDesign
 import SwiftUI
+import NookUI
 
 // MARK: - Floating timer
 
@@ -93,8 +94,7 @@ private struct AlborFocusFloatView: View {
             ZStack {
                 AlborFocusRing(fraction: focus.isWaiting ? 1 : focus.fraction, isBreak: focus.phase.isBreak,
                                isPaused: focus.isPaused && !focus.isWaiting, lineWidth: 4)
-                Image(systemName: "timer")
-                    .font(.system(size: 13, weight: .semibold))
+                AlborIcon(.timer, size: 14)
                     .foregroundStyle(focus.phase.isBreak ? AlborFocusColor.blue : AlborFocusColor.coral)
             }
             .frame(width: 40, height: 40)
@@ -102,13 +102,12 @@ private struct AlborFocusFloatView: View {
                 Text(focus.phase.isBreak ? focus.phaseTitle : "Focus · \(focus.session) of \(AlborFocus.sessionsPerSet)")
                     .font(NookDesign.Font.caption).foregroundStyle(.secondary).lineLimit(1)
                 Text(focus.timeLabel)
-                    .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: 28, weight: .regular, design: .rounded).monospacedDigit())   // Albor (owner, 19 Dec 2026, Apple: no Light weights at small sizes): Regular at 40 pt and under
                     .contentTransition(.numericText(countsDown: true))
             }
             Spacer(minLength: 0)
             Button { focus.toggle() } label: {
-                Image(systemName: focus.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                AlborIcon(focus.isPaused ? .play : .pause, size: 18, filled: true)
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }
@@ -122,8 +121,7 @@ private struct AlborFocusFloatView: View {
         .overlay(alignment: .topLeading) {
             if hovering {
                 Button { focus.isFloating = false } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                    AlborIcon(.close, size: 11)
                         .frame(width: 20, height: 20)
                         .background(.regularMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(NookDesign.Surface.hairline))

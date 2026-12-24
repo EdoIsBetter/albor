@@ -53,11 +53,12 @@ extension ExtensionManager {
             // WKWebExtension framework uses its own internal delegate to load
             // webkit-extension:// URLs. Overriding it breaks popup loading.
             let delegate = PopupUIDelegate(webView: webView)
+            delegate.extensionContext = extensionContext
             delegate.openLink = { [weak self, weak extensionContext] url in
                 guard let extensionContext else { return }
                 self?.openPopupLink(url, for: extensionContext)
             }
-            delegate.closePopup = { [weak popover] in popover?.performClose(nil) }
+            delegate.closePopup = { AlborExtensionPanel.current?.dismiss(animated: true) }   // Albor: the panel
             self.popupUIDelegate = delegate
             webView.uiDelegate = delegate
 
@@ -76,7 +77,6 @@ extension ExtensionManager {
         }
 
         // Present the popover on main thread
-        let popupWebView = action.popupWebView
         DispatchQueue.main.async {
             let targetWindow = NSApp.keyWindow ?? NSApp.mainWindow
 
@@ -95,18 +95,23 @@ extension ExtensionManager {
 
             // WebKit treats a success reply as an open popup and ignores every later click
             // until that popover closes, so only report success once it is on screen.
-            var shown = false
-            for view in anchors where !shown {
-                popover.show(relativeTo: view.bounds, of: view, preferredEdge: .maxY)
-                shown = popover.isShown
-            }
-            if !shown, let contentView = targetWindow?.contentView {
-                let rect = CGRect(x: contentView.bounds.midX - 10, y: contentView.bounds.maxY - 50, width: 20, height: 20)
-                popover.show(relativeTo: rect, of: contentView, preferredEdge: .minY)
-                shown = popover.isShown
-            }
-
-            guard shown else {
+            // Albor (owner, 19 Dec 2026): in a panel of Albor's own, as in Dia, not the popover.
+            let panel = AlborExtensionPanel.show(
+                popover, anchor: anchors.first, in: targetWindow,
+                ownsWindow: { [weak self] window in self?.extensionPopupWindows.contains { $0.window === window } ?? false },
+                onClose: { [weak self, weak popover] in
+                    // A click on the button closes this panel and opens the next popup at once; by the
+                    // time this close animation ends, WebKit's popup may be the new one. Only tell WebKit
+                    // the popup closed while it is still this one, or the new panel loses its page.
+                    guard let self, let popover, self.shownPopover === popover else { return }
+                    Self.logger.notice("Extension popup closed")
+                    popover.close()
+                    action.closePopup()
+                    self.shownPopover = nil
+                    self.isPopupActive = AlborExtensionPanel.current != nil
+                }
+            )
+            guard panel != nil else {
                 Self.logger.error("Popup for '\(extName, privacy: .public)' could not be shown (\(anchors.count) anchors)")
                 completionHandler(NSError(domain: "ExtensionManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "No window available"]))
                 return
@@ -114,8 +119,6 @@ extension ExtensionManager {
             Self.logger.notice("Popup shown for '\(extName, privacy: .public)'")
             self.isPopupActive = true
             self.shownPopover = popover
-            // First responder so Cmd+C and other shortcuts reach the popup.
-            if let webView = popupWebView { webView.window?.makeFirstResponder(webView) }
             completionHandler(nil)
         }
     }
@@ -398,6 +401,7 @@ extension ExtensionManager {
                 self?.extensionPopupWindows.removeAll { $0 === window }
                 closed?()
             })
+        popup.uiDelegate?.extensionContext = extensionContext
         popup.uiDelegate?.openLink = { [weak self, weak extensionContext] url in
             guard let extensionContext else { return }
             self?.openPopupLink(url, for: extensionContext)

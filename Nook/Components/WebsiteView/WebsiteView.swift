@@ -10,6 +10,7 @@ import SwiftUI
 import WebKit
 import AppKit
 import NookDesign
+import NookTabsCore
 import NookWeb
 import NookUI
 
@@ -180,13 +181,11 @@ struct WebsiteView: View {
     
     private let dragCoordinateSpace = "splitPreview"
 
-    private var cornerRadius: CGFloat {
-        nookSettings.hideWebContentBorder ? 0 : NookDesign.Radius.page
-    }
+    @Environment(\.alborPageRadius) private var cornerRadius
 
     private var webViewClipShape: AnyShape {
-        // The top bar and the developer bar both sit flush on the page.
-        let hasTopBar = browserManager.showsDeveloperBar(in: windowState)  // Albor: toolbar is its own card
+        // Albor: square at the top when the page sits flush under the toolbar or the developer bar.
+        let hasTopBar = browserManager.showsDeveloperBar(in: windowState) || pageUnderToolbar
 
         if hasTopBar {
             return AnyShape(UnevenRoundedRectangle(
@@ -208,21 +207,24 @@ struct WebsiteView: View {
             Group {
                 if browserManager.tabs.selectedSession(in: windowState) != nil {
                     GeometryReader { proxy in
-                        TabCompositorWrapper(
+                        // A page on its own has a place too, all of it, to make room from when a split opens.
+                        let alone = windowState.selectedItemID.map { [$0: SplitRecord.Frame(x: 0, width: proxy.size.width)] }
+                        AlborSplitMotion(frames: AlborSplitFrames(panes: windowState.shownSplit?.frames(in: proxy.size.width) ?? alone ?? [:])) { frames in
+                          TabCompositorWrapper(
                             browserManager: browserManager,
                             hoverManager: hoverManager,
                             hoveredLink: $hoveredLink,
                             isCommandPressed: $isCommandPressed,
-                            splitFraction: splitManager.dividerFraction(for: windowState.id),
-                            isSplit: splitManager.isSplit(for: windowState.id),
-                            leftId: splitManager.leftTabId(for: windowState.id),
-                            rightId: splitManager.rightTabId(for: windowState.id),
+                            split: windowState.shownSplit,
+                            frames: frames,
+                            covered: AlborSplitFlight.of(windowState.id).covered,
                             windowState: windowState,
                             compositorVersion: windowState.compositorVersion,
                             selectedItemID: windowState.selectedItemID,
                             cornerRadius: cornerRadius,
                             squareTopCorners: browserManager.showsDeveloperBar(in: windowState) || pageUnderToolbar  // Albor
-                        )
+                          )
+                        }
                         .coordinateSpace(name: dragCoordinateSpace)
                         // The page-frame shadow is drawn separately by WindowView, and the
                         // corners come from the container layer's cornerRadius. A clipShape mask,
@@ -293,15 +295,19 @@ struct WebsiteView: View {
                     .id(session.itemID)
             }
 
-            // The unselected split pane can be translated from its context menu too.
-            if shouldShowSplit, let other = [splitManager.leftTabId(for: windowState.id), splitManager.rightTabId(for: windowState.id)]
-                .compactMap({ $0 }).first(where: { $0 != windowState.selectedItemID }),
-               let session = browserManager.tabs.session(for: other) {
-                TranslationTaskHost(session: session)
+            // The unselected split panes can be translated from their context menus too.
+            ForEach(splitManager.shownPanes(for: windowState.id).filter { $0 != windowState.selectedItemID }, id: \.self) { other in
+                if let session = browserManager.tabs.session(for: other) { TranslationTaskHost(session: session) }
             }
 
             if let session = browserManager.tabs.controllableSession(in: windowState) {
                 TranslationTaskHost(session: session)
+            }
+
+            // Albor: the result card of a selection command, near the selection.
+            if !shouldShowSplit, let session = browserManager.tabs.controllableSession(in: windowState) {
+                AlborSelectionCardHost(session: session, window: windowState.id)
+                    .id(session.itemID)
             }
 
             // History, as a page over the web content (Cmd-Y).
@@ -350,8 +356,7 @@ private struct AgentFrame: View {
                     Text("Agent")
                 } icon: {
                     // Styled here: the pulse hosts its view outside this one's environment.
-                    Image(systemName: "sparkles")
-                        .font(NookDesign.Font.captionStrong)
+                    AlborIcon(.sparkle, size: 13)
                         .foregroundStyle(.white)
                         .nookPulse(while: busy)
                 }
@@ -442,7 +447,7 @@ private struct SplitPreviewOverlay: View {
                     MagneticCardView(
                         side: .left,
                         icon: "rectangle.lefthalf.filled",
-                        text: splitState.isSplit ? "Replace left split" : "Add left split",
+                        text: splitState.isSplit ? "Add at the left" : "Add left split",
                         isTabHovered: previewSide == .left,
                         dragLocation: dragLocation,
                         cardFrame: CGRect(
@@ -466,7 +471,7 @@ private struct SplitPreviewOverlay: View {
                     MagneticCardView(
                         side: .right,
                         icon: "rectangle.righthalf.filled",
-                        text: splitState.isSplit ? "Replace right split" : "Add right split",
+                        text: splitState.isSplit ? "Add at the right" : "Add right split",
                         isTabHovered: previewSide == .right,
                         dragLocation: dragLocation,
                         cardFrame: CGRect(
@@ -583,10 +588,12 @@ struct TabCompositorWrapper: NSViewRepresentable {
     let hoverManager: HoverSidebarManager
     @Binding var hoveredLink: String?
     @Binding var isCommandPressed: Bool
-    var splitFraction: CGFloat
-    var isSplit: Bool
-    var leftId: UUID?
-    var rightId: UUID?
+    /// The split on screen, if any.
+    var split: SplitRecord?
+    /// Its panes' places, moving with the toolbars above them (AlborSplitView).
+    var frames: AlborSplitFrames
+    /// Panes a picture stands in for while they move between the split and the row (AlborSplitFlight).
+    var covered: Set<UUID>
     let windowState: BrowserWindowState
     var compositorVersion: Int
     var selectedItemID: UUID?
@@ -613,11 +620,8 @@ struct TabCompositorWrapper: NSViewRepresentable {
     class Coordinator {
         weak var browserManager: BrowserManager?
         let windowState: BrowserWindowState
-        var lastIsSplit: Bool = false
-        var lastLeftId: UUID? = nil
-        var lastRightId: UUID? = nil
+        var lastPanes: [UUID] = []
         var lastCurrentId: UUID? = nil
-        var lastFraction: CGFloat = -1
         var lastSize: CGSize = .zero
         var lastVersion: Int = -1
         var frameObserver: NSObjectProtocol? = nil
@@ -669,7 +673,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
             // a compositor rebuild that could interrupt video playback.
             let newSize = cv.bounds.size
             guard coord?.lastSize != newSize else { return }
-            updateCompositor(cv)
+            if cv.showsSplit { cv.layoutPanes() } else { updateCompositor(cv) }
             coord?.lastSize = newSize
         }
 
@@ -687,23 +691,25 @@ struct TabCompositorWrapper: NSViewRepresentable {
         let size = nsView.bounds.size
         let currentId = windowState.selectedItemID
         let compositorVersion = windowState.compositorVersion
+        let panes = split?.shown.map(\.itemID) ?? []
+        if let container = nsView as? ContainerView {
+            container.split = split
+            container.places = frames.panes
+            container.covered = covered
+            container.still = { [id = windowState.id] in AlborSplitFlight.of(id).takeStill($0) }
+            container.radius = AlborSplitMetrics.radius(split, in: windowState.id, settings: browserManager.nookSettings)
+        }
         let needsRebuild =
-            context.coordinator.lastIsSplit != isSplit ||
-            context.coordinator.lastLeftId != leftId ||
-            context.coordinator.lastRightId != rightId ||
+            context.coordinator.lastPanes != panes ||
             context.coordinator.lastCurrentId != currentId ||
-            abs(CGFloat(context.coordinator.lastFraction) - CGFloat(splitFraction)) > 0.0001 ||
-            context.coordinator.lastSize != size ||
+            (context.coordinator.lastSize != size && split == nil) ||
             context.coordinator.lastVersion != compositorVersion
 
         if needsRebuild {
             let previousCurrentId = context.coordinator.lastCurrentId
             updateCompositor(nsView)
-            context.coordinator.lastIsSplit = isSplit
-            context.coordinator.lastLeftId = leftId
-            context.coordinator.lastRightId = rightId
+            context.coordinator.lastPanes = panes
             context.coordinator.lastCurrentId = currentId
-            context.coordinator.lastFraction = splitFraction
             context.coordinator.lastSize = size
             context.coordinator.lastVersion = compositorVersion
 
@@ -729,6 +735,8 @@ struct TabCompositorWrapper: NSViewRepresentable {
             }
         }
         
+        (nsView as? ContainerView)?.layoutPanes()
+
         // Mark the selected page as accessed (resets its unload timer)
         if let session = browserManager.tabs.selectedSession(in: windowState) {
             browserManager.compositorManager.markTabAccessed(session.itemID)
@@ -751,8 +759,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
 
         // While fullscreen, WebKit's window holds the page and leaves a placeholder here. Moving
         // either strands the page off screen when fullscreen ends, still playing.
-        let pages = [selected] + [split.leftTabId(for: windowState.id), split.rightTabId(for: windowState.id)]
-            .map { $0.flatMap(tabs.session(for:)) }
+        let pages = [selected] + split.shownPanes(for: windowState.id).map(tabs.session(for:))
         if pages.contains(where: { ($0?.webView?.fullscreenState ?? .notInFullscreen) != .notInFullscreen }) { return }
 
         // Identify overlay (always preserved)
@@ -763,64 +770,52 @@ struct TabCompositorWrapper: NSViewRepresentable {
         }
 
         // A drag preview leaves the panes alone; the drop cards draw over them.
-        let currentId = selected?.itemID
-        let leftId = split.leftTabId(for: windowState.id)
-        let rightId = split.rightTabId(for: windowState.id)
-        let isCurrentPane = (currentId != nil) && (currentId == leftId || currentId == rightId)
+        let paneIDs = split.shownPanes(for: windowState.id)
 
-        if isCurrentPane, let leftId, let rightId,
-           let leftSession = tabs.ensureSession(for: leftId),
-           let rightSession = tabs.ensureSession(for: rightId) {
-            (containerView as? ContainerView)?.showsSplit = true
-            let gap = NookDesign.Chrome.splitGap
-            let total = containerView.bounds
-            let leftWidth = floor(total.width * split.dividerFraction(for: windowState.id))
-            let leftRect = NSRect(x: total.minX, y: total.minY,
-                                  width: max(1, leftWidth - gap/2), height: total.height)
-            let rightRect = NSRect(x: total.minX + leftWidth + gap/2, y: total.minY,
-                                   width: max(1, total.width - leftWidth - gap/2), height: total.height)
-
-            let divider: SplitDividerView
-            if let existing = containerView.subviews.compactMap({ $0 as? SplitDividerView }).first {
-                divider = existing
-            } else {
-                divider = SplitDividerView()
-                containerView.addSubview(divider)
-            }
-            divider.isHidden = false
-            divider.frame = NSRect(x: total.minX + leftWidth - gap/2, y: total.minY,
-                                   width: gap, height: total.height)
-            divider.fraction = split.dividerFraction(for: windowState.id)
-            divider.onResize = { [weak windowState] fraction in
-                guard let windowState, var record = windowState.split else { return }
-                record.fraction = Double(fraction)
-                windowState.split = record
-            }
-            divider.onResizeEnded = { [weak browserManager, weak windowState] in
-                guard let windowState else { return }
-                browserManager?.tabs.mirror(windowState)
-            }
-
-            // Panes stay while the pair holds: taking a WKWebView out of its superview
-            // drops its video surface, so a selection change leaves the panes alone.
-            var panes = contentSubviews.compactMap { $0 as? SplitPaneView }
-            if panes.map(\.itemID) == [leftId, rightId] {
-                removeContentViews(contentSubviews.filter { !($0 is SplitPaneView) })
-            } else {
-                removeContentViews(contentSubviews)
-                panes = [(SplitViewManager.Side.left, leftId, leftRect), (.right, rightId, rightRect)].map { side, id, rect in
-                    SplitPaneView(frame: rect, side: side, itemID: id, browserManager: browserManager, windowState: windowState, hoverManager: hoverManager)
+        if !paneIDs.isEmpty, let container = containerView as? ContainerView {
+            container.showsSplit = true
+            container.split = windowState.shownSplit
+            // A pane stays while it is shown: taking a WKWebView out of its superview drops its
+            // video surface, so adding, moving or closing one leaves the others where they are.
+            var panes: [UUID: SplitPaneView] = [:]
+            for view in contentSubviews {
+                if let pane = view as? SplitPaneView, paneIDs.contains(pane.itemID), panes[pane.itemID] == nil {
+                    panes[pane.itemID] = pane
+                } else {
+                    view.removeFromSuperview()
                 }
-                panes.forEach { containerView.addSubview($0) }
             }
-
-            for (pane, session, rect) in [(panes[0], leftSession, leftRect), (panes[1], rightSession, rightRect)] {
-                pane.frame = rect
+            for id in paneIDs {
+                guard let session = tabs.ensureSession(for: id) else { continue }
+                let pane = panes[id] ?? {
+                    let pane = SplitPaneView(itemID: id, browserManager: browserManager, windowState: windowState)
+                    containerView.addSubview(pane)
+                    return pane
+                }()
                 pane.show(pageView(for: session, reusing: pane.content.subviews))
             }
+
+            var dividers = containerView.subviews.compactMap { $0 as? SplitDividerView }
+            while dividers.count > paneIDs.count - 1 { dividers.removeLast().removeFromSuperview() }
+            while dividers.count < paneIDs.count - 1 {
+                let divider = SplitDividerView()
+                containerView.addSubview(divider)
+                dividers.append(divider)
+            }
+            for (divider, id) in zip(dividers, paneIDs) {
+                divider.itemID = id
+                divider.onResize = { [weak windowState] share, minimum in
+                    windowState?.split?.resize(id, share: share, minimum: minimum)
+                }
+                divider.onResizeEnded = { [weak browserManager, weak windowState] in
+                    guard let windowState else { return }
+                    browserManager?.tabs.mirror(windowState)
+                }
+            }
+            container.layoutPanes()
         } else {
             (containerView as? ContainerView)?.showsSplit = false
-            containerView.subviews.compactMap { $0 as? SplitDividerView }.forEach { $0.isHidden = true }
+            containerView.subviews.compactMap { $0 as? SplitDividerView }.forEach { $0.removeFromSuperview() }
             // Single tab (most common path during video playback)
             if let session = selected, !session.isUnloaded {
                 setSingleWebView(pageView(for: session, reusing: contentSubviews), in: containerView, replacing: contentSubviews)
@@ -882,6 +877,9 @@ struct TabCompositorWrapper: NSViewRepresentable {
         }
     }
 
+    /// Albor (owner, 19 Dec 2026): continuous (G2) corners like every other card edge, not circular
+    /// arcs, so a split pane's corner nests in the window's as the single page does. `rect` is in an
+    /// unflipped layer (maxY is the top), so SwiftUI's top corners (minY) take the bottom radii.
     static func createUnevenRoundedRectPath(
         rect: CGRect,
         topLeadingRadius: CGFloat,
@@ -889,42 +887,10 @@ struct TabCompositorWrapper: NSViewRepresentable {
         bottomTrailingRadius: CGFloat,
         topTrailingRadius: CGFloat
     ) -> CGPath {
-        let path = CGMutablePath()
-        
-        let minX = rect.minX
-        let minY = rect.minY
-        let maxX = rect.maxX
-        let maxY = rect.maxY
-        
-        // Start from top-left, move clockwise
-        path.move(to: CGPoint(x: minX + topLeadingRadius, y: maxY))
-        
-        // Top edge to top-right corner
-        path.addLine(to: CGPoint(x: maxX - topTrailingRadius, y: maxY))
-        if topTrailingRadius > 0 {
-            path.addArc(tangent1End: CGPoint(x: maxX, y: maxY), tangent2End: CGPoint(x: maxX, y: maxY - topTrailingRadius), radius: topTrailingRadius)
-        }
-        
-        // Right edge to bottom-right corner
-        path.addLine(to: CGPoint(x: maxX, y: minY + bottomTrailingRadius))
-        if bottomTrailingRadius > 0 {
-            path.addArc(tangent1End: CGPoint(x: maxX, y: minY), tangent2End: CGPoint(x: maxX - bottomTrailingRadius, y: minY), radius: bottomTrailingRadius)
-        }
-        
-        // Bottom edge to bottom-left corner
-        path.addLine(to: CGPoint(x: minX + bottomLeadingRadius, y: minY))
-        if bottomLeadingRadius > 0 {
-            path.addArc(tangent1End: CGPoint(x: minX, y: minY), tangent2End: CGPoint(x: minX, y: minY + bottomLeadingRadius), radius: bottomLeadingRadius)
-        }
-        
-        // Left edge to top-left corner
-        path.addLine(to: CGPoint(x: minX, y: maxY - topLeadingRadius))
-        if topLeadingRadius > 0 {
-            path.addArc(tangent1End: CGPoint(x: minX, y: maxY), tangent2End: CGPoint(x: minX + topLeadingRadius, y: maxY), radius: topLeadingRadius)
-        }
-        
-        path.closeSubpath()
-        return path
+        UnevenRoundedRectangle(topLeadingRadius: bottomLeadingRadius, bottomLeadingRadius: topLeadingRadius,
+                               bottomTrailingRadius: topTrailingRadius, topTrailingRadius: bottomTrailingRadius,
+                               style: .continuous)
+            .path(in: rect).cgPath
     }
 
     private func setupHoverCallbacks(for session: PageSession) {
@@ -976,22 +942,20 @@ struct TabCompositorWrapper: NSViewRepresentable {
 // MARK: - WebsiteView Extensions
 
 private extension WebsiteView {
-    var shouldShowSplit: Bool {
-        guard splitManager.isSplit(for: windowState.id) else { return false }
-        guard let current = windowState.selectedItemID else { return false }
-        return current == splitManager.leftTabId(for: windowState.id) || current == splitManager.rightTabId(for: windowState.id)
-    }
+    var shouldShowSplit: Bool { windowState.shownSplit != nil }
 }
 
 // MARK: - Container View that forwards right-clicks to webviews
 
 /// Native events keep the drag captured when the pointer moves over either web page.
 private final class SplitDividerView: NSView {
-    var fraction: CGFloat = 0.5
-    var onResize: ((CGFloat) -> Void)?
+    /// The pane on its left.
+    var itemID: UUID?
+    /// That pane's share of the width, and the least either may have.
+    var onResize: ((Double, Double) -> Void)?
     var onResizeEnded: (() -> Void)?
     private var dragStartX: CGFloat?
-    private var dragStartFraction: CGFloat = 0.5
+    private var dragStartShare: Double = 0.5
 
     override var mouseDownCanMoveWindow: Bool { false }
 
@@ -1000,17 +964,18 @@ private final class SplitDividerView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let parent = superview else { return }
+        guard let parent = superview as? ContainerView,
+              let pane = parent.split?.shown.first(where: { $0.itemID == itemID }) else { return }
         dragStartX = parent.convert(event.locationInWindow, from: nil).x
-        dragStartFraction = fraction
+        dragStartShare = pane.share
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let parent = superview, let dragStartX, parent.bounds.width > 0 else { return }
+        guard let parent = superview as? ContainerView, let dragStartX, let split = parent.split else { return }
+        let usable = Double(parent.bounds.width - NookDesign.Chrome.splitGap * CGFloat(split.shown.count - 1))
+        guard usable > 0 else { return }
         let x = parent.convert(event.locationInWindow, from: nil).x
-        let minimum = min(0.45, 160 / parent.bounds.width)
-        let proposed = dragStartFraction + (x - dragStartX) / parent.bounds.width
-        onResize?(min(1 - minimum, max(minimum, proposed)))
+        onResize?(dragStartShare + Double(x - dragStartX) / usable, Double(SplitViewManager.paneMinimum) / usable)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -1022,6 +987,42 @@ private final class SplitDividerView: NSView {
 }
 
 private class ContainerView: NSView {
+    var split: SplitRecord?
+    /// Where the panes are now: on their way while SwiftUI animates.
+    var places: [UUID: SplitRecord.Frame] = [:]
+    var covered = Set<UUID>()
+    var still: ((UUID) -> CGImage?)?
+    var radius = NookDesign.Radius.card
+
+    /// Puts the panes and the dividers in their places, over the whole height.
+    func layoutPanes() {
+        guard showsSplit, let split else { return }
+        let targets = split.frames(in: bounds.width)
+        let order = split.shown.map(\.itemID)
+        var placed: [UUID: SplitRecord.Frame] = [:]
+        for pane in subviews.compactMap({ $0 as? SplitPaneView }) {
+            guard let target = targets[pane.itemID] else { continue }
+            let place = places[pane.itemID] ?? target
+            placed[pane.itemID] = place
+            pane.alphaValue = covered.contains(pane.itemID) ? 0 : 1
+            pane.radius = radius
+            pane.ends = (pane.itemID == order.first, pane.itemID == order.last)
+            // On whole pixels, as SwiftUI puts the card's edge: between two, a light line showed along the page.
+            let frame = backingAlignedRect(NSRect(x: place.x, y: 0, width: max(1, place.width), height: bounds.height), options: .alignAllEdgesNearest)
+            if pane.frame != frame { pane.frame = frame }
+            pane.settle(at: backingAlignedRect(NSRect(x: target.x, y: 0, width: max(1, target.width), height: bounds.height), options: .alignAllEdgesNearest).width) { still?(pane.itemID) }
+            if abs(place.width - target.width) < 0.25 { pane.rest() }
+        }
+        for divider in subviews.compactMap({ $0 as? SplitDividerView }) {
+            guard let id = divider.itemID, let place = placed[id] else { continue }
+            let frame = NSRect(x: place.x + place.width, y: 0, width: NookDesign.Chrome.splitGap, height: bounds.height)
+            if divider.frame != frame {
+                divider.frame = frame
+                window?.invalidateCursorRects(for: divider)
+            }
+        }
+    }
+
     var showsSplit = false {
         didSet { if showsSplit != oldValue { updateBackground() } }
     }

@@ -12,7 +12,9 @@ import SwiftUI
 public struct AlborLucideGlyph: View {
     let paths: [String]
     let size: CGFloat
-    @Environment(\.alborIconStroke) private var stroke
+    @Environment(\.alborIconStroke) private var gridStroke
+    @Environment(\.alborIconLine) private var line
+    private var stroke: CGFloat { line.map { $0 * 24 / size } ?? gridStroke }
 
     public init(_ paths: [String], size: CGFloat = 14) {
         self.paths = paths
@@ -20,20 +22,17 @@ public struct AlborLucideGlyph: View {
     }
 
     public var body: some View {
-        Canvas { gc, canvas in
-            // Drawn solid, then coloured once: no darker spots where lines cross (owner, 12 Dec 2026).
-            gc.drawLayer { layer in
-                var ctx = layer
-                let k = canvas.width / 24
-                ctx.scaleBy(x: k, y: k)
-                let style = StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round)
-                for d in paths {
-                    ctx.stroke(AlborSVGPath.path(for: AlborIconPart(d), morph: 0, ends: nil), with: .color(.black), style: style)
-                }
-                layer.blendMode = .sourceIn
-                layer.fill(Path(CGRect(origin: .zero, size: canvas)), with: .foreground)
+        // Drawn solid, then coloured once as a template: no darker spots where lines cross (owner, 12 Dec 2026), and no
+        // square behind it in a popover (see AlborIcon.draw).
+        Image(size: CGSize(width: size, height: size)) { gc in
+            let k = size / 24
+            gc.scaleBy(x: k, y: k)
+            let style = StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round)
+            for d in paths {
+                gc.stroke(AlborSVGPath.path(for: AlborIconPart(d), morph: 0, ends: nil), with: .color(.black), style: style)
             }
         }
+        .renderingMode(.template)
         .frame(width: size, height: size)
     }
 }

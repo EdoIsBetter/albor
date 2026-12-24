@@ -77,6 +77,19 @@ extension PageSession {
 
 // MARK: - WKUIDelegate
 extension PageSession: WKUIDelegate {
+    #if os(macOS)
+    // WebKit waits for this macOS delegate callback before showing its proposed menu.
+    @objc(_webView:getContextMenuFromProposedMenu:forElement:userInfo:completionHandler:)
+    func webView(_ webView: WKWebView, prepareContextMenu menu: NSMenu, forElement _: AnyObject,
+                 userInfo _: Any?, completionHandler: @escaping (NSMenu) -> Void) {
+        guard let view = webView as? SessionWebView else {
+            completionHandler(menu)
+            return
+        }
+        view.prepareTextSelectionMenu(menu, completion: completionHandler)
+    }
+    #endif
+
     public func webView(
         _ webView: WKWebView,
         createWebViewWith configuration: WKWebViewConfiguration,
@@ -89,7 +102,7 @@ extension PageSession: WKUIDelegate {
         if let url, Self.hasEmbeddedWebCredentials(url) { return nil }
         // Extensions manage their own auth flows, and never get Peek.
         let sourceScheme = navigationAction.sourceFrame.request.url?.scheme?.lowercased() ?? ""
-        let isFromExtension = sourceScheme == "webkit-extension" || sourceScheme == "safari-web-extension"
+        let isFromExtension = ["webkit-extension", "chrome-extension", "safari-web-extension"].contains(sourceScheme)
 
         // The view WebKit would make for this popup carries the extension's configuration, which
         // is for its own pages. A web link out of an extension page opens as an ordinary tab.
@@ -317,9 +330,6 @@ extension PageSession: WKUIDelegate {
 
     func captureDecision(_ type: WKMediaCaptureType, host: String, scheme: String, port: Int,
                          mainFrame: Bool, page: URL?) -> WKPermissionDecision {
-        guard !isAgentPage, mainFrame, !host.isEmpty, scheme == "https",
-              let page, page.scheme?.lowercased() == scheme, page.host?.lowercased() == host.lowercased(),
-              (page.port ?? 443) == (port == 0 ? 443 : port) else { return .deny }
         let needed: [SitePermission]
         switch type {
         case .camera: needed = [.camera]
@@ -328,10 +338,16 @@ extension PageSession: WKUIDelegate {
         @unknown default: return .deny
         }
         guard let settings = controller?.settings else { return .deny }
-        let policies = needed.map { settings.permission($0, for: host) }
-        if policies.contains(.block) { return .deny }
-        // The saved key includes no port. Other HTTPS ports and private windows ask WebKit.
-        guard !isPrivate, (page.port ?? 443) == 443 else { return .prompt }
-        return policies.allSatisfy { $0 == .allow } ? .grant : .prompt
+        // Albor: the rules are in `SiteCaptureAnswer`, where a check can run them.
+        let answer = SiteCaptureAnswer.decide(
+            needed, host: host, scheme: scheme, port: port, mainFrame: mainFrame, page: page,
+            isAgentPage: isAgentPage, isPrivate: isPrivate,
+            stored: { settings.permission($0, for: host) },
+            privateChoices: isPrivate ? controller?.window(for: self)?.privateSiteChoices : nil)
+        switch answer {
+        case .deny: return .deny
+        case .prompt: return .prompt
+        case .grant: return .grant
+        }
     }
 }

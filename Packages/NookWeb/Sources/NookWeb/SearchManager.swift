@@ -155,7 +155,7 @@ public class SearchManager {
         pastRows = AlborQueryMemory.shared.searches(matching: query, limit: 2).map {
             SearchSuggestion(text: $0, type: .search, isPast: true)
         }
-        bookmarkRows = AlborBookmarkStore.shared.search(query, in: space, limit: 3).compactMap { mark in
+        bookmarkRows = AlborBookmarkStore.shared.search(query, in: window?.bookmarkSpaceID, limit: 3).compactMap { mark in
             mark.url.map { SearchSuggestion(text: $0.absoluteString, type: .url, label: mark.title, icon: "star.fill") }
         }
         // Paint what is already known for this keystroke, carrying each leg's last rows. The
@@ -287,7 +287,7 @@ public class SearchManager {
             let haystack = title.lowercased() + " " + url.absoluteString.lowercased()
             guard words.allSatisfy(haystack.contains) else { return nil }
             let favicon = session?.favicon
-                ?? FaviconCache.key(for: url).flatMap { FaviconCache.shared.swiftUIImage(for: $0) }
+                ?? FaviconCache.shared.swiftUIImage(forPage: url)
                 ?? SwiftUI.Image(systemName: "globe")
             return TabMatch(itemID: item.id, title: title, url: url, favicon: favicon)
         }

@@ -34,8 +34,7 @@ struct SidebarMenuDownloadsTab: View {
             LazyVStack(alignment: .leading, spacing: NookDesign.Spacing.rowGap) {
                 if downloads.isEmpty {
                     VStack(spacing: NookDesign.Spacing.md) {
-                        Image(systemName: text.isEmpty && profileID == nil ? "arrow.down.circle" : "magnifyingglass")
-                            .font(NookDesign.Font.titleLarge)
+                        AlborIcon(text.isEmpty && profileID == nil ? .circleArrowDown : .search, size: 20)
                             .foregroundStyle(.tertiary)
                         Text(text.isEmpty && profileID == nil ? "No downloads yet" : "No downloads found")
                             .font(NookDesign.Font.body)
@@ -87,8 +86,7 @@ struct SidebarMenuDownloadsTab: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                Label(profiles.first { $0.id == profileID }?.name ?? "Filter",
-                      systemImage: "line.3.horizontal.decrease.circle")
+                Label { Text(profiles.first { $0.id == profileID }?.name ?? "Filter") } icon: { AlborIcon(.listFilter, size: 14) }
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -192,10 +190,8 @@ struct DownloadItem: View {
                         .id(download.displayName)
                         .transition(.blurReplace)
                     if download.renamedFrom != nil {
-                        Image(systemName: "sparkles")
-                            .font(NookDesign.Font.caption)
+                        AlborIcon(.sparkle, size: 12)
                             .foregroundStyle(.secondary)
-                            .symbolEffect(.bounce, value: download.displayName)
                             .transition(.scale(scale: 0.5).combined(with: .opacity))
                             .help("Renamed by Tidy Downloads")
                     }
@@ -233,7 +229,7 @@ struct DownloadItem: View {
                         Label("Move to Trash", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    AlborIcon(.more, size: 16)
                 }
                 .menuStyle(.button)
                 .menuIndicator(.hidden)

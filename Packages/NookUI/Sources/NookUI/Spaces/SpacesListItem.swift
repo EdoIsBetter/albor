@@ -116,8 +116,7 @@ struct SpacesListItem: View {
     @ViewBuilder
     private var spaceDot: some View {
         if space.isAgent {
-            Image(systemName: "sparkles")
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
+            AlborIcon(.sparkle, size: NookDesign.Size.spaceIcon)
                 .foregroundStyle(NookDesign.Surface.agentGradient)
                 .opacity(NookDesign.Surface.agentIconInactiveOpacity + (1 - NookDesign.Surface.agentIconInactiveOpacity) * selection)
                 .animation(NookDesign.Motion.standard, value: isActive)

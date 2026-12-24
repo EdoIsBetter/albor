@@ -31,6 +31,9 @@ struct ExtensionActionView: View {
 
 struct ExtensionActionButton: View {
     let ext: InstalledExtension
+    /// Albor: the top corners' radius when the button sits first in a rounded container (the edge
+    /// chip), so they run concentric with it. The other corners keep the small radius.
+    var topRadius: CGFloat? = nil
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @State private var isHovering: Bool = false
@@ -78,7 +81,12 @@ struct ExtensionActionButton: View {
             .frame(width: NookDesign.Size.iconButton, height: NookDesign.Size.iconButton)
             .background(isHovering ? NookDesign.Surface.fillPressed : .clear)
             .background(ActionAnchorView(extensionId: ext.id, extensionSet: extensionSet))
-            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.sm))
+            .clipShape(UnevenRoundedRectangle(
+                topLeadingRadius: topRadius ?? NookDesign.Radius.sm,
+                bottomLeadingRadius: NookDesign.Radius.sm,
+                bottomTrailingRadius: NookDesign.Radius.sm,
+                topTrailingRadius: topRadius ?? NookDesign.Radius.sm,
+                style: .continuous))
         }
         .buttonStyle(.plain)
         .alborHelp(ext.name)   // Albor: Dia-style tooltip

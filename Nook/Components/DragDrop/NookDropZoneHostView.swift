@@ -22,6 +22,17 @@ class NookDropZoneCoordinator: NSObject {
         self.manager = manager
         self.onDrop = onDrop
     }
+
+    /// Albor: across the top one view is two zones, by where the pointer is.
+    func zone(at point: CGPoint, width: CGFloat) -> DropZoneID {
+        guard case .across = layout else { return zoneID }
+        return manager.position(in: zoneID, layout: layout, point: point, width: width).zone
+    }
+
+    var zoneToLeave: DropZoneID {
+        if case .across = layout { return manager.activeZone ?? zoneID }
+        return zoneID
+    }
 }
 
 // MARK: - NookDropZoneNSView
@@ -32,8 +43,10 @@ class NookDropZoneNSView: NSView {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         guard let coordinator = coordinator,
               NookDragItem.fromPasteboard(sender.draggingPasteboard) != nil else { return [] }
+        let point = flippedPoint(sender)
+        let width = bounds.width
         MainActor.assumeIsolated {
-            coordinator.manager.cursorEnteredZone(coordinator.zoneID)
+            coordinator.manager.cursorEnteredZone(coordinator.zone(at: point, width: width))
         }
         updatePosition(sender)
         return .move
@@ -41,7 +54,7 @@ class NookDropZoneNSView: NSView {
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
         guard let coordinator, NookDragItem.fromPasteboard(sender.draggingPasteboard) != nil else { return [] }
-        coordinator.manager.cursorEnteredZone(coordinator.zoneID)
+        coordinator.manager.cursorEnteredZone(coordinator.zone(at: flippedPoint(sender), width: bounds.width))
         updatePosition(sender)
         return .move
     }
@@ -49,7 +62,7 @@ class NookDropZoneNSView: NSView {
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
         guard let coordinator = coordinator else { return }
         MainActor.assumeIsolated {
-            coordinator.manager.cursorExitedZone(coordinator.zoneID)
+            coordinator.manager.cursorExitedZone(coordinator.zoneToLeave)
         }
     }
 
@@ -59,7 +72,7 @@ class NookDropZoneNSView: NSView {
         let point = flippedPoint(sender)
         let width = bounds.width
         MainActor.assumeIsolated {
-            let position = NookDragSessionManager.position(in: coordinator.zoneID, layout: coordinator.layout, point: point, width: width)
+            let position = coordinator.manager.position(in: coordinator.zoneID, layout: coordinator.layout, point: point, width: width)
             let screenFrame = window?.convertToScreen(convert(bounds, to: nil)) ?? .zero
             coordinator.manager.finishDrag(at: position, layout: coordinator.layout, zoneScreenFrame: screenFrame) {
                 coordinator.onDrop(item.tabId, position)

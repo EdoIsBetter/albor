@@ -9,6 +9,7 @@
 
 import SwiftUI
 import NookDesign
+import NookUI
 
 struct AlborTabUndoButton: View {
     let undoID: UUID?
@@ -20,7 +21,7 @@ struct AlborTabUndoButton: View {
             Button {
                 organizer.undoLastOrganization(using: browserManager.tabs)
             } label: {
-                Label("Undo tab changes", systemImage: "arrow.uturn.backward")
+                Label { Text("Undo tab changes") } icon: { AlborIcon(.undo, size: 12) }
                     .font(NookDesign.Font.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)

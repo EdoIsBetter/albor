@@ -19,13 +19,17 @@ public struct LinksSettingsView: View {
     @State private var showingAddSheet = false
     @State private var editingRule: SiteRoutingRule?
 
-    public init() {}
+    /// Only the rules: on the Mac, Settings shows the rest on its Search and Advanced pages.
+    private let rulesOnly: Bool
+
+    public init(rulesOnly: Bool = false) { self.rulesOnly = rulesOnly }
 
     public var body: some View {
         @Bindable var settings = nookSettings
 
         Form {
             #if os(macOS)
+            if !rulesOnly {
             Section {
                 LabeledContent("Open in") {
                     Picker("Open in", selection: $settings.externalLinksInMiniWindow) {
@@ -47,6 +51,7 @@ public struct LinksSettingsView: View {
             } footer: {
                 Text("Lets launchers like Raycast and Alfred open pages, search and switch spaces.")
             }
+            }
             #endif
 
             Section {
@@ -63,19 +68,19 @@ public struct LinksSettingsView: View {
                     Button {
                         showingAddSheet = true
                     } label: {
-                        Label("Add Rule", systemImage: "plus")
+                        Label("Add a rule", systemImage: "plus")
                     }
                     .buttonStyle(.borderless)
 
                     Spacer()
                 }
             } header: {
-                Text("Air Traffic Control")
+                Text(rulesOnly ? "Rules" : "Air Traffic Control")
             } footer: {
-                Text("Open matching sites in a chosen Space, whether the link comes from another app or a page in Albor.")
+                Text("These sites always open in the space you choose, wherever the link comes from.")
             }
         }
-        .formStyle(.grouped)
+        .alborSettingsForm()
         .sheet(isPresented: $showingAddSheet) {
             RuleEditSheet(
                 spaces: tabs.orderedSpaces.filter { !$0.isAgent },
@@ -211,7 +216,7 @@ private struct RuleEditSheet: View {
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(existingRule != nil ? "Save" : "Add Rule") { save() }
+                Button(existingRule != nil ? "Save" : "Add a rule") { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(domain.trimmingCharacters(in: .whitespaces).isEmpty || selectedSpaceId == nil)
             }

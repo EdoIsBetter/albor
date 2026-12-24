@@ -7,6 +7,7 @@
 //  URL bar shows for one of its pages, and the button on a booking card.
 //
 
+import AlborYabPanel
 import AppKit
 import SwiftUI
 import NookDesign
@@ -43,7 +44,7 @@ extension BrowserManager {
     func showChatDraft(_ text: String, in window: BrowserWindowState) {
         guard nookSettings?.showAIAssistant == true else { return }
         window.agentDraft = text
-        withAnimation(NookDesign.Motion.standard) {
+        withAnimation(YabPanelMotion.panel(open: true)) {
             window.devPanelTab = .agent
             window.isSidebarAIChatVisible = true
             window.isSidebarMenuVisible = false

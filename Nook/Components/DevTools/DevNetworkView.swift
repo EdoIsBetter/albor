@@ -36,7 +36,7 @@ struct DevNetworkView: View {
                 List(visible(capture), selection: $selectedID) { entry in
                     DevNetworkRow(entry: entry).tag(entry.id)
                         .contextMenu {
-                            Button("Send to Agent") {
+                            Button("Send to AI") {
                                 browserManager.handOff(DevPick(markdown: DevHandoff.markdown(network: entry, pageURL: session?.url.absoluteString)), from: session)
                             }
                         }

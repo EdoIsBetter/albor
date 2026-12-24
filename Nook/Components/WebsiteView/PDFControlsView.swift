@@ -29,22 +29,32 @@ struct PDFControlsView: View {
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.xxs) {
-            Button("Zoom Out", systemImage: "minus.magnifyingglass") {
+            Button {
                 browserManager.zoomManager.zoomOut(for: webView)
                 browserManager.shouldShowZoomPopup = true
+            } label: {
+                Label { Text("Zoom Out") } icon: { AlborIcon(.zoomOut, size: 14) }
             }
-            Button("Zoom In", systemImage: "plus.magnifyingglass") {
+            Button {
                 browserManager.zoomManager.zoomIn(for: webView)
                 browserManager.shouldShowZoomPopup = true
+            } label: {
+                Label { Text("Zoom In") } icon: { AlborIcon(.zoomIn, size: 14) }
             }
-            Button("Open in Preview", systemImage: "arrow.up.forward.app") {
+            Button {
                 session.openPDFInDefaultApp(from: webView)
+            } label: {
+                Label { Text("Open in Preview") } icon: { AlborIcon(.arrowUpRight, size: 14) }
             }
-            Button("Print", systemImage: "printer") {
+            Button {
                 webView.nookPrint()
+            } label: {
+                Label { Text("Print") } icon: { AlborIcon(.printer, size: 14) }
             }
-            Button("Save PDF", systemImage: "arrow.down.circle") {
+            Button {
                 session.savePDF(from: webView)
+            } label: {
+                Label { Text("Save PDF") } icon: { AlborIcon(.download, size: 14) }
             }
         }
         .nookIconButtons()

@@ -7,10 +7,27 @@
 //  built, since those already read UserDefaults and Application Support.
 //
 
+import Foundation
+
 @main
 enum Main {
     static func main() {
+        // Albor: the original-panel preview's test setup (Yab's test store, forced defaults). Debug only, so
+        // the installed Albor keeps its own sync and update settings.
+        #if DEBUG
+        setenv("YAB_PROBE", "albor-panel-probe", 1)
+        UserDefaults.standard.setVolatileDomain([
+            "settings.didFinishOnboarding": true,
+            "settings.showAIAssistant": true,
+            "settings.developerModeEnabled": false,
+            "albor.sync.enabled": false,
+            "SUEnableAutomaticChecks": false,
+            "SUAutomaticallyUpdate": false
+        ], forName: UserDefaults.argumentDomain)
+        #endif
         LegacyDataMigration.migrateIfNeeded()
+        // Albor: before any web view, Chrome extensions move to chrome-extension://<id>/ with their data.
+        AlborExtensionOrigin.prepare()
         NookApp.main()
     }
 }

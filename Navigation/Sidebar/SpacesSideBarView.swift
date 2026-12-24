@@ -18,6 +18,7 @@ import NookWeb
 import NookUI
 
 struct SpacesSideBarView: View {
+    @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true   // Albor
     @AppStorage(AlborPrefs.Key.showLibraryButton) private var showLibraryButton = true
     @AppStorage(AlborPrefs.Key.showSpaceIcons) private var showSpaceIcons = true
     @AppStorage(AlborPrefs.Key.showNewSpaceButton) private var showNewSpaceButton = true
@@ -81,6 +82,7 @@ struct SpacesSideBarView: View {
 
     /// Albor: true inside the auto-hide card.
     @Environment(\.alborFloatingSidebar) private var alborFloating
+    private var lineLift: CGFloat { alborFloating ? 0 : AlborLayout.lineLift(in: windowState.id, settings: nookSettings) }
     private var alborTop: CGFloat {
         // In the card: tray 8 in, 30 tall, then the window gap → card y 50 (window y 62).
         alborFloating ? AlborTray.clearance + AlborTray.height + NookDesign.Chrome.pageInset : NookDesign.Spacing.sidebarTop
@@ -105,9 +107,13 @@ struct SpacesSideBarView: View {
     private var mainSidebarContent: some View {
         return VStack(spacing: NookDesign.Spacing.sectionGap) {
             // History buttons: share the traffic-light row on the left, their own row on the right.
-            if nookSettings.sidebarPosition != .left {
+            // Albor: without the button it would be an empty row.
+            if nookSettings.sidebarPosition != .left, showSidebarButton || !nookSettings.topBarAddressView {
                 titleRow
                     .padding(.horizontal, NookDesign.Spacing.sidebarInset)
+                    // Its centre on the toolbar's line, 26 from the window's top (23 edge to edge).
+                    .padding(.top, AlborLayout.toolbarTop + TopBarMetrics.height / 2 - NookDesign.SidebarChrome.button / 2 - NookDesign.Spacing.sidebarInset - lineLift)
+                    .padding(.bottom, lineLift)
             }
 
             // Header (URL bar and its anchored suggestions)
@@ -358,7 +364,7 @@ struct SpacesSideBarView: View {
                 Button {
                     showThemeEditor = true
                 } label: {
-                    Label("Edit Theme Color…", systemImage: "paintpalette")
+                    Label("Edit Theme Colour…", systemImage: "paintpalette")
                 }
             }
 
@@ -474,11 +480,13 @@ struct SpacesSideBarView: View {
 
     private func titleRow(showsHistory: Bool) -> some View {
         HStack(spacing: NookDesign.SidebarChrome.gap) {
-            Button("Toggle Sidebar", systemImage: nookSettings.sidebarPosition == .left ? "sidebar.left" : "sidebar.right") {
-                browserManager.toggleSidebar(for: windowState)
+            if showSidebarButton {
+                Button("Toggle Sidebar", systemImage: nookSettings.sidebarPosition == .left ? "sidebar.left" : "sidebar.right") {
+                    browserManager.toggleSidebar(for: windowState)
+                }
+                .nookSidebarIconButtons()
+                .alborHelp("Hide sidebar", .toggleSidebar)   // Albor
             }
-            .nookSidebarIconButtons()
-            .alborHelp("Hide sidebar", .toggleSidebar)   // Albor
             Spacer(minLength: 0)
             if showsHistory, !nookSettings.topBarAddressView {
                 SidebarHistoryButtons()
@@ -575,6 +583,8 @@ private struct SpaceThemeScope: ViewModifier {
         content
             .environment(\.nookUsesDefaultSpaceTheme, space?.theme == nil)
             .transformEnvironment(\.colorScheme) { scheme in
+                // As `spaceThemeAppearance`: a colourway that stays dark takes light text in light mode too.
+                if theme?.alborColorway?.whiteText == true { scheme = .dark; return }
                 switch theme?.mode {
                 case .light?: scheme = .light
                 case .dark?: scheme = .dark

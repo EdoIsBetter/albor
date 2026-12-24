@@ -42,9 +42,12 @@ public struct SpaceIconPicker: View {
     private let symbols = SpaceIconCatalog.symbols
     private let emojis = SpaceIconCatalog.emojis
 
-    public init(icon: Binding<String>, onSelect: @escaping () -> Void = {}) {
+    private let title: String
+
+    public init(icon: Binding<String>, title: String = "Space icon", onSelect: @escaping () -> Void = {}) {
         _icon = icon
         _category = State(initialValue: SpaceIcon.isEmoji(icon.wrappedValue) ? .emojis : .icons)
+        self.title = title
         self.onSelect = onSelect
     }
     private var query: Binding<String> {
@@ -65,7 +68,7 @@ public struct SpaceIconPicker: View {
     }
     public var body: some View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
-            Text("Space icon").font(.headline)
+            Text(title).font(.headline)
             Picker("Category", selection: $category) {
                 Text("Icons").tag(Category.icons)
                 Text("Emojis").tag(Category.emojis)

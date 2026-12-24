@@ -200,7 +200,7 @@ extension LookupReader: LookupReading {
 
     /// The icon Nook already has for the site, else the site's own `favicon.ico`.
     func icon(for url: URL) async -> Data? {
-        if let key = FaviconCache.key(for: url), let cached = await FaviconCache.shared.cachedImage(for: key) {
+        if let cached = await FaviconCache.shared.cachedImage(forPage: url) {
             return cached.pngData()
         }
         guard let host = url.host, let address = URL(string: "https://\(host)/favicon.ico") else { return nil }

@@ -32,7 +32,7 @@ struct BrowserImportDialog: DialogPresentable {
     @ViewBuilder
     func dialogContent() -> some View {
         // Albor: Dia too (read from a running Dia through its AppleScript).
-        Text("Arc: spaces, tabs, folders, favorites, extensions, Air Traffic Control rules and the last 30 days of archived tabs.\nDia: spaces with their names and colours, favorites, open tabs, bookmarks and history. Keep Dia open while it runs.")
+        Text("Arc: spaces, tabs, folders, favourites, extensions, Air Traffic Control rules and the last 30 days of archived tabs.\nDia: spaces with their names and colours, favorites, open tabs, bookmarks and history. Keep Dia open while it runs.")
             .font(NookDesign.Font.body)
             .foregroundStyle(.secondary)
     }

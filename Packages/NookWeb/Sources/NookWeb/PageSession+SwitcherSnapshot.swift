@@ -27,14 +27,23 @@ import WebKit
 extension PageSession {
     private static let switcherSnapshotWidth: CGFloat = 400
 
-    func captureSwitcherSnapshot() {
-        guard !SwitcherPressure.isUnderPressure, let webView, webView.window != nil, webView.bounds.width > 0 else { return }
+    /// `then` runs once the picture is taken, or at once when there is none to take: a view that has
+    /// left the window by then gives a blank one.
+    public func captureSwitcherSnapshot(then: (@MainActor () -> Void)? = nil) {
+        guard !SwitcherPressure.isUnderPressure, let webView, webView.window != nil, webView.bounds.width > 0 else { then?(); return }
+        // Albor: the new tab page is drawn over an empty web view, whose picture would be a white sheet.
+        guard url.scheme != "about" else {
+            switcherSnapshot = nil
+            then?()
+            return
+        }
         let configuration = WKSnapshotConfiguration()
         configuration.snapshotWidth = NSNumber(value: Double(Self.switcherSnapshotWidth))
         configuration.afterScreenUpdates = false
         webView.takeSnapshot(with: configuration) { [weak self] image, _ in
             // A picture that arrives after the page unloaded would pin its memory again.
             if let image, self?.primaryWebView != nil { self?.switcherSnapshot = image }
+            then?()
         }
     }
 }

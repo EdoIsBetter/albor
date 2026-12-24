@@ -32,6 +32,8 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         owningSession?.isOptionKeyDown = event.modifierFlags.contains(.option)
 
         owningSession?.activate()
+        // Albor: a click on the page closes a selection command's card (not its Undo receipt).
+        if let id = owningSession?.itemID { AlborSelectionRun.closeCards(on: id, onlyResults: true) }
         // Ensure this webview becomes first responder so it can receive menu events
         if window?.firstResponder != self {
             window?.makeFirstResponder(self)
@@ -222,6 +224,52 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
     private var pendingPayload: WebContextMenuPayload?
     private var contextMenuFallbackWorkItem: DispatchWorkItem?
 
+    // Albor: the "Albor AI" submenu for a selection (AlborSelectionMenu). One per menu object.
+    private weak var selectionMenu: NSMenu?
+    private var selectionMenuItem: NSMenuItem?
+    private weak var compactSelectionMenu: NSMenu?
+
+    func prepareTextSelectionMenu(_ menu: NSMenu, completion: @escaping (NSMenu) -> Void) {
+        let payload = owningSession?.pendingContextMenuPayload
+        guard payload?.linkURL == nil, payload?.imageSourceString == nil,
+              AlborSelectionMenu.isTextMenu(menu) else {
+            completion(menu)
+            return
+        }
+
+        AlborSelectionMenu.read(from: self) { [weak self] snapshot in
+            defer { completion(menu) }
+            guard let self, let snapshot, !snapshot.secret,
+                  AlborSelectionMenu.compact(menu, for: snapshot, webView: self) else { return }
+            self.compactSelectionMenu = menu
+            self.owningSession?.pendingContextMenuPayload = nil
+        }
+    }
+
+    private func captureSelectionForMenu(_ menu: NSMenu) {
+        guard selectionMenu !== menu else { return }
+        selectionMenu = menu
+        selectionMenuItem = nil
+        AlborSelectionMenu.read(from: self) { [weak self, weak menu] snapshot in
+            guard let self, let menu, self.selectionMenu === menu, let snapshot,
+                  let item = AlborSelectionMenu.item(for: snapshot, webView: self) else { return }
+            self.selectionMenuItem = item
+            self.attachSelectionItem(to: menu)
+        }
+    }
+
+    /// Puts the submenu at the end of the menu, and again after any step that rebuilds the menu's items.
+    private func attachSelectionItem(to menu: NSMenu) {
+        guard let item = selectionMenuItem, selectionMenu === menu else { return }
+        menu.items.filter { $0 === item || $0.representedObject as? String == "albor.selection.separator" }.forEach { menu.removeItem($0) }
+        if let last = menu.items.last, !last.isSeparatorItem {
+            let separator = NSMenuItem.separator()
+            separator.representedObject = "albor.selection.separator"
+            menu.addItem(separator)
+        }
+        menu.addItem(item)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let menu = super.menu(for: event) else {
             return nil
@@ -236,6 +284,8 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
     }
 
     private func prepareMenu(_ menu: NSMenu) {
+        guard menu !== compactSelectionMenu else { return }
+        captureSelectionForMenu(menu)
         pendingMenu = menu
         pendingPayload = owningSession?.pendingContextMenuPayload
 
@@ -245,6 +295,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
                 return
             }
             self.sanitizeDefaultMenu(menu)
+            self.attachSelectionItem(to: menu)
             self.pendingMenu = nil
             self.pendingPayload = nil
             self.contextMenuFallbackWorkItem = nil
@@ -589,6 +640,7 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
         }
 
         menu.items = items
+        attachSelectionItem(to: menu)
         pendingMenu = nil
         pendingPayload = nil
         contextMenuFallbackWorkItem?.cancel()

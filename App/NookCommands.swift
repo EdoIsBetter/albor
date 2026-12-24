@@ -18,6 +18,7 @@ struct NookCommands: Commands {
     let tabOrganizerManager: TabOrganizerManager
     @Environment(\.openSettings) private var openSettings
     @Environment(\.nookSettings) var nookSettings
+    @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
 
     init(browserManager: BrowserManager, windowRegistry: WindowRegistry, shortcutManager: KeyboardShortcutManager, tabOrganizerManager: TabOrganizerManager) {
         self.browserManager = browserManager
@@ -200,7 +201,7 @@ struct NookCommands: Commands {
             .modifier(dynamicShortcut(.focusAddressBar))
             .disabled(browserManager.tabs.activeWindowSession == nil)
 
-            Button("Copy Current URL") {
+            Button("Copy Link") {
                 browserManager.copyCurrentURL()
             }
             .modifier(dynamicShortcut(.copyCurrentURL))
@@ -216,7 +217,7 @@ struct NookCommands: Commands {
 
         // Sidebar commands
         CommandGroup(after: .sidebar) {
-            Button("Toggle Sidebar") {
+            Button(tabLayout == AlborTabLayout.top.rawValue ? "Toggle Tab Row" : "Toggle Sidebar") {   // Albor
                 browserManager.toggleSidebar()
             }
             .modifier(dynamicShortcut(.toggleSidebar))

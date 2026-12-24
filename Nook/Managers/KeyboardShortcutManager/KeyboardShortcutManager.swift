@@ -76,7 +76,8 @@ class KeyboardShortcutManager {
         if let data = userDefaults.data(forKey: shortcutsKey),
            let decoded = try? JSONDecoder().decode([KeyboardShortcut].self, from: data) {
             // Populate hash map from loaded shortcuts
-            for shortcut in decoded {
+            // Albor: the address bar setting is gone, so a stored key for it is dropped.
+            for shortcut in decoded where shortcut.action != .toggleTopBarAddressView {
                 shortcutMap[shortcut.lookupKey] = shortcut
             }
 
@@ -211,6 +212,9 @@ class KeyboardShortcutManager {
         guard !isForwardingEvent else {
             return false
         }
+
+        // Albor: while the cursor is in a note, ⌘B, ⌘I, ⌘U and the zoom keys are the note's.
+        if let note = NSApp.keyWindow?.firstResponder as? AlborNoteTextView, note.takesKey(event) { return true }
 
         // A page or text field gets Undo first; whatever it leaves reaches the Undo menu item.
         if Self.textHasFocus, let combo = KeyCombination(from: event), shortcutMap[combo.lookupKey]?.action == .undoCloseTab {

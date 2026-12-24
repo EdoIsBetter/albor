@@ -45,6 +45,11 @@ final class AlborLookSwatch: NSView {
         grain.isHidden = preset.theme.grain == 0
         grain.backgroundColor = MaterialImages.grain.cgColor
         grain.opacity = Float(min(1, preset.theme.grain * 0.3))
+        if preset.theme.overlay.isAlborMaterial, let tile = FilmGrain.image(preset.theme.overlay) {
+            // A material shows as itself, stronger than on the sidebar so it reads at this size.
+            grain.backgroundColor = NSColor(patternImage: NSImage(cgImage: tile, size: NSSize(width: tile.width / 2, height: tile.height / 2))).cgColor
+            grain.opacity = 0.2
+        }
         fill.addSublayer(grain)
         fill.addSublayer(shine)
         toolTip = preset.name
@@ -71,10 +76,10 @@ final class AlborLookSwatch: NSView {
                                 chosen: Tokens.Color.textPrimary.withAlphaComponent(0.85))
                 checker.frame = fill.frame
                 checker.cornerRadius = fill.cornerRadius
-                // The look as the chrome draws it, in the mode it forces (light for the rest).
+                // The look as the chrome draws it, in light.
                 let resolved = preset.theme.resolve(systemDark: false)
                 let glass = preset.theme.intensity < 0.995
-                let colors = resolved.stops.map { NSColor(srgbRed: $0.r, green: $0.g, blue: $0.b, alpha: glass ? 0.8 : 1).cgColor }
+                let colors = resolved.stops.map { NSColor(srgbRed: $0.r, green: $0.g, blue: $0.b, alpha: glass ? 0.92 : 1).cgColor }
                 fill.colors = colors.count > 1 ? [colors.first!, colors.last!] : colors
                 grain.frame = fill.bounds
                 shine.frame = fill.bounds
@@ -95,7 +100,8 @@ final class AlborLookEditor: NSView {
     private static let columnGap: CGFloat = 24
     private static let wideWheelHeight: CGFloat = 164
     static let wideWidth = width * 2 + columnGap
-    private static let columns = 9
+    /// Ten: two families of five to a row.
+    private static let columns = 10
     private static let sliderHeight: CGFloat = 30
     private static let dialSize: CGFloat = 40
     private static let chipSize: CGFloat = 26
@@ -135,8 +141,8 @@ final class AlborLookEditor: NSView {
     private let wheel = ColorWheel()
     private let shadeLabel = AlborLookEditor.rowLabel(String(localized: "Shade", comment: "A slider in the space editor: how light or deep the color is."))
     private let shadeSlider = LookSlider(.shade)
-    private let colorsLabel = AlborLookEditor.rowLabel(String(localized: "Colors", comment: "A row's label in the space editor: the space's one or two colors."))
-    private let chips = [ColorChip(label: String(localized: "Color")), ColorChip(label: String(localized: "Second color"))]
+    private let colorsLabel = AlborLookEditor.rowLabel(String(localized: "Colours", comment: "A row's label in the space editor: the space's one or two colors."))
+    private let chips = [ColorChip(label: String(localized: "Colour")), ColorChip(label: String(localized: "Second colour"))]
     private let addSlot = AddColorSlot()
     private let dial = DirectionKnob()
     private let divider = ColorView(color: Tokens.Color.fieldFill)
@@ -156,7 +162,7 @@ final class AlborLookEditor: NSView {
     private let grainSlider = LookSlider(.grain)
     private let patternLabel = AlborLookEditor.rowLabel(String(localized: "Pattern"))
     private let patternMenu = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let resetButton = NSButton(title: String(localized: "Use Default Colors"), target: nil, action: nil)
+    private let resetButton = NSButton(title: String(localized: "Use Default Colours"), target: nil, action: nil)
 
     /// Called as the person drags (`final` false) and once on release or pick.
     var onChange: ((SpaceTheme, Bool) -> Void)?
@@ -241,8 +247,7 @@ final class AlborLookEditor: NSView {
         glassSwitch.onChange = { [weak self] index in
             guard let self else { return }
             let enabled = index != Self.glassStyles.count - 1
-            self.theme.glassEnabled = enabled
-            if enabled { self.theme.liquidGlass = Self.hasClearGlass && index == 0 }
+            if enabled { self.theme.wearGlass(liquid: Self.hasClearGlass && index == 0) } else { self.theme.glassEnabled = false }
             self.refresh(animated: false)
             self.emit(true)
         }

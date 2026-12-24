@@ -33,8 +33,7 @@ public struct EmptyWebsiteView: View {
                     .animation(NookDesign.Motion.standard, value: isActive)
 
                 VStack(spacing: 16) {
-                    Image(systemName: "moon.stars")
-                        .font(NookDesign.Font.display)
+                    AlborIcon(.moonStar, size: 28)
                         .blendMode(.overlay)
 
                     Text("Ah, peace.")

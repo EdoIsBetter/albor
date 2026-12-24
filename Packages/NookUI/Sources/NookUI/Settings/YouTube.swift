@@ -21,27 +21,31 @@ public struct YouTubeSettingsSections: View {
         @Bindable var settings = nookSettings
         Group {
             Section {
-                Picker("Videos per row", selection: $settings.youTubeVideosPerRow) {
-                    Text("Automatic").tag(0)
-                    ForEach(YouTubeTweaks.videosPerRowRange, id: \.self) { count in
-                        Text("\(count)").tag(count)
+                LabeledContent("Videos in a row") {
+                    Picker("Videos in a row", selection: $settings.youTubeVideosPerRow) {
+                        Text("Automatic").tag(0)
+                        ForEach(YouTubeTweaks.videosPerRowRange, id: \.self) { count in
+                            Text("\(count)").tag(count)
+                        }
                     }
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                Toggle("Frame thumbnails", isOn: $settings.youTubeFrameThumbnails)
+                Toggle("Show a frame of the video", isOn: $settings.youTubeFrameThumbnails)
                 #if os(macOS)
                 // There is no hover on a touch screen.
-                Toggle("Disable hover previews", isOn: $settings.youTubeNoHoverPreview)
+                Toggle("Stop previews when you point", isOn: $settings.youTubeNoHoverPreview)
                 #endif
             } header: {
                 Text("YouTube")
             } footer: {
-                Text("Videos per row applies to Home, Subscriptions, and channel pages. Frame thumbnails show a still from the video instead of the uploader's thumbnail.")
+                Text("Videos in a row works on the home, Subscriptions and channel pages. A frame of the video replaces the picture its maker chose.")
             }
 
             Section("Hide on YouTube") {
-                Toggle("Shorts", isOn: $settings.youTubeHideShorts)
+                Toggle("Shorts, everywhere", isOn: $settings.youTubeHideShorts)
                 ForEach(YouTubeHomeSection.allCases) { section in
-                    Toggle("Home: \(section.displayName)", isOn: Binding(
+                    Toggle("\(section.displayName), on the home page", isOn: Binding(
                         get: { nookSettings.youTubeHiddenHomeSections.contains(section.rawValue) },
                         set: { hidden in
                             nookSettings.youTubeHiddenHomeSections.removeAll { $0 == section.rawValue }
@@ -52,13 +56,13 @@ public struct YouTubeSettingsSections: View {
             }
 
             Section {
-                Toggle("SponsorBlock", isOn: $settings.sponsorBlockEnabled)
+                Toggle("Skip sponsors in videos", isOn: $settings.sponsorBlockEnabled)
             } footer: {
-                Text("Skip sponsored segments, intros, and other non-content on YouTube using community data from SponsorBlock.")
+                Text("Uses SponsorBlock, a list kept by its community. It can skip intros and other extras too.")
             }
 
             if nookSettings.sponsorBlockEnabled {
-                Section("SponsorBlock Categories") {
+                Section("What to skip") {
                     ForEach(SponsorBlockCategory.allCases) { category in
                         Picker(selection: Binding(
                             get: {

@@ -9,12 +9,27 @@
 
 import Foundation
 import NookTabsCore
+import NookUI
 import NookWeb
 
 enum AlborSettingsTab {
     static let url = URL(string: "about:blank#albor-settings")!
 
     static func isSettings(_ url: URL?) -> Bool { url?.absoluteString.hasPrefix("about:blank#albor-settings") ?? false }
+
+    /// Opens Settings at a page, and when `rowTitle` is given scrolls to that row and lights it up
+    /// (Albor AI's "Open in Settings"). A `pane` is a page inside the section.
+    @MainActor static func open(in window: BrowserWindowState?, tabs: TabsController, page: SettingsTabs, pane: AlborSettingsPane? = nil, rowTitle: String? = nil) {
+        show(page, pane: pane)
+        open(in: window, tabs: tabs)
+        if let rowTitle { AlborSettingsFocus.shared.request(rowTitle: rowTitle) }
+    }
+
+    /// Goes to a page of Settings where it is already open.
+    @MainActor static func show(_ page: SettingsTabs, pane: AlborSettingsPane? = nil) {
+        SettingsNavigation.shared.currentSettingsTab = page
+        if let pane { SettingsNavigation.shared.panes = [pane] }
+    }
 
     @MainActor static func open(in window: BrowserWindowState?, tabs: TabsController) {
         guard let window else { return }

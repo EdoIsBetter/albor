@@ -33,6 +33,14 @@ struct FaviconKeyCheck {
         }
         precondition(FaviconCache.shared.fileName("::1_8080") == "__1_8080.png")
         precondition(FaviconCache.shared.fileName("example.com") == "example.com.png")
+        // Albor (19 Dec 2026): pages of one host keep their own icon.
+        let slides = FaviconCache.pageKey(for: URL(string: "https://docs.google.com/presentation/d/1/edit#slide=2")!)
+        let docs = FaviconCache.pageKey(for: URL(string: "https://docs.google.com/document/d/1/edit?usp=x")!)
+        precondition(slides == "docs.google.com/presentation/d/1/edit", slides ?? "nil")
+        precondition(docs == "docs.google.com/document/d/1/edit", docs ?? "nil")
+        precondition(FaviconCache.pageKey(for: URL(string: "https://h:8080")!) == "h_8080/")
+        precondition(FaviconCache.iconKey(for: URL(string: "https://a/x.png")!) == FaviconCache.iconKey(for: URL(string: "https://a/x.png")!))
+        precondition(FaviconCache.iconKey(for: URL(string: "https://a/x.png")!) != FaviconCache.iconKey(for: URL(string: "https://a/y.png")!))
         print("FaviconKeyCheck ok")
     }
 }

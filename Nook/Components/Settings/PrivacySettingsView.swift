@@ -11,13 +11,13 @@ import WebKit
 
 import NookDesign
 import NookSettings
+import NookUI
 import NookWeb
 
+/// Settings › Privacy › Cookies and site data. The section itself is AlborPrivacySections.
 struct PrivacySettingsView: View {
-    @AppStorage(AlborNavigationPolicy.httpsKey) private var httpsOnly = false
     @EnvironmentObject var browserManager: BrowserManager
-    @Environment(\.nookSettings) var nookSettings
-    @Environment(\.showSettingsSubPane) private var showSettingsSubPane
+    @Environment(\.alborOpenSettingsPane) private var openPane
     @ObservedObject var cookieManager: CookieManager
     @ObservedObject var cacheManager: CacheManager
     @State private var isClearing = false
@@ -28,113 +28,16 @@ struct PrivacySettingsView: View {
     }
 
     var body: some View {
-        @Bindable var settings = nookSettings
-
         Form {
-            Section("Tracking") {
-                scopePicker(
-                    "Enhanced fingerprinting protection",
-                    detail: "Makes it harder for websites to recognize your Mac and follow you around the web. If a site breaks, turn it off in Site Controls until you leave that site.",
-                    selection: $settings.enhancedFingerprintingProtection
-                )
-                scopePicker(
-                    "Remove tracking from links",
-                    detail: "Removes tracking added to links, so advertisers can't see which link brought you to a site.",
-                    selection: $settings.removeTrackingFromLinks
-                )
-                .onChange(of: nookSettings.removeTrackingFromLinks) {
-                    browserManager.contentBlockerManager.prepareLinkCleaning()
-                }
-            }
-
-            Section("Security") {
-                settingToggle(
-                    "Warn before opening a site over HTTP",
-                    detail: "Albor tries HTTPS first on public sites. Ask before using unencrypted HTTP, including on local networks.",
-                    isOn: $settings.warnBeforeHTTP
-                )
-                settingToggle(
-                    "HTTPS only",
-                    detail: "Always use a secure connection, and ask before opening a site that doesn't have one. Doesn't apply to local addresses, like your router.",
-                    isOn: $httpsOnly
-                )
-            }
-
-            Section("History") {
-                settingToggle(
-                    "Search page text in history",
-                    detail: "Saves the text of pages you visit on this Mac so history search can find them. Private windows, pages with a password field, and pages that ask not to be stored are skipped.",
-                    isOn: $settings.searchPageTextInHistory
-                )
-                .onChange(of: nookSettings.searchPageTextInHistory) { _, enabled in
-                    if !enabled { browserManager.historyManager.erasePageText() }
-                }
-            }
-
             Section {
                 cookiesRow
                 cacheRow
-                LabeledContent("Browsing history") {
-                    Button("Clear History") {
-                        clearBrowsingHistory()
-                    }
-                }
-            } header: {
-                HStack(spacing: NookDesign.Spacing.md) {
-                    Text("Website Data")
-                    if isClearing {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
-                }
             }
         }
-        .formStyle(.grouped)
-        .onAppear {
-            Task {
-                await cookieManager.loadCookies()
-                await cacheManager.loadCacheData()
-            }
-        }
-    }
-
-    private func settingToggle(_ title: String, detail: String, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            settingLabel(title, detail: detail)
-        }
-    }
-
-    private func scopePicker(_ title: String, detail: String, selection: Binding<ProtectionScope>) -> some View {
-        LabeledContent {
-            // Hidden copies hold the widest option's width, so the text beside it doesn't reflow.
-            ZStack(alignment: .trailing) {
-                ForEach(ProtectionScope.allCases) { scope in
-                    scopeMenu(title, selection: .constant(scope))
-                        .hidden()
-                }
-                scopeMenu(title, selection: selection)
-            }
-            .fixedSize()
-        } label: {
-            settingLabel(title, detail: detail)
-        }
-    }
-
-    private func scopeMenu(_ title: String, selection: Binding<ProtectionScope>) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(ProtectionScope.allCases) { scope in
-                Text(scope.displayName).tag(scope)
-            }
-        }
-        .labelsHidden()
-    }
-
-    private func settingLabel(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xxs) {
-            Text(title)
-            Text(detail)
-                .font(NookDesign.Font.caption)
-                .foregroundStyle(.secondary)
+        .alborSettingsForm()
+        .task {
+            await cookieManager.loadCookies()
+            await cacheManager.loadCacheData()
         }
     }
 
@@ -223,7 +126,7 @@ struct PrivacySettingsView: View {
         _ title: String,
         count: String,
         stats: [DataStat],
-        manage: SettingsSubPane,
+        manage: AlborSettingsPane,
         @ViewBuilder clearItems: () -> ClearItems
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: NookDesign.Spacing.md) {
@@ -253,7 +156,7 @@ struct PrivacySettingsView: View {
                 .fixedSize()
                 .disabled(isClearing)
             Button {
-                showSettingsSubPane(manage)
+                openPane(manage)
             } label: {
                 Image(systemName: "chevron.right")
             }
@@ -264,7 +167,7 @@ struct PrivacySettingsView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            showSettingsSubPane(manage)
+            openPane(manage)
         }
     }
 
@@ -301,10 +204,6 @@ struct PrivacySettingsView: View {
         }
     }
     
-    private func clearBrowsingHistory() {
-        browserManager.historyManager.clearHistory()
-    }
-
     /// Tabs use one store per space; Peek and the base config have used the default.
     @MainActor
     private func removeWebsiteData(ofTypes dataTypes: Set<String>) async {

@@ -9,7 +9,6 @@ import os
 import SwiftUI
 import WebKit
 
-import NookBlocker
 import NookDesign
 import NookSettings
 import NookWeb
@@ -20,8 +19,6 @@ struct ExtensionLibraryView: View {
     let windowState: BrowserWindowState
     let settings: NookSettingsService
     let onDismiss: () -> Void
-    let onShowMoreMenu: () -> Void
-
 
     private let logger = Logger(subsystem: "com.nook.browser", category: "ExtensionLibrary")
 
@@ -47,7 +44,7 @@ struct ExtensionLibraryView: View {
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             actionTiles
             extensionsSection
-            settingsSection
+            if currentHost != nil { settingsSection }
             Rectangle().fill(NookDesign.Surface.hairline).frame(height: 1)
             footer
         }
@@ -71,7 +68,7 @@ struct ExtensionLibraryView: View {
                     ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                 }
             } label: {
-                ActionTileLabel(systemImage: "square.and.arrow.up")
+                ActionTileLabel(icon: .share)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -83,7 +80,7 @@ struct ExtensionLibraryView: View {
                 browserManager.openBoostPanel(in: windowState)
                 onDismiss()
             } label: {
-                ActionTileLabel(systemImage: "paintbrush.pointed")
+                ActionTileLabel(icon: .paintbrush)
             }
             .buttonStyle(ActionTileStyle())
             .alborHelp("Boost")
@@ -93,7 +90,7 @@ struct ExtensionLibraryView: View {
                 onDismiss()
                 withAnimation(NookDesign.Motion.spring) { windowState.isPortraitCaptureVisible = true }
             } label: {
-                ActionTileLabel(systemImage: "camera")
+                ActionTileLabel(icon: .camera)
             }
             .buttonStyle(ActionTileStyle())
             .alborHelp("Capture")
@@ -125,7 +122,7 @@ struct ExtensionLibraryView: View {
                     )
                 }
                 Button(action: openWebStore) {
-                    ActionTileLabel(systemImage: "plus", compact: true)
+                    ActionTileLabel(icon: .plus, compact: true)
                 }
                 .buttonStyle(ActionTileStyle())
                 .alborHelp("Add Extension…")
@@ -135,120 +132,31 @@ struct ExtensionLibraryView: View {
         .onHover { hoverExtensions = $0 }
     }
 
-    // MARK: - Settings
+    // MARK: - Developer Mode
 
-    @State private var contentBlockerEnabled: Bool = true
     @State private var hoverExtensions = false
-    @State private var hoverSettings = false
 
-    private var settingsSection: some View {
-        VStack(alignment: .leading, spacing: NookDesign.Spacing.xs) {
-            HoverRevealHeader(title: "Settings", action: "More", shown: hoverSettings, onAction: onShowMoreMenu)
-                .padding(.bottom, NookDesign.Spacing.xxs)
-
-            if let host = currentHost {
-                SiteSettingRow(
-                    icon: "shield.lefthalf.filled",
-                    title: "Content Blocker",
-                    subtitle: contentBlockerEnabled ? "On" : "Off for this site",
-                    isOn: contentBlockerEnabled
-                ) {
-                    contentBlockerEnabled.toggle()
-                    browserManager.contentBlockerManager.allowDomain(host, allowed: !contentBlockerEnabled)
-                }
-                .onAppear { contentBlockerEnabled = !browserManager.contentBlockerManager.isDomainAllowed(host) }
-                .onChange(of: currentHost) { _, newHost in
-                    if let newHost { contentBlockerEnabled = !browserManager.contentBlockerManager.isDomainAllowed(newHost) }
-                }
-
-                if let tab = currentTab, tab.enhancedFingerprintingProtectionApplies {
-                    SiteSettingRow(
-                        icon: "hand.raised.fill",
-                        title: "Fingerprinting Protection",
-                        subtitle: tab.usesEnhancedFingerprintingProtection ? "Enhanced" : "Standard until you leave this site",
-                        isOn: tab.usesEnhancedFingerprintingProtection
-                    ) {
-                        if tab.usesEnhancedFingerprintingProtection {
-                            tab.reloadWithoutEnhancedFingerprintingProtection()
-                        } else {
-                            tab.reloadWithEnhancedFingerprintingProtection()
-                        }
-                    }
-                }
-
-                let developer = settings.isDeveloperSite(host)
-                SiteSettingRow(
-                    icon: "hammer.fill",
-                    title: "Developer Mode",
-                    subtitle: developer ? "On" : "Off",
-                    isOn: developer
-                ) {
-                    withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
-                }
-            }
-
+    @ViewBuilder private var settingsSection: some View {
+        if let host = currentHost {
+            let developer = settings.isDeveloperSite(host)
             SiteSettingRow(
-                icon: "pip",
-                title: "Automatic Picture-in-Picture",
-                subtitle: settings.autoPictureInPicture ? "Allowed" : "Off",
-                isOn: settings.autoPictureInPicture
+                icon: .hammer,
+                title: "Developer Mode",
+                subtitle: developer ? "On" : "Off",
+                isOn: developer
             ) {
-                settings.autoPictureInPicture.toggle()
+                withAnimation(NookDesign.Motion.spring) { settings.setDeveloperSite(host, on: !developer) }
             }
-
-            if currentTab != nil {
-                SiteSettingRow(
-                    icon: "plus.magnifyingglass",
-                    title: "Zoom",
-                    subtitle: "\(browserManager.zoomManager.currentZoomPercentage)%",
-                    isOn: browserManager.zoomManager.currentZoomPercentage != 100,
-                    action: nil
-                ) {
-                    HStack(spacing: NookDesign.Spacing.xxs) {
-                        Button("Zoom Out", systemImage: "minus", action: zoomOut)
-                        Button("Zoom In", systemImage: "plus", action: zoomIn)
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton + NookDesign.Spacing.xs))
-                }
-            }
-
-            // Albor (owner, 15 Dec 2026): under Zoom, the way into permissions, cookies and site data.
-            Button(action: onShowMoreMenu) {
-                Label("All Site Settings", systemImage: "slider.horizontal.3")
-                    .font(NookDesign.Font.body)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: NookDesign.Size.row)
-                    .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                    .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, NookDesign.Spacing.xs)
         }
-        .contentShape(Rectangle())
-        .onHover { hoverSettings = $0 }
     }
 
     // MARK: - Footer
 
     private var footer: some View {
-        let secure = currentTab?.url.scheme == "https"
-        return HStack {
-            Label(secure ? "Secure" : "Not Secure", systemImage: secure ? "lock.fill" : "lock.open.fill")
-                .font(NookDesign.Font.body)
-                .padding(.horizontal, NookDesign.Spacing.md)
-                .frame(height: NookDesign.Size.row)
-                .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.md))
-                .alborHelp(currentHost ?? "")
-
+        HStack {
             Spacer()
 
             Menu {
-                Button("Clear Cache") { clear(cache: true) }
-                    .disabled(currentHost == nil)
-                Button("Clear Cookies") { clear(cache: false) }
-                    .disabled(currentHost == nil)
-                Divider()
                 Button("Manage Boosts…") {
                     browserManager.openSettings(tab: .tweaks)
                     onDismiss()
@@ -264,11 +172,8 @@ struct ExtensionLibraryView: View {
                     onDismiss()
                 }
                 Button("Add Extension…", action: openWebStore)
-                Divider()
-                Button("All Site Settings…", action: onShowMoreMenu)
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
+                Color.clear.frame(width: NookDesign.Size.spaceIcon, height: NookDesign.Size.spaceIcon)
                     .frame(width: NookDesign.Size.iconButton + NookDesign.Spacing.xs,
                            height: NookDesign.Size.iconButton + NookDesign.Spacing.xs)
                     .background(NookDesign.Surface.fillPressed, in: Circle())
@@ -278,6 +183,8 @@ struct ExtensionLibraryView: View {
             .menuIndicator(.hidden)
             .buttonStyle(.plain)
             .fixedSize()
+            // Albor: live icon over the Menu (its label is drawn as a still image)
+            .alborMenuIcon { AlborIcon(.more, size: NookDesign.Size.spaceIcon) }
             .alborHelp("More")
         }
     }
@@ -286,30 +193,6 @@ struct ExtensionLibraryView: View {
     private func openWebStore() {
         browserManager.tabs.open(url: ExtensionStore.chromeWebStoreURL, in: windowState, placement: .newTab)
         onDismiss()
-    }
-
-    private func clear(cache: Bool) {
-        guard let host = currentHost else { return }
-        Task {
-            if cache {
-                await browserManager.cacheManager.clearCacheForDomain(host)
-            } else {
-                await browserManager.cookieManager.deleteCookiesForDomain(host)
-            }
-        }
-        onDismiss()
-    }
-
-    // MARK: - Zoom Helpers
-
-    private func zoomIn() {
-        guard let tab = currentTab, let webView = tab.webView else { return }
-        browserManager.zoomManager.zoomIn(for: webView)
-    }
-
-    private func zoomOut() {
-        guard let tab = currentTab, let webView = tab.webView else { return }
-        browserManager.zoomManager.zoomOut(for: webView)
     }
 }
 
@@ -342,13 +225,11 @@ private struct ActionTileStyle: ButtonStyle {
 }
 
 private struct ActionTileLabel: View {
-    let systemImage: String
+    let icon: AlborIconName
     var compact = false
 
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: compact ? NookDesign.Size.spaceIcon : NookDesign.Size.spaceIcon + 4, weight: .regular))
-            .contentTransition(.symbolEffect(.replace))
+        AlborIcon(icon, size: compact ? NookDesign.Size.spaceIcon : NookDesign.Size.spaceIcon + 4)
             .frame(maxWidth: .infinity)
             .frame(height: NookDesign.Size.essentialsTile)
     }
@@ -364,7 +245,7 @@ private struct MuteButton: View {
         Button {
             tab?.toggleMute()
         } label: {
-            ActionTileLabel(systemImage: muted ? "speaker.slash" : "speaker.wave.2")
+            ActionTileLabel(icon: muted ? .volumeOff : .volume)
         }
         .buttonStyle(ActionTileStyle())
         .alborHelp(muted ? "Unmute" : "Mute")
@@ -420,8 +301,7 @@ private struct ExtensionGridItem: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if isPinned {
-                    Image(systemName: "pin.fill")
-                        .font(NookDesign.Font.micro)
+                    AlborIcon(.pin, size: 10, filled: true)
                         .foregroundStyle(.secondary)
                         .padding(NookDesign.Spacing.xs)
                 }
@@ -473,22 +353,20 @@ private struct ExtensionGridItem: View {
 // MARK: - Site Setting Row
 
 /// Arc's settings row: a round icon, white when the setting is on, a title and its state.
-/// Tapping the row flips it; a row with its own controls passes `action: nil`.
-private struct SiteSettingRow<Trailing: View>: View {
-    let icon: String
+/// Tapping the row flips it.
+private struct SiteSettingRow: View {
+    let icon: AlborIconName
     let title: String
     let subtitle: String
     let isOn: Bool
-    let action: (() -> Void)?
-    @ViewBuilder let trailing: () -> Trailing
+    let action: () -> Void
 
     @State private var isHovering = false
     private let iconSize: CGFloat = 32
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
+            AlborIcon(icon, size: NookDesign.Size.spaceIcon)
                 // On reads as a filled key in either appearance: primary fill, glyph knocked out.
                 .foregroundStyle(isOn ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
                 .frame(width: iconSize, height: iconSize)
@@ -504,23 +382,16 @@ private struct SiteSettingRow<Trailing: View>: View {
                     .contentTransition(.opacity)
             }
             Spacer(minLength: 0)
-            trailing()
         }
         .padding(.horizontal, NookDesign.Spacing.xs)
         .padding(.vertical, NookDesign.Spacing.xs)
-        .background(isHovering && action != nil ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
+        .background(isHovering ? NookDesign.Surface.fill : .clear, in: NookDesign.Radius.shape(NookDesign.Radius.md))
         .contentShape(NookDesign.Radius.shape(NookDesign.Radius.md))
         .onHoverTracking { isHovering = $0 }
-        .onTapGesture { withAnimation(NookDesign.Motion.quick) { action?() } }
+        .onTapGesture { withAnimation(NookDesign.Motion.quick) { action() } }
         .animation(NookDesign.Motion.quick, value: isOn)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(action == nil ? [] : .isButton)
-    }
-}
-
-extension SiteSettingRow where Trailing == EmptyView {
-    init(icon: String, title: String, subtitle: String, isOn: Bool, action: @escaping () -> Void) {
-        self.init(icon: icon, title: title, subtitle: subtitle, isOn: isOn, action: action) { EmptyView() }
+        .accessibilityAddTraits(.isButton)
     }
 }
 

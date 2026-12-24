@@ -161,6 +161,9 @@ extension PageSession: WKNavigationDelegate {
         if AlborFormsState.shared.picker?.webView === webView { AlborFormsState.shared.dismissPicker() }
         #endif
         loadingState = .didStartProvisionalNavigation
+        #if os(macOS)
+        refreshWarningState()   // Albor: WebKit may put its warning up while this load waits
+        #endif
         blockedURL = nil
         // A refresh or redirect the page under the error page starts leaves it up until that commits.
         if nookBeganNavigation { loadError = nil }
@@ -424,7 +427,10 @@ extension PageSession: WKNavigationDelegate {
         // A newer load (WebKit's HTTP fallback, a typed address) still running owns the page.
         // A failure with no error page (a cancel) leaves one that is already up.
         if !webView.isLoading {
-            if let failure = PageLoadError(error: error, attempted: attempted) { loadError = failure }
+            // Albor: leaving WebKit's warning with Go Back (its own or the toolbar's) fails the
+            // waiting load with the original error; the page under it is what shows, no error.
+            if leftWarning || isShowingWarning { leftWarning = false; isShowingWarning = false }
+            else if let failure = PageLoadError(error: error, attempted: attempted) { loadError = failure }
             nookBeganNavigation = false
             browserInitiatedLoopbackTarget = nil
         }
@@ -587,7 +593,7 @@ extension PageSession: WKNavigationDelegate {
             return
         }
         if let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
-           !WKWebView.handlesURLScheme(scheme), scheme != "webkit-extension", scheme != "safari-web-extension"
+           !WKWebView.handlesURLScheme(scheme), scheme != "webkit-extension", scheme != "chrome-extension", scheme != "safari-web-extension"
         {
             decisionHandler(.cancel)
             let clicked = navigationAction.nookIsUserInitiated && navigationAction.navigationType == .linkActivated

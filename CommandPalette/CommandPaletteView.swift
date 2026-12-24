@@ -133,7 +133,7 @@ struct CommandPaletteView: View {
 
     /// Albor Smart Search: the answer to a sum or a unit conversion that was typed, if it is one.
     private var quickAnswer: AlborQuickAnswer? {
-        guard activeSiteSearch == nil, !commandPalette.alborAskMode else { return nil }
+        guard activeSiteSearch == nil else { return nil }
         return AlborQuickAnswer.answer(for: userTypedText)
     }
 
@@ -311,10 +311,9 @@ struct CommandPaletteView: View {
                                     // The field's own icon, where it was.
                                     AlborIcon(.search, size: 15).foregroundStyle(.secondary)
                                 } else {
-                                    Image(systemName: leadingIconName)
+                                    AlborIcon(leadingIconName, size: 15)
                                     .id(leadingIconName)
                                     .transition(.blur(intensity: 2, scale: 0.6).animation(NookDesign.Motion.standard))
-                                    .font(NookDesign.Font.bodyRegular)
                                     .foregroundStyle(Color.primary)
                                     .frame(width: 15)
                                 }
@@ -335,9 +334,7 @@ struct CommandPaletteView: View {
 
                                 ZStack(alignment: .trailing) {
                                     TextField(
-                                        AlborRamble.shared.placeholder(commandPalette.alborAskMode
-                                            ? "Ask Albor anything…"
-                                            : activeSiteSearch != nil
+                                        AlborRamble.shared.placeholder(activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
                                             : isInline ? "Search or enter address" : "Search or enter URL..."),
                                         text: $text
@@ -465,10 +462,10 @@ struct CommandPaletteView: View {
                                 }
 
                                 // Owner, 16 Dec 2026: Ramble, talk instead of typing.
-                                AlborMicButton(surface: commandPalette.alborAskMode ? .ask : .search) { spoken in
-                                    text += (text.isEmpty || text.hasSuffix(" ") ? "" : " ") + spoken
+                                AlborMicButton(surface: .search) { spoken in
+                                    text += AlborRambleRules.fitted(spoken, after: text)
                                 }
-                                .rambleSurface(commandPalette.alborAskMode ? .ask : .search)
+                                .rambleSurface(.search)
                             }
                             .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
                             .padding(.vertical, isInline ? 0 : 8)
@@ -505,11 +502,8 @@ struct CommandPaletteView: View {
                                 .padding(.horizontal, isInline ? 6 : 0)
                             }
 
-                            // Albor: Dia's footer: Ask Albor AI (a toggle) and Go.
-                            AlborPaletteFooter(askMode: Bindable(commandPalette).alborAskMode, onGo: handleReturn, onNeedsAgent: {
-                                commandPalette.close()
-                                withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
-                            })
+                            // Albor: Dia's footer: Go.
+                            AlborPaletteFooter(onGo: handleReturn)
                                 .padding(.horizontal, isInline ? 8 : 0)
                         }
                         .padding(isInline ? EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0) : EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
@@ -682,8 +676,7 @@ struct CommandPaletteView: View {
             if let label = suggestion.label {
                 // Albor Smart Search: a bookmark (star) or a quick site search, with its site.
                 HStack(spacing: 12) {
-                    Image(systemName: suggestion.icon ?? "link")
-                        .font(.system(size: 13))
+                    AlborIcon(suggestion.isBookmark ? .star : (suggestion.icon == nil ? .link : .search), size: 14, filled: suggestion.isBookmark)
                         .foregroundStyle(suggestion.isBookmark ? NookDesign.Surface.dawn : Color.secondary)
                         .frame(width: 24, height: 24)
                     Text(label).font(NookDesign.Font.label).lineLimit(1)
@@ -700,7 +693,7 @@ struct CommandPaletteView: View {
             case .search where isLookup:
                 HStack(spacing: NookDesign.Spacing.md) {
                     GenericSuggestionItem(
-                        icon: Image(systemName: "sparkle.magnifyingglass"),
+                        icon: .sparkle,
                         text: suggestion.text,
                         isSelected: isSelected
                     )
@@ -712,13 +705,13 @@ struct CommandPaletteView: View {
                 HistorySuggestionItem(entry: entry, isSelected: isSelected)
             case .url:
                 GenericSuggestionItem(
-                    icon: Image(systemName: "link"),
+                    icon: .link,
                     text: suggestion.text,
                     isSelected: isSelected
                 )
             case .search:
                 GenericSuggestionItem(
-                    icon: Image(systemName: suggestion.isPast ? "clock.arrow.circlepath" : "magnifyingglass"),
+                    icon: suggestion.isPast ? .clock : .search,
                     text: suggestion.text,
                     isSelected: isSelected
                 )
@@ -728,10 +721,6 @@ struct CommandPaletteView: View {
     }
 
     private func handleReturn() {
-        if AlborFeatures.askAlbor, commandPalette.alborAskMode {
-            alborAsk(text)
-            return
-        }
         // Albor: a command word alone goes there (Search's address bar commands).
         if selectedSuggestionIndex < 0, alborCommand(text) { return }
         if let site = activeSiteSearch {
@@ -912,27 +901,11 @@ struct CommandPaletteView: View {
         return true
     }
 
-    /// Albor: sends the question to Albor AI in the side panel (Dia's Ask), or leaves it in the
-    /// chat field when no assistant is set up yet.
-    private func alborAsk(_ question: String) {
-        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty else { return }
-        commandPalette.close()
-        // Albor (28 Nov 2026): answers open as a full page in the page card, not the side panel.
-        withAnimation(NookDesign.Motion.standard) { AlborWindowUI.of(windowState.id).askOpen = true }
-        if AlborAgent.isConnected {
-            Task { await aiService.sendMessage(question, windowState: windowState, useAgent: true) }
-        } else {
-            windowState.agentDraft = question
-        }
-    }
-
     /// Globe once Return would navigate, which includes the case where only the inline
     /// completion makes it a URL.
-    private var leadingIconName: String {
-        if commandPalette.alborAskMode { return "sparkle" }   // Albor: Ask mode
-        guard activeSiteSearch == nil else { return "magnifyingglass" }
-        return isLikelyURL(text) || autofillTarget != nil ? "globe" : "magnifyingglass"
+    private var leadingIconName: AlborIconName {
+        guard activeSiteSearch == nil else { return .search }
+        return isLikelyURL(text) || autofillTarget != nil ? .globe : .search
     }
 
     /// Host that what was typed completes to, while it still prefixes it.
@@ -1005,7 +978,7 @@ enum AlborInlineField {
     static let spacing: CGFloat = NookDesign.Spacing.md
 }
 
-/// The palette's surface: thick glass as a floating panel, or the field's own soft control look
+/// The palette's surface: Liquid Glass as a floating panel (owner, 24 Dec 2026; was frosted), or the field's own soft control look
 /// (opaque, the space colour's hairline) with a lift once it has grown.
 private struct AlborPaletteSurface: ViewModifier {
     let inline: Bool
@@ -1023,7 +996,7 @@ private struct AlborPaletteSurface: ViewModifier {
                 }
                 .clipShape(shape)
         } else {
-            content.nookFloatingSurface(in: NookDesign.Radius.shape(radius), thick: true)  // Albor: thick glass
+            content.nookFloatingSurface(in: NookDesign.Radius.shape(radius))
         }
     }
 }

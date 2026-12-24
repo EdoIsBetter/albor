@@ -30,7 +30,7 @@ struct SidebarMenuBookmarksTab: View {
     /// The spaces whose bookmarks show: this one, or every space when merged.
     private var spaces: [SpaceRecord] {
         let all = browserManager.tabs.orderedSpaces.filter { !$0.isAgent }
-        guard merged else { return all.filter { $0.id == windowState.spaceID } }
+        guard merged else { return all.filter { $0.id == windowState.bookmarkSpaceID } }
         return all
     }
 
@@ -38,7 +38,7 @@ struct SidebarMenuBookmarksTab: View {
         ScrollView {
             LazyVStack(spacing: NookDesign.Spacing.rowGap) {
                 if !text.trimmingCharacters(in: .whitespaces).isEmpty {
-                    let hits = store.search(text, in: windowState.spaceID, limit: 200)
+                    let hits = store.search(text, in: windowState.bookmarkSpaceID, limit: 200)
                     if hits.isEmpty { empty("No bookmarks match.") }
                     ForEach(hits) { mark in
                         BookmarkRow(mark: mark, depth: 0, subtitle: subtitle(for: mark), expanded: $expanded, open: open)
@@ -50,7 +50,7 @@ struct SidebarMenuBookmarksTab: View {
                         SpaceFolderRow(space: space, expanded: $expanded)
                         if expanded.contains(space.id) { tree(nil, in: space.id, depth: 1) }
                     }
-                } else if let space = windowState.spaceID {
+                } else if let space = windowState.bookmarkSpaceID {
                     tree(nil, in: space, depth: 0)
                 }
             }
@@ -65,11 +65,11 @@ struct SidebarMenuBookmarksTab: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(NookIconButtonStyleAlbor())
                     .help("New Folder")
-                    .disabled(windowState.spaceID == nil)
+                    .disabled(windowState.bookmarkSpaceID == nil)
             }
             .padding(NookDesign.Spacing.md)
         }
-        .onAppear { if merged, let id = windowState.spaceID { expanded.insert(id) } }
+        .onAppear { if merged, let id = windowState.bookmarkSpaceID { expanded.insert(id) } }
     }
 
     /// A folder's children, folders open below themselves.
@@ -107,7 +107,7 @@ struct SidebarMenuBookmarksTab: View {
     }
 
     private func newFolder() {
-        guard let space = windowState.spaceID,
+        guard let space = windowState.bookmarkSpaceID,
               let name = AlborBookmarkPrompt.ask(title: "New Folder", value: "New Folder") else { return }
         store.addFolder(title: name, in: space)
     }
@@ -122,8 +122,7 @@ private struct SpaceFolderRow: View {
     var body: some View {
         let open = expanded.contains(space.id)
         HStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+            AlborIcon(.forward, size: 12)
                 .rotationEffect(.degrees(open ? 90 : 0))
                 .foregroundStyle(.secondary)
                 .frame(width: 10)
@@ -165,8 +164,7 @@ private struct BookmarkRow: View {
         let isOpen = expanded.contains(mark.id)
         HStack(spacing: NookDesign.Spacing.md) {
             if mark.isFolder {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                AlborIcon(.forward, size: 12)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .foregroundStyle(.secondary)
                     .frame(width: 10)

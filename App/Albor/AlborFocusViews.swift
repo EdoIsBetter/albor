@@ -91,7 +91,7 @@ struct AlborFocusChip: View {
                             .font(NookDesign.Font.secondary.weight(.semibold).monospacedDigit())
                             .foregroundStyle(focus.isPaused ? .secondary : .primary)
                         if focus.isPaused {
-                            Image(systemName: "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
+                            AlborIcon(.pause, size: 9, filled: true).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -162,7 +162,7 @@ struct AlborFocusPopover: View {
                     .frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(focus.timeLabel)
-                        .font(.system(size: 40, weight: .light, design: .rounded).monospacedDigit())
+                        .font(.system(size: 40, weight: .regular, design: .rounded).monospacedDigit())   // Albor (owner, 19 Dec 2026, Apple: no Light weights at small sizes): Regular at 40 pt and under
                         .contentTransition(.numericText(countsDown: true))
                     Text("\(focus.phaseTitle) · \(focus.detail)")
                         .font(NookDesign.Font.secondary)
@@ -172,13 +172,13 @@ struct AlborFocusPopover: View {
             }
 
             LazyVGrid(columns: columns, spacing: NookDesign.Spacing.sm) {
-                Button { focus.reset() } label: { AlborActionTileLabel(systemImage: "arrow.counterclockwise") }
+                Button { focus.reset() } label: { AlborActionTileLabel(icon: .rotateCcw) }
                     .buttonStyle(AlborActionTileStyle()).alborHelp("Start this one again")
-                Button { focus.toggle() } label: { AlborActionTileLabel(systemImage: focus.isPaused ? "play.fill" : "pause.fill") }
+                Button { focus.toggle() } label: { AlborActionTileLabel(icon: focus.isPaused ? .play : .pause) }
                     .buttonStyle(AlborActionTileStyle()).alborHelp(focus.isWaiting ? "Start \(focus.phaseTitle.lowercased())" : focus.isPaused ? "Resume" : "Pause")
-                Button { focus.skip() } label: { AlborActionTileLabel(systemImage: "forward.end") }
+                Button { focus.skip() } label: { AlborActionTileLabel(icon: .skipForward) }
                     .buttonStyle(AlborActionTileStyle()).alborHelp(focus.phase.isBreak ? "Skip the break" : "Skip to the break")
-                Button { focus.isFloating.toggle() } label: { AlborActionTileLabel(systemImage: focus.isFloating ? "pip.exit" : "pip.enter") }
+                Button { focus.isFloating.toggle() } label: { AlborActionTileLabel(icon: focus.isFloating ? .pipExit : .pip) }
                     .buttonStyle(AlborActionTileStyle()).alborHelp(focus.isFloating ? "Stop floating" : "Float the timer above every app")
             }
 
@@ -186,20 +186,20 @@ struct AlborFocusPopover: View {
                 Text("Settings")
                     .font(NookDesign.Font.title)
                     .padding(.bottom, NookDesign.Spacing.xxs)
-                AlborSettingRow(icon: "repeat", title: "Start the next one by itself", subtitle: autoStart ? "On" : "Off", isOn: autoStart) {
+                AlborSettingRow(icon: .repeatAll, title: "Start the next one by itself", subtitle: autoStart ? "On" : "Off", isOn: autoStart) {
                     autoStart.toggle()
                 }
-                AlborSettingRow(icon: "moon.fill", title: "Quiet sites",
+                AlborSettingRow(icon: .moon, title: "Quiet sites",
                                 subtitle: quiet ? "On · \(AlborFocus.shared.quietHosts.count) sites" : "Off", isOn: quiet) {
                     quiet.toggle()
                     AlborFocus.shared.updateGate()
                 }
                 let mode = AlborFocusGlowMode(rawValue: glow) ?? .screen
-                AlborSettingRow(icon: "sun.max.fill", title: "Glow at the end", subtitle: mode.title, isOn: mode != .off) {
+                AlborSettingRow(icon: .sun, title: "Glow at the end", subtitle: mode.title, isOn: mode != .off) {
                     let all = AlborFocusGlowMode.allCases
                     glow = all[(all.firstIndex(of: mode)! + 1) % all.count].rawValue
                 }
-                AlborSettingRow(icon: sound ? "bell.fill" : "bell.slash.fill", title: "Sound and notification", subtitle: sound ? "On" : "Off", isOn: sound) {
+                AlborSettingRow(icon: sound ? .bell : .bellOff, title: "Sound and notification", subtitle: sound ? "On" : "Off", isOn: sound) {
                     sound.toggle()
                 }
             }
@@ -208,7 +208,7 @@ struct AlborFocusPopover: View {
 
             HStack {
                 Button { focus.stop() } label: {
-                    Label("Stop", systemImage: "stop.fill")
+                    Label { Text("Stop") } icon: { AlborIcon(.stop, size: 12, filled: true) }
                         .font(NookDesign.Font.body)
                         .padding(.horizontal, NookDesign.Spacing.md)
                         .frame(height: NookDesign.Size.row)
@@ -225,8 +225,7 @@ struct AlborFocusPopover: View {
                     Divider()
                     Button("Start Over at Session 1") { focus.stop(); focus.start() }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
+                    Color.clear.frame(width: NookDesign.Size.spaceIcon, height: NookDesign.Size.spaceIcon)
                         .frame(width: NookDesign.Size.iconButton + NookDesign.Spacing.xs,
                                height: NookDesign.Size.iconButton + NookDesign.Spacing.xs)
                         .background(NookDesign.Surface.fillPressed, in: Circle())
@@ -236,6 +235,8 @@ struct AlborFocusPopover: View {
                 .menuIndicator(.hidden)
                 .buttonStyle(.plain)
                 .fixedSize()
+                // Albor: live icon over the Menu (its label is drawn as a still image)
+                .alborMenuIcon { AlborIcon(.more, size: NookDesign.Size.spaceIcon) }
                 .alborHelp("More")
             }
         }
@@ -296,19 +297,17 @@ struct AlborActionTileStyle: ButtonStyle {
 }
 
 struct AlborActionTileLabel: View {
-    let systemImage: String
+    let icon: AlborIconName
 
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: NookDesign.Size.spaceIcon + 4, weight: .regular))
-            .contentTransition(.symbolEffect(.replace))
+        AlborIcon(icon, size: NookDesign.Size.spaceIcon + 4, filled: icon == .play || icon == .pause)
             .frame(maxWidth: .infinity)
             .frame(height: NookDesign.Size.essentialsTile)
     }
 }
 
 struct AlborSettingRow: View {
-    let icon: String
+    let icon: AlborIconName
     let title: String
     let subtitle: String
     let isOn: Bool
@@ -319,12 +318,10 @@ struct AlborSettingRow: View {
 
     var body: some View {
         HStack(spacing: NookDesign.Spacing.md) {
-            Image(systemName: icon)
-                .font(.system(size: NookDesign.Size.spaceIcon, weight: .semibold))
+            AlborIcon(icon, size: NookDesign.Size.spaceIcon, filled: icon == .moon)
                 .foregroundStyle(isOn ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
                 .frame(width: iconSize, height: iconSize)
                 .background(isOn ? Color.primary : Color.primary.opacity(0.16), in: Circle())
-                .contentTransition(.symbolEffect(.replace))
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(NookDesign.Font.label)

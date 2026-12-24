@@ -240,10 +240,9 @@ final class ExtensionManager: NSObject, ObservableObject,
     ) {
         extensionContext.uniqueIdentifier = extensionId
 
-        // Use a host-safe, deterministic base URL derived from the persisted ID.
-        // Keep the built-in `webkit-extension` scheme to avoid custom-scheme assertions.
-        let host = "ext-" + extensionId.utf8.map { String(format: "%02x", $0) }.joined()
-        if let baseURL = URL(string: "webkit-extension://\(host)") {
+        // Albor: a Chrome extension is at chrome-extension://<id>/, as in Chrome (registered as an
+        // extension scheme in AlborExtensionOrigin.prepare). Others keep WebKit's ext-<hex> address.
+        if let baseURL = AlborExtensionOrigin.baseURL(for: extensionId) {
             extensionContext.baseURL = baseURL
             Self.logger.debug("Configured context identity id=\(extensionId, privacy: .public), baseURL=\(baseURL.absoluteString, privacy: .public)")
         } else {

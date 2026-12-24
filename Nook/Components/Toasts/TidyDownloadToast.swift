@@ -35,9 +35,9 @@ struct TidyDownloadToast: View {
                 }
             }
             HStack(spacing: NookDesign.Spacing.xxs) {
-                Button("Undo", systemImage: "arrow.uturn.backward") { downloads.undoTidy(download) }
+                Button { downloads.undoTidy(download) } label: { Label { Text("Undo") } icon: { AlborIcon(.undo, size: 13) } }
                     .help("Undo")
-                Button("Close", systemImage: "xmark") { downloads.dismissTidyToast() }
+                Button { downloads.dismissTidyToast() } label: { Label { Text("Close") } icon: { AlborIcon(.close, size: 13) } }
                     .help("Close")
             }
             .labelStyle(.iconOnly)

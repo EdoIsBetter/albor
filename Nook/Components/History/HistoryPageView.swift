@@ -318,11 +318,13 @@ private struct HistoryPageRow: View {
                 Divider()
                 Button("Remove from History", action: onDelete)
             } label: {
-                AlborIcon(.more)
+                Color.clear.frame(width: 16, height: 16)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(NookIconButtonStyle())
+            // Albor: live icon over the Menu (its label is drawn as a still image)
+            .alborMenuIcon { AlborIcon(.more) }
             .opacity(isHovered ? 1 : 0)
         }
         .padding(.horizontal, NookDesign.Spacing.lg)

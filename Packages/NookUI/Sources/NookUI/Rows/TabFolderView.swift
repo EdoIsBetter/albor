@@ -20,7 +20,9 @@ public struct TabFolderView: View {
 
     @State private var isHovering: Bool = false
     @Environment(\.alborCompactSidebar) private var compact
+    @Environment(\.alborTabsAcross) private var across
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.alborTitlesOverPage) private var overPage
     @State private var draftName: String = ""
     @FocusState private var nameFieldFocused: Bool
 
@@ -85,48 +87,47 @@ public struct TabFolderView: View {
                 } else {
                     Text(item.displayTitle)
                         .font(NookDesign.Tab.font)
-                        .fontWeight(.regular)
-                        .foregroundStyle(AlborInk.title(space: windowState.isIncognito ? nil : tabs.space(spaceID), draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: false))
+                        .fontWeight(.regular)   // Albor (owner, 19 Dec 2026): regular, like every tab title
+                        .foregroundStyle(AlborInk.title(space: windowState.isIncognito ? nil : tabs.space(spaceID), draft: windowState.spaceDraftTheme, dark: colorScheme == .dark, selected: false, overPage: overPage))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
 
-                Spacer(minLength: NookDesign.Spacing.xs)
+                // Albor: across the top the folder is as wide as its name.
+                if !across { Spacer(minLength: NookDesign.Spacing.xs) }
 
                 if let status = tabs.liveStatus[item.id] {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(NookDesign.Font.caption)
+                    AlborIcon(.triangleAlert, size: 13)
                         .foregroundStyle(.secondary)
                         .help(liveStatusHelp(status))
                 }
 
                 // Albor (polish, 12 Dec 2026): no child count; open/closed shows on hover.
-                if isHovering && !isRenaming {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: NookDesign.Size.rowGlyph - 1, weight: .semibold))
+                if isHovering && !isRenaming && !across {
+                    AlborIcon(.forward, size: NookDesign.Size.rowGlyph + 1)
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .animation(NookDesign.Motion.standard, value: isOpen)
                 }
 
-                if isHovering && !isRenaming {
+                if isHovering && !isRenaming && !across {
                     Menu {
                         folderMenu
                     } label: {
                         // Albor (owner, 12 Dec 2026): a plain ⋯ in the chevron's soft grey; the
                         // filled black circle was too dark next to it.
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: NookDesign.Size.rowGlyph, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                        Color.clear.frame(width: NookDesign.Size.rowGlyph + 3, height: NookDesign.Size.rowGlyph + 3)
                     }
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.rowButton, radius: NookDesign.Radius.sm))
+                    // Albor: live icon over the Menu (its label is drawn as a still image)
+                    .alborMenuIcon { AlborIcon(.more, size: NookDesign.Size.rowGlyph + 3).foregroundStyle(.tertiary) }
                 }
               }
             }
             .padding(.horizontal, NookDesign.Spacing.rowPadding)
             .frame(height: NookDesign.Tab.height)
             .help(compact ? item.displayTitle : "")
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .nookTabSurface(selected: isDropTarget, hovered: isHovering)
         }
         .buttonStyle(NookTabButtonStyle())
@@ -144,6 +145,17 @@ public struct TabFolderView: View {
         .onChange(of: nameFieldFocused) { _, focused in
             if isRenaming && !focused { commitRename() }
         }
+    }
+
+    /// Albor: its width in the top row, which hugs the name; past a tab's widest the name is cut.
+    public static func acrossWidth(_ item: Item, tabs: TabsController) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NookDesign.Tab.isRoomier ? 14 : 13)
+        let name = (item.displayTitle as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1
+        let gap = NookDesign.Spacing.md
+        let status = tabs.liveStatus[item.id] == nil ? 0 : gap + 13
+        // The name's end needs a little more air than the icon's side.
+        let width = NookDesign.Spacing.rowPadding * 2 + 16 + gap + name + status + NookDesign.Spacing.xs
+        return min(200, SidebarRenameState.shared.itemID == item.id ? max(140, width) : width)
     }
 
     private var folderMenu: some View {

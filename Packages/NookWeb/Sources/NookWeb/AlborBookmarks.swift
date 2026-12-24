@@ -145,16 +145,38 @@ public final class AlborBookmarkStore {
         save()
     }
 
-    /// Deletes a record and everything inside it (kept as tombstones for sync).
-    public func delete(_ id: UUID) {
+    /// Deletes a record and everything inside it (kept as tombstones for sync). Returns the ids it deleted,
+    /// so a caller can put them back with `restore`.
+    @discardableResult
+    public func delete(_ id: UUID) -> [UUID] {
         let now = Date()
-        for target in [id] + descendants(of: id) {
+        let targets = [id] + descendants(of: id)
+        for target in targets {
             guard var mark = records[target] else { continue }
             mark.deleted = true
             mark.modifiedAt = now
             records[target] = mark
         }
         save()
+        return targets
+    }
+
+    /// Puts back records `delete` removed (the tombstone is lifted; a newer change wins on the other Mac).
+    public func restore(_ ids: [UUID]) {
+        let now = Date()
+        for id in ids {
+            guard var mark = records[id], mark.deleted else { continue }
+            mark.deleted = false
+            mark.modifiedAt = now
+            records[id] = mark
+        }
+        save()
+    }
+
+    /// How many live links and folders sit inside a folder, at any depth.
+    public func contentCount(of id: UUID) -> (links: Int, folders: Int) {
+        let inside = descendants(of: id).compactMap { records[$0] }
+        return (inside.filter { !$0.isFolder }.count, inside.filter(\.isFolder).count)
     }
 
     // MARK: - Sync

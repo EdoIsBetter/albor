@@ -43,12 +43,12 @@ public struct AlborZenSpaceMark: View {
                 .saturation(1.4).brightness(0.1 * 0.25)   // filter: saturate(140%) brightness(110%)
                 .frame(width: Self.dot, height: Self.dot)
                 .opacity(showsIcon ? 0 : 1)
-                .animation(.easeInOut(duration: 0.15), value: showsIcon)
+                .animation(NookDesign.Motion.quick, value: showsIcon)
             glyph
                 .foregroundStyle(iconStyle)
                 .opacity(showsIcon ? 1 : 0)
                 .scaleEffect(showsIcon ? 1 : 0.001)
-                .animation(.easeInOut(duration: 0.15), value: showsIcon)
+                .animation(NookDesign.Motion.quick, value: showsIcon)
         }
         .grayscale(lit ? 0 : 1)
         .opacity(lit ? 1 : 0.7)

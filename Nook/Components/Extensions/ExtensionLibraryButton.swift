@@ -17,15 +17,17 @@ struct ExtensionLibraryButton: View {
 
     var body: some View {
         // Arc's site controls button; the panel springs out of it.
-        Button("Site Controls", systemImage: "slider.horizontal.3") {
-            withAnimation(.interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86))) {
+        Button {
+            withAnimation(NookDesign.Motion.panel) {
                 windowState.isExtensionLibraryVisible.toggle()
             }
+        } label: {
+            Label { Text("Site Controls") } icon: { AlborIcon(.wand, size: 14) }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: radius))
         .foregroundStyle(Color.primary)
-        .alborHelp("Site controls: permissions, extensions, tools")   // Albor
+        .alborHelp("Site controls: extensions, tools")   // Albor
         // The overlay in WindowView hangs off this frame.
         .anchorPreference(key: ExtensionLibraryAnchorKey.self, value: .bounds) { $0 }
     }

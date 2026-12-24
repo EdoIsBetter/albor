@@ -58,7 +58,7 @@ struct URLBarView: View {
         }
         .onChange(of: windowState.selectedItemID) { _, _ in cancelEditing() }
         .onChange(of: windowState.split) { _, split in
-            if let splitItemID, split?.leftItemID != splitItemID && split?.rightItemID != splitItemID {
+            if let splitItemID, split?.contains(splitItemID) != true {
                 cancelEditing()
             }
         }
@@ -165,8 +165,7 @@ struct URLBarView: View {
                         HStack(spacing: NookDesign.Spacing.xs) {
                             // HTTPS is the norm, so only a page that is not gets a mark.
                             if isInsecure(for: session) {
-                                Image(systemName: "lock.open.fill")
-                                    .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                                AlborIcon(.lockOpen, size: NookDesign.Size.rowGlyph)
                                     .foregroundStyle(.secondary)
                             }
                             // Two texts so a narrow sidebar cuts the path first and then the
@@ -196,8 +195,7 @@ struct URLBarView: View {
                         }
                     } else {
                         HStack(spacing: NookDesign.Spacing.xs) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: NookDesign.Size.rowGlyph, weight: .medium))
+                            AlborIcon(.search, size: NookDesign.Size.rowGlyph)
                                 .foregroundStyle(textColor)
                             Text("Search or Enter URL...")
                                 .font(NookDesign.Font.secondary)
@@ -226,8 +224,10 @@ struct URLBarView: View {
 
                 // Copy link button (show on hover when tab is selected)
                 if !isEditing, isHovering, let session {
-                    Button("Copy Link", systemImage: showCheckmark ? "checkmark" : "link") {
+                    Button {
                         copyURLToClipboard(session.url.absoluteString)
+                    } label: {
+                        Label { Text("Copy Link") } icon: { AlborIcon(showCheckmark ? .check : .link, size: 14) }
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(NookIconButtonStyle(size: NookDesign.Size.iconButton, radius: NookDesign.Radius.sm))
@@ -347,7 +347,7 @@ struct URLBarView: View {
                 let session = browserManager.tabs.session(for: item.id)
                 guard let url = session?.url ?? item.url, url.absoluteString != prefilledAddress else { return nil }
                 let title = item.customTitle ?? session?.title ?? item.displayTitle
-                let favicon = session?.favicon ?? FaviconCache.key(for: url).flatMap { FaviconCache.shared.swiftUIImage(for: $0) } ?? Image(systemName: "globe")
+                let favicon = session?.favicon ?? FaviconCache.shared.swiftUIImage(forPage: url) ?? Image(systemName: "globe")
                 let match = SearchManager.TabMatch(itemID: item.id, title: title, url: url, favicon: favicon)
                 return SearchManager.SearchSuggestion(text: title, type: .tab(match))
             }
@@ -360,8 +360,7 @@ struct URLBarView: View {
     private var expandedAddressPanel: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16))
+                AlborIcon(.search, size: 16)
                     .foregroundStyle(.secondary)
                 inlineAddressField
             }
@@ -494,8 +493,7 @@ struct URLBarView: View {
         }
         cancelEditing()
         if let splitItemID {
-            guard let split = windowState.split,
-                  split.leftItemID == splitItemID || split.rightItemID == splitItemID,
+            guard windowState.split?.contains(splitItemID) == true,
                   !browserManager.tabs.isPageShownElsewhere(splitItemID, from: windowState),
                   let session = browserManager.tabs.ensureSession(for: splitItemID) else { return }
             session.load(url)
@@ -627,13 +625,12 @@ private struct AddressSuggestionFavicon: View {
             } else if let cached {
                 Image(nsImage: cached).resizable().scaledToFit()
             } else {
-                Image(systemName: url == nil ? "magnifyingglass" : "globe")
-                    .font(.system(size: 16)).foregroundStyle(.secondary)
+                AlborIcon(url == nil ? .search : .globe, size: 16).foregroundStyle(.secondary)
             }
         }
-        .task(id: url.flatMap(FaviconCache.key)) {
+        .task(id: url.flatMap(FaviconCache.pageKey)) {
             cached = nil
-            if let host = url.flatMap(FaviconCache.key) { cached = await FaviconCache.shared.cachedImage(for: host) }
+            if let url { cached = await FaviconCache.shared.cachedImage(forPage: url) }
         }
     }
 }

@@ -173,7 +173,7 @@ class WebViewCoordinator {
                 if session.webView === webView {
                     let stillShown = tabs.regularWindows.contains { window in
                         window.id != windowId && (window.selectedItemID == itemID
-                            || window.split?.leftItemID == itemID || window.split?.rightItemID == itemID)
+                            || window.split?.shows(itemID) == true)
                     } || tabs.privateWindows.contains { $0.id != windowId && $0.selectedItemID == itemID }
                     if stillShown {
                         tabs.refreshWindows(showing: itemID)

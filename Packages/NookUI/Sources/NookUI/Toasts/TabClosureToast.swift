@@ -19,8 +19,7 @@ public struct TabClosureToast: View {
     public var body: some View {
         ToastView {
             HStack(spacing: 8) {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(NookDesign.Font.secondary)
+                AlborIcon(.rotateCcw, size: 14)
                     .foregroundStyle(.primary)
                     .frame(width: 14, height: 14)
                     .padding(4)

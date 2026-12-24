@@ -36,13 +36,9 @@ extension BrowserManager {
     // MARK: - Cache Management
 
     func clearCurrentPageCache() {
-        guard let currentTab = tabs.activeWindowSession,
-            let host = currentTab.url.host
-        else { return }
-
-        Task {
-            await cacheManager.clearCacheForDomain(host)
-        }
+        // Albor: only the saved copies, as the lock's panel. It used to delete cookies too.
+        guard let window = windowRegistry?.activeWindow else { return }
+        AlborSiteInfo(self, window)?.clearSavedCopies()
     }
 
     /// Clears site cache for current page excluding cookies, then reloads from origin.
@@ -110,7 +106,7 @@ extension BrowserManager {
         guard let state = windowRegistry?.windows.values.first(where: { $0.window === nsWindow }) else { return }
         let peek = peekManager.windowId == state.id ? peekManager.page : nil
         let shown = [peek, tabs.selectedSession(in: state)]
-            + [splitManager.leftTabId(for: state.id), splitManager.rightTabId(for: state.id)].map { $0.flatMap(tabs.session(for:)) }
+            + splitManager.shownPanes(for: state.id).map(tabs.session(for:))
         if let view = shown.compactMap({ $0?.webView }).first(where: { $0.fullscreenState != .notInFullscreen }) {
             // In Nook's own world, where a page cannot replace exitFullscreen with a no-op.
             view.evaluateJavaScript("document.exitFullscreen()", in: nil, in: .defaultClient) { _ in }

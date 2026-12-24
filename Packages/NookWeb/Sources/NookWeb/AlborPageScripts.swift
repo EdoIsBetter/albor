@@ -23,9 +23,6 @@ enum AlborPageScripts {
         if AlborPrefs.videoKeys {
             out.append(WKUserScript(source: videoKeys, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
-        if AlborPrefs.darkenLightPages {
-            out.append(WKUserScript(source: darken, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
         if UserDefaults.standard.bool(forKey: AlborPrefs.Key.fadeScrollBars) {
             out.append(WKUserScript(source: fadeScrollBars, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -34,10 +31,12 @@ enum AlborPageScripts {
 
     #if os(macOS)
     private static let pickerRecovery = """
-    // Nook (Albor) Google Drive picker storage access
+    // Nook (Albor) Google Drive picker and file preview storage access
     (() => {
-      if (window === window.top || location.origin !== 'https://docs.google.com' ||
-          location.pathname !== '/picker') return;
+      // Any embedded Docs or Drive frame: previews show the same interstitial as the picker.
+      // The selectors below only match that interstitial.
+      if (window === window.top ||
+          !['https://docs.google.com', 'https://drive.google.com'].includes(location.origin)) return;
 
       // Google's cookie interstitial is already in the document at document end.
       const root = document.querySelector('.document-root');
@@ -45,7 +44,7 @@ enum AlborPageScripts {
       const allow = root?.querySelector('.request-storage-access .accept-button');
       if (!errorHelp || !allow) return;
 
-      // The host paints a white dialog, but this transparent frame inherits its text color.
+      // The frame is transparent, so give the message its own light background.
       root.style.backgroundColor = '#fff';
       root.style.color = '#202124';
       root.style.colorScheme = 'only light';
@@ -134,38 +133,6 @@ enum AlborPageScripts {
         clearTimeout(timer);
         timer = setTimeout(function () { document.documentElement.classList.remove('albor-scrolling'); }, 900);
       }, { capture: true, passive: true });
-    })();
-    """
-
-    private static let darken = """
-    // Nook (Albor) darken-light-pages
-    (function () {
-      var id = 'albor-darken';
-      function luminance(c) {
-        var m = c && c.match(/\\d+(\\.\\d+)?/g); if (!m || m.length < 3) return 1;
-        if (m.length > 3 && parseFloat(m[3]) === 0) return 1;   // transparent: the page is white
-        return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
-      }
-      function pageIsLight() {
-        var meta = document.querySelector('meta[name="color-scheme"]');
-        if (meta && /dark/.test(meta.content)) return false;
-        var bg = getComputedStyle(document.body || document.documentElement).backgroundColor;
-        var root = getComputedStyle(document.documentElement).backgroundColor;
-        return Math.min(luminance(bg), luminance(root)) > 0.6;
-      }
-      function apply() {
-        var on = matchMedia('(prefers-color-scheme: dark)').matches && pageIsLight();
-        var el = document.getElementById(id);
-        if (on && !el) {
-          el = document.createElement('style'); el.id = id;
-          el.textContent = 'html{filter:invert(.92) hue-rotate(180deg)!important;background:#fff!important}' +
-            'img,video,picture,canvas,svg image,iframe,embed,object,[style*="background-image"]' +
-            '{filter:invert(1) hue-rotate(180deg)!important}';
-          document.documentElement.appendChild(el);
-        } else if (!on && el) { el.remove(); }
-      }
-      apply();
-      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply);
     })();
     """
 }

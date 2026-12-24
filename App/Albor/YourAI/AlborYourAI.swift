@@ -355,6 +355,8 @@ struct AlborChatEntry: Identifiable, Equatable {
     var path: String? = nil
     /// A question's file chips, as the panel labels them.
     var attached: [String]? = nil
+    /// When it was said; nil in chats saved before this was kept.
+    var at: Date? = Date()
 }
 
 /// One Your AI chat in a window: entries, approvals and plan; the CLI work is the runner's (AlborRunner).
@@ -380,6 +382,9 @@ final class AlborClaudeChat {
 
     /// A private window's chat is never written.
     var isPrivate: Bool { AlborSavedChats.shared.isPrivate(window: window) }
+    /// Whether the notes tools must ask first (AlborNoteTools).
+    @ObservationIgnored private(set) var noteSafety = AlborNoteTools.Safety()
+    func outsideContent() { noteSafety.outside = true }
 
     /// Keeps the chat as it is now (a moment later on disk). Only chats with a question in them, never a private window's.
     func persist() {
@@ -388,7 +393,7 @@ final class AlborClaudeChat {
         let saved = AlborSavedChat(
             id: savedID, kind: AlborSavedChat.yoursKind, plan: plan,
             title: AlborSavedChat.title(from: first.text), titleOverride: nil, created: now, updated: now,
-            entries: entries.map { AlborSavedEntry(id: $0.id, kind: $0.kind.rawValue, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached) },
+            entries: entries.map { AlborSavedEntry(id: $0.id, kind: $0.kind.rawValue, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at) },
             resume: resumeIDs, resumeAt: resumeAt, files: allowedFiles.isEmpty ? nil : allowedFiles)
         AlborSavedChats.shared.keep(saved)
     }
@@ -419,13 +424,15 @@ final class AlborClaudeChat {
         runner?.reset()
         runner = nil
         savedID = saved.id
-        entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached) }
+        entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at) }
         allowedFiles = saved.files ?? []
         attachments = []
         plan = saved.plan ?? AlborPlan.claude.id
+        noteSafety = .init(outside: true)   // what came in before isn't known
         resumeIDs = saved.resume
         resumeAt = saved.resumeAt
-        carryOver = nil
+        // A chat rewound or branched has no conversation of the plan's own: the next message tells it what came before.
+        carryOver = resumeIDs[plan] == nil && entries.contains { $0.kind == .answer } ? AlborBrief.carryOver(entries) : nil
         offer = nil
         working = false
         limitHit = false
@@ -474,6 +481,13 @@ final class AlborClaudeChat {
         carryOver = entries.contains { $0.kind == .answer } ? AlborBrief.carryOver(entries) : nil
         offer = nil
         limitHit = false
+    }
+
+    /// Rewind: back to before that message, its words in the field again. Its files go too: the field shows what is sent.
+    func rewind(turn: Int, words: String) {
+        cutBack(turn: turn, words: words)
+        attachments = []
+        persist()
     }
     private(set) var limitHit = false
 
@@ -633,6 +647,7 @@ final class AlborClaudeChat {
     func dismissOffer() { offer = nil }
 
     func send(_ text: String, attached: [String]? = nil) async {
+        noteSafety.said(text, attached: !attachments.isEmpty)
         await send(takingAttachments(text), echo: true, attached: attached)
     }
 
@@ -803,6 +818,7 @@ final class AlborClaudeChat {
         resumeIDs = [:]
         resumeAt = [:]
         entries = []
+        noteSafety = .init()
         allowedFiles = []
         attachments = []
         carryOver = nil

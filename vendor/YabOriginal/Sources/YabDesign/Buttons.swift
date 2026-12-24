@@ -100,7 +100,12 @@ public struct PanelSizing: Equatable {
     public func font(_ size: ButtonSize) -> Font {
         guard textScale != 1 || bold else { return size.font }
         let weight: Font.Weight = size == .small || size == .regular ? (bold ? .semibold : .regular) : (bold ? .bold : .semibold)
-        return .system(size: size.wordSize * textScale, weight: weight)
+        return .system(size: size.wordSize * wordScale, weight: weight)
+    }
+    /// Words on a button stop growing sooner than the chat's, as the Mac's do, and the button keeps its air round them.
+    private var wordScale: CGFloat { min(textScale, 1.4) }
+    public func wordHeight(_ size: ButtonSize) -> CGFloat {
+        max(height(size), (size.height + (wordScale - 1) * size.wordSize * 1.3).rounded())
     }
 }
 
@@ -164,7 +169,7 @@ public struct YabButtonStyle: ButtonStyle {
         @Environment(\.panelSizing) private var panel // Albor host hook
         @State private var hovering = false
 
-        private var height: CGFloat { panel?.height(size) ?? size.height } // Albor host hook
+        private var height: CGFloat { panel.map { icon == nil ? $0.wordHeight(size) : $0.height(size) } ?? size.height } // Albor host hook
 
         private var pressed: Bool { configuration.isPressed }
 
@@ -184,7 +189,7 @@ public struct YabButtonStyle: ButtonStyle {
                 .font(panel?.font(size) ?? size.font) // Albor host hook
                 .lineLimit(1)
                 .foregroundStyle(ink)
-                .environment(\.keyPlate, KeyPlate(height: height - 2 * size.keyInset, pull: size.padding - size.keyInset, lead: size.keyLead))
+                .environment(\.keyPlate, KeyPlate(height: size.height - 2 * size.keyInset, /* Albor host hook: the keys keep their size, so the word keeps its room */ pull: size.padding - size.keyInset, lead: size.keyLead))
                 .padding(.trailing, side)
                 .modifier(LeadingRoom(padding: side))
                 .frame(minWidth: wide, minHeight: height)

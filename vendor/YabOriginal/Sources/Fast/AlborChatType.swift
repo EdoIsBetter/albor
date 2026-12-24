@@ -72,16 +72,18 @@ private struct ChatFont: ViewModifier {
     let size: CGFloat
     let weight: Font.Weight
     let design: Font.Design
+    let most: CGFloat
     private var type = AlborTypeWatch()
 
-    init(size: CGFloat, weight: Font.Weight, design: Font.Design) {
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, most: CGFloat) {
+        self.most = most
         self.size = size
         self.weight = weight
         self.design = design
     }
 
     func body(content: Content) -> some View {
-        content.font(AlborChatType.font(size, weight, design: design, scale: type.scale, bold: type.bold))
+        content.font(AlborChatType.font(size, weight, design: design, scale: min(type.scale, most), bold: type.bold))
     }
 }
 
@@ -120,8 +122,9 @@ private struct PanelSizingRoot: ViewModifier {
 
 extension View {
     /// The chat's text: `size` scaled by the text-size setting, heavier with Bold on.
-    func chatFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
-        modifier(ChatFont(size: size, weight: weight, design: design))
+    /// `most` stops it growing sooner, for words in a bar of one height.
+    func chatFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default, most: CGFloat = 2) -> some View {
+        modifier(ChatFont(size: size, weight: weight, design: design, most: most))
     }
     func chatLineSpacing(_ spacing: CGFloat) -> some View { modifier(ChatLineSpacing(spacing: spacing)) }
     /// A fixed height holding words, grown with bigger text.

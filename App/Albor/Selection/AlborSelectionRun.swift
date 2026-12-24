@@ -361,6 +361,7 @@ final class AlborSelectionRun {
         message += "\n\nResult:\n\(String(result.prefix(limit)))\n\nKeep this as context. Say in one short line that you have it, and wait for my question."
         let plan = usedPlan
         close()
+        AlborNoteTools.cameFromOutside(message)   // page text, not the person's own words
         browserManager.showChatPanel(in: windowState)
         AlborYabBridge.ask(message, plan: yours ? plan : nil, in: windowState)
     }

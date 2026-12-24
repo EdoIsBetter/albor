@@ -29,6 +29,7 @@
 //                 "AlborPanel.ask"           panel, cli, text, reply (closure taking a Bool: whether the panel took it)
 //                 "AlborPanel.draft"         panel, text, reply (as above): words for the field, unsent
 //                 "AlborPanel.openPicker"    panel (the picker, from Albor's website header)
+//                 "AlborPanel.siteShown"     panel, site? (the website Albor shows there, kept while the panel was closed)
 //
 //  Events Albor passes to `event` (all main actor):
 //    text{id,text}  step{id,text}  note{id?,text,action?,actionTitle?,failed?}
@@ -149,7 +150,7 @@ enum AlborHost {
         // it does watch ModelDefaults, so a nudge there redraws the line with the new pick.
         ModelDefaults.shared.objectWillChange.send()
         browser.chatNext = nil
-        if mount.site != nil { mount.site = nil; tell(browser, "AlborPanel.site", [:]) }
+        leaveSite(browser)
         announce(browser)
         tell(browser, "AlborPanel.active", [:])
     }
@@ -235,6 +236,13 @@ enum AlborHost {
         tell(browser, "AlborPanel.active", [:])
     }
 
+    /// Back to the chat from a website. Always said, whatever is known here: Albor keeps its website while the panel
+    /// is closed, and the panel that opens again is a new one.
+    private static func leaveSite(_ browser: Browser) {
+        mount(of: browser)?.site = nil
+        tell(browser, "AlborPanel.site", [:])
+    }
+
     // MARK: the same chat in two panels
 
     /// Whether another panel was showing this panel's chat first: this panel then shows a note in its place.
@@ -270,7 +278,7 @@ enum AlborHost {
 
     /// Words from elsewhere in Albor put in the field, unsent, a line apart from what is there.
     static func draft(_ text: String, in browser: Browser) {
-        if let mount = mount(of: browser), mount.site != nil { mount.site = nil; tell(browser, "AlborPanel.site", [:]) }
+        leaveSite(browser)
         browser.chatHistory = false
         let there = browser.chatAttach.words(for: browser.chatID)
         browser.chatDraft = there.isEmpty ? text : there + "\n\n" + text
@@ -388,6 +396,62 @@ enum AlborHost {
         send(chat: Agents.shared.session(id).map { Agents.shared.chat(of: $0) } ?? chat, text: words, attachments: [], browser: browser, edit: cut)
     }
 
+    /// What a branch's name ends in, so the list tells it from the chat it came from.
+    static let branchMark = " (branch)"
+
+    static func isPrivate(_ id: String) -> Bool { hosted[id]?.isPrivate == true }
+
+    /// Rewind: the chat back to before one of your messages, whose words and files are in the field again.
+    static func rewind(_ id: String, to item: ChatItem, in browser: Browser) {
+        let session = Agents.shared.session(id), files = session?.sent[item.id] ?? []
+        guard session?.state.live != true, let chat = session.map({ Agents.shared.chat(of: $0) }) ?? Chats.shared.chat(id) else { return }
+        // Before the first message there is no chat: a new one, and this one stays in the list.
+        guard chat.items.first(where: { $0.kind == .asked })?.id != item.id else {
+            browser.newChat()
+            return again(item, files, chat: nil, in: browser)
+        }
+        guard let cut = cutBack(chat: chat, from: item.id), let session = Agents.shared.session(id) else { return }
+        session.sent[item.id] = nil
+        session.state = .done
+        Agents.shared.objectWillChange.send()
+        Chats.shared.keep(Agents.shared.chat(of: session))
+        tell(browser, "AlborPanel.chatChanged", ["chat": id, "action": "rewind", "value": cut])
+        again(item, files, chat: Agents.shared.chat(of: session), in: browser)
+    }
+
+    /// Branch: a new chat with all that came before one of your messages, and its words in the field. This one stays as it is.
+    static func branch(_ id: String, at item: ChatItem, in browser: Browser) {
+        let session = Agents.shared.session(id), files = session?.sent[item.id] ?? []
+        guard session?.state.live != true, let chat = session.map({ Agents.shared.chat(of: $0) }) ?? Chats.shared.chat(id) else { return }
+        guard chat.items.first(where: { $0.kind == .asked })?.id != item.id else {
+            browser.newChat()
+            return again(item, files, chat: nil, in: browser)
+        }
+        let new = UUID().uuidString
+        let copy = makeSession(id: new, cli: chat.cli, model: session?.model ?? chat.model, from: chat)
+        copy.effort = session?.effort
+        copy.title = (chat.title.isEmpty ? "Chat" : chat.title) + branchMark
+        guard var cut = cutBack(chat: Agents.shared.chat(of: copy), from: item.id) else { return }
+        cut["branch"] = new
+        cut["title"] = copy.title
+        Agents.shared.objectWillChange.send()
+        Chats.shared.keep(Agents.shared.chat(of: copy))
+        tell(browser, "AlborPanel.chatChanged", ["chat": id, "action": "branch", "value": cut])
+        browser.keepChat(new)
+        again(item, files, chat: Agents.shared.chat(of: copy), in: browser)
+    }
+
+    /// A message's words and files back in the field.
+    private static func again(_ item: ChatItem, _ files: [ChatAttachment], chat: Chat?, in browser: Browser) {
+        browser.chatEditing = nil
+        for file in files { browser.chatAttach.add(file, chat: chat, browser: browser) }
+        // After the column has changed chats, which brings that chat's own draft.
+        DispatchQueue.main.async {
+            browser.chatDraft = item.text == ChatAttachment.noWords ? "" : item.text
+            browser.chatFocus += 1
+        }
+    }
+
     /// Cuts the shown chat before one of your messages. Answers what was cut, for Albor to cut its own copy the same
     /// way: how many of your messages stood before it, and its words.
     @discardableResult
@@ -451,7 +515,7 @@ enum AlborHost {
     private static var besidesFrom = 0
 
     private static func showBeside(_ id: String, in browser: Browser) {
-        if let mount = mount(of: browser), mount.site != nil { mount.site = nil; tell(browser, "AlborPanel.site", [:]) }
+        leaveSite(browser)
         browser.keepChat(id)
     }
 
@@ -710,13 +774,16 @@ enum AlborHost {
             for entry in row["items"] as? [[String: Any]] ?? [] {
                 guard let itemID = entry["id"] as? String, let kind = entry["kind"] as? String else { continue }
                 let text = entry["text"] as? String ?? ""
+                let at = (entry["at"] as? Double).map { Date(timeIntervalSince1970: $0) }
                 switch kind {
                 case "user":
                     // The file chips, and the stand-in line `send` shows for files with no words.
                     let labels = entry["attached"] as? [String] ?? []
-                    items.append(ChatItem(id: itemID, kind: .asked, detail: labels.joined(separator: "\n"),
-                                          text: text.isEmpty && !labels.isEmpty ? ChatAttachment.noWords : text, state: .done, began: updated))
-                case "answer": items.append(ChatItem(id: itemID, kind: .message, text: text, state: .done, began: updated))
+                    var asked = ChatItem(id: itemID, kind: .asked, detail: labels.joined(separator: "\n"),
+                                         text: text.isEmpty && !labels.isEmpty ? ChatAttachment.noWords : text, state: .done, began: at ?? updated)
+                    if at == nil { asked.extra = ["untimed": "1"] }   // an older chat: when it was said isn't known
+                    items.append(asked)
+                case "answer": items.append(ChatItem(id: itemID, kind: .message, text: text, state: .done, began: at ?? updated))
                 case "step": items.append(ChatItem(id: itemID, kind: .message, name: "status", text: text, state: .done))
                 case "error": items.append(ChatItem(id: itemID, kind: .message, name: "error", text: text, state: .done))
                 default: items.append(ChatItem(id: itemID, kind: .message, name: "note", text: text, state: .done))
@@ -809,6 +876,16 @@ enum AlborHost {
                 draft(text, in: browser)
             }
         }
+        center.addObserver(forName: Notification.Name("AlborPanel.siteShown"), object: nil, queue: .main) { note in
+            let panel = note.userInfo?["panel"] as? Int ?? 0
+            let site = note.userInfo?["site"] as? String
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let browser = browser(in: window, panel: panel), let mount = mount(of: browser), mount.site != site else { return }
+                mount.site = site
+                announce(browser)
+            }
+        }
         center.addObserver(forName: Notification.Name("AlborPanel.openPicker"), object: nil, queue: .main) { note in
             let panel = note.userInfo?["panel"] as? Int ?? 0
             let window = note.object as? NSWindow
@@ -840,6 +917,22 @@ enum AlborHost {
             }
             showSite(found.id, in: browser)
             return "site \(found.id)"
+        case "set":
+            // yab-set:<key>|<number>: an AI setting (albor.ai.<key>) changed inside the app, as its switch does; no number clears it.
+            let parts = arg.split(separator: "|", maxSplits: 1).map(String.init)
+            guard let key = parts.first, !key.isEmpty else { return "no key" }
+            if parts.count > 1, let value = Double(parts[1]) { UserDefaults.standard.set(value, forKey: "albor.ai." + key) }
+            else { UserDefaults.standard.removeObject(forKey: "albor.ai." + key) }
+            return "set \(arg)"
+        case "esc":
+            // The Escape key, handed to the panel's window as a real press is.
+            guard let window = browser.chatColumnView?.window else { return "no window" }
+            for kind in [NSEvent.EventType.keyDown, .keyUp] {
+                if let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                                                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { window.sendEvent(event) }
+            }
+            return "esc"
         case "info":
             AlborOrbForce.shared.toggleInfo(for: browser)
             return "info toggled"
@@ -865,6 +958,13 @@ enum AlborHost {
             guard asked.indices.contains(n) else { return "no such message" }
             edit(chat.id, from: asked[n].id, to: parts[1])
             return "edited"
+        case "rewind", "branch":
+            // yab-rewind:<n>, yab-branch:<n>: the buttons under your nth message (from 0).
+            guard let n = Int(arg), let chat = shownChat(browser) else { return "no chat" }
+            let asked = chat.items.filter { $0.kind == .asked }
+            guard asked.indices.contains(n) else { return "no such message" }
+            if command == "rewind" { rewind(chat.id, to: asked[n], in: browser) } else { branch(chat.id, at: asked[n], in: browser) }
+            return command
         case "file":
             // yab-file:<absolute path>|<words>: `send` with that file attached.
             let parts = arg.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
@@ -951,6 +1051,9 @@ enum AlborHost {
         out.append("mic slot: " + (slot?.mic?.window != nil && (slot?.micWidth ?? 0) > 0 ? "present (width \(Int(slot?.micWidth ?? 0)))" : "absent"))
         out.append("draft: " + browser.chatAttach.words(for: browser.chatID).replacingOccurrences(of: "\n", with: " / "))
         out.append("elsewhere: \(shownElsewhere(browser) ? "yes (note shown)" : "no")")
+        let holder = browser.chatColumnView?.window?.firstResponder
+        let inside = (holder as? NSView).map { view in browser.chatColumnView.map { view.isDescendant(of: $0) } ?? false } ?? false
+        out.append("keyboard: \(inside ? "chat" : holder.map { String(describing: type(of: $0)) } ?? "-")")
         out.append("picker: cli=\(choice.cli ?? "-") model=\(choice.model ?? "-")")
         let entry = entries.map { "\($0.cli)=\($0.ready ? "ready" : "off")" }.joined(separator: " ")
         out.append("entries: " + entry)

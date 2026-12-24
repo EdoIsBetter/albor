@@ -217,6 +217,7 @@ final class AlborGeminiRunner: AlborRunner {
                 let tool = info["tool_info"] as? [String: Any] ?? [:]
                 let name = info["tool_name"] as? String ?? tool["name"] as? String ?? "tool"
                 let args = (tool["parameters"] ?? tool["args"] ?? tool["arguments"]) as? [String: Any] ?? [:]
+                if !AlborNoteTools.names.contains(name) { sink?.outsideContent() }
                 sink?.put("gemini.\(turn).\(index).step", .step, AlborBrief.step(name, args))
                 if state == "ERROR" {
                     let error = tool["error"] as? [String: Any]

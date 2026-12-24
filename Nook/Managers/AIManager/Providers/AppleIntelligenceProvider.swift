@@ -55,11 +55,12 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
     /// tools would only overflow the context, and JavaScript stays with the larger models.
     /// Albor (21 Dec 2026): getSelectedText is out too. The selection is already in the prompt, and the model
     /// called it over and over on plain messages, then refused them because its empty result is "untrusted".
-    private static let toolNames: Set<String> = [
+    private static let toolNames: Set<String> = Set([
         "navigateToURL", "clickElement", "fillField", "getInteractiveElements", "searchInPage",
         "getTabList", "switchTab", "createTab", "organizeTabs",
         "findSettings", "findTabs", "findEmails",
-    ]
+    ])
+    // Albor (24 Dec 2026): no notes tools here. The model said it had written without calling them; see AlborNoteChat.
 
     /// Albor: the tools that act on a page, left out when no page is open (the model tried to type its answer into one).
     static let pageToolNames: Set<String> = ["clickElement", "fillField", "getInteractiveElements", "searchInPage"]
@@ -163,7 +164,16 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
     ) async throws -> AIResponse {
         let instructions = messages.first { $0.role == .system }?.content ?? Self.instructions(page: false)
         let question = messages.last?.content ?? ""
-        let browserTools: [any Tool] = try tools.filter { Self.toolNames.contains($0.name) }.map { try BrowserTool($0, run: runTool) }
+        // Albor: nothing else limits how often the model calls tools in one answer (`maxToolIterations` is for the other
+        // providers), and a model that repeats one keeps the Mac busy for minutes.
+        let calls = ToolCalls()
+        let run: @MainActor @Sendable (String, String) async throws -> String = { [runTool] name, arguments in
+            calls.count += 1
+            if calls.count > ToolCalls.most + 3 { throw ToolLimit() }
+            if calls.count > ToolCalls.most { return "No more tools in this answer. Reply to the person now." }
+            return await runTool(name, arguments)
+        }
+        let browserTools: [any Tool] = try tools.filter { Self.toolNames.contains($0.name) }.map { try BrowserTool($0, run: run) }
         let options = GenerationOptions(temperature: config.temperature, maximumResponseTokens: min(config.maxTokens, Self.responseTokens))
         let earlier = Self.earlier(messages)
 
@@ -177,6 +187,7 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
                 }
             } catch {
                 let ranTools = session.transcript.contains { if case .toolCalls = $0 { return true } else { return false } }
+                if await calls.count > ToolCalls.most + 3 { throw ToolLimit() }
                 throw FailedSession(error: error, ranTools: ranTools)
             }
             return text
@@ -252,6 +263,18 @@ private struct AboutFile {
     enum Subject { case file, other }
 }
 
+/// Albor: how many tools one answer has called.
+@MainActor
+private final class ToolCalls {
+    static let most = 8
+    var count = 0
+    nonisolated init() {}
+}
+
+private struct ToolLimit: LocalizedError {
+    var errorDescription: String? { "It kept repeating the same step, so it stopped." }
+}
+
 // MARK: - Errors
 
 /// A failed generation, noting whether a tool had already run.
@@ -298,9 +321,9 @@ private struct BrowserTool: Tool {
     let name: String
     let description: String
     let parameters: GenerationSchema
-    let run: @MainActor @Sendable (String, String) async -> String
+    let run: @MainActor @Sendable (String, String) async throws -> String
 
-    init(_ definition: AIToolDefinition, run: @escaping @MainActor @Sendable (String, String) async -> String) throws {
+    init(_ definition: AIToolDefinition, run: @escaping @MainActor @Sendable (String, String) async throws -> String) throws {
         let properties = definition.parameters["properties"] as? [String: [String: Any]] ?? [:]
         let required = definition.parameters["required"] as? [String] ?? []
         let root = DynamicGenerationSchema(name: definition.name, properties: properties.sorted { $0.key < $1.key }.map { key, spec in
@@ -318,7 +341,7 @@ private struct BrowserTool: Tool {
     }
 
     func call(arguments: GeneratedContent) async throws -> String {
-        await run(name, arguments.jsonString)
+        try await run(name, arguments.jsonString)
     }
 
     /// The browser tools take strings, booleans and integers only.

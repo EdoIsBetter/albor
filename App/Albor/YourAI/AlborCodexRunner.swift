@@ -398,8 +398,11 @@ final class AlborCodexRunner: AlborRunner {
         case "mcpToolCall":
             var name = item["tool"] as? String ?? ""
             name = name.replacingOccurrences(of: "mcp__albor__", with: "")
+            // Said once, as it starts: when it ends, a deleted or renamed note no longer goes by that name.
+            if done, AlborNoteTools.names.contains(name) { break }
             sink?.put(id, .step, AlborBrief.step(name, item["arguments"] as? [String: Any] ?? [:]))
         case "webSearch":
+            sink?.outsideContent()
             let query = (item["query"] as? String) ?? ((item["action"] as? [String: Any])?["query"] as? String) ?? ""
             sink?.put(id, .step, query.isEmpty ? "Searching the web" : AlborBrief.step("web_search", ["query": query]))
         default:

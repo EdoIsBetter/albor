@@ -188,14 +188,23 @@ private struct AlborPanelCard: View {
     /// The sides where it runs on into the next panel, square; the others are the card's own ends.
     let joined: Edge.Set
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    /// How much of the frost shows (owner, 24 Dec 2026: frosted glass, not too heavy).
+    private static let frost = 0.45
 
     var body: some View {
+        shape
+            .fill(Color.white.opacity(scheme == .dark ? 0.055 : 0.5))
+            .background { if !solid { shape.fill(.ultraThinMaterial).opacity(Self.frost) } }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var shape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(topLeadingRadius: radius(.top, .leading), bottomLeadingRadius: radius(.bottom, .leading),
                                bottomTrailingRadius: radius(.bottom, .trailing), topTrailingRadius: radius(.top, .trailing),
                                style: .continuous)
-            .fill(Color.white.opacity(scheme == .dark ? 0.055 : 0.5))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     private func radius(_ a: Edge.Set, _ b: Edge.Set) -> CGFloat {

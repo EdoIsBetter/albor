@@ -487,11 +487,19 @@ private struct ChatTurn: View, Equatable {
         }
         return held ? ChatWait(words: nil, since: heldSince ?? Date()) : nil
     }
+    /// The last step before the answer.
+    /// Albor host hook: Albor's steps come as "status" lines, so the last one before its last words counts too. Without it
+    /// everything it said was one answer, drawn above the steps.
+    private var lastWork: Int {
+        let work = turn.lastIndex { ![.message, .thinking, .asked, .card].contains($0.kind) } ?? -1
+        guard AlborHost.isOn, let words = turn.lastIndex(where: { Self.said($0) && !$0.text.isEmpty }) else { return work }
+        return max(work, turn[..<words].lastIndex { $0.kind == .message && $0.name == "status" } ?? -1)
+    }
     /// The answer, once it is over: all it wrote after its last step, as
     /// one; what it said before that is the work's, folded with it.
     private var answer: ChatItem? {
         guard !working, !ChatItem.stopped(in: turn), var last = messages.last else { return nil }
-        let work = turn.lastIndex { ![.message, .thinking, .asked, .card].contains($0.kind) } ?? -1
+        let work = lastWork
         let visible = Set(messages.map(\.id))
         let after = turn.enumerated().filter { $0.offset > work && visible.contains($0.element.id) }.map(\.element)
         // A turn that ends on a widget: its words before it stay above it,
@@ -504,7 +512,7 @@ private struct ChatTurn: View, Equatable {
     /// The messages that make the answer, kept out of the work.
     private var answered: Set<String> {
         guard answer != nil else { return [] }
-        let work = turn.lastIndex { ![.message, .thinking, .asked, .card].contains($0.kind) } ?? -1
+        let work = lastWork
         return Set(turn.enumerated().filter { $0.offset > work && Self.said($0.element) }.map(\.element.id))
     }
     /// Where the answer begins in the turn, once there is one.
@@ -1011,6 +1019,10 @@ private struct ChatBubble: View {
     var editIn: String? = nil
     /// The pasted text opened under its chip.
     @State private var openPaste: Int?
+    /// Albor host hook: the pointer is over your message, so its buttons show (AlborBubbleRow).
+    @State private var over = false
+    @AppStorage("albor.ai.debugRow") private var alwaysRow = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
@@ -1110,6 +1122,70 @@ private struct ChatBubble: View {
         .contextMenu {
             ChatBubbleActions(browser: browser, item: item, chat: editIn)
         }
+        // Albor host hook: when it was said and its buttons, in room of their own so nothing moves as they show.
+        .padding(.bottom, hasRow ? AlborBubbleRow.height + AlborBubbleRow.gap : 0)
+        .overlay(alignment: .bottomTrailing) {
+            if hasRow, let editIn, over || alwaysRow > 0 {
+                AlborBubbleRow(browser: browser, item: item, chat: editIn).transition(.opacity)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { if hasRow { over = $0 } }
+        .animation(still ? nil : Motion.chatQuick, value: over)
+        .padding(.bottom, hasRow ? AlborBubbleRow.pull : 0)
+    }
+
+    private var hasRow: Bool { AlborHost.isOn && editIn != nil }
+}
+
+/// Albor host hook (owner, 24 Dec 2026, after Claude): under your message while the pointer is on it, when it was said,
+/// then Branch, Rewind, Edit and Copy.
+private struct AlborBubbleRow: View {
+    static let height: CGFloat = 24
+    /// Between your bubble and the row.
+    static let gap: CGFloat = 6
+    /// The row's own room does for part of the gap to the answer: 10 are left between them.
+    static let pull: CGFloat = 10 - AlborBubble.gap - AlborBubble.underMine
+
+    let browser: Browser
+    let item: ChatItem
+    let chat: String
+    @ObservedObject private var agents = Agents.shared
+
+    var body: some View {
+        HStack(spacing: 6) { // 14 between the icons, as in Claude (owner, 24 Dec 2026: 10 felt cramped)
+            if let said {
+                Text(said).chatFont(11.5).foregroundStyle(Palette.muted).lineLimit(1).padding(.trailing, 2)
+            }
+            if agents.session(chat)?.state.live != true, agents.followUpProblem(chat) == nil {
+                // A private window's chats are never saved, so there is nothing to copy.
+                if !AlborHost.isPrivate(chat) {
+                    button("Branch from Here", "yab.fork", turned: 90) { AlborHost.branch(chat, at: item, in: browser) }
+                }
+                button("Rewind to Here", "arrow.counterclockwise") { AlborHost.rewind(chat, to: item, in: browser) }
+                button("Edit", "pencil") { browser.editChat(chat, item) }
+            }
+            ChatCopy(text: item.text).accessibilityLabel("Copy")
+        }
+        .frame(height: Self.height)
+    }
+
+    private func button(_ title: String, _ mark: String, turned: Double = 0, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) { Symbol(mark, size: 12).rotationEffect(.degrees(turned)) }
+            .buttonStyle(.yab(.quiet, .small, icon: .square))
+            .focusable(false)
+            .keyTip(title)
+            .accessibilityLabel(title)
+    }
+
+    /// "2 hours ago"; nothing where an older chat didn't keep it.
+    private var said: String? {
+        guard item.extra?["untimed"] == nil, let at = item.began else { return nil }
+        if Date().timeIntervalSince(at) < 60 { return "Just now" }
+        let words = RelativeDateTimeFormatter()
+        words.locale = Locale(identifier: "en")   // as the rest of the panel
+        words.unitsStyle = .full
+        return words.localizedString(for: at, relativeTo: Date())
     }
 }
 
@@ -1122,6 +1198,10 @@ private struct ChatBubbleActions: View {
 
     var body: some View {
         if let chat, agents.session(chat)?.state.live != true, agents.followUpProblem(chat) == nil {
+            if AlborHost.isOn { // Albor host hook: as in the row under it
+                if !AlborHost.isPrivate(chat) { Button("Branch from Here") { AlborHost.branch(chat, at: item, in: browser) } }
+                Button("Rewind to Here") { AlborHost.rewind(chat, to: item, in: browser) }
+            }
             Button("Edit") { browser.editChat(chat, item) }
         }
         Button("Copy") { ChatCopy.put(item.text) }

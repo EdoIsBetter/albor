@@ -336,7 +336,6 @@ public final class AlborOriginalPanelMount {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Radius.surface))
             .alborPanelSizing()
-            .alborPanelSizing()
         }
     }
 

@@ -93,15 +93,26 @@ struct AlborOrbView: View {
 /// redraws only that layer, not the panel around it, which cost most of the CPU when it was drawn in place.
 private struct OrbHosted: NSViewRepresentable {
     let core: OrbCore
-    func makeNSView(context: Context) -> NSHostingView<OrbCore> {
-        let view = NSHostingView(rootView: core)
+    func makeNSView(context: Context) -> OrbHost {
+        let view = OrbHost(rootView: core)
+        view.sizingOptions = []
         view.wantsLayer = true
         return view
     }
-    func updateNSView(_ view: NSHostingView<OrbCore>, context: Context) { view.rootView = core }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSHostingView<OrbCore>, context: Context) -> CGSize? {
+    func updateNSView(_ view: OrbHost, context: Context) { view.rootView = core }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: OrbHost, context: Context) -> CGSize? {
         CGSize(width: core.size * OrbMist.spread, height: core.size * OrbMist.spread)
     }
+}
+
+/// The orb's size is fixed (`sizeThatFits`), so a frame of it never asks what is round it to lay out again. With a plain
+/// hosting view each of its 12 frames a second laid out the whole chat: 30 to 90 % of a core with nothing going on.
+private final class OrbHost: NSHostingView<OrbCore> {
+    override var needsUpdateConstraints: Bool {
+        get { super.needsUpdateConstraints }
+        set {}
+    }
+    override func invalidateIntrinsicContentSize() {}
 }
 
 private struct OrbCore: View {
@@ -178,6 +189,7 @@ private struct OrbWindowWatcher: NSViewRepresentable {
             for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
                 tokens.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main, using: report))
             }
+            report(nil)   // it may be covered already
         }
         deinit { tokens.forEach { NotificationCenter.default.removeObserver($0) } }
     }

@@ -26,6 +26,8 @@ struct AlborSavedEntry: Codable, Equatable {
     var path: String? = nil
     /// A question's file chips, as the panel labels them (missing in older files).
     var attached: [String]? = nil
+    /// When it was said (missing in older files).
+    var at: Date? = nil
 }
 
 /// One message of an Albor AI chat, as written to disk. Runtime-only parts (tab undo, found tabs) stay out.

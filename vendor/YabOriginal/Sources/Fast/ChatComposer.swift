@@ -358,7 +358,7 @@ struct ChatComposer: View {
     private var input: some View {
         TextField("", text: typed, axis: .vertical)
             .textFieldStyle(.plain)
-            .chatFont(13.5)
+            .font(AlborChatType.font(13.5, .regular, design: .default, scale: type.scale, bold: type.bold)) // Albor host hook: read here, so the field is drawn again at once
             .lineLimit(1...8)
             .focused($focused)
             // A payment's sheet over the field: its lists take ↑↓ ↩, Esc goes
@@ -383,7 +383,7 @@ struct ChatComposer: View {
             .overlay(alignment: .leading) {
                 if words.isEmpty, !InputMethod.composing(focused: focused) {
                     Text(placeholder)
-                        .chatFont(13.5)
+                        .font(AlborChatType.font(13.5, .regular, design: .default, scale: type.scale, bold: type.bold))
                         .foregroundStyle(Palette.muted)
                         .lineLimit(1)
                         .allowsHitTesting(false)

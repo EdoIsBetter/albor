@@ -2614,7 +2614,7 @@ private struct ChatHistory: View {
                     .foregroundStyle(.secondary)
                 TextField("Search chats\u{2026}", text: $words)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .chatFont(13, most: 1.4)
                     .onExitCommand { words = "" }
                 if !words.isEmpty {
                     Button { words = "" } label: {
@@ -2825,7 +2825,7 @@ private struct ChatHistoryCard: View {
                 .frame(height: ChatCards.icon, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(chat.title)
-                        .font(.system(size: ChatZoomStage.cardType, weight: .semibold))
+                        .chatFont(13.5, .semibold) // ChatZoomStage.cardType
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         // It flies to the chat's head and back (ChatZoom).
@@ -2945,7 +2945,7 @@ private struct ProjectListCard: View {
                     .frame(height: ChatCards.icon, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(project.name)
-                        .font(.system(size: ChatZoomStage.cardType, weight: .semibold))
+                        .chatFont(13.5, .semibold) // ChatZoomStage.cardType
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if unread {

@@ -17,7 +17,7 @@
 //
 //  Yab to Albor:  AlborPanel.send, .stop, .chatChanged, .modelsRequest, .tabs, .pickTab, .icon, .attach, .sync, .site,
 //  .provider, .active, .mic
-//  Albor to Yab:  AlborPanel.models (rows with cli "site" are the picker's Websites), .chats, .debug, .openPicker
+//  Albor to Yab:  AlborPanel.models (rows with cli "site" are the picker's Websites), .chats, .debug, .openPicker, .siteShown
 //  Events given to a send's `event` closure: text, step, note, approval, approvalEnd, private, done,
 //  card, error, limit (see AlborHost.swift in Yab).
 //
@@ -286,6 +286,18 @@ final class AlborYabBridge {
     func pushAll() {
         pushModels()
         pushChats()
+        pushSites()
+    }
+
+    /// The website each panel shows (AlborPanelSite keeps it while the panel is closed), so the panel's picker
+    /// marks it and knows to leave it.
+    private func pushSites() {
+        guard let window, let windowState else { return }
+        for panel in 0...1 {
+            var info: [String: Any] = ["panel": panel]
+            if let site = AlborPanelSite.of(windowState.id, panel: panel).site { info["site"] = site.id }
+            NotificationCenter.default.post(name: Notification.Name("AlborPanel.siteShown"), object: window, userInfo: info)
+        }
     }
 
     private func pushChats() {
@@ -295,13 +307,15 @@ final class AlborYabBridge {
             if chat.isAlbor {
                 for (index, message) in chat.messages.enumerated() {
                     let kind = message.role == "user" ? "user" : message.failed == true ? "error" : "answer"
-                    var item: [String: Any] = ["id": "\(chat.id)-\(index)", "kind": kind, "text": message.content]
+                    var item: [String: Any] = ["id": "\(chat.id)-\(index)", "kind": kind, "text": message.content,
+                                               "at": message.timestamp.timeIntervalSince1970]
                     if let attached = message.attached { item["attached"] = attached }
                     items.append(item)
                 }
             } else {
                 items = chat.entries.map { entry in
                     var item: [String: Any] = ["id": entry.id, "kind": entry.kind, "text": entry.text]
+                    if let at = entry.at { item["at"] = at.timeIntervalSince1970 }
                     if let attached = entry.attached {
                         item["attached"] = attached
                         item["text"] = AlborClaudeChat.shownWords(entry.text)   // the chips name the files
@@ -327,7 +341,46 @@ final class AlborYabBridge {
         case "pin": if let on = value as? Bool { store.pin(id, on) }
         case "archive": if let on = value as? Bool { store.archive(id, on) }
         case "delete": store.remove(id)
+        case "rewind", "branch":
+            guard let cut = value as? [String: Any], let turn = cut["turn"] as? Int, let words = cut["words"] as? String else { return }
+            cutSaved(id, turn: turn, words: words, branch: cut["branch"] as? String, title: cut["title"] as? String)
         default: break
+        }
+    }
+
+    /// Rewind and Branch under one of your messages: the chat, or a copy of it named `branch`, cut before that message.
+    private func cutSaved(_ id: String, turn: Int, words: String, branch: String?, title: String?) {
+        guard let windowState else { return }
+        if branch == nil {
+            // The live object, when it holds the chat: its next save has the cut.
+            if aiService.chatID == id { aiService.rewind(turn: turn, words: words); return }
+            for panel in 0...1 {
+                let chat = AlborClaudeChats.of(windowState.id, panel: panel)
+                if chat.savedID == id { chat.rewind(turn: turn, words: words); return }
+            }
+        }
+        let store = AlborSavedChats.shared
+        guard !isPrivate, var saved = store.chat(id) else { return }
+        if let branch {
+            saved.id = branch
+            saved.titleOverride = title
+            saved.title = title ?? saved.title
+            saved.shortName = nil
+            saved.created = Date()
+            saved.pinned = false
+            saved.archived = nil
+            saved.resume = [:]
+            saved.resumeAt = [:]
+            store.keep(saved)
+        }
+        if saved.isAlbor {
+            let ai = AIService(configService: aiService.configService)
+            ai.open(saved)
+            ai.rewind(turn: turn, words: words)
+        } else {
+            let chat = AlborClaudeChat(window: windowState.id)
+            chat.open(saved)
+            chat.rewind(turn: turn, words: words)
         }
     }
 
@@ -575,9 +628,12 @@ final class AlborYabBridge {
                 lastStream = aiService.streamingText
                 event(["type": "text", "id": answerID, "text": lastStream])
             }
-            if let tool = aiService.currentToolName, tool != lastTool {
-                lastTool = tool
-                event(["type": "step", "id": "tool-" + tool + "-" + String(aiService.messages.count), "text": "Using \(tool)"])
+            if let tool = aiService.currentToolName {
+                let words = aiService.currentStepWords ?? "Using \(tool)"
+                if words != lastTool {
+                    lastTool = words
+                    event(["type": "step", "id": "tool-" + words + "-" + String(aiService.messages.count), "text": words])
+                }
             }
         }
         func offerTabUndo(_ undoID: UUID?) {
@@ -589,10 +645,20 @@ final class AlborYabBridge {
             }
             late(["type": "note", "id": answerID + "-undo", "text": "Reorganized your tabs", "action": action, "actionTitle": "Undo tab changes"])
         }
+        /// One line with Undo for each change to the notes.
+        func offerNoteUndos() {
+            for undoID in aiService.noteUndoIDs {
+                guard let words = AlborNoteTools.undoWords(undoID) else { continue }
+                let id = answerID + "-note-" + undoID
+                let action: @MainActor () -> Void = { late(["type": "note", "id": id, "text": AlborNoteTools.undo(undoID)]) }
+                late(["type": "note", "id": id, "text": words, "action": action, "actionTitle": "Undo"])
+            }
+        }
         if run.cancelled {
             // Stopped: a tool under way still ends, and what it did to the tabs can be undone.
             for _ in 0..<50 where !finished { try? await Task.sleep(for: .milliseconds(100)) }
             offerTabUndo(aiService.browserToolExecutor?.lastTabUndoID)
+            offerNoteUndos()
             return
         }
         // What the turn made: the reply, with the cards it carries.
@@ -601,10 +667,12 @@ final class AlborYabBridge {
         }
         if reply.failed {
             offerTabUndo(reply.tabUndoID)
+            offerNoteUndos()
             event(["type": "error", "text": reply.content]); return
         }
         event(["type": "text", "id": answerID, "text": reply.content])
         offerTabUndo(reply.tabUndoID)
+        offerNoteUndos()
         for settingID in reply.settingIDs {
             guard let entry = AlborSettingsIndex.entry(settingID) else { continue }
             event(["type": "card", "id": answerID + "-set-" + settingID, "view": chatCard(.setting(settingID)),
@@ -689,13 +757,13 @@ final class AlborYabBridge {
             case .step:
                 if entry.text != "Remembering" { event(["type": "step", "id": entry.id, "text": entry.text]) }
             case .error: errors.append(entry.text)
-            case .note, .memoryNotice: event(["type": "note", "id": entry.id, "text": entry.text])
+            case .note, .memoryNotice: late(["type": "note", "id": entry.id, "text": entry.text])
             case .memory:
                 let action: @MainActor () -> Void = {
                     chat.forget(entry.id)
                     if let now = chat.entries.first(where: { $0.id == entry.id }) { emit(now) }
                 }
-                event(["type": "note", "id": entry.id, "text": entry.text, "action": action, "actionTitle": "Forget"])
+                late(["type": "note", "id": entry.id, "text": entry.text, "action": action, "actionTitle": "Forget"])
             case .undo:
                 var message: [String: Any] = ["type": "note", "id": entry.id, "text": entry.text]
                 if chat.canUndo(entry.id) {

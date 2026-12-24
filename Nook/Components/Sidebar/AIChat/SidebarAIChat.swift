@@ -746,6 +746,7 @@ struct SidebarAIChat: View {
     private func takeAgentDraft() {
         guard let draft = windowState.agentDraft else { return }
         windowState.agentDraft = nil
+        AlborNoteTools.cameFromOutside(draft)   // not the person's own words
         AlborYabBridge.draft(draft, in: windowState)
     }
 

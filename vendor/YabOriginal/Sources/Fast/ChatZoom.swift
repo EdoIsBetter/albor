@@ -467,7 +467,7 @@ final class ChatZoomStage: NSView {
     }
 
     /// The card's title, in the card's own type; the head's name, in its.
-    static let cardType: CGFloat = 13.5 // a row's name (ChatListRowBody), as the head's
+    static var cardType: CGFloat { 13.5 * AlborChatType.scale } // a row's name (ChatListRowBody), as the head's; Albor host hook: the text size
     static var headType: CGFloat { AlborHost.isOn ? 16 : 13.5 } // Albor host hook: the chat's larger title
 
     /// Where everything stands at `p` of the way from the card (0) to the

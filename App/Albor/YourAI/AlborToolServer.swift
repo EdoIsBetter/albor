@@ -225,7 +225,7 @@ final class AlborToolServer {
         case "tools/list":
             // The daily memory pass sees the memory tools only; a chat sees the browser tools, and memory's when it is on.
             if let window, quietKeys.contains(window) { result = ["tools": Self.memoryToolList] }
-            else { result = ["tools": Self.toolList + AlborMoreTools.toolList + (AlborMemory.enabled ? Self.memoryToolList : [])] }
+            else { result = ["tools": Self.toolList + AlborMoreTools.toolList + AlborNoteTools.toolList + (AlborMemory.enabled ? Self.memoryToolList : [])] }
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let args = params["arguments"] as? [String: Any] ?? [:]
@@ -379,14 +379,27 @@ final class AlborToolServer {
     private func call(_ name: String, _ args: [String: Any], window: UUID) async -> [String: Any] {
         if Self.memoryTools.contains(name) { return callMemory(name, args, window: window) }
         if quietKeys.contains(window) { return text("That tool isn't available here.", error: true) }
-        let isMore = AlborMoreTools.names.contains(name)
-        guard isMore || Self.mapped(name, args) != nil else { return text("Unknown tool: \(name)", error: true) }
+        let isMore = AlborMoreTools.names.contains(name), isNote = AlborNoteTools.names.contains(name)
+        guard isMore || isNote || Self.mapped(name, args) != nil else { return text("Unknown tool: \(name)", error: true) }
         // The path holds the chat's key; the chat knows its window.
         guard let chat = AlborClaudeChats.chat(key: window), let browserManager,
               let state = browserManager.windowRegistry?.windows[chat.window] else {
             return text("That window is closed.", error: true)
         }
         if state.isIncognito { return text("This is a private window; the assistant doesn't act here.", error: true) }
+
+        // The person's notes (AlborNoteTools).
+        if isNote {
+            let data = await withTimeout(Self.callTimeout) {
+                try? JSONSerialization.data(withJSONObject: await AlborNoteTools.call(name, args, chat: chat))
+            }
+            guard let data = data ?? nil, let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return text("\(name) did not finish in time.", error: true)
+            }
+            return result
+        }
+        // Everything but settings can bring in words a page or a file wrote: notes may then ask first.
+        if !["settings_find", "setting_change", "setting_undo"].contains(name) { chat.outsideContent() }
 
         // Albor's newer tools: each is read, change or risky, and the control level decides (AlborMoreTools).
         if isMore {

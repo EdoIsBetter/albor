@@ -207,6 +207,8 @@ final class AlborClaudeRunner: AlborRunner {
                 case "tool_use":
                     let id = part["id"] as? String ?? UUID().uuidString
                     let name = (part["name"] as? String ?? "").replacingOccurrences(of: "mcp__albor__", with: "")
+                    // Not one of Albor's tools: the web.
+                    if (part["name"] as? String)?.hasPrefix("mcp__albor__") != true { sink?.outsideContent() }
                     sink?.put(id, .step, AlborBrief.step(name, part["input"] as? [String: Any] ?? [:]))
                 default: break
                 }

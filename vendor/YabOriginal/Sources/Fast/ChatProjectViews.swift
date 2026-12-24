@@ -241,7 +241,7 @@ struct ChatListRowBody<Face: View>: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(title)
-                        .font(.system(size: ChatZoomStage.cardType, weight: .semibold))
+                        .chatFont(13.5, .semibold) // ChatZoomStage.cardType
                         .lineLimit(1)
                         .modifier(ChatZoomVeiled(card: zoom ?? "-"))
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(ChatCards.space)) } action: { frame in

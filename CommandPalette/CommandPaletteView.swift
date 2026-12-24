@@ -336,7 +336,7 @@ struct CommandPaletteView: View {
                                     TextField(
                                         AlborRamble.shared.placeholder(activeSiteSearch != nil
                                             ? "Search \(activeSiteSearch!.name)..."
-                                            : isInline ? "Search or enter address" : "Search or enter URL..."),
+                                            : isInline ? "Search or enter address" : "Search or enter URL...", in: windowState.window),
                                         text: $text
                                     )
                                     .textFieldStyle(.plain)
@@ -352,6 +352,7 @@ struct CommandPaletteView: View {
                                         }
                                     }
                                     .focused($isSearchFocused)
+                                    .onChange(of: isSearchFocused) { _, now in AlborRamble.shared.search("panel-\(windowState.id)", hasCursor: now) }
                                     .onKeyPress(.tab) {
                                         if isComposing { return .ignored }
                                         if let match = siteSearchMatch, activeSiteSearch == nil {
@@ -473,11 +474,11 @@ struct CommandPaletteView: View {
                             .frame(height: isInline ? AlborInlineField.height : nil)
 
                             // Owner, 24 Dec 2026: the voice under the typing area, over its whole length.
-                            if AlborRamble.shared.showsVoice(in: .search) {
+                            if AlborRamble.shared.showsVoice(in: .search, window: windowState.window) {
                                 AlborVoiceRow()
                                     .padding(.horizontal, isInline ? AlborInlineField.inset : 8)
-                                    // 13 from the words above and 12 from the line below.
-                                    .padding(.top, isInline ? -8 : 0)
+                                    // About 15 from the words above, and as much from the line below.
+                                    .padding(.top, -8)
                                     .padding(.bottom, 6)
                                     .transition(.opacity)
                             }
@@ -524,7 +525,7 @@ struct CommandPaletteView: View {
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
                         )
-                        .animation(NookDesign.Motion.quick, value: AlborRamble.shared.showsVoice(in: .search))
+                        .animation(NookDesign.Motion.quick, value: AlborRamble.shared.showsVoice(in: .search, window: windowState.window))
                         Spacer()
                     }
                     // Albor: top-aligned, so a long list only ever grows downward from the field.

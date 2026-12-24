@@ -38,6 +38,12 @@ final class AlborRamble {
     }
     /// The surface the words go to. The three places that take Ramble set it while they're showing.
     var surface: AlborRambleSurface?
+    /// The search fields the cursor is in, each by its own name: one hands over to another in either order.
+    @ObservationIgnored private var searchesWithCursor: Set<String> = []
+    func search(_ name: String, hasCursor: Bool) {
+        if hasCursor { searchesWithCursor.insert(name) } else { searchesWithCursor.remove(name) }
+    }
+    private var activeWindow: NSWindow?
     /// The model used to tidy, set by the window.
     var ai: AIService?
 
@@ -72,7 +78,8 @@ final class AlborRamble {
     var isActive: Bool { phase != .idle }
 
     /// A field's placeholder: its own, or while Ramble works what it is doing (the words as they are heard).
-    func placeholder(_ normal: String) -> String {
+    func placeholder(_ normal: String, in window: NSWindow?) -> String {
+        guard isAt(.search, in: window) else { return normal }
         switch phase {
         case .idle: return normal
         case .preparing: return "Getting ready…"
@@ -97,6 +104,7 @@ final class AlborRamble {
     func debugDemo() {
         if phase == .listening { reset(); return }
         activeSurface = surface ?? .search
+        activeWindow = nil
         phase = .listening
         partial = "remind me to send the report to Sam on Friday and also book the"
         // A made-up voice: syllables, then a breath.
@@ -120,8 +128,21 @@ final class AlborRamble {
     #endif
 
     /// Whether the voice shows under this surface's typing area: from the first word until it is typed.
-    func showsVoice(in surface: AlborRambleSurface) -> Bool {
-        activeSurface == surface && (phase == .listening || phase == .tidying)
+    func showsVoice(in surface: AlborRambleSurface, window: NSWindow?) -> Bool {
+        isAt(surface, in: window) && (phase == .listening || phase == .tidying)
+    }
+
+    /// Whether this is where you are talking: only that mic lights up and only that field shows your words. A view that
+    /// doesn't know its window passes nil.
+    func isAt(_ surface: AlborRambleSurface, in window: NSWindow?) -> Bool {
+        activeSurface == surface && (window == nil || activeWindow == nil || window === activeWindow)
+    }
+
+    /// Where the cursor is, for the hold-to-talk key: several typing areas can be open at once.
+    func surface(at field: NSTextView) -> AlborRambleSurface {
+        if field is AlborNoteTextView { return .notes }
+        if !searchesWithCursor.isEmpty { return .search }
+        return surface == .notes ? .ask : surface ?? .search
     }
 
     // MARK: - Start and stop
@@ -131,6 +152,7 @@ final class AlborRamble {
     func start(surface: AlborRambleSurface, insert: @escaping (String) -> Void) {
         guard phase == .idle, Self.enabled else { return }
         activeSurface = surface
+        activeWindow = NSApp.keyWindow
         self.insert = insert
         target = NSApp.keyWindow?.firstResponder as? NSTextView
         note = nil
@@ -152,6 +174,8 @@ final class AlborRamble {
     /// Stops listening and types what was said.
     func finish() {
         guard phase == .listening else { return }
+        // The debug demo has no microphone: nothing was said.
+        guard engine != nil else { reset(); return }
         watchdog?.cancel()
         phase = .tidying
         stopAudio()

@@ -489,14 +489,16 @@ struct AlborNewTabPage: View {
     private func field(width: CGFloat) -> some View {
         let shape = NookDesign.Radius.shape(AlborNewTab.fieldRadius)
         // The voice shows under the words while you talk; not while the address panel stands in for the field.
-        let voice = AlborRamble.shared.showsVoice(in: .search) && !commandPalette.isVisible
+        let voice = AlborRamble.shared.showsVoice(in: .search, window: windowState.window) && !commandPalette.isVisible
         return VStack(spacing: 0) {
         HStack(spacing: NookDesign.Spacing.md) {
             // The space's mark as the field's icon (layout sketch).
             mark(16)
-            TextField(AlborRamble.shared.placeholder("Search or enter address"), text: $query)
+            TextField(AlborRamble.shared.placeholder("Search or enter address", in: windowState.window), text: $query)
                 .textFieldStyle(.plain)
                 .focused($focused)
+                .onChange(of: focused) { _, now in AlborRamble.shared.search("newTab-\(windowState.id)", hasCursor: now) }
+                .onDisappear { AlborRamble.shared.search("newTab-\(windowState.id)", hasCursor: false) }
                 .onSubmit(open)
                 // Typing hands over to the address panel, grown on this field: the same
                 // suggestions and Ask Albor as the toolbar's.
@@ -517,7 +519,7 @@ struct AlborNewTabPage: View {
         .padding(.trailing, (AlborNewTab.field - 28) / 2)
         .frame(width: width, height: AlborNewTab.field)
             if voice {
-                // As in the address panel: 13 from the words, 12 from the field's edge.
+                // As in the address panel: about 15 from the words, and nearly as much from the field's edge.
                 AlborVoiceRow()
                     .padding(.horizontal, AlborNewTab.fieldRadius)
                     .padding(.top, -2)
@@ -541,6 +543,9 @@ struct AlborNewTabPage: View {
         .nookControlSurface(in: shape)
         // While it is grown, the panel is the field: this one steps aside.
         .opacity(commandPalette.isVisible && commandPalette.alborInline ? 0 : 1)
+        // With the voice under it, it grows downward over what is below, as the panel does: the words stay where they are.
+        .frame(height: AlborNewTab.field, alignment: .top)
+        .zIndex(1)
         // The page going (another tab, another space) takes the grown field with it.
         .onDisappear { if commandPalette.isVisible && commandPalette.alborInline { commandPalette.close() } }
     }

@@ -11,6 +11,7 @@ import SwiftUI
 import AppKit
 import NookDesign
 import NookUI
+import NookWeb
 
 // MARK: - Mic button
 
@@ -31,17 +32,19 @@ struct AlborMicButton: View {
     var side: CGFloat?
     /// The voice shows under the typing area (AlborVoiceRow) instead of beside the mic.
     var voiceBelow = false
+    @Environment(BrowserWindowState.self) private var windowState: BrowserWindowState?
     /// Larger buttons, for the panel's (yab) button: 36, as its Send.
     @AppStorage(AlborAIAccess.largeButtonsKey) private var largeButtons = false
 
     var body: some View {
         let ramble = AlborRamble.shared
-        let listening = ramble.phase == .listening
+        // Only the mic of the place you are talking to shows it.
+        let here = ramble.isAt(surface, in: windowState?.window), listening = here && ramble.phase == .listening
         if AlborRamble.enabled {
             HStack(spacing: 6) {
                 // The sound being picked up, beside the mic: it slides in when you start and out when you stop.
                 if listening, !voiceBelow { VoiceMeter(meter: ramble.meter, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
-                else if ramble.phase == .tidying { TidyingDots().transition(.opacity) }
+                else if here, ramble.phase == .tidying { TidyingDots().transition(.opacity) }
 
                 micButton(ramble: ramble, listening: listening)
                 .focusable(false)
@@ -130,7 +133,7 @@ private struct VoiceMeter: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: 1 / 60)) { context in
             let now = ProcessInfo.processInfo.systemUptime + context.date.timeIntervalSinceNow
             VoiceStrip(bars: AlborRambleStrip.bars(meter, now: now, count: VoiceStrip.count(maxHeight, in: width), ahead: ahead, bounce: !reduceMotion),
                        color: rambleAccent, maxHeight: maxHeight)
@@ -306,14 +309,14 @@ extension AlborRamble {
             let key = AlborRamble.holdKey
             guard AlborRamble.enabled, let code = key.keyCode, event.keyCode == code else { return }
             if event.modifierFlags.contains(key.flag) {
-                guard ramble.phase == .idle, NSApp.keyWindow?.firstResponder is NSTextView else { return }
+                guard ramble.phase == .idle, let field = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
                 pending?.cancel()
                 pending = Task { @MainActor in
                     // A beat, so a stray touch of the key does nothing.
                     try? await Task.sleep(for: .milliseconds(220))
                     guard !Task.isCancelled else { return }
                     startedByKey = true
-                    ramble.start(surface: ramble.surface ?? .search, insert: { _ in })
+                    ramble.start(surface: field.window == nil ? ramble.surface ?? .search : ramble.surface(at: field), insert: { _ in })
                 }
             } else {
                 pending?.cancel(); pending = nil

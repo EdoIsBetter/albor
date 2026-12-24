@@ -488,7 +488,10 @@ struct AlborNewTabPage: View {
 
     private func field(width: CGFloat) -> some View {
         let shape = NookDesign.Radius.shape(AlborNewTab.fieldRadius)
-        return HStack(spacing: NookDesign.Spacing.md) {
+        // The voice shows under the words while you talk; not while the address panel stands in for the field.
+        let voice = AlborRamble.shared.showsVoice(in: .search) && !commandPalette.isVisible
+        return VStack(spacing: 0) {
+        HStack(spacing: NookDesign.Spacing.md) {
             // The space's mark as the field's icon (layout sketch).
             mark(16)
             TextField(AlborRamble.shared.placeholder("Search or enter address"), text: $query)
@@ -504,15 +507,26 @@ struct AlborNewTabPage: View {
                 }
             // Owner, 21 Dec 2026: the mic shows on the resting field too, not only once the panel is open.
             // 28 button in the 44 field: 8 all round, so its radius is 14 - 8.
-            AlborMicButton(surface: .search, radius: AlborNewTab.fieldRadius - (AlborNewTab.field - 28) / 2) { spoken in
+            AlborMicButton(surface: .search, radius: AlborNewTab.fieldRadius - (AlborNewTab.field - 28) / 2, insert: { spoken in
                 query += AlborRambleRules.fitted(spoken, after: query)
-            }
+            }, voiceBelow: true)
             .rambleSurface(.search)
         }
         .font(NookDesign.Font.body)
         .padding(.leading, AlborNewTab.fieldRadius)
         .padding(.trailing, (AlborNewTab.field - 28) / 2)
         .frame(width: width, height: AlborNewTab.field)
+            if voice {
+                // As in the address panel: 13 from the words, 12 from the field's edge.
+                AlborVoiceRow()
+                    .padding(.horizontal, AlborNewTab.fieldRadius)
+                    .padding(.top, -2)
+                    .padding(.bottom, 12)
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: width)
+        .animation(NookDesign.Motion.quick, value: voice)
         // The whole field's frame: the address panel opens exactly on it, as the field grown.
         .background(GeometryReader { geo in
             Color.clear.onChange(of: geo.frame(in: .global), initial: true) { _, frame in

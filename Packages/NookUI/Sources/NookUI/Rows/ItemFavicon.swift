@@ -52,7 +52,7 @@ public struct ItemFavicon: View {
     public var body: some View {
         Group {
             // Albor: the Settings tab shows a gear.
-            if (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank#albor-settings") == true {
+            if (session?.url ?? item.url).map(AlborPageMarker.restored)?.absoluteString.hasPrefix("about:blank#albor-settings") == true {
                 Image(systemName: "gearshape").resizable().scaledToFit().padding(1).foregroundStyle(.secondary)
             } else
             // A new tab shows the Albor mark, not whatever blank-page icon WebKit reports.

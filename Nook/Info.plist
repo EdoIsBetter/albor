@@ -54,6 +54,10 @@
 	<string>Albor shows today's events on the new tab page and tells you when a meeting is about to start. Nothing leaves your Mac.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Albor shows reminders due today on the new tab page, and lets you tick them off. Nothing leaves your Mac.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Albor shows the weather where you are on the new tab page. Your rough location goes to Open-Meteo for the weather, and to Apple for the town's name.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Albor shows the weather where you are on the new tab page. Your rough location goes to Open-Meteo for the weather, and to Apple for the town's name.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Albor asks Google Chrome or Dia for your spaces and open tabs when you move them over.</string>
 	<key>SUFeedURL</key>

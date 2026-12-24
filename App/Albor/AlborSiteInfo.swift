@@ -18,6 +18,7 @@ import NookDesign
 import NookSettings
 import NookUI
 import NookWeb
+import SecurityInterface
 import SwiftUI
 import WebKit
 
@@ -135,6 +136,24 @@ struct AlborSiteInfo {
     var isPrivate: Bool { session.isPrivate }
     var title: String { host.hasPrefix("www.") ? String(host.dropFirst(4)) : host }
     var connection: AlborConnection { .of(session.url, in: webView) }
+
+    // Certificate
+
+    /// The committed page's certificate, nil on http and while another host is still loading.
+    var certificateTrust: SecTrust? {
+        guard let webView, webView.url?.scheme?.lowercased() == "https",
+              session.url.scheme?.lowercased() == "https", webView.url?.host == host else { return nil }
+        return webView.serverTrust
+    }
+
+    /// macOS's own certificate window, as a sheet (from Yab's SiteControls).
+    func showCertificate() {
+        guard let trust = certificateTrust, let window = windowState.window ?? webView?.window,
+              window.attachedSheet == nil else { return }
+        SFCertificatePanel.shared().beginSheet(
+            for: window, modalDelegate: nil, didEnd: nil, contextInfo: nil, trust: trust, showGroup: true
+        )
+    }
 
     // Camera and microphone
 
@@ -302,7 +321,8 @@ struct AlborSiteInfo {
             lines += ["row zoom=\(info.zoomPercent)%", "row location", "row notifications", "row savedCopies"]
             if !info.isPrivate { lines.append("row reset enabled=\(info.canReset)") }
         } else {
-            lines.append("row connection")
+            let leaf = info.certificateTrust.flatMap { (SecTrustCopyCertificateChain($0) as? [SecCertificate])?.first }
+            lines.append("row connection certificate=\(leaf.flatMap { SecCertificateCopySubjectSummary($0) as String? } ?? "-")")
             lines += [SitePermission.camera, .microphone].filter(info.shows).map(permission)
             lines += [ads, "row clearData", "row allSettings"]
         }
@@ -476,8 +496,17 @@ private struct AlborSiteInfoPanel: View {
             .frame(height: NookDesign.Size.row)
 
         let connection = info.connection
-        SiteRow(icon: connection.icon, title: connection.title, subtitle: connection.detail,
-                iconColor: connection.warns ? NookDesign.Surface.readable(NookDesign.Surface.caution) : nil)
+        let iconColor = connection.warns ? NookDesign.Surface.readable(NookDesign.Surface.caution) : nil
+        if info.certificateTrust != nil {
+            SiteButtonRow(action: { onClose(); info.showCertificate() }) {
+                SiteRow(icon: connection.icon, title: connection.title, subtitle: connection.detail,
+                        iconColor: iconColor, padded: false)
+            }
+            .alborHelp("Show certificate")
+            .accessibilityHint("Shows the certificate")
+        } else {
+            SiteRow(icon: connection.icon, title: connection.title, subtitle: connection.detail, iconColor: iconColor)
+        }
         hairline
 
         if info.shows(.camera) { captureRow(.camera) }

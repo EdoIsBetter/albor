@@ -198,7 +198,7 @@ struct ExtensionLibraryView: View {
 
 // MARK: - Tiles
 
-/// Arc's square action tile: a raised dark key with a soft top light, pressing in a touch.
+/// The menu's square action button: the button fill, pressing in a touch.
 private struct ActionTileStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -208,13 +208,9 @@ private struct ActionTileStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
             .background {
                 NookDesign.Radius.shape(NookDesign.Radius.lg)
-                    .fill(configuration.isPressed ? NookDesign.Surface.fillPressed
-                          : isHovering && isEnabled ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
-                    .overlay(alignment: .top) {
-                        // The light catching the key's top edge.
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center))
-                    }
+                    .fill(AlborButtonFill())   // no outline (owner, 24 Dec 2026)
+                    .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        .fill(isEnabled && (isHovering || configuration.isPressed) ? NookDesign.Surface.fillPressed : .clear))
             }
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)

@@ -278,23 +278,25 @@ private struct RainWater: View {
 
 struct AlborWeatherWidget: View {
     let size: String   // small, medium, large
+    let open: (URL) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.alborWidgetCard) private var card
     @State private var weather = AlborWeather.shared
     @AppStorage(AlborWidgetKeys.city) private var city = ""
+    @AppStorage(AlborWidgetKeys.useLocation) private var useLocation = false
     @State private var editing = false
 
     var body: some View {
         let ink = AlborWidgetInk(scheme: scheme, card: card)
         Group {
-            if let now = weather.now, !city.trimmingCharacters(in: .whitespaces).isEmpty {
+            if let now = weather.now, useLocation || !city.trimmingCharacters(in: .whitespaces).isEmpty {
                 switch size {
                 case "small": small(now, ink)
                 case "large": large(now, ink)
                 default: medium(now, ink)
                 }
             } else {
-                WidgetNote(text: city.trimmingCharacters(in: .whitespaces).isEmpty ? "Click to choose a city."
+                WidgetNote(text: !useLocation && city.trimmingCharacters(in: .whitespaces).isEmpty ? "Click to choose a place."
                                                                                     : weather.problem ?? "Loading the weather…")
             }
         }
@@ -303,9 +305,9 @@ struct AlborWeatherWidget: View {
                     size == "large" ? AlborWidgetStyle.medium : AlborWidgetStyle.small)
         // The city is set on the widget itself (Customize, option B).
         .onTapGesture { editing = true }
-        .popover(isPresented: $editing, arrowEdge: .bottom) { AlborWeatherCityEditor() }
-        .help("Click to change the city")
-        .task(id: city) { weather.refresh() }
+        .popover(isPresented: $editing, arrowEdge: .bottom) { AlborWeatherCityEditor(open: open) }
+        .help("Click to change the place")
+        .task(id: "\(useLocation)|\(city)") { weather.refresh() }
     }
 
     private func medium(_ now: AlborWeatherNow, _ ink: AlborWidgetInk) -> some View {
@@ -1029,7 +1031,7 @@ struct AlborWidgetBoardItems {
         }
         if d.bool(forKey: AlborWidgetKeys.weather) {
             let size = d.string(forKey: AlborWidgetKeys.weatherSize) ?? "medium"
-            list.append(.init(id: "weather", width: size == "small" ? s : m, height: size == "large" ? m : s, view: AnyView(AlborWeatherWidget(size: size))))
+            list.append(.init(id: "weather", width: size == "small" ? s : m, height: size == "large" ? m : s, view: AnyView(AlborWeatherWidget(size: size, open: open))))
         }
         if d.bool(forKey: AlborWidgetKeys.clock) {
             list.append(.init(id: "clock", width: s, height: s, view: AnyView(AlborClockWidget(style: d.string(forKey: AlborWidgetKeys.clockStyle) ?? "A"))))

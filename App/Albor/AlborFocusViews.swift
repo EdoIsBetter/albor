@@ -69,6 +69,9 @@ struct AlborFocusRing: View {
 /// the time. Only there while a session runs. Glows when a phase has ended and waits for a click.
 struct AlborFocusChip: View {
     var height: CGFloat = 28
+    /// Light or dark as the bar it sits on, which takes the page's colour; nil follows the window.
+    var barScheme: ColorScheme? = nil
+    @Environment(\.colorScheme) private var windowScheme
     @AppStorage(AlborFocusKeys.toolbar) private var showInToolbar = true
     @State private var open = false
     @State private var glow = false
@@ -100,6 +103,8 @@ struct AlborFocusChip: View {
                 .frame(height: height)
             }
             .buttonStyle(AlborFocusChipStyle(on: open, glowing: focus.isWaiting && glow))
+            // Only the chip follows the bar. The popover follows the window.
+            .environment(\.colorScheme, barScheme ?? windowScheme)
             .popover(isPresented: $open, arrowEdge: .bottom) { AlborFocusPopover() }
             .alborHelp(focus.isWaiting ? "\(focus.phaseTitle) is ready" : "\(focus.phaseTitle) · \(focus.timeLabel) left")
             .onChange(of: focus.isWaiting, initial: true) { _, waiting in
@@ -269,7 +274,7 @@ struct AlborQuietSitesEditor: View {
 
 // MARK: - Copies of the site popover's private styles (ExtensionLibraryView)
 
-/// Arc's square action tile: a raised dark key with a soft top light, pressing in a touch.
+/// The menu's square action button: the button fill, pressing in a touch.
 struct AlborActionTileStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -279,12 +284,9 @@ struct AlborActionTileStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
             .background {
                 NookDesign.Radius.shape(NookDesign.Radius.lg)
-                    .fill(configuration.isPressed ? NookDesign.Surface.fillPressed
-                          : isHovering && isEnabled ? NookDesign.Surface.fillPressed : NookDesign.Surface.fill)
-                    .overlay(alignment: .top) {
-                        NookDesign.Radius.shape(NookDesign.Radius.lg)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center))
-                    }
+                    .fill(AlborButtonFill())   // no outline (owner, 24 Dec 2026)
+                    .overlay(NookDesign.Radius.shape(NookDesign.Radius.lg)
+                        .fill(isEnabled && (isHovering || configuration.isPressed) ? NookDesign.Surface.fillPressed : .clear))
             }
             .contentShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)

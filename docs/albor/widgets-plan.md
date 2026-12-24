@@ -57,6 +57,7 @@ feeds), a webpage widget (heavy, breaks the calm).
 - **Layout:** offer every preset layout as a choice in Customize, plus a free grid to arrange.
   Sketch: `docs/albor/sketches/widgets.html` (A row, B side columns, C corners, D free grid).
 - **Weather location:** a typed city; "Use my location" optional, asking once.
+  Built 24 Dec 2026 (`AlborLocation.swift`): a switch under the city; the position is rounded to about 1 km.
 - **Look:** to be nailed over several rounds so the widgets belong to the brand; the sketch's
   cards are a first pass only.
 

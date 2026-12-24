@@ -177,7 +177,7 @@ extension PageSession {
     /// The page's address changed without a load (pushState, the Navigation API, a fragment, Back
     /// within a page). Takes the address from WebKit and tells everything that follows it.
     func addressChangedWithoutLoad(in webView: WKWebView?) {
-        guard let webView, let url = webView.url else { return }
+        guard let webView, let url = webView.url.map(AlborPageMarker.restored) else { return }
         if self.url.absoluteString != url.absoluteString {
             let previous = self.url
             self.url = url
@@ -202,7 +202,7 @@ extension PageSession {
             }
 
             // The store coalesces writes, so SPA URL changes report directly.
-            controller?.pageCommitted(itemID: itemID, url: url)
+            controller?.pageCommitted(itemID: itemID, url: self.url)
             controller?.tabEvents?.tabPropertiesChanged(self, properties: [.URL])
             controller?.tabEvents?.sameDocumentNavigation(self, from: previous)
             schedulePageTextCapture(in: webView, sameDocument: true)

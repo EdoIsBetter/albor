@@ -55,6 +55,8 @@ final class AlborWindowUI {
     var siteInfoAll = false
     /// The ⌘D bookmark card is open: the field's hover buttons stay shown under it.
     var bookmarkCardOpen: Bool { bookmarkCardID != nil }
+    /// The field's split button has its list of tabs open: the same.
+    var splitListOpen = false
     /// Full screen: the window background goes solid (no desktop to show through).
     var fullScreen = false
     /// The toolbar is dark, for the window buttons when they sit on it.

@@ -37,7 +37,7 @@ The selected tile is white 80% (light) or 30% (dark, with a faint 0.8 pt lift at
 | Component | Spec | Code |
 |---|---|---|
 | Main action | 36 tall, r14, 16 side padding, 13 semibold; `action` with `onAction`; pressed 85% at 0.98; disabled 45% | `AlborPrimaryButtonStyle` |
-| Secondary | the same size, the button fill, `AlborButtonFill` (primary at 14% in dark, 9% in light), 13 medium; hover `fill`, pressed `fillPressed`. No button wears an outline: where a faint fill would not read, use a stronger one (owner, 24 Dec 2026) | `AlborSecondaryButtonStyle` |
+| Secondary | the same size, the button fill, `AlborButtonFill` (primary at 14% in dark, 9% in light), 13 medium; hover `fill`, pressed `fillPressed`. No button wears an outline: where a faint fill would not read, use a stronger one. On a page Albor draws, such as the error pages, it is frosted glass instead (owner, 24 Dec 2026) | `AlborSecondaryButtonStyle` |
 | Soft control | `control` fill + `controlEdge` hairline, in the given shape | `nookControlSurface`, `AlborControlSurface` |
 | Switch | the action colour; knob 18 with a black 18% shadow, radius 1, y 0.5 | `NookSwitch` |
 | Well | see [Glass & materials](glass.html) | `AlborWell` |
@@ -55,8 +55,8 @@ The selected tile is white 80% (light) or 30% (dark, with a faint 0.8 pt lift at
 | Back, forward, reload | plain buttons, no well; the soft fill shows under the pointer; back and forward appear only when usable | `TopBarView`, `AlborTabHistory` |
 | Address | text on the bar at rest (the site alone, the path under the pointer), a field when focused | `URLBarView` |
 | Lock | a 14 pt icon in the address, 24 to click, with the soft fill under the pointer. On an unencrypted page, a triangle and "Not secure" in `caution` beside the address; it opens the site panel | `AlborSiteLockButton` |
-| Update chip | the space colour with moving light bands | `AlborUpdateChip` |
-| Notes, AI | filled and raised while their panel is open (owner, 21 Dec 2026) | `TopBarView` |
+| Update chip | frosted glass (owner, 24 Dec 2026); its Restart and Update button is the space colour with moving light bands | `SidebarUpdateNotification`, `AlborUpdateChip` |
+| Notes, AI | filled icon on frosted glass while their panel is open (owner, 24 Dec 2026) | `TopBarView` |
 | Extensions | the edge chip at the page's right edge | `AlborEdgeChip` |
 
 ## Notes
@@ -83,7 +83,7 @@ Notes is the AI panel's sibling: the same head, buttons, widths and cards, on on
 | Toast | top centre, 8 below the page's top; 44 tall, r16, 12 leading, a 16 pt icon 8 from the text, action 28 tall r8; at most 3, newest on top, 6 apart; 4 s with an action, 2.5 s without; hover pauses | `AlborToasts`, `AlborToastStyle` |
 | Tooltip | 28 tall with keys, 10 side padding, the shortcut on key plates, 8 under the control (under the pointer for rows and cards); dark Liquid Glass; 0.8 s delay, warm for 0.8 s | `AlborHelp`, `YabKeyTip` |
 | Toolbar panel | regular Liquid Glass, r16, 300 wide, an 18 × 8 notch, 10 below the button, 10 from the window's edges | `AlborPanelSurface` |
-| Tab card | regular Liquid Glass; keeps an auto-open sidebar out while it is up; 260 wide, r16, an 8 inset to a 244 × 150 thumbnail (r8), a two-line title, the host, four 32 buttons (r8) | `AlborTabCard` |
+| Tab card | regular Liquid Glass; keeps an auto-open sidebar out while it is up; 260 wide, r16, an 8 inset to a 244 × 150 thumbnail (r8), a two-line title, the host, four 32 buttons (r8). Split view opens the split's Add list under its button, to pick the tab this one goes beside; the card stays while the list is open (owner, 24 Dec 2026) | `AlborTabCard`, `AlborTabList` |
 | Split pill and panel | The pill holds the split's icon, name and its pages' logos, which move apart under the pointer, never tilted: the pill widens for them and the title, 264 at most, holds still. Logos lie bare, 5 over one another at rest, each cut clear of the next by 1.5. The panel follows the Add list: a plain search field, a hairline from side to side, rows clear until pointed at, page pictures with a soft shadow and no line (owner, 24 Dec 2026). A click opens its panel: rename, colour, icon, add, a search, and a row for each page. The colours unfold in the panel's first line, each dot in its own place, and a click anywhere else folds them. The space picker's own Transparency slider floats under them and sets the strength. A minimised pane opens with a click, or is dragged in where the open panes part for it; an open one is picked up by its dots and dropped in another place or in the row. Over the row it shrinks to a thumbnail's size. A page in the list that is not on screen shows as a preview first, and joins from there. Add finds this space's tabs, and on a search bookmarks and history (never history in a private window) | `AlborSplitPanel`, `AlborTransparencySlider`, `AlborTabList` |
 | Edge chip | regular Liquid Glass, r16, 6 padding; 28 buttons, the top one r10 (16 − 6); holds the extensions, Notes and AI. Both stay while their panel is open; a second click closes it (owner, 21 Dec 2026) | `AlborEdgeChip` |
 | Extension popup | its own panel: the extension's page edge to edge, r20, a 0.5 hairline (white or black 12%), the popup shadow; 8 from the button, inside the window | `AlborExtensionPanel` |

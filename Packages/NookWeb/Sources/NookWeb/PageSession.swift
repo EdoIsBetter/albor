@@ -71,7 +71,7 @@ public final class PageSession: NSObject, Identifiable {
 
     /// Last committed URL (or the URL being loaded when nothing has committed yet).
     public var url: URL {
-        // Albor: an Albor page (Settings, new tab) keeps its mark when WebKit reports bare about:blank.
+        // Albor: an Albor page (Settings, new tab) keeps its mark when WebKit escapes or drops it.
         didSet { if let kept = AlborPageMarker.kept(new: url, previous: oldValue) { url = kept } }
     }
     public var title: String
@@ -361,7 +361,7 @@ public final class PageSession: NSObject, Identifiable {
         controller: TabsController?
     ) {
         self.itemID = itemID
-        self.url = url
+        self.url = AlborPageMarker.restored(url)   // Albor: a tab saved with the escaped mark
         self.title = title
         self.isPrivate = isPrivate
         self.controller = controller

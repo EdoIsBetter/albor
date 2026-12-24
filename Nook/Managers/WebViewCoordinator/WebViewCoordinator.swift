@@ -234,7 +234,7 @@ class WebViewCoordinator {
 
     /// Lowercased scheme and host, "/" for an empty path, default port dropped.
     private static func canonical(_ url: URL?) -> String? {
-        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+        guard let url = url.map(AlborPageMarker.restored), var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url?.absoluteString
         }
         components.scheme = components.scheme?.lowercased()

@@ -691,6 +691,17 @@ Source: https://github.com/Beingpax/VoiceInk
 GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
 
 
+## FluidVoice
+
+Ramble's use of Apple's newer speech model (`App/Albor/AlborRambleHearing.swift`) is ported from FluidVoice's
+`Sources/Fluid/Services/AppleSpeechAnalyzerProvider.swift`: the set-up, the check that the language's model is
+on this Mac, and the audio buffer converter. Albor streams the audio in as it is spoken.
+
+Source: https://github.com/altic-dev/FluidVoice
+
+GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
+
+
 ## Yab
 
 Your AI, the AI panel that runs the person's own Claude Code, Codex or Gemini command-line tool on their own

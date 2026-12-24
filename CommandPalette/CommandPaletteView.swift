@@ -462,15 +462,25 @@ struct CommandPaletteView: View {
                                 }
 
                                 // Owner, 16 Dec 2026: Ramble, talk instead of typing.
-                                AlborMicButton(surface: .search) { spoken in
+                                AlborMicButton(surface: .search, insert: { spoken in
                                     text += AlborRambleRules.fitted(spoken, after: text)
-                                }
+                                }, voiceBelow: true)
                                 .rambleSurface(.search)
                             }
                             .animation(NookDesign.Motion.spring, value: activeSiteSearch != nil)
                             .padding(.vertical, isInline ? 0 : 8)
                             .padding(.horizontal, isInline ? AlborInlineField.inset : 8)
                             .frame(height: isInline ? AlborInlineField.height : nil)
+
+                            // Owner, 24 Dec 2026: the voice under the typing area, over its whole length.
+                            if AlborRamble.shared.showsVoice(in: .search) {
+                                AlborVoiceRow()
+                                    .padding(.horizontal, isInline ? AlborInlineField.inset : 8)
+                                    // 13 from the words above and 12 from the line below.
+                                    .padding(.top, isInline ? -8 : 0)
+                                    .padding(.bottom, 6)
+                                    .transition(.opacity)
+                            }
 
                             if !visibleSuggestions.isEmpty {
                                 Capsule()
@@ -514,6 +524,7 @@ struct CommandPaletteView: View {
                             NookDesign.Motion.quick,
                             value: searchManager.suggestions.count
                         )
+                        .animation(NookDesign.Motion.quick, value: AlborRamble.shared.showsVoice(in: .search))
                         Spacer()
                     }
                     // Albor: top-aligned, so a long list only ever grows downward from the field.

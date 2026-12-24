@@ -79,6 +79,7 @@ struct AlborWindowButtonTray: View {
     var toggleSidebar: () -> Void = {}
     @AppStorage(AlborPrefs.Key.showSidebarButton) private var showSidebarButton = true
     @State private var fullScreen = false
+    @State private var fullScreenHover = false
 
     @Environment(BrowserWindowState.self) private var windowState
     private var rise: CGFloat { inCard ? 0 : lift }
@@ -97,7 +98,12 @@ struct AlborWindowButtonTray: View {
                 .padding(.top, AlborTray.trayTop(inCard: inCard) - rise)
             Group {
                 if fullScreen {
-                    AlborFullScreenLights(window: windowState.window)
+                    // The same dots at rest, and Apple's buttons under the pointer.
+                    ZStack {
+                        AlborQuietLights(hovering: fullScreenHover)
+                        AlborFullScreenLights(window: windowState.window, hovering: $fullScreenHover)
+                    }
+                    .onDisappear { fullScreenHover = false }
                 } else {
                     AlborQuietLights(hovering: AlborWindowUI.of(windowState.id).lightsHover)
                 }
@@ -405,7 +411,10 @@ final class AlborWindowButtonsProxy {
 
     func updateTrackingAreas() {
         guard let hoverView else { return }
-        if let trackingArea { hoverView.removeTrackingArea(trackingArea) }
+        // Albor: one area for the view's life; `.inVisibleRect` keeps it on the view. Showing the buttons
+        // lays the title bar out again, and a new area each time made AppKit report the old one as left,
+        // so the lights went on and off every frame (see `HoverTrackingNSView`).
+        if let trackingArea, hoverView.trackingAreas.contains(trackingArea) { return }
         let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                   owner: hoverView, userInfo: nil)
         hoverView.addTrackingArea(area)
@@ -460,12 +469,15 @@ final class AlborWindowButtonsProxy {
 /// In full screen AppKit moves the window's own buttons into its hover band, so the tray hosts a
 /// second set of Apple's real buttons (`standardWindowButton(_:for:)`), drawn and animated by
 /// AppKit: close, minimise (disabled, as AppKit has it in full screen) and green to leave.
+/// They show only under the pointer, as in a window; `AlborQuietLights` draws the dots at rest.
 struct AlborFullScreenLights: NSViewRepresentable {
     weak var window: NSWindow?
+    @Binding var hovering: Bool
 
     func makeNSView(context: Context) -> AlborLightsGroup { AlborLightsGroup() }
     func updateNSView(_ view: AlborLightsGroup, context: Context) {
         view.window_ = window
+        view.onHover = { hovering = $0 }
     }
 }
 
@@ -474,7 +486,7 @@ final class AlborLightsGroup: NSView {
     weak var window_: NSWindow? { didSet { wire() } }
     private var buttons: [NSButton] = []
     private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
-    private let quiet = false
+    var onHover: (Bool) -> Void = { _ in }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -486,6 +498,7 @@ final class AlborLightsGroup: NSView {
         }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self, userInfo: nil))
+        refresh()
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -505,28 +518,16 @@ final class AlborLightsGroup: NSView {
     private func wire() {
         guard buttons.count == 3 else { return }
         buttons[0].target = window_; buttons[0].action = #selector(NSWindow.performClose(_:))
-        buttons[1].isEnabled = quiet   // AppKit disables minimise in full screen
+        buttons[1].isEnabled = false   // AppKit disables minimise in full screen
         buttons[1].target = window_; buttons[1].action = #selector(NSWindow.performMiniaturize(_:))
         buttons[2].target = window_; buttons[2].action = #selector(NSWindow.toggleFullScreen(_:))
     }
 
     /// Zen swaps instantly (no fade, measured at 42 fps); AppKit fades the symbols in itself.
     private func refresh() {
-        let showButtons = !quiet || hovering
         for button in buttons {
-            button.alphaValue = showButtons ? 1 : 0
+            button.alphaValue = hovering ? 1 : 0
             button.needsDisplay = true
-        }
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard quiet, !hovering else { return }
-        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        NSColor.labelColor.withAlphaComponent(dark ? 0.15 : 0.10).setFill()   // Zen: 15% dark, 8–10% light
-        let d = AlborTray.light
-        for index in 0..<3 {
-            NSBezierPath(ovalIn: NSRect(x: CGFloat(index) * Self.stride, y: (bounds.height - d) / 2, width: d, height: d)).fill()
         }
     }
 
@@ -537,8 +538,8 @@ final class AlborLightsGroup: NSView {
     }
     override var mouseDownCanMoveWindow: Bool { true }
 
-    override func mouseEntered(with event: NSEvent) { hovering = true }
-    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func mouseEntered(with event: NSEvent) { hovering = true; onHover(true) }
+    override func mouseExited(with event: NSEvent) { hovering = false; onHover(false) }
     /// AppKit asks the buttons' superview this to decide whether to show their symbols.
     @objc func _mouseInGroup(_ button: NSButton) -> Bool { hovering }
 }

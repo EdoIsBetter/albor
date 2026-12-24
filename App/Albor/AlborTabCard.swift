@@ -31,12 +31,15 @@ final class AlborTabCard {
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var rowUnderPointer: UUID?
     @ObservationIgnored private var pointerOverCard = false
+    /// Its split list is open: the card stays, whatever the pointer passes on its way there.
+    @ObservationIgnored var held = false
 
     private static let restDelay: Duration = .milliseconds(600)
     private static let switchDelay: Duration = .milliseconds(150)
     private static let closeDelay: Duration = .milliseconds(200)
 
     func rowHover(_ itemID: UUID, hovering: Bool, placement: Placement, in window: BrowserWindowState) {
+        guard !held else { return }
         guard hovering else {
             if rowUnderPointer == itemID {
                 rowUnderPointer = nil
@@ -75,6 +78,7 @@ final class AlborTabCard {
     func dismiss() {
         pending?.cancel()
         rowUnderPointer = nil
+        held = false
         pointerOverCard = false   // a card closed by its own button never hears the pointer leave
         guard itemID != nil else { return }
         itemID = nil
@@ -86,7 +90,7 @@ final class AlborTabCard {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: Self.closeDelay)
-            guard !Task.isCancelled, rowUnderPointer == nil, !pointerOverCard else { return }
+            guard !Task.isCancelled, rowUnderPointer == nil, !pointerOverCard, !held else { return }
             dismiss()
         }
     }
@@ -189,6 +193,11 @@ struct AlborTabCardView: View {
     let itemID: UUID
     @EnvironmentObject var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
+    @State private var splitting = false
+    #if DEBUG
+    /// Opens the split list, for a picture of it.
+    static let splitProbe = Notification.Name("AlborTabCardSplitProbe")
+    #endif
 
     private var tabs: TabsController { browserManager.tabs }
 
@@ -243,7 +252,22 @@ struct AlborTabCardView: View {
             }
             .disabled(!web)
             Spacer(minLength: 0)
-            AlborTabCardButton(icon: .split, help: "Open in split view") { openInSplit() }
+            // The split's own Add list (owner, 24 Dec 2026; it opened beside the current tab at once).
+            AlborTabCardButton(icon: .split, help: "Open in split view", on: splitting) {
+                AlborTabCard.shared.held = true
+                splitting = true
+            }
+            .popover(isPresented: $splitting, arrowEdge: .bottom) {
+                AlborTabList(isPresented: $splitting,
+                             adding: { browserManager.splitManager.add($0, beside: itemID, in: windowState) },
+                             beside: itemID)
+                    .environmentObject(browserManager)
+                    .environment(windowState)
+            }
+            .onChange(of: splitting) { _, open in if !open { AlborTabCard.shared.dismiss() } }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.splitProbe)) { _ in splitting = true }
+            #endif
             Spacer(minLength: 0)
             AlborTabCardButton(icon: .chat, help: "Ask Albor AI about this page", action: .toggleAIAssistant) { ask() }
                 .disabled(!web)
@@ -269,18 +293,6 @@ struct AlborTabCardView: View {
         }
     }
 
-    /// This tab beside the one you're on; on the tab you're on, a new tab beside it (+ › New Split).
-    private func openInSplit() {
-        AlborTabCard.shared.dismiss()
-        if windowState.selectedItemID == itemID {
-            if let other = tabs.open(url: TabsController.homeURL, in: windowState, placement: .background) {
-                browserManager.splitManager.enterSplit(with: other, in: windowState)
-            }
-        } else {
-            browserManager.splitManager.enterSplit(with: itemID, in: windowState)
-        }
-    }
-
     /// Shows the page and opens Albor AI beside it.
     private func ask() {
         AlborTabCard.shared.dismiss()
@@ -294,6 +306,8 @@ private struct AlborTabCardButton: View {
     let icon: AlborIconName
     let help: String
     var filled = false
+    /// Its list is open.
+    var on = false
     var action: ShortcutAction? = nil
     let perform: () -> Void
     @State private var hovering = false
@@ -305,7 +319,7 @@ private struct AlborTabCardButton: View {
                 .foregroundStyle(Color.primary.opacity(isEnabled ? 0.8 : 0.3))
                 .frame(width: AlborTabCardMetrics.button, height: AlborTabCardMetrics.button)
                 .background(NookDesign.Radius.shape(AlborTabCardMetrics.innerRadius)
-                    .fill(hovering && isEnabled ? NookDesign.Surface.fill : .clear))
+                    .fill((hovering || on) && isEnabled ? NookDesign.Surface.fill : .clear))
                 .contentShape(NookDesign.Radius.shape(AlborTabCardMetrics.innerRadius))
         }
         .buttonStyle(.plain)

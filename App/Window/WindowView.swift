@@ -531,6 +531,16 @@ struct WindowView: View {
                         if items.indices.contains(n) {
                             AlborTabCard.shared.debugShow(items[n].id, placement: topTabs ? .below : .trailing, in: windowState)
                         } else { AlborTabCard.shared.dismiss() }
+                    case "tab-card-split":   // Albor: the card's split list, as its button opens it (test)
+                        AlborTabCard.shared.held = true
+                        NotificationCenter.default.post(name: AlborTabCardView.splitProbe, object: nil)
+                    case let word? where word.hasPrefix("tab-card-pick:"):   // Albor: tab-card-pick:<card's tab>,<picked tab, or - for a new page> (test)
+                        let picks = word.dropFirst(14).split(separator: ",").map { Int($0) }
+                        let items = windowState.spaceID.map { tabs.items(inSpace: $0) } ?? []
+                        if picks.count == 2, let tab = picks[0], items.indices.contains(tab) {
+                            let pick = picks[1].flatMap { items.indices.contains($0) ? items[$0].id : nil }
+                            browserManager.splitManager.add(pick, beside: items[tab].id, in: windowState)
+                        }
                     case let word? where word.hasPrefix("tooltip:"):   // Albor: AlborHelp, by its text
                         NotificationCenter.default.post(name: .alborDebugTooltip, object: String(word.dropFirst(8)).replacingOccurrences(of: "_", with: " "))
                     case let word? where word.hasPrefix("toast:"):   // Albor: AlborToastDebug

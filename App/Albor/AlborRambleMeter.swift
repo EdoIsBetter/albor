@@ -49,17 +49,21 @@ final class AlborRambleMeter: @unchecked Sendable {
             slices.append((time, min(1, max(0, (level - floor) / (loud - floor)))))
             time += Self.slice
         }
-        if slices.count > 200 { slices.removeFirst(slices.count - 200) }
+        // Twenty seconds: more than the longest strip shows.
+        if slices.count > 1200 { slices.removeFirst(slices.count - 1000) }
     }
 
     /// The bars' height at a moment, 0...1, eased between slices; 0 when nothing was heard then.
     func height(at time: Double) -> Double {
         lock.lock(); defer { lock.unlock() }
         var sum = 0.0, weight = 0.0
-        for slice in slices.reversed() {
-            let far = abs(slice.time - time)
-            if slice.time < time - 0.04 { break }
-            if far < 0.04 { sum += slice.height * (0.04 - far); weight += 0.04 - far }
+        // The first slice near enough, by halving: the long strip asks this hundreds of times a frame.
+        var low = 0, high = slices.count
+        while low < high { let mid = (low + high) / 2; if slices[mid].time <= time - 0.04 { low = mid + 1 } else { high = mid } }
+        while low < slices.count, slices[low].time < time + 0.04 {
+            let near = 0.04 - abs(slices[low].time - time)
+            sum += slices[low].height * near; weight += near
+            low += 1
         }
         return weight > 0 ? sum / weight : 0
     }
@@ -86,12 +90,13 @@ enum AlborRambleStrip {
         var strength: Double
     }
 
-    /// `count` places are in view: a dot still to come at the right, then the bars.
-    static func bars(_ meter: AlborRambleMeter, now: Double, count: Int, bounce: Bool = true) -> [Bar] {
+    /// `count` places are in view: `ahead` dots still to come at the right, then the bars.
+    static func bars(_ meter: AlborRambleMeter, now: Double, count: Int, ahead: Int = 1, bounce: Bool = true) -> [Bar] {
         let newest = (now / beat).rounded(.down), moved = now / beat - newest, began = meter.began ?? .infinity
-        return (-1..<count).map { i in
-            let born = (newest - Double(i)) * beat, age = now - born, place = Double(i) + 1 + moved
-            let strength = min(1, place / 0.8) * min(1, max(0, (Double(count) - place) / 2.5))
+        let fade = max(2.5, Double(count) * 0.15)
+        return (-ahead..<(count - ahead + 1)).map { i in
+            let born = (newest - Double(i)) * beat, age = now - born, place = Double(i + ahead) + moved
+            let strength = min(1, place / (Double(ahead) - 0.2)) * min(1, max(0, (Double(count) - place) / fade))
             guard age >= 0, born >= began else { return Bar(place: place, lit: false, height: 0, grown: 0, strength: strength) }
             // It starts to rise on the first half of its sound and takes in the rest on the way up.
             let voice = loudness(meter, from: born - beat / 2, to: max(born - beat / 2 + 0.02, min(now, born + beat / 2)))

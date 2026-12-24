@@ -266,7 +266,7 @@ extension PageSession: WKNavigationDelegate {
             controller?.tabEvents?.diagnose(for: webView, url: newURL)
             #endif
             // The final URL after redirects.
-            controller?.pageCommitted(itemID: itemID, url: newURL)
+            controller?.pageCommitted(itemID: itemID, url: self.url)   // Albor: as in didCommit
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
             if let settings = controller?.settings { BoostTweaks.runScripts(for: newURL, in: webView, settings: settings) }
 
@@ -422,7 +422,7 @@ extension PageSession: WKNavigationDelegate {
         if !webView.isLoading, let committed = webView.url, committed != url {
             url = committed
             controller?.tabEvents?.tabPropertiesChanged(self, properties: [.URL])
-            controller?.pageCommitted(itemID: itemID, url: committed)
+            controller?.pageCommitted(itemID: itemID, url: url)   // Albor: as in didCommit
         }
         // A newer load (WebKit's HTTP fallback, a typed address) still running owns the page.
         // A failure with no error page (a cancel) leaves one that is already up.

@@ -107,6 +107,19 @@ final class SplitViewManager: ObservableObject {
         enterSplit(with: page, in: window)
     }
 
+    /// From a tab's card: that tab beside the one picked in its list, or beside a new page.
+    func add(_ itemID: UUID?, beside tab: UUID, in window: BrowserWindowState) {
+        guard let tabs = browserManager?.tabs, tabs.item(tab) != nil else { return }
+        // Picked the page you're on, or one in the split: the tab joins it there.
+        if let itemID, let split = window.split, split.contains(itemID), !split.contains(tab) {
+            if window.shownSplit == nil { tabs.select(itemID, in: window) }
+            return enterSplit(with: tab, in: window)
+        }
+        if let itemID, itemID == window.selectedItemID { return enterSplit(with: tab, in: window) }
+        if window.selectedItemID != tab { tabs.select(tab, in: window) }
+        add(itemID, in: window)
+    }
+
     /// The open panes part where the one in hand would go, or close again.
     func makeRoom(for itemID: UUID, in window: BrowserWindowState) {
         let motion = AlborSplitFlight.of(window.id)

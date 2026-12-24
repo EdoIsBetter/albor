@@ -135,8 +135,8 @@ struct TopBarView: View {
                         // Albor: the focus timer while a session runs.
                         // In split view what belongs to the window is in the row above (AlborSplitHeader).
                         if pane == nil {
-                            AlborGlanceChip(height: TopBarMetrics.buttonHeight)
-                            AlborFocusChip(height: TopBarMetrics.buttonHeight)
+                            AlborGlanceChip(height: TopBarMetrics.buttonHeight, barScheme: toolbarIsDark ? .dark : .light)
+                            AlborFocusChip(height: TopBarMetrics.buttonHeight, barScheme: toolbarIsDark ? .dark : .light)
                             AlborControlIndicator()
                         }
                         // Albor (owner, 12 Dec 2026): the update notice is at the sidebar's foot again.
@@ -352,7 +352,7 @@ struct TopBarView: View {
                 // while the pointer is over the field, as in Dia. They keep their place at rest so
                 // nothing shifts; pinned extensions stay shown.
                 if !isOnSettings && !isOnNewTab && showsFieldButtons {
-                    AlborFieldHoverButtons(size: TopBarMetrics.buttonHeight)
+                    AlborFieldHoverButtons(size: TopBarMetrics.buttonHeight, windowScheme: colorScheme)
                         .opacity(fieldButtonsShown ? 1 : 0)
                         .allowsHitTesting(fieldButtonsShown)
                 }
@@ -429,10 +429,10 @@ struct TopBarView: View {
     }
 
     /// Albor: the field's hover buttons show while the pointer is over it, or while one of their
-    /// panels (site controls, the bookmark card) is open.
+    /// panels (site controls, the bookmark card, the split list) is open.
     private var fieldButtonsShown: Bool {
         isHovering || windowState.isExtensionLibraryVisible || AlborWindowUI.of(windowState.id).bookmarkCardOpen
-            || AlborWindowUI.of(windowState.id).siteInfoHost != nil
+            || AlborWindowUI.of(windowState.id).siteInfoHost != nil || AlborWindowUI.of(windowState.id).splitListOpen
     }
 
     /// Albor: the http(s) page the lock speaks for. A page that failed to load or was blocked has

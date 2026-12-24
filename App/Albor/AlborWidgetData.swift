@@ -4,7 +4,8 @@
 //  Albor
 //
 //  What the new tab widgets and the toolbar glances read (docs/albor/widgets-plan.md):
-//   - weather from Open-Meteo for a typed city (no key, nothing but the city leaves the Mac);
+//   - weather from Open-Meteo for a typed city or, when switched on, where the Mac is
+//     (AlborLocation; no key, nothing but the city or a rounded position leaves the Mac);
 //   - today's events and reminders through EventKit, asked for only when you turn on a widget
 //     that needs them, never at launch;
 //   - a countdown to a date you set;
@@ -26,6 +27,7 @@ enum AlborWidgetKeys {
     static let weather = "albor.widgets.weather"
     static let weatherSize = "albor.widgets.weatherSize"  // small, medium, large
     static let city = "albor.widgets.city"
+    static let useLocation = "albor.widgets.useLocation"  // the weather follows the Mac, the city is kept
     static let today = "albor.widgets.today"
     static let todaySize = "albor.widgets.todaySize"      // medium (up next), large (today)
     static let clock = "albor.widgets.clock"
@@ -123,7 +125,9 @@ final class AlborWeather {
     static let shared = AlborWeather()
     private(set) var now: AlborWeatherNow?
     private(set) var problem: String?
-    private var lastCity = ""
+    /// What the last fetch was for: a city, or `here`.
+    private var lastPlace = ""
+    private static let here = "\u{1}here"
     private var lastFetch = Date.distantPast
     private var timer: Timer?
 
@@ -135,23 +139,35 @@ final class AlborWeather {
 
     var city: String { UserDefaults.standard.string(forKey: AlborWidgetKeys.city)?.trimmingCharacters(in: .whitespaces) ?? "" }
 
-    /// Fetches at most every 15 minutes, or at once when the city changed.
+    var usesLocation: Bool { UserDefaults.standard.bool(forKey: AlborWidgetKeys.useLocation) }
+
+    /// False until a city is typed or "Use my location" is on.
+    var hasPlace: Bool { usesLocation || !city.isEmpty }
+
+    /// Fetches at most every 15 minutes, or at once when the place changed.
     func refresh(force: Bool = false) {
-        let city = self.city
-        guard !city.isEmpty else { now = nil; problem = nil; return }
-        guard force || city != lastCity || Date().timeIntervalSince(lastFetch) > 15 * 60 else { return }
-        lastCity = city
+        guard hasPlace else { now = nil; problem = nil; lastPlace = ""; return }
+        let place = usesLocation ? Self.here : city
+        guard force || place != lastPlace || Date().timeIntervalSince(lastFetch) > 15 * 60 else { return }
+        if place != lastPlace { problem = nil }
+        lastPlace = place
         lastFetch = Date()
-        Task { await load(city) }
+        Task { await load(place) }
     }
 
-    private func load(_ city: String) async {
+    private func find(_ city: String) async throws -> AlborLocation.Place? {
+        var geo = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
+        geo.queryItems = [.init(name: "name", value: city), .init(name: "count", value: "1")]
+        let (data, _) = try await URLSession.shared.data(from: geo.url!)
+        return try JSONDecoder().decode(Geo.self, from: data).results?.first
+            .map { AlborLocation.Place(name: $0.name, latitude: $0.latitude, longitude: $0.longitude) }
+    }
+
+    private func load(_ wanted: String) async {
         do {
-            var geo = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
-            geo.queryItems = [.init(name: "name", value: city), .init(name: "count", value: "1")]
-            let (gData, _) = try await URLSession.shared.data(from: geo.url!)
-            let place = try JSONDecoder().decode(Geo.self, from: gData).results?.first
-            guard let place else { problem = "Couldn't find \(city)"; now = nil; return }
+            let place = wanted == Self.here ? try await AlborLocation.shared.place() : try await find(wanted)
+            guard wanted == lastPlace else { return }   // changed meanwhile: that fetch owns the widget
+            guard let place else { problem = "Couldn't find \(wanted)"; now = nil; return }
 
             var f = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
             f.queryItems = [
@@ -167,6 +183,7 @@ final class AlborWeather {
             ]
             let (fData, _) = try await URLSession.shared.data(from: f.url!)
             let r = try JSONDecoder().decode(Forecast.self, from: fData)
+            guard wanted == lastPlace else { return }
             let isDay = r.current.is_day == 1
             let days = r.daily.time.indices.map { i in
                 AlborWeatherDay(id: i, date: Date(timeIntervalSince1970: r.daily.time[i]),
@@ -194,7 +211,13 @@ final class AlborWeather {
                 days: days, rainStarts: starts)
             problem = nil
         } catch {
-            problem = "Weather isn't available right now"
+            guard wanted == lastPlace else { return }
+            switch error as? AlborLocation.Problem {
+            case .refused: problem = "Location is off for Albor"; now = nil
+            case .notAsked: problem = "Waiting for your OK to use your location"; now = nil
+            case .unavailable: problem = "Couldn't find where you are"
+            case nil: problem = "Weather isn't available right now"
+            }
         }
     }
 

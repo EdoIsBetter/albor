@@ -18,6 +18,9 @@ import SwiftUI
 
 struct AlborGlanceChip: View {
     var height: CGFloat = 28
+    /// Light or dark as the bar it sits on, which takes the page's colour; nil follows the window.
+    var barScheme: ColorScheme? = nil
+    @Environment(\.colorScheme) private var windowScheme
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @AppStorage(AlborWidgetKeys.chipMeeting) private var meetingOn = true
@@ -58,7 +61,7 @@ struct AlborGlanceChip: View {
         } else if rainOn, let starts = weather.now?.rainStarts, starts > Date() {
             let mins = max(1, Int(starts.timeIntervalSinceNow / 60))
             chip(help: "Rain expected in \(weather.now?.city ?? "your city") in about \(mins) minutes", action: nil) {
-                AlborWeatherIcon(kind: .rain, size: 18)
+                AlborFlatWeatherIcon(kind: .rain, size: 18)
                 Text("Rain in \(mins) min").font(NookDesign.Font.secondary.weight(.semibold).monospacedDigit())
             }
         } else if countdownOn, countdownDate > 0, AlborCountdown.daysLeft == 0 {
@@ -76,6 +79,7 @@ struct AlborGlanceChip: View {
                 .frame(height: height)
         }
         .buttonStyle(AlborFocusChipStyle())
+        .environment(\.colorScheme, barScheme ?? windowScheme)
         .allowsHitTesting(action != nil)
         .alborHelp(help)
         .transition(.opacity.combined(with: .scale(scale: 0.9)))

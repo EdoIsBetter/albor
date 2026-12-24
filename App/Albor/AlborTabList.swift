@@ -68,6 +68,8 @@ struct AlborTabList: View {
     /// rather than going to it. Only this space's tabs, less the panes there are; on a search also bookmarks
     /// and the history.
     var adding: ((UUID?) -> Void)? = nil
+    /// With `adding`, from a tab's card: the tab the pick goes beside, which need not be the one you're on.
+    var beside: UUID? = nil
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
 
@@ -157,11 +159,12 @@ struct AlborTabList: View {
             flatten(tabs.children(of: .pinned(spaceID: id)).filter(\.isFolder) + tabs.children(of: .tabs(spaceID: id)))
         } ?? []
         if adding != nil {
-            let panes = windowState.split
+            // A tab outside the split can still join it, beside any of its pages.
+            let panes = beside.map { windowState.split?.contains($0) == true } ?? true ? windowState.split : nil
             let kept = current.map { flatten(tabs.favorites(of: $0)) + flatten(tabs.children(of: .pinned(spaceID: $0))) } ?? []
             let shown = Set(open.map(\.id))
             return (open + kept.filter { !shown.contains($0.id) })
-                .filter { panes?.contains($0.id) != true && matches($0, words) }
+                .filter { $0.id != beside && panes?.contains($0.id) != true && matches($0, words) }
                 .map { AlborTabListEntry(item: $0, space: nil) }
         }
         guard !words.isEmpty else { return open.map { AlborTabListEntry(item: $0, space: nil) } }
@@ -190,6 +193,8 @@ struct AlborTabList: View {
     }
 
     private func firstHighlight(in entries: [AlborTabListEntry]) -> UUID? {
+        // From another tab's card, the tab you're on is the likely one.
+        if beside != nil, offersNewPage, let open = windowState.selectedItemID, entries.contains(where: { $0.id == open }) { return open }
         if offersNewPage { return Self.newPage }
         if query.trimmingCharacters(in: .whitespaces).isEmpty,
            let open = windowState.selectedItemID, entries.contains(where: { $0.id == open }) {
@@ -332,6 +337,7 @@ struct AlborTabList: View {
     private func open(_ place: AlborTabListPlace) {
         picture.leave()
         isPresented = false
+        if let beside { tabs.select(beside, in: windowState) }
         browserManager.splitManager.add(place.url, title: place.title, in: windowState)
     }
 

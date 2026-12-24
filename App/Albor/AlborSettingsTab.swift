@@ -15,7 +15,9 @@ import NookWeb
 enum AlborSettingsTab {
     static let url = URL(string: "about:blank#albor-settings")!
 
-    static func isSettings(_ url: URL?) -> Bool { url?.absoluteString.hasPrefix("about:blank#albor-settings") ?? false }
+    static func isSettings(_ url: URL?) -> Bool {
+        url.map { AlborPageMarker.restored($0).absoluteString.hasPrefix("about:blank#albor-settings") } ?? false
+    }
 
     /// Opens Settings at a page, and when `rowTitle` is given scrolls to that row and lights it up
     /// (Albor AI's "Open in Settings"). A `pane` is a page inside the section.

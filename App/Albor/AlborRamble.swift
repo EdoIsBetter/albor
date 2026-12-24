@@ -96,6 +96,7 @@ final class AlborRamble {
     /// Shows the listening state with no microphone, for snapshots (`cmd ramble-demo`, again to stop).
     func debugDemo() {
         if phase == .listening { reset(); return }
+        activeSurface = surface ?? .search
         phase = .listening
         partial = "remind me to send the report to Sam on Friday and also book the"
         // A made-up voice: syllables, then a breath.
@@ -117,6 +118,11 @@ final class AlborRamble {
         }
     }
     #endif
+
+    /// Whether the voice shows under this surface's typing area: from the first word until it is typed.
+    func showsVoice(in surface: AlborRambleSurface) -> Bool {
+        activeSurface == surface && (phase == .listening || phase == .tidying)
+    }
 
     // MARK: - Start and stop
 

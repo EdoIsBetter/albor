@@ -438,7 +438,10 @@ private struct AlborCustomizeBrowsing: View {
 
 /// Weather's city, set by clicking the weather widget.
 struct AlborWeatherCityEditor: View {
+    /// Opens Open-Meteo's page in an Albor tab.
+    let open: (URL) -> Void
     @AppStorage(AlborWidgetKeys.city) private var city = ""
+    @AppStorage(AlborWidgetKeys.useLocation) private var useLocation = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -451,12 +454,51 @@ struct AlborWeatherCityEditor: View {
                 .frame(height: 32)
                 .nookControlSurface(in: NookDesign.Radius.shape(10))
                 .onSubmit { dismiss() }
-            Text("From Open-Meteo. Only the city's name leaves your Mac.")
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                .disabled(useLocation)
+                .opacity(useLocation ? 0.45 : 1)
+            HStack {
+                Text("Use my location").font(.system(size: 13, weight: .medium))
+                Spacer(minLength: 8)
+                Toggle("Use my location", isOn: $useLocation).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+            }
+            .frame(height: 28)
+            .onChange(of: useLocation) { _, on in if on { AlborLocation.shared.ask() } }
+            if useLocation && AlborLocation.shared.refused {
+                Text("Location is off for Albor in System Settings.")
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open System Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
+                .background(NookDesign.Radius.shape(10).fill(NookDesign.Surface.fillPressed))
+            } else {
+                (useLocation ? Text("Your rough location goes to \(Self.credit) for the weather, and to Apple for the town's name.")
+                             : Text("From \(Self.credit). Only the city's name leaves your Mac."))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                    .tint(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.openURL, OpenURLAction { url in
+                        dismiss()
+                        open(url)
+                        return .handled
+                    })
+            }
         }
         .padding(16)
         .frame(width: 260)
     }
+
+    /// Open-Meteo's licence asks for a link to them by their data: underlined, in the text's own grey.
+    private static let credit: AttributedString = {
+        var name = AttributedString("Open-Meteo")
+        name.link = URL(string: "https://open-meteo.com/")
+        name.underlineStyle = .single
+        return name
+    }()
 }
 
 /// The countdown's name and date, set by clicking the countdown widget.

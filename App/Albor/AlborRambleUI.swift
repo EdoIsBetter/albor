@@ -29,6 +29,8 @@ struct AlborMicButton: View {
     var yab = false
     /// Its size there, when not the composer's: 36 in the Notes head, on the glass with its neighbours.
     var side: CGFloat?
+    /// The voice shows under the typing area (AlborVoiceRow) instead of beside the mic.
+    var voiceBelow = false
     /// Larger buttons, for the panel's (yab) button: 36, as its Send.
     @AppStorage(AlborAIAccess.largeButtonsKey) private var largeButtons = false
 
@@ -38,7 +40,7 @@ struct AlborMicButton: View {
         if AlborRamble.enabled {
             HStack(spacing: 6) {
                 // The sound being picked up, beside the mic: it slides in when you start and out when you stop.
-                if listening { VoiceMeter(meter: ramble.meter, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+                if listening, !voiceBelow { VoiceMeter(meter: ramble.meter, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
                 else if ramble.phase == .tidying { TidyingDots().transition(.opacity) }
 
                 micButton(ramble: ramble, listening: listening)
@@ -122,15 +124,34 @@ private struct AlborYabQuietRoundStyle: ButtonStyle {
 private struct VoiceMeter: View {
     let meter: AlborRambleMeter
     var maxHeight: CGFloat = 30
+    var width: CGFloat = 80
+    /// Dots still to come at the right.
+    var ahead = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation) { context in
             let now = ProcessInfo.processInfo.systemUptime + context.date.timeIntervalSinceNow
-            VoiceStrip(bars: AlborRambleStrip.bars(meter, now: now, count: VoiceStrip.count(maxHeight), bounce: !reduceMotion),
+            VoiceStrip(bars: AlborRambleStrip.bars(meter, now: now, count: VoiceStrip.count(maxHeight, in: width), ahead: ahead, bounce: !reduceMotion),
                        color: rambleAccent, maxHeight: maxHeight)
         }
+        .frame(width: width)
         .accessibilityHidden(true)
+    }
+}
+
+/// The voice under a typing area, as wide as it (owner, 24 Dec 2026). While the words are tidied it dims and goes quiet.
+struct AlborVoiceRow: View {
+    static let height: CGFloat = 28
+    var body: some View {
+        let ramble = AlborRamble.shared
+        GeometryReader { geo in
+            VoiceMeter(meter: ramble.meter, maxHeight: Self.height, width: geo.size.width, ahead: 4)
+        }
+        .frame(height: Self.height)
+        .opacity(ramble.phase == .tidying ? 0.45 : 1)
+        .animation(NookDesign.Motion.quick, value: ramble.phase)
+        .allowsHitTesting(false)
     }
 }
 
@@ -141,15 +162,20 @@ struct VoiceStrip: View {
     var maxHeight: CGFloat = 30
     @Environment(\.self) private var environment
 
-    // Google's proportions: the tallest bar about three times its width, the gap a quarter of it.
-    private static func barWidth(_ maxHeight: CGFloat) -> CGFloat { min(7, maxHeight * 0.3) }
+    // Google's proportions: the tallest bar about three times its width, the gap a quarter of it. Beside the mic there is
+    // little length, so no bar is thicker than 7 there.
+    private static func barWidth(_ maxHeight: CGFloat) -> CGFloat { maxHeight >= 30 ? 7 : maxHeight * 0.3 }
     private static func pitch(_ maxHeight: CGFloat) -> CGFloat { barWidth(maxHeight) * 1.25 }
-    /// As many as fit in about 80 points.
-    static func count(_ maxHeight: CGFloat) -> Int { Int((82 / pitch(maxHeight)).rounded()) }
+    /// As many places as fit in a width.
+    static func count(_ maxHeight: CGFloat, in width: CGFloat = 80) -> Int {
+        max(4, Int(((width + pitch(maxHeight) - barWidth(maxHeight)) / pitch(maxHeight)).rounded()))
+    }
 
     var body: some View {
         let full = Self.barWidth(maxHeight), pitch = Self.pitch(maxHeight), rim = lighter
         Canvas { canvas, size in
+            var cores: [(path: Path, strength: Double)] = []
+            func capsule(_ rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2, style: .circular) }
             for bar in bars {
                 let middle = CGPoint(x: size.width - full / 2 - (bar.place - 0.5) * pitch, y: size.height / 2)
                 var width = full * 0.42, height = full * 0.42
@@ -159,21 +185,26 @@ struct VoiceStrip: View {
                     height = rest + (maxHeight - rest) * bar.height
                 }
                 let shape = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
-                func capsule(_ rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2, style: .circular) }
                 canvas.opacity = bar.strength * (bar.lit ? 1 : 0.28)
                 canvas.fill(capsule(shape), with: .color(color))
                 // The louder, the more its light rim shows around the deep core.
                 guard bar.lit, bar.height > 0.02 else { continue }
-                canvas.opacity = bar.strength * min(1, bar.height * 2.5)
+                let glow = bar.strength * min(1, bar.height * 2.5)
+                canvas.opacity = glow
                 canvas.fill(capsule(shape), with: .color(rim))
-                canvas.drawLayer { core in
-                    core.clip(to: capsule(shape))
-                    core.addFilter(.blur(radius: full * 0.13))
-                    core.fill(capsule(shape.insetBy(dx: width * 0.2, dy: width * 0.24)), with: .color(color))
+                cores.append((capsule(shape.insetBy(dx: width * 0.2, dy: width * 0.24)), glow))
+            }
+            // Every core in one softened layer: one blur a frame however long the strip is.
+            canvas.opacity = 1
+            canvas.drawLayer { layer in
+                layer.addFilter(.blur(radius: full * 0.13))
+                for core in cores {
+                    layer.opacity = core.strength
+                    layer.fill(core.path, with: .color(color))
                 }
             }
         }
-        .frame(width: CGFloat(Self.count(maxHeight)) * pitch - (pitch - full), height: maxHeight)
+        .frame(height: maxHeight)
     }
 
     /// The space's color with some white in it.

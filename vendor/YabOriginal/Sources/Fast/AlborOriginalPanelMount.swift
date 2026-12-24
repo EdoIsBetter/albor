@@ -24,6 +24,7 @@ public final class AlborOriginalPanelMount {
         // Albor host hook: Albor's saved chats are the history, answered by Albor's assistants
         // (AlborHost). The synthetic demo chat (albor-panel-demo.json) is no longer loaded.
         AlborHost.isOn = true
+        LiquidGlass.alone = true
         AlborHost.register(browser, panel: panel)
         browser.chatPinned = nil
         browser.chatOpen = true

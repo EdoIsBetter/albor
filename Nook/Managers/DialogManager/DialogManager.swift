@@ -175,7 +175,7 @@ struct DialogCard<Content: View>: View {
         content
             .padding(NookDesign.Spacing.xl)
             .frame(maxWidth: NookDesign.Size.dialogMaxWidth, alignment: .leading)
-            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl), thick: true)  // Albor: thick glass
+            .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.xl))  // Albor: Liquid Glass (owner, 24 Dec 2026)
     }
 }
 

@@ -104,6 +104,7 @@ extension AlborClaudeChat {
         if canAlways, rules.verdict(site: target.site, button: name) == .always { return AlborClickAnswer() }
 
         var lines: [String] = []
+        if name.count > 80 { lines.append("Button: \u{201C}\(name)\u{201D}") }   // cut in the question, whole here
         if !english.isEmpty { lines.append("In English: “\(english.prefix(80))”") }
         if reading == .unclear { lines.append("Albor can't tell what this button does") }
         if pays { lines.append(target.amount.isEmpty ? "The page doesn't show a clear total" : "Total \(target.amount)") }

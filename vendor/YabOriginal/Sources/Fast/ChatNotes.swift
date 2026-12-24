@@ -59,22 +59,80 @@ struct ChatNote: View {
                 .padding(.leading, MessageBubble.words)
         default:
             // "note" and "notice": one quiet line.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(item.text)
-                    .chatFont(12.5)
-                    .foregroundStyle(item.extra?["failed"] != nil ? ButtonCSS.danger : Palette.muted)
-                    .lineLimit(item.name == "notice" ? 3 : 2)
-                    .truncationMode(.tail)
-                    .textSelection(.enabled)
-                // Albor host hook: a line from Albor can carry one button (Undo, Forget, Open in Settings).
-                if let title = AlborHost.actionTitle(for: item.id) {
-                    Button(title) { AlborHost.runAction(for: item.id) }
-                        .buttonStyle(.yab(.secondary, .small))
-                        .focusable(false)
-                        .fixedSize()
+            // Albor host hook: a line from Albor can carry buttons (Undo; Forget; Open, Show in Finder).
+            let line = AlborHost.line(for: item.id)
+            Group {
+                if let gone = line?.missing?() {
+                    VStack(alignment: .leading, spacing: 4) {
+                        noteWords
+                        Text(gone)
+                            .chatFont(12.5)
+                            .foregroundStyle(Palette.muted)
+                    }
+                } else if let buttons = line?.buttons, buttons.count > 1 {
+                    // Beside the words when all fits on one line, else under them.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            noteWords.fixedSize()
+                            ForEach(buttons.indices, id: \.self) { button(buttons[$0]) }
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            noteWords
+                            WrapRow(spacing: 8) { ForEach(buttons.indices, id: \.self) { button(buttons[$0]) } }
+                        }
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        noteWords
+                        if let only = line?.buttons.first { button(only) }
+                    }
                 }
             }
             .padding(.leading, MessageBubble.words)
+        }
+    }
+
+    private var noteWords: some View {
+        Text(item.text)
+            .chatFont(12.5)
+            .foregroundStyle(item.extra?["failed"] != nil ? ButtonCSS.danger : Palette.muted)
+            .lineLimit(item.name == "notice" ? 3 : AlborHost.line(for: item.id) == nil ? 2 : 6) // Albor host hook
+            .truncationMode(.tail)
+            .textSelection(.enabled)
+    }
+
+    private func button(_ button: AlborHost.LineButton) -> some View {
+        Button(button.title, action: button.run)
+            .buttonStyle(.yab(.secondary, .small))
+            .focusable(false)
+            .fixedSize()
+    }
+}
+
+/// Albor host hook: views in a row, the next line begun when one no longer fits.
+private struct WrapRow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(in: proposal.width ?? .infinity, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        return subviews.map { subview in
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            let frame = CGRect(origin: CGPoint(x: x, y: y), size: size)
+            x += size.width + spacing
+            row = max(row, size.height)
+            return frame
         }
     }
 }

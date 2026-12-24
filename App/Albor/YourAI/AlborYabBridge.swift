@@ -209,7 +209,9 @@ final class AlborYabBridge {
                 row["ready"] = true
             } else {
                 row["ready"] = false
-                row["reason"] = Self.unready(plan).row
+                let why = Self.unready(plan)
+                row["reason"] = why.row
+                row["connect"] = why.connect   // the picker's "Connect" beside the reason
             }
             rows.append(row)
         }
@@ -223,11 +225,17 @@ final class AlborYabBridge {
 
     /// Why a plan can't answer, by its state: the picker row's words, the chat error's, and whether the connect
     /// card goes with the error (it has the steps).
-    private static func unready(_ plan: AlborPlan) -> (row: String, error: String, card: Bool) {
+    private static func unready(_ plan: AlborPlan) -> (row: String, error: String, card: Bool, connect: Bool) {
         let off = "\(plan.name) isn't available in Albor yet."
         let said = reason(plan, off: off)
         // Albor has this plan's chat off: connecting can't help, whatever its sign-in says.
-        return plan.ready ? said : (said.row, off + " Pick another AI above.", false)
+        guard plan.ready else { return (said.row, off + " Pick another AI above.", false, false) }
+        // Connecting helps a tool that is missing or signed out, not one being looked at or set up.
+        let connect = switch AlborYourAI.shared.state(plan) {
+        case .notInstalled, .signedOut, .signInFailed, .installFailed: true
+        default: false
+        }
+        return (said.row, said.error, said.card, connect)
     }
 
     private static func reason(_ plan: AlborPlan, off: String) -> (row: String, error: String, card: Bool) {
@@ -316,6 +324,8 @@ final class AlborYabBridge {
                 items = chat.entries.map { entry in
                     var item: [String: Any] = ["id": entry.id, "kind": entry.kind, "text": entry.text]
                     if let at = entry.at { item["at"] = at.timeIntervalSince1970 }
+                    item.merge(lineButtons(kind: entry.kind, text: entry.text, path: entry.path, memory: entry.memory != nil,
+                                           entry: entry.id, chat: chat.id)) { _, new in new }
                     if let attached = entry.attached {
                         item["attached"] = attached
                         item["text"] = AlborClaudeChat.shownWords(entry.text)   // the chips name the files
@@ -328,6 +338,59 @@ final class AlborYabBridge {
                     "created": chat.created.timeIntervalSince1970, "updated": chat.updated.timeIntervalSince1970, "items": items]
         }
         NotificationCenter.default.post(name: Notification.Name("AlborPanel.chats"), object: window, userInfo: ["chats": rows])
+    }
+
+    // MARK: Buttons on a chat's lines
+
+    /// The buttons one of Your AI's lines has, live or opened again, as a note event takes them. Undo is not here:
+    /// what undoes a change is kept only while Albor runs.
+    private func lineButtons(kind: String, text: String, path: String?, memory: Bool, entry: String, chat: String) -> [String: Any] {
+        func button(_ title: String, _ run: @escaping @MainActor () -> Void) -> [String: Any] { ["title": title, "run": run] }
+        let settings = button("Memory settings") { [weak browserManager, weak windowState] in
+            guard let browserManager else { return }
+            AlborSettingsTab.open(in: browserManager.windowRegistry?.activeWindow ?? windowState,
+                                  tabs: browserManager.tabs, page: .ai, pane: .memory)
+        }
+        switch kind {
+        case "file":
+            let path = path ?? ""
+            var buttons = [button("Show in Finder") { AlborFileTools.showInFinder(path) }]
+            if AlborFileTools.opens(path) { buttons.insert(button("Open") { AlborFileTools.open(path) }, at: 0) }
+            let missing: @MainActor () -> String? = {
+                !path.isEmpty && FileManager.default.fileExists(atPath: path) ? nil : "The file is no longer there."
+            }
+            return ["buttons": buttons, "missing": missing]
+        case "memory" where memory:
+            return ["buttons": [button("Forget") { Self.forget(entry, in: chat) }, settings]]
+        case "memoryNotice":
+            return ["buttons": [settings]]
+        case "note" where text.hasPrefix(AlborClaudeChat.forgotten) || text == AlborClaudeChat.notForgotten:
+            return ["buttons": [settings]]
+        default:
+            return [:]
+        }
+    }
+
+    /// Forget on a "Remembered:" line, in the chat that holds it live (either panel), else in the saved one, and
+    /// the line says what came of it.
+    private static func forget(_ entry: String, in id: String) {
+        var held = AlborClaudeChats.holding(id).max { $0.entries.count < $1.entries.count }
+        // The spare stands for an ordinary window: a window the store doesn't know counts as private, and nothing is saved.
+        if held == nil, let saved = AlborSavedChats.shared.chat(id), !saved.isAlbor,
+           let window = bridges.values.first(where: { !$0.isPrivate })?.windowState {
+            let spare = AlborClaudeChat(window: window.id)
+            spare.open(saved)
+            held = spare
+        }
+        guard let held else { return }
+        held.forget(entry)   // saves
+        guard let now = held.entries.first(where: { $0.id == entry }), now.kind == .note else { return }
+        // The window that shows the line takes its new words; its "Memory settings" comes with the chats.
+        for bridge in bridges.values {
+            var info: [String: Any] = ["chat": id, "id": entry, "text": now.text]
+            info.merge(bridge.lineButtons(kind: "note", text: now.text, path: nil, memory: false, entry: entry, chat: id)) { _, new in new }
+            NotificationCenter.default.post(name: Notification.Name("AlborPanel.line"), object: bridge.window, userInfo: info)
+        }
     }
 
     /// Rename, pin, archive and delete done in Yab's history.
@@ -780,13 +843,11 @@ final class AlborYabBridge {
             case .step:
                 if entry.text != "Remembering" { event(["type": "step", "id": entry.id, "text": entry.text]) }
             case .error: errors.append(entry.text)
-            case .note, .memoryNotice: late(["type": "note", "id": entry.id, "text": entry.text])
-            case .memory:
-                let action: @MainActor () -> Void = {
-                    chat.forget(entry.id)
-                    if let now = chat.entries.first(where: { $0.id == entry.id }) { emit(now) }
-                }
-                late(["type": "note", "id": entry.id, "text": entry.text, "action": action, "actionTitle": "Forget"])
+            case .note, .memoryNotice, .memory:
+                var message: [String: Any] = ["type": "note", "id": entry.id, "text": entry.text]
+                message.merge(lineButtons(kind: entry.kind.rawValue, text: entry.text, path: nil, memory: entry.memory != nil,
+                                          entry: entry.id, chat: id)) { _, new in new }
+                late(message)
             case .undo:
                 var message: [String: Any] = ["type": "note", "id": entry.id, "text": entry.text]
                 if chat.canUndo(entry.id) {
@@ -798,9 +859,10 @@ final class AlborYabBridge {
                 }
                 late(message)
             case .file:
-                let path = entry.path ?? ""
-                let action: @MainActor () -> Void = { AlborFileTools.showInFinder(path) }
-                event(["type": "note", "id": entry.id, "text": entry.text, "action": action, "actionTitle": "Show in Finder"])
+                var message: [String: Any] = ["type": "note", "id": entry.id, "text": entry.text]
+                message.merge(lineButtons(kind: entry.kind.rawValue, text: entry.text, path: entry.path, memory: false,
+                                          entry: entry.id, chat: id)) { _, new in new }
+                event(message)
             }
         }
 

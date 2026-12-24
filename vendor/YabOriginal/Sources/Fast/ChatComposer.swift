@@ -966,10 +966,19 @@ struct ChatPermitCard: View {
     let browser: Browser
     /// Whose question, over it: in the corner, away from its chat.
     var who: String? = nil
+    /// Albor host hook: the card is under the chat's own screen or list, where Esc isn't its to take.
+    var unseen = false
+    /// Albor host hook: the ⋯ menu, which takes Esc while it is open. Observed here: nothing else draws the card again.
+    @ObservedObject var more: ChatMore
+    /// Albor host hook: a question asked over the card (rename, delete) takes Esc first.
+    @ObservedObject private var questions = Questions.shared
+    /// Albor host hook: the question has the keyboard (clicked, or tabbed to), the only time Return allows.
+    @FocusState private var keys: Bool
 
     private var width: CGFloat { ChatLook.width - 2 * ChatLook.fieldInset }
 
-    var body: some View {
+    /// Who asks, the question and what it is about.
+    private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let who {
                 Text(who)
@@ -985,19 +994,57 @@ struct ChatPermitCard: View {
                 Text(permit.question)
                     .chatFont(13.5, .medium)
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(3)
+                    .lineLimit(AlborHost.isOn ? nil : 3) // Albor host hook: all of it
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !permit.detail.isEmpty {
-                Text(permit.detail)
-                    .chatFont(11.5)
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .padding(.top, 4)
+                // Albor host hook: all of it, each line on its own, 4 pt apart, so wrapped lines don't run together.
+                VStack(alignment: .leading, spacing: 4) {
+                    let lines = AlborHost.isOn ? permit.detail.components(separatedBy: "\n") : [permit.detail]
+                    ForEach(lines.indices, id: \.self) { line in
+                        Text(lines[line])
+                            .chatFont(11.5)
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(AlborHost.isOn ? nil : 2) // Albor host hook
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.top, 4)
             }
+        }
+    }
+
+    /// Albor host hook: past about 260 pt the words scroll, the buttons staying under them. Return allows only
+    /// while they have the keyboard, never from anywhere else: a Return meant for a message must not approve.
+    private var heldWords: some View {
+        HugHeight(most: 260) {
+            ScrollView(.vertical) { words }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicatorsFlash(onAppear: true)
+        }
+        .focusable()
+        .focused($keys)
+        .onKeyPress(keys: [.return], phases: .down) { press in
+            guard press.modifiers.isEmpty, !unseen, permit.answers.last != nil else { return .ignored }
+            Agents.shared.answer(chat: chat, yes: true, key: permit.key)
+            return .handled
+        }
+        .onChange(of: permit.key) { _, _ in keys = false } // the next question is clicked anew
+    }
+
+    /// Albor host hook: Esc is Not Now while the card is up, unless something over it takes Esc first.
+    private var escape: KeyboardShortcut? {
+        guard AlborHost.isOn, !unseen, !more.open, !browser.chatHistory, browser.modelPicker == nil,
+              questions.current == nil, AlborHost.site(browser) == nil else { return nil }
+        return .cancelAction
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if AlborHost.isOn { heldWords } else { words }
             // Albor: an answer for this site from now on, on a line of its own so the four never crowd.
             if AlborHost.isOn, let always = AlborHost.mayRemember(chat: chat) {
                 HStack(spacing: 6) {
@@ -1016,6 +1063,7 @@ struct ChatPermitCard: View {
                 Spacer(minLength: 0)
                 Button { Agents.shared.answer(chat: chat, yes: false, key: permit.key) } label: { labeled("Not Now", key: "esc") }
                     .buttonStyle(.yab(.secondary, .regular))
+                    .keyboardShortcut(escape) // Albor host hook
                 if let yes = permit.answers.last {
                     Button { Agents.shared.answer(chat: chat, yes: true, key: permit.key) } label: { labeled(yes.title, key: "⏎") }
                         .buttonStyle(.yab(.primary, .regular, glass: true))
@@ -1034,7 +1082,7 @@ struct ChatPermitCard: View {
     private func labeled(_ title: String, key: String) -> some View {
         HStack(spacing: 6) {
             Text(title)
-            if keysReach {
+            if AlborHost.isOn ? key == "esc" || keys : keysReach { // Albor host hook
                 KeyGlyphs(keys: key, size: ButtonSize.regular.wordSize, tint: nil, rest: 0.6)
                     .transaction { $0.animation = nil }
             }
@@ -1044,6 +1092,21 @@ struct ChatPermitCard: View {
     private var keysReach: Bool {
         browser.active?.typing != true && !browser.fieldShowing && !browser.finding
             && browser.editingTab == nil && !browser.welcoming
+    }
+}
+
+/// Albor host hook: as tall as what it holds, up to `most`; a scroll view in it then scrolls.
+private struct HugHeight: Layout {
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let size = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? size.width, height: min(size.height, most))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 

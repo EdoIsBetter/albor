@@ -24,7 +24,9 @@
 //                 "AlborPanel.mic"           panel, insert (closure), resize (closure), reply (closure taking an NSView?)
 //  Albor to Yab:  "AlborPanel.models"        entries: [[cli, title, ready, reason?, models]]; a row with cli "site"
 //                                            is a website for the picker's Websites group (site, title)
-//                 "AlborPanel.chats"         chats: [[id, title, cli, pinned, archived, created, updated, items]]
+//                 "AlborPanel.chats"         chats: [[id, title, cli, pinned, archived, created, updated, items]]; an item may carry
+//                                            `buttons` and `missing`, as a note event does
+//                 "AlborPanel.line"          chat, id, text, buttons?: one line of a chat says something else now (Forget)
 //                 "AlborPanel.debug"         panel, command, arg, reply (closure taking String)
 //                 "AlborPanel.ask"           panel, cli, text, reply (closure taking a Bool: whether the panel took it)
 //                 "AlborPanel.draft"         panel, text, reply (as above): words for the field, unsent
@@ -32,7 +34,7 @@
 //                 "AlborPanel.siteShown"     panel, site? (the website Albor shows there, kept while the panel was closed)
 //
 //  Events Albor passes to `event` (all main actor):
-//    text{id,text}  step{id,text}  note{id?,text,action?,actionTitle?,failed?}
+//    text{id,text}  step{id,text}  note{id?,text,action?,actionTitle?,buttons?: [{title,run}],missing?,failed?}
 //    approval{words,detail,answer}  approvalEnd{}  done{}  error{text,view?,label?}  limit{text}
 //    card{id,view,label}  (view: AnyView, a live card in the turn; on an error, one that stands under it)
 
@@ -352,11 +354,44 @@ enum AlborHost {
         init(window: NSWindow?, browser: Browser, panel: Int) { self.window = window; self.browser = browser; self.panel = panel }
     }
     private static var hosted: [String: Hosted] = [:]
+    struct LineButton {
+        let title: String
+        let run: @MainActor () -> Void
+    }
+    /// A line's buttons, and what the line says in their place once they no longer apply (a file gone).
+    struct Line {
+        var buttons: [LineButton]
+        var missing: (@MainActor () -> String?)?
+    }
     /// The buttons on a chat's lines, by the line's id.
-    private static var actions: [String: (title: String, run: @MainActor () -> Void)] = [:]
+    private static var actions: [String: Line] = [:]
 
-    static func actionTitle(for item: String) -> String? { actions[item]?.title }
-    static func runAction(for item: String) { actions[item]?.run() }
+    static func line(for item: String) -> Line? { actions[item] }
+
+    /// The buttons a note, a saved line or a changed one carries: `action`/`actionTitle` for one, `buttons` for more.
+    private static func line(_ info: [String: Any]) -> Line? {
+        var buttons = (info["buttons"] as? [[String: Any]] ?? []).compactMap { button -> LineButton? in
+            guard let title = button["title"] as? String, let run = button["run"] as? @MainActor () -> Void else { return nil }
+            return LineButton(title: title, run: run)
+        }
+        if let run = info["action"] as? @MainActor () -> Void, let title = info["actionTitle"] as? String {
+            buttons.insert(LineButton(title: title, run: run), at: 0)
+        }
+        return buttons.isEmpty ? nil : Line(buttons: buttons, missing: info["missing"] as? @MainActor () -> String?)
+    }
+
+    /// A line says something else now: in the live session, whether it came from a turn ("n-") or a saved chat.
+    /// The kept chat follows when Albor sends its chats again.
+    private static func changeLine(_ info: [String: Any]) {
+        guard let chat = info["chat"] as? String, let id = info["id"] as? String, let text = info["text"] as? String else { return }
+        for key in [id, "n-" + id] {
+            actions[key] = line(info)
+            guard let session = Agents.shared.session(chat), var item = session.items.first(where: { $0.id == key }) else { continue }
+            item.text = text
+            session.items.put(item, at: Date())
+        }
+        Agents.shared.objectWillChange.send()
+    }
 
     /// The live views Albor hands over, by the line's id (never in ChatItem, which is compared and saved).
     private static var cards: [String: (view: AnyView, label: String)] = [:]
@@ -676,11 +711,7 @@ enum AlborHost {
             let key = "n-" + (event["id"] as? String ?? UUID().uuidString)
             var item = ChatItem(id: key, kind: .message, name: "note", text: text, state: .done)
             if event["failed"] as? Bool == true { item.extra = ["failed": "1"] }
-            if let run = event["action"] as? @MainActor () -> Void, let title = event["actionTitle"] as? String {
-                actions[key] = (title, run)
-            } else {
-                actions[key] = nil
-            }
+            actions[key] = line(event)
             session.items.put(item, at: Date())
         case "card":
             guard let key = event["id"] as? String, let view = event["view"] as? AnyView else { return }
@@ -782,6 +813,8 @@ enum AlborHost {
         let title: String
         let ready: Bool
         let reason: String?
+        /// Not ready, and connecting it in Settings would help.
+        var connect = false
     }
     static var entries: [Entry] = []
 
@@ -794,6 +827,9 @@ enum AlborHost {
         guard let entry = entries.first(where: { $0.cli == cli }) else { return "Checking your plans…" }
         return entry.ready ? nil : (entry.reason ?? "Not available now.")
     }
+
+    /// Whether the picker offers "Connect" beside a plan's reason.
+    static func canConnect(_ cli: String) -> Bool { entries.first { $0.cli == cli }?.connect == true }
 
     /// Asks Albor for the current entries (it answers at once, before this returns).
     static func refreshModels(in browser: Browser) {
@@ -810,7 +846,7 @@ enum AlborHost {
         entries = rows.compactMap { row in
             guard let cli = row["cli"] as? String, cli != "site" else { return nil }
             return Entry(cli: cli, title: row["title"] as? String ?? cli, ready: row["ready"] as? Bool ?? false,
-                         reason: row["reason"] as? String)
+                         reason: row["reason"] as? String, connect: row["connect"] as? Bool == true)
         }
         Agents.shared.objectWillChange.send()
     }
@@ -842,6 +878,7 @@ enum AlborHost {
                 case "error": items.append(ChatItem(id: itemID, kind: .message, name: "error", text: text, state: .done))
                 default: items.append(ChatItem(id: itemID, kind: .message, name: "note", text: text, state: .done))
                 }
+                if kind != "user", kind != "answer" { actions[itemID] = line(entry) }
             }
             var chat = Chat(id: id, title: row["title"] as? String ?? "Chat", began: .field, cli: row["cli"] as? String ?? "mac",
                             items: items, state: "done",
@@ -883,6 +920,10 @@ enum AlborHost {
         center.addObserver(forName: Notification.Name("AlborPanel.chats"), object: nil, queue: .main) { note in
             let rows = note.userInfo?["chats"] as? [[String: Any]] ?? []
             MainActor.assumeIsolated { applyChats(rows) }
+        }
+        center.addObserver(forName: Notification.Name("AlborPanel.line"), object: nil, queue: .main) { note in
+            let info = note.userInfo as? [String: Any] ?? [:]
+            MainActor.assumeIsolated { changeLine(info) }
         }
         center.addObserver(forName: Notification.Name("AlborPanel.debug"), object: nil, queue: .main) { note in
             guard let command = note.userInfo?["command"] as? String,
@@ -980,6 +1021,38 @@ enum AlborHost {
             guard let id = browser.chatPinned, let session = Agents.shared.session(id) else { return "no session" }
             handle(["type": "limit", "text": "Your \(AlborErrorText.agent(session.cli)) plan has reached its limit until 17:00."], chat: id)
             return "limit"
+        case "permit":
+            // yab-permit:<short|long>: a made-up approval on the shown chat (looks only; nothing is sent to any AI).
+            guard let chat = shownChat(browser) else { return "no chat" }
+            let session = madeUpSession(chat, in: browser)
+            let long = arg == "long"
+            let answer: @MainActor (Bool) -> Void = { allow in
+                handle(["type": "note", "text": allow ? "Made-up question allowed" : "Made-up question not allowed"], chat: chat.id)
+                handle(["type": "done"], chat: chat.id)
+            }
+            var event: [String: Any] = ["type": "approval", "answer": answer,
+                                        "words": long ? "Click \u{201C}Place the order and start a yearly subscription that renews by itself until you cancel it in your account settings\u{201D}" : "Click \u{201C}Place order\u{201D}",
+                                        "detail": long ? (1...25).map { "Line \($0) of 25: a made-up detail about what would happen on this page" } : ["On example.com", "Total $12.00"]]
+            if long {
+                event["always"] = true
+                event["remember"] = { @MainActor (always: Bool) -> Void in answer(always) } as @MainActor (Bool) -> Void
+            }
+            handle(event, chat: chat.id)
+            return "permit \(session.items.count)"
+        case "notes":
+            // yab-notes: made-up lines with 1, 2 and 3 buttons on the shown chat; a press says so on the line.
+            guard let chat = shownChat(browser) else { return "no chat" }
+            _ = madeUpSession(chat, in: browser)
+            for (number, titles) in [["Undo"], ["Open", "Show in Finder"], ["Forget", "Memory settings", "Show in Finder"]].enumerated() {
+                let id = "made-up-\(number)"
+                let text = ["Reorganized your tabs", "made-up-report.pdf (12 KB)", "Remembered: a made-up fact, long enough that the buttons go under it"][number]
+                let buttons: [[String: Any]] = titles.map { title in
+                    let run: @MainActor () -> Void = { handle(["type": "note", "id": id, "text": "Pressed \(title)"], chat: chat.id) }
+                    return ["title": title, "run": run]
+                }
+                handle(["type": "note", "id": id, "text": text, "buttons": buttons], chat: chat.id)
+            }
+            return "notes"
         case "site":
             // The same path as a click on a row of the picker's Websites group.
             guard let found = sites.first(where: { $0.id == arg }) else {
@@ -995,12 +1068,14 @@ enum AlborHost {
             else { UserDefaults.standard.removeObject(forKey: "albor.ai." + key) }
             return "set \(arg)"
         case "esc":
-            // The Escape key, handed to the panel's window as a real press is.
+            // The Escape key, handed to the panel's window as a real press is (a button's shortcut first).
             guard let window = browser.chatColumnView?.window else { return "no window" }
             for kind in [NSEvent.EventType.keyDown, .keyUp] {
                 if let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                 windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
-                                                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) { window.sendEvent(event) }
+                                                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
+                    if kind == .keyUp || !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+                }
             }
             return "esc"
         case "info":
@@ -1103,14 +1178,29 @@ enum AlborHost {
             browser.chatHistory = true
             return "list"
         case "action":
-            // Presses the button on the last line that has one.
-            guard let id = browser.chatPinned, let session = Agents.shared.session(id),
-                  let item = session.items.last(where: { actions[$0.id] != nil }) else { return "no button" }
-            runAction(for: item.id)
-            return "pressed " + (actions[item.id]?.title ?? "(gone)")
+            // Presses the first button on the last line that has one; yab-action:<title>, the last button so named.
+            guard let chat = shownChat(browser) else { return "no button" }
+            for item in chat.items.reversed() {
+                guard let button = actions[item.id]?.buttons.first(where: { arg.isEmpty || $0.title == arg }) else { continue }
+                button.run()
+                return "pressed " + button.title
+            }
+            return "no button"
         default:
             return dump(browser)
         }
+    }
+
+    /// The shown chat's session, made and hosted as a send would, for the made-up lines of the test words.
+    private static func madeUpSession(_ chat: Chat, in browser: Browser) -> Agents.Session {
+        let session = Agents.shared.session(chat.id) ?? makeSession(id: chat.id, cli: chat.cli, model: chat.model, from: chat)
+        if hosted[chat.id] == nil { hosted[chat.id] = Hosted(window: browser.chatColumnView?.window, browser: browser, panel: panel(of: browser)) }
+        return session
+    }
+
+    private static func buttonWords(_ item: String) -> String {
+        guard let line = actions[item] else { return "" }
+        return " [button: " + line.buttons.map(\.title).joined(separator: " | ") + "]" + (line.missing?().map { " [\($0)]" } ?? "")
     }
 
     private static func dump(_ browser: Browser) -> String {
@@ -1135,14 +1225,13 @@ enum AlborHost {
             out.append("transcript:")
             for item in session.items {
                 let label = item.name.isEmpty ? item.kind.rawValue : item.kind.rawValue + "/" + item.name
-                let button = actions[item.id].map { " [button: \($0.title)]" } ?? ""
-                out.append("  [\(label) \(item.state.rawValue)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + button)
+                out.append("  [\(label) \(item.state.rawValue)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + buttonWords(item.id))
             }
         } else if let id, let chat = Chats.shared.chat(id) {
             out.append("session: none (kept chat, cli=\(chat.cli), items=\(chat.items.count))")
             for item in chat.items {
                 let label = item.name.isEmpty ? item.kind.rawValue : item.kind.rawValue + "/" + item.name
-                out.append("  [\(label)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " "))
+                out.append("  [\(label)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + buttonWords(item.id))
             }
         }
         out.append("history:")

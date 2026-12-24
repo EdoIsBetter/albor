@@ -762,6 +762,10 @@ final class AlborClaudeChat {
         persist()
     }
 
+    /// How a "Remembered:" line reads once Forget was pressed: it went, or it couldn't.
+    static let forgotten = "Forgotten: "
+    static let notForgotten = "Couldn't forget that one. It is in Settings \u{203A} AI \u{203A} Memory."
+
     /// Forget on a "Remembered:" line: undoes exactly that write.
     func forget(_ entryID: String) {
         guard let at = entries.firstIndex(where: { $0.id == entryID }), let writes = entries[at].memory else { return }
@@ -769,7 +773,7 @@ final class AlborClaudeChat {
         let ok = AlborMemory.forget(writes)
         entries[at].kind = .note
         entries[at].memory = nil
-        entries[at].text = ok ? "Forgotten: " + said : "Couldn't forget that one. It is in Settings \u{203A} AI \u{203A} Memory."
+        entries[at].text = ok ? Self.forgotten + said : Self.notForgotten
         persist()
     }
 

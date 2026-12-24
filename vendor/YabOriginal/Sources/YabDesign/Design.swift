@@ -543,9 +543,13 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         if #available(macOS 26.0, *), glass, LiquidGlass.wanted {
             background {
-                ZStack {
-                    shape.fill(.regularMaterial)
-                    Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
+                if LiquidGlass.alone { // Albor host hook
+                    ScrimGlass(shape: shape)
+                } else {
+                    ZStack {
+                        shape.fill(.regularMaterial)
+                        Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
+                    }
                 }
             }
         } else {
@@ -584,6 +588,10 @@ private struct DropGround: ViewModifier {
 /// Liquid Glass where there is glass and it is wanted: macOS 26 on, and
 /// transparency not reduced. Everything that draws glass asks this.
 public enum LiquidGlass {
+    /// Albor host hook: true once the panel is in Albor, whose floating cards are glass alone, with no material
+    /// under it (which read as frosted). Set where AlborHost.isOn is.
+    nonisolated(unsafe) public static var alone = false
+
     public static var wanted: Bool {
         native && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
@@ -604,6 +612,21 @@ public enum LiquidGlass {
             && container.instancesRespond(to: #selector(setter: NSGlassEffectContainerView.spacing))
             && container.instancesRespond(to: #selector(setter: NSGlassEffectContainerView.contentView))
     }()
+}
+
+/// Albor host hook: Liquid Glass alone, behind a card's words, over the scrim Albor's own floating cards use
+/// (`nookFloatingSurface`): bare glass turns mid-grey over a white page in dark, and second lines are lost.
+@available(macOS 26.0, *)
+public struct ScrimGlass<Plate: Shape>: View {
+    let shape: Plate
+    @Environment(\.colorScheme) private var scheme
+
+    public init(shape: Plate) { self.shape = shape }
+
+    public var body: some View {
+        shape.fill(scheme == .dark ? Color.black.opacity(0.6) : Color.white.opacity(0.62))
+            .glassEffect(.regular, in: shape)
+    }
 }
 
 /// The shadows, for the layers that draw a card or a picture themselves

@@ -103,12 +103,14 @@ private struct ModelPicker: View {
         case head(String, cli: String?)
         case model(AgentModel, recent: Bool)
         case note(String)
+        /// Albor host hook: why a plan is away, with "Connect" beside it.
+        case connect(String)
 
         var id: String {
             switch self {
             case .head(let title, _): return "h:" + title
             case .model(let model, let recent): return (recent ? "r:" : "m:") + model.id
-            case .note(let words): return "n:" + words
+            case .note(let words), .connect(let words): return "n:" + words
             }
         }
     }
@@ -148,7 +150,7 @@ private struct ModelPicker: View {
                 out.append(.note("Connect \(AgentModels.agentName(cli)) in Settings › AI › Models to use these."))
             } else if let away = ModelPicker.away(cli) {
                 // Signed out or out of room: said here, not after you send.
-                out.append(.note(away))
+                out.append(AlborHost.isOn && AlborHost.canConnect(cli) ? .connect(away) : .note(away)) // Albor host hook
             } else if models.isEmpty {
                 out.append(.note(ModelField.emptyWords(cli, allHidden: false)))
             } else {
@@ -264,6 +266,22 @@ private struct ModelPicker: View {
                                     .foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 6)
+                            case .connect(let words): // Albor host hook
+                                HStack(spacing: 8) {
+                                    Text(words)
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(Palette.muted)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Button("Connect") {
+                                        browser.modelPicker = nil
+                                        browser.openSettings(.agents)
+                                    }
+                                    .buttonStyle(.yab(.secondary, .small))
+                                    .focusable(false)
+                                    .fixedSize()
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 4)
                             }
                         }
                     }
@@ -724,8 +742,12 @@ struct PickerPlate: ViewModifier {
             .clipShape(shape)
             .background {
                 if #available(macOS 26.0, *), !solid {
-                    shape.fill(.regularMaterial)
-                    Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
+                    if LiquidGlass.alone { // Albor host hook
+                        ScrimGlass(shape: shape)
+                    } else {
+                        shape.fill(.regularMaterial)
+                        Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
+                    }
                 } else {
                     shape.fill(Palette.ground) // design: the field's own card without glass, as Omnibox draws it
                         .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 1)) // design: the field's own card without glass

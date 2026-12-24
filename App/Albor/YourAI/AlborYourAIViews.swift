@@ -102,6 +102,9 @@ enum AlborClaudeChats {
         return chat
     }
 
+    /// Every chat, in any window, that holds the saved chat `id`.
+    static func holding(_ id: String) -> [AlborClaudeChat] { chats.values.filter { $0.savedID == id } }
+
     /// Which window and panel hold the saved chat `id` open, if any: "<window>/<panel>".
     static func holder(of id: String) -> (window: UUID, panel: Int)? {
         for (key, chat) in chats where chat.savedID == id {

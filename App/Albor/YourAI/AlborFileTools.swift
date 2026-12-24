@@ -669,9 +669,12 @@ enum AlborFileTools {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
 
+    /// Whether `open` takes this file.
+    static func opens(_ path: String) -> Bool { openEndings.contains((path as NSString).pathExtension.lowercased()) }
+
     /// Opens the file with its app: only the kinds Albor saves, so a changed chat file can't open an app.
     static func open(_ path: String) {
-        guard openEndings.contains((path as NSString).pathExtension.lowercased()) else { return }
+        guard opens(path) else { return }
         NSWorkspace.shared.open(URL(fileURLWithPath: path))
     }
 

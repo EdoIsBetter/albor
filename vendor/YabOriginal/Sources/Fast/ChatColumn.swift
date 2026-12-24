@@ -1222,7 +1222,7 @@ struct ChatPane: View {
                                 .padding(.bottom, ChatAsk.fieldFoot)
                                 .transition(ChatAsk.grow(from: ChatAsk.fieldHeight))
                         } else if let chatAsk, let chat = feed.chat {
-                            ChatPermitCard(permit: chatAsk, chat: chat.id, browser: browser)
+                            ChatPermitCard(permit: chatAsk, chat: chat.id, browser: browser, unseen: hidden, more: more) // Albor host hook: `unseen` and `more`, for Esc
                                 .padding(.horizontal, ChatLook.fieldInset)
                                 .padding(.bottom, ChatAsk.fieldFoot)
                                 .transition(ChatAsk.grow(from: ChatAsk.fieldHeight))
@@ -2694,7 +2694,7 @@ private struct ChatColumnGround: View {
             shape.fill(Palette.ground.opacity(Self.veil))
                 .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 1)) // design: the column is a see-through surface on the look, not a card
         } else {
-            HUD.plate(Radius.surface, surface: .page)
+            HUD.plate(Radius.surface, surface: .page, standing: true) // Albor host hook: the column's own ground, not a card
         }
     }
 }

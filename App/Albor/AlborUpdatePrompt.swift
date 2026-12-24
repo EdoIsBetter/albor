@@ -111,7 +111,7 @@ struct AlborUpdatePromptCard: View {
         }
         .padding(24)
         .frame(width: 320)
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.page), thick: true)
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.page))
         .shadow(color: .black.opacity(0.22), radius: 24, y: 10)
     }
 }

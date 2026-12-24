@@ -776,7 +776,11 @@ struct ActionMenuGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        if #available(macOS 26.0, *), !solid {
+        if #available(macOS 26.0, *), !solid, LiquidGlass.alone { // Albor host hook: the glass behind the words, as Albor's cards
+            content
+                .clipShape(shape)
+                .background { ScrimGlass(shape: shape) }
+        } else if #available(macOS 26.0, *), !solid {
             content
                 .clipShape(shape)
                 .background(.regularMaterial, in: shape)

@@ -304,7 +304,7 @@ def v_glass_jobs():
     return '''<div class="spec wide"><div class="grid g4 gj">
 <div class="tile"><div class="gj-stage busy"><div class="g-toast"><span>✓</span> Link copied</div></div><b>Clear glass + scrim</b><small>Toasts: clear Liquid Glass, white 62% / black 60% scrim under the words (≥ 4.5:1 on any page)</small></div>
 <div class="tile"><div class="gj-stage busy"><div class="g-panel"><div class="g-notch"></div>Site menu</div></div><b>Regular glass, notched</b><small>Toolbar panels: the notch is part of the same outline, so the glass flows into it</small></div>
-<div class="tile"><div class="gj-stage busy"><div class="g-thick">Go back <span>⌘[</span></div></div><b>Thick material</b><small>Tooltips, password cards, centred pop-ups</small></div>
+<div class="tile"><div class="gj-stage busy"><div class="g-thick">Go back <span>⌘[</span></div></div><b>Thick material</b><small>The solid sidebar over the page, toasts before macOS 26</small></div>
 <div class="tile"><div class="gj-stage busy"><div class="g-tab">● Selected tab</div></div><b>Interactive glass</b><small>The tab you're on (Settings › Appearance › Liquid Glass tab, on by default)</small></div>
 </div><p class="cap">Approximated with CSS backdrop filters over a busy page. The glass is a layer behind the words, never their container, so text keeps plain appearance colours.</p></div>'''
 

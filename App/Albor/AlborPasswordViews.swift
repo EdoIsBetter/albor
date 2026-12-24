@@ -5,7 +5,7 @@
 //
 //  The window's side of saved passwords (see NookWeb/AlborForms.swift): the "Save password?" card
 //  under the toolbar, the account list under a focused sign-in field, and Settings › Privacy.
-//  Brand v2: thick glass for pop-ups, soft controls, the main action in the space colour.
+//  Brand v2: Liquid Glass for pop-ups (owner, 24 Dec 2026), soft controls, the main action in the space colour.
 //
 
 import AppKit
@@ -94,7 +94,7 @@ struct AlborSavePasswordCard: View {
         }
         .padding(AlborPasswordMetrics.cardPadding)
         .frame(width: AlborPasswordMetrics.cardWidth)
-        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.page), thick: true)
+        .nookFloatingSurface(in: NookDesign.Radius.shape(NookDesign.Radius.page))
         .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
     }
 }
@@ -119,7 +119,7 @@ struct AlborAccountPicker: View {
         }
         .padding(4)
         .frame(width: max(picker.anchor.width, AlborPasswordMetrics.pickerMinWidth))
-        .nookFloatingSurface(in: NookDesign.Radius.shape(12), thick: true)
+        .nookFloatingSurface(in: NookDesign.Radius.shape(12))
         .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
         .onHover { state.pickerHovered = $0 }
     }

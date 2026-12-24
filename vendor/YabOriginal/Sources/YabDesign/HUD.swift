@@ -22,13 +22,14 @@ public enum HUD {
 
     /// The toast's dark Liquid Glass, and matching glass for page-colored
     /// agent cards or the light hand-back state. Solid grounds otherwise.
-    public static func plate(_ corner: CGFloat, surface: Surface = .dark, space: NSColor? = nil) -> some View {
-        plate(in: RoundedRectangle(cornerRadius: corner, style: .continuous), surface: surface, space: space)
+    /// `standing` (Albor host hook): a ground that stays, like the column's own, keeps its frost in Albor.
+    public static func plate(_ corner: CGFloat, surface: Surface = .dark, space: NSColor? = nil, standing: Bool = false) -> some View {
+        plate(in: RoundedRectangle(cornerRadius: corner, style: .continuous), surface: surface, space: space, standing: standing)
     }
 
     /// The same tinted material for round floating controls.
-    public static func plate<Plate: InsettableShape>(in shape: Plate, surface: Surface = .dark, space: NSColor? = nil) -> some View {
-        HUDPlate(shape: shape, surface: surface, space: space)
+    public static func plate<Plate: InsettableShape>(in shape: Plate, surface: Surface = .dark, space: NSColor? = nil, standing: Bool = false) -> some View {
+        HUDPlate(shape: shape, surface: surface, space: space, standing: standing)
     }
 
     /// What stands over a page: light glass over a dark one, the dark HUD
@@ -85,6 +86,7 @@ private struct HUDPlate<Plate: InsettableShape>: View {
     let surface: HUD.Surface
     /// The space's deep color, for a dark plate that wears it (the toast).
     let space: NSColor?
+    var standing = false
     @Environment(\.colorScheme) private var colorScheme
 
     /// How much of the dark ground tints the glass.
@@ -97,8 +99,12 @@ private struct HUDPlate<Plate: InsettableShape>: View {
         let ground: Color = surface == .dark ? space.map { Color(nsColor: HUD.ground(in: $0)) } ?? HUD.ground : surface == .light ? .white : Palette.ground
         if #available(macOS 26.0, *), LiquidGlass.wanted {
             ZStack {
-                shape.fill(.regularMaterial)
-                Color.clear.glassEffect(.regular.tint(ground.opacity(surface == .dark ? space == nil ? Self.tint : Self.spaceTint : 0.35)), in: shape)
+                if LiquidGlass.alone, !standing { // Albor host hook
+                    Color.clear.glassEffect(.regular, in: shape)
+                } else {
+                    shape.fill(.regularMaterial)
+                    Color.clear.glassEffect(.regular.tint(ground.opacity(surface == .dark ? space == nil ? Self.tint : Self.spaceTint : 0.35)), in: shape)
+                }
             }
             .environment(\.colorScheme, surface == .dark ? .dark : surface == .light ? .light : colorScheme)
         } else {

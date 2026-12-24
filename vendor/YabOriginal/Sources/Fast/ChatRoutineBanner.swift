@@ -83,7 +83,7 @@ struct ChatRoutineBanner: View {
             // Solid, not glass: it lies over the project's head, whose
             // circle and buttons read through clear glass (the concept's
             // notice is frosted thick).
-            .cardFrame()
+            .cardFrame(glass: AlborHost.isOn) // Albor host hook: it floats and goes, so it is glass as the cards are
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

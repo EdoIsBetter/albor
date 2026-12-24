@@ -1385,7 +1385,8 @@ private struct AlborSuggestions: View {
         VStack(alignment: .leading, spacing: 2) {
             if let tab = AlborHost.frontTab(in: browser) {
                 ForEach(Array(AlborHost.ideas.enumerated()), id: \.element) { index, words in
-                    ChatIdea(host: tab.host, icon: tab.icon, words: words, order: index, rise: false) {
+                    // From the bottom up: the row by the field first.
+                    ChatIdea(host: tab.host, icon: tab.icon, words: words, order: AlborHost.ideas.count - 1 - index, rise: true, haze: true) {
                         AlborHost.idea(index, in: browser)
                     }
                 }
@@ -1476,6 +1477,8 @@ private struct ChatIdea: View {
     let order: Int
     /// Coming in now, not standing already.
     let rise: Bool
+    /// Albor host hook: rising out of a blur, from further down.
+    var haze = false
     let pick: () -> Void
     @State private var over = false
     @State private var shown = false
@@ -1515,12 +1518,20 @@ private struct ChatIdea: View {
         .buttonStyle(.plain)
         .focusable(false)
         .onHover { over = $0 }
+        .blur(radius: haze && !shown ? 8 : 0) // as ChatColumn.haze
         .opacity(shown || !rise ? 1 : 0)
-        .offset(y: shown || !rise ? 0 : 6)
+        .offset(y: shown || !rise ? 0 : haze ? 14 : 6)
         .onAppear {
             guard rise, !shown else { return }
             if still { shown = true; return }
-            withAnimation(Motion.chatIn.delay(Double(order) * 0.04)) { shown = true }
+            guard haze else { return withAnimation(Motion.chatIn.delay(Double(order) * 0.04)) { shown = true } }
+            Task { @MainActor in
+                // Building the panel holds up drawing, and the rise would be over before it is seen: the first wait
+                // ends once the panel is up, the second lets it slide most of the way in.
+                try? await Task.sleep(for: .milliseconds(20))
+                try? await Task.sleep(for: .milliseconds(120))
+                withAnimation(Motion.chatIn.delay(Double(order) * 0.06)) { shown = true }
+            }
         }
     }
 }

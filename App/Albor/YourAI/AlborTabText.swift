@@ -50,7 +50,7 @@ enum AlborTabText {
         guard let words = (try? await view.evaluateJavaScript(script)) as? String, !words.isEmpty,
               view.url == url else { return cannot }
         let now = session.title.split(whereSeparator: \.isNewline).joined(separator: " ")
-        let head = sendsPageInfo ? (now.isEmpty ? title : now) + "\n" + url.absoluteString + "\n\n" : ""
+        let head = sendsPageInfo ? (now.isEmpty ? title : now) + "\n" + AIService.shortAddress(url.absoluteString) + "\n\n" : ""
         return .text(String((head + words).replacingOccurrences(of: "\0", with: "").prefix(most)))
     }
 

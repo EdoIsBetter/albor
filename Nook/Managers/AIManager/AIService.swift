@@ -890,6 +890,13 @@ class AIService {
         "<\(tag)>\n\(text.replacingOccurrences(of: tag, with: ""))\n</\(tag)>"
     }
 
+    /// Albor: a very long address without its query, then cut: what is left still says which page it is.
+    static func shortAddress(_ address: String, most: Int = 500) -> String {
+        guard address.utf8.count > most else { return address }
+        let page = address.hasPrefix("data:") ? "data:" : String(address.prefix { $0 != "?" && $0 != "#" })
+        return page.utf8.count > most ? String(page.prefix(most)) + "…" : page
+    }
+
     func extractPageContext(windowState: BrowserWindowState, tag: String, maxTokens: Int? = nil, canSearch: Bool = false) async -> String {
         guard let browserManager = browserManager,
               let itemID = windowState.selectedItemID,
@@ -930,9 +937,11 @@ class AIService {
             let result = try await webView.evaluateJavaScript(script)
 
             if let dict = result as? [String: Any],
-               let title = dict["title"] as? String,
-               let url = dict["url"] as? String,
+               let pageTitle = dict["title"] as? String,
+               let address = dict["url"] as? String,
                let content = dict["content"] as? String {
+                // Albor: an address or a title can be longer than the page itself, and nothing else cuts them.
+                let title = String(pageTitle.prefix(300)), url = Self.shortAddress(address)
                 let fitted = maxTokens.map { AppleIntelligenceProvider.fitted(content, tokens: $0) } ?? content
                 let truncated = dict["truncated"] as? Bool == true || fitted != content
                 var selection = dict["selection"] as? String ?? ""

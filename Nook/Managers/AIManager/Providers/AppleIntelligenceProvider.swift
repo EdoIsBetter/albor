@@ -297,6 +297,12 @@ private enum OnDeviceError: LocalizedError {
     case declined
 
     init?(_ error: Error) {
+#if DEBUG
+        NSLog("on-device error: %@ | %@", String(reflecting: type(of: error)), Mirror(reflecting: error).children.first?.label ?? "-")
+#endif
+        // Albor: macOS 27 also says this with an error of another kind ("Provided 27,528 tokens, but the maximum allowed is 8,192.").
+        let words = error.localizedDescription
+        if words.contains("tokens"), words.contains("maximum allowed") { self = .pageTooLong; return }
         guard String(reflecting: type(of: error)).hasPrefix("FoundationModels.") else { return nil }
         switch Mirror(reflecting: error).children.first?.label {
         case "exceededContextWindowSize", "contextSizeExceeded": self = .pageTooLong
@@ -308,7 +314,7 @@ private enum OnDeviceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .pageTooLong: return "This page is too long for the on-device model."
+        case .pageTooLong: return "That's too much text for the on-device model."
         case .unsupportedLanguage: return "The on-device model doesn't support this page's language."
         case .declined: return "Apple Intelligence can't answer questions about this content."
         }

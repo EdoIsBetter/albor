@@ -1080,6 +1080,7 @@ struct ChatColumn: View {
         }
         // Another chat comes in at its turns, not its screen (ChatPane).
         .onChange(of: feed.chat?.id) { _, _ in more.open = false }
+        .onAppear { AlborHost.shownMore = more } // Albor host hook: for the test word yab-more
         .onReceive(browser.changes(\.chatArchive)) { archive = $0 }
         // The sheet and the project change in one move, so a project made
         // is the form turning into it, not one leaving and one arriving.
@@ -1922,7 +1923,17 @@ struct ChatMoreMenu: View {
         let title: String
         var keys = ""
         var danger = false
+        /// Albor host hook: a switch at the row's end, on or off; the menu stays up as it turns.
+        var on: Bool? = nil
         let run: () -> Void
+    }
+
+    /// Albor host hook: the chat's Web search switch, where its AI has one.
+    private var webItem: Item? {
+        guard !list, let on = AlborHost.web(chat: chat, browser: browser) else { return nil }
+        return Item(id: "web", symbol: "globe", title: "Web search", on: on) { [browser, chat] in
+            AlborHost.setWeb(!on, chat: chat, browser: browser)
+        }
     }
 
     private var parts: [(String, [Item])] {
@@ -1946,6 +1957,7 @@ struct ChatMoreMenu: View {
             own.append(Item(id: "rename", symbol: "pencil", title: "Rename Chat\u{2026}") {
                 ChatQuestions.rename(kept)
             })
+            if let webItem { own.append(webItem) } // Albor host hook
             own.append(Item(id: "archive", symbol: "archivebox", title: kept.archived == true ? "Unarchive" : "Archive\u{2026}") { [putAway] in
                 putAway(kept)
             })
@@ -1967,6 +1979,7 @@ struct ChatMoreMenu: View {
                 ChatModelLine.choose(browser: browser, chat: nil)
             })
         }
+        if chat == nil, let webItem { all.append(webItem) } // Albor host hook
         if chat != nil || list {
             all.append(Item(id: "new", symbol: "square.and.pencil", title: "New Chat", keys: Keymap.shared.keys(.newWindow)?.text ?? "") { [browser] in browser.newChat() })
         }
@@ -2077,7 +2090,9 @@ struct ChatMoreMenu: View {
             Spacer(minLength: 16)
             // One thing at the end, as ⌘K's rows: what Return does on the
             // chosen row, else the row's own keys.
-            if index == chosen {
+            if let on = item.on { // Albor host hook
+                FieldSwitch(item.title, isOn: Binding(get: { on }, set: { _ in item.run() }))
+            } else if index == chosen {
                 KeyGlyphs(keys: "\u{21A9}", size: 13.5)
             } else if !item.keys.isEmpty {
                 KeyGlyphs(keys: item.keys, size: 13.5)
@@ -2096,7 +2111,7 @@ struct ChatMoreMenu: View {
     }
 
     private func run(_ item: Item) {
-        more.open = false
+        if item.on == nil { more.open = false } // Albor host hook: a switch turns where it is
         item.run()
     }
 }

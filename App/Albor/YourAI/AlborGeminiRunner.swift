@@ -24,6 +24,9 @@ final class AlborGeminiRunner: AlborRunner {
     /// Kept, not used yet: agy runs on its own default model.
     var model: String?
     var effort: String?
+    /// agy has no switch for its web search (`agy --help`, 1.5): off is said to the model, no more.
+    var web = true
+    private var saidWebOff = false
 
     private var process: Process?
     private var buffer = Data()
@@ -89,8 +92,12 @@ final class AlborGeminiRunner: AlborRunner {
         var words = text
         if let carryOver { words = carryOver + "\n\n---\n\n" + words }
         if conversation == nil {
-            words = AlborBrief.text(for: window, canRemember: false) + " Albor's tab tools are not available in this chat; use web search only.\n\n---\n\n" + words
+            words = AlborBrief.text(for: window, canRemember: false, web: web) + " Albor's tab tools are not available in this chat"
+                + (web ? "; use web search only." : ".") + "\n\n---\n\n" + words
+        } else if !web || saidWebOff {
+            words = "(" + (web ? AlborBrief.webOn : AlborBrief.webOff) + ")\n\n" + words
         }
+        saidWebOff = !web
         let message: [String: Any] = ["event": "user", "message": ["content": words]]
         guard var line = try? JSONSerialization.data(withJSONObject: message) else { return }
         line.append(0x0A)

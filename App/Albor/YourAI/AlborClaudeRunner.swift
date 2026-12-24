@@ -15,14 +15,18 @@ final class AlborClaudeRunner: AlborRunner {
     weak var sink: AlborRunnerSink?
     var model: String?
     var effort: String?
-    /// What the running process was started with: Claude Code takes both only as it starts.
+    var web = true
+    /// What the running process was started with: Claude Code takes them only as it starts.
     private var startedModel: String?
     private var startedEffort: String?
+    private var startedWeb = true
 
     private var process: Process?
     private var input: FileHandle?
     private var buffer = Data()
     private var writing: String?
+    /// Pages being fetched or opened, by the tool call's id: a source once the call comes back without an error.
+    private var opening: [String: String] = [:]
     /// Claude Code's session id, to carry on after the process ends.
     private(set) var session: String?
     /// The session came from a saved chat and nothing has answered yet: if Claude Code doesn't know it,
@@ -36,7 +40,7 @@ final class AlborClaudeRunner: AlborRunner {
     /// A selection command (AlborSelectionAgent): no tools at all, not Albor's, no memory, its own brief.
     var bare = false
 
-    static func arguments(resume: String?, model: String?, effort: String? = nil, tools mcpConfig: String?, brief: String, quiet: Bool = false) -> [String] {
+    static func arguments(resume: String?, model: String?, effort: String? = nil, tools mcpConfig: String?, brief: String, quiet: Bool = false, web: Bool = true) -> [String] {
         var args = [
             "-p",
             "--input-format", "stream-json",
@@ -49,10 +53,11 @@ final class AlborClaudeRunner: AlborRunner {
             "--disable-slash-commands",
             // Read-only web tools only: no files, no shell.
             // The daily memory pass (quiet) has no tools of its own at all: only Albor's memory tools.
-            "--tools", quiet ? "" : "WebSearch,WebFetch",
+            // The chat's web search switch off takes them away too.
+            "--tools", quiet || !web ? "" : "WebSearch,WebFetch",
             // Pre-approved, as nobody is there to answer Claude Code's own permission prompt. Albor's own
             // tools ask the person themselves before anything risky (AlborRisk, askApproval).
-            "--allowedTools", quiet ? "mcp__albor" : (mcpConfig == nil ? "WebSearch,WebFetch" : "WebSearch,WebFetch,mcp__albor"),
+            "--allowedTools", quiet || !web ? "mcp__albor" : (mcpConfig == nil ? "WebSearch,WebFetch" : "WebSearch,WebFetch,mcp__albor"),
             "--append-system-prompt", brief,
         ]
         if let resume { args += ["--resume", resume] }
@@ -63,8 +68,9 @@ final class AlborClaudeRunner: AlborRunner {
 
     func send(_ text: String, window: UUID, carryOver: String?) async {
         limitHit = false
-        // Another model or effort was picked: a new process, carrying on the same session.
-        if process?.isRunning == true, startedModel != model || startedEffort != effort { retire() }
+        opening = [:]
+        // Another model or effort was picked, or web search switched: a new process, carrying on the same session.
+        if process?.isRunning == true, startedModel != model || startedEffort != effort || startedWeb != web { retire() }
         if process?.isRunning != true {
             guard await start(window: window) else { return }
         }
@@ -118,9 +124,10 @@ final class AlborClaudeRunner: AlborRunner {
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
-        let brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window)
+        let brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window, web: web)
         let toolConfig = bare ? nil : await AlborToolServer.shared.mcpConfig(for: window)
-        process.arguments = Self.arguments(resume: session, model: model, effort: effort, tools: toolConfig, brief: brief, quiet: quiet || bare)
+        process.arguments = Self.arguments(resume: session, model: model, effort: effort, tools: toolConfig, brief: brief, quiet: quiet || bare, web: web)
+        startedWeb = web
         startedModel = model
         startedEffort = effort
         process.environment = await AlborCLI.environment()
@@ -209,9 +216,18 @@ final class AlborClaudeRunner: AlborRunner {
                     let name = (part["name"] as? String ?? "").replacingOccurrences(of: "mcp__albor__", with: "")
                     // Not one of Albor's tools: the web.
                     if (part["name"] as? String)?.hasPrefix("mcp__albor__") != true { sink?.outsideContent() }
+                    if ["WebFetch", "mcp__albor__open"].contains(part["name"] as? String), let url = (part["input"] as? [String: Any])?["url"] as? String {
+                        opening[id] = url
+                    }
                     sink?.put(id, .step, AlborBrief.step(name, part["input"] as? [String: Any] ?? [:]))
                 default: break
                 }
+            }
+        case "user":
+            // What the tools said back (the replayed messages of the person's own carry no tool_result).
+            for part in (event["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? [] where part["type"] as? String == "tool_result" {
+                guard let id = part["tool_use_id"] as? String, let url = opening.removeValue(forKey: id), part["is_error"] as? Bool != true else { continue }
+                sink?.opened(url)
             }
         case "result":
             // `--resume` of an id Claude Code doesn't have: an error result with no turn and no words

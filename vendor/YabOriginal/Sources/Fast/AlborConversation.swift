@@ -69,6 +69,56 @@ private struct AlborShareLayout: Layout {
     }
 }
 
+// MARK: an answer's sources
+
+/// The websites the AI opened for an answer, quiet under it: five, then "+N" for the rest.
+struct AlborSourcesRow: View {
+    let browser: Browser
+    let sources: [AlborHost.Source]
+    @State private var all = false
+    private static let most = 5
+
+    var body: some View {
+        let shown = all ? sources : Array(sources.prefix(Self.most))
+        WrapRow(spacing: 6) {
+            Text("Sources")
+                .chatFont(12)
+                .foregroundStyle(Palette.muted)
+                .frame(height: AlborChatType.grown(ButtonSize.small.height))
+                .padding(.trailing, 2)
+            ForEach(shown, id: \.url) { source in
+                Button { AlborHost.open(source, in: browser) } label: {
+                    HStack(spacing: 4) {
+                        if let icon = AlborHost.siteIcon(source.host, in: browser) {
+                            Image(nsImage: icon)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: 12, height: 12)
+                                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        } else {
+                            Symbol("globe", size: 11)
+                                .frame(width: 12, height: 12)
+                        }
+                        Text(source.host)
+                            .lineLimit(1)
+                    }
+                }
+                .buttonStyle(.yab(.secondary, .small)) // as Open and Show in Finder on a file's line
+                .focusable(false)
+                .help([source.title, source.url.absoluteString].compactMap { $0 }.joined(separator: "\n"))
+                .accessibilityLabel("Source: \(source.host)")
+            }
+            if shown.count < sources.count {
+                Button("+\(sources.count - shown.count)") { all = true }
+                .buttonStyle(.yab(.secondary, .small))
+                .focusable(false)
+                .accessibilityLabel("Show \(sources.count - shown.count) more sources")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: the orb of a chat
 
 /// The orb as the chat is: asking you, a step in the last 2.2 seconds, thinking while it works, stuck when it

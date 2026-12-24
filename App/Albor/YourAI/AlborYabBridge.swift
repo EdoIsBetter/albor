@@ -92,6 +92,8 @@ final class AlborYabBridge {
         /// The model and effort picked, in the vendor's words; nil is its default.
         var model: String?
         var effort: String?
+        /// The chat's web search switch; nil when it was never set.
+        var web: Bool?
         /// An earlier message this one replaces: how many questions stood before it, and its old words.
         var edited: (turn: Int, words: String)?
         init(cli: String, panel: Int) { self.cli = cli; self.panel = panel }
@@ -136,6 +138,18 @@ final class AlborYabBridge {
             guard let reply = note.userInfo?["reply"] as? @MainActor ([[String: Any]]) -> Void else { return }
             reply(bridge.tabRows())
         }
+        // Albor AI's web search as the person's setting has it, or nil when its provider can't search at all.
+        watch("AlborPanel.web") { bridge, note in
+            guard let reply = note.userInfo?["reply"] as? @MainActor (Bool?) -> Void else { return }
+            let ai = bridge.aiService
+            reply(ai.hasApiKey && ai.canSearchWeb ? ai.configService.generationConfig.webSearchEnabled : nil)
+        }
+        // A source under an answer, clicked.
+        watch("AlborPanel.open") { bridge, note in
+            guard let url = note.userInfo?["url"] as? URL, ["http", "https"].contains(url.scheme?.lowercased()),
+                  let windowState = bridge.windowState, let browserManager = bridge.browserManager else { return }
+            _ = browserManager.tabs.open(url: url, in: windowState, placement: .newTab)
+        }
         watch("AlborPanel.pickTab") { bridge, note in bridge.tabPicked(note) }
         watch("AlborPanel.icon") { _, note in
             guard let host = note.userInfo?["host"] as? String,
@@ -173,6 +187,7 @@ final class AlborYabBridge {
             MainActor.assumeIsolated { self?.detach() }
         })
         trackChats()
+        trackFront()
         lookAtPlans()
         pushAll()
     }
@@ -271,6 +286,23 @@ final class AlborYabBridge {
         }
     }
 
+    // MARK: The front tab
+
+    /// Says when the window's front tab, its address or its title changes, for the empty chat's suggestions.
+    private func trackFront() {
+        withObservationTracking {
+            guard let id = windowState?.selectedItemID, let tabs = browserManager?.tabs else { return }
+            _ = tabs.session(for: id)?.url ?? tabs.item(id)?.url
+            _ = tabTitle(id)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.window.map({ Self.of($0) === self }) == true else { return }
+                NotificationCenter.default.post(name: Notification.Name("AlborPanel.front"), object: self.window)
+                self.trackFront()
+            }
+        }
+    }
+
     // MARK: Saved chats
 
     private func trackChats() {
@@ -317,6 +349,7 @@ final class AlborYabBridge {
                     let kind = message.role == "user" ? "user" : message.failed == true ? "error" : "answer"
                     var item: [String: Any] = ["id": "\(chat.id)-\(index)", "kind": kind, "text": message.content,
                                                "at": message.timestamp.timeIntervalSince1970]
+                    if let sources = AlborSource.of(message.citations) { item["sources"] = Self.rows(sources) }
                     if let attached = message.attached { item["attached"] = attached }
                     items.append(item)
                 }
@@ -324,6 +357,7 @@ final class AlborYabBridge {
                 items = chat.entries.map { entry in
                     var item: [String: Any] = ["id": entry.id, "kind": entry.kind, "text": entry.text]
                     if let at = entry.at { item["at"] = at.timeIntervalSince1970 }
+                    if let sources = entry.sources { item["sources"] = Self.rows(sources) }
                     item.merge(lineButtons(kind: entry.kind, text: entry.text, path: entry.path, memory: entry.memory != nil,
                                            entry: entry.id, chat: chat.id)) { _, new in new }
                     if let attached = entry.attached {
@@ -333,11 +367,22 @@ final class AlborYabBridge {
                     return item
                 }
             }
-            return ["id": chat.id, "title": chat.title, "cli": chat.isAlbor ? "mac" : Self.yabCli(chat.plan ?? AlborPlan.claude.id),
+            var row: [String: Any] = ["id": chat.id, "title": chat.title, "cli": chat.isAlbor ? "mac" : Self.yabCli(chat.plan ?? AlborPlan.claude.id),
                     "pinned": chat.pinned, "archived": chat.isArchived,
                     "created": chat.created.timeIntervalSince1970, "updated": chat.updated.timeIntervalSince1970, "items": items]
+            if let web = chat.web { row["web"] = web }
+            return row
         }
         NotificationCenter.default.post(name: Notification.Name("AlborPanel.chats"), object: window, userInfo: ["chats": rows])
+    }
+
+    /// An answer's web pages, as the panel takes them.
+    private static func rows(_ sources: [AlborSource]) -> [[String: String]] {
+        sources.map { source in
+            var row = ["url": source.url]
+            if let title = source.title { row["title"] = title }
+            return row
+        }
     }
 
     // MARK: Buttons on a chat's lines
@@ -404,6 +449,7 @@ final class AlborYabBridge {
         case "pin": if let on = value as? Bool { store.pin(id, on) }
         case "archive": if let on = value as? Bool { store.archive(id, on) }
         case "delete": store.remove(id)
+        case "web": if let on = value as? Bool, !isPrivate { store.setWeb(id, on) }
         case "rewind", "branch":
             guard let cut = value as? [String: Any], let turn = cut["turn"] as? Int, let words = cut["words"] as? String else { return }
             cutSaved(id, turn: turn, words: words, branch: cut["branch"] as? String, title: cut["title"] as? String)
@@ -481,6 +527,8 @@ final class AlborYabBridge {
         if let edit = info["edit"] as? [String: Any], let turn = edit["turn"] as? Int, let words = edit["words"] as? String {
             run.edited = (turn, words)
         }
+        run.web = info["web"] as? Bool
+        if let web = run.web, !isPrivate { AlborSavedChats.shared.setWeb(id, web) }
         runs[id] = run
         let emit: Event = { [weak run] message in
             guard run?.cancelled == false else { return }
@@ -704,6 +752,8 @@ final class AlborYabBridge {
         let answerID = UUID().uuidString
         var finished = false
         run.work = Task { @MainActor in
+            aiService.webSearch = run.web
+            defer { aiService.webSearch = nil }
             await aiService.sendMessage(text, windowState: windowState, attached: attached, files: files)
             finished = true
         }
@@ -756,7 +806,9 @@ final class AlborYabBridge {
             offerNoteUndos()
             event(["type": "error", "text": reply.content]); return
         }
-        event(["type": "text", "id": answerID, "text": reply.content])
+        var answer: [String: Any] = ["type": "text", "id": answerID, "text": reply.content]
+        if let sources = AlborSource.of(reply.citations) { answer["sources"] = Self.rows(sources) }
+        event(answer)
         offerTabUndo(reply.tabUndoID)
         offerNoteUndos()
         for settingID in reply.settingIDs {
@@ -823,6 +875,7 @@ final class AlborYabBridge {
         if let edited = run.edited { chat.cutBack(turn: edited.turn, words: edited.words) }
         chat.use(plan.id)
         chat.pick(model: run.model, effort: run.effort)
+        chat.web = run.web ?? true
 
         // Files the person attached: the same refusals as before (private places, keys, folders).
         let urls = Self.files(attachments)
@@ -834,12 +887,15 @@ final class AlborYabBridge {
         var errors: [String] = []
 
         func emit(_ entry: AlborChatEntry) {
-            let signature = entry.kind.rawValue + "|" + entry.text
+            let signature = entry.kind.rawValue + "|" + entry.text + "|\(entry.sources?.count ?? 0)"
             guard seen[entry.id] != signature else { return }
             seen[entry.id] = signature
             switch entry.kind {
             case .user: break
-            case .answer: event(["type": "text", "id": entry.id, "text": entry.text])
+            case .answer:
+                var message: [String: Any] = ["type": "text", "id": entry.id, "text": entry.text]
+                if let sources = entry.sources { message["sources"] = Self.rows(sources) }
+                event(message)
             case .step:
                 if entry.text != "Remembering" { event(["type": "step", "id": entry.id, "text": entry.text]) }
             case .error: errors.append(entry.text)

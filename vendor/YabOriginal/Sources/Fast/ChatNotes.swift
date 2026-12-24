@@ -110,8 +110,10 @@ struct ChatNote: View {
 }
 
 /// Albor host hook: views in a row, the next line begun when one no longer fits.
-private struct WrapRow: Layout {
+struct WrapRow: Layout {
     let spacing: CGFloat
+    /// Between the lines, when not the same as between the views.
+    var lines: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let frames = frames(in: proposal.width ?? .infinity, subviews)
@@ -128,7 +130,7 @@ private struct WrapRow: Layout {
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
         return subviews.map { subview in
             let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            if x > 0, x + size.width > width { x = 0; y += row + (lines ?? spacing); row = 0 }
             let frame = CGRect(origin: CGPoint(x: x, y: y), size: size)
             x += size.width + spacing
             row = max(row, size.height)

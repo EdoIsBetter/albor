@@ -20,6 +20,9 @@ final class AlborCodexRunner: AlborRunner {
     weak var sink: AlborRunnerSink?
     var model: String?
     var effort: String?
+    var web = true
+    /// What the running process was started with.
+    private var startedWeb = true
     /// The plan's own default model, and whether a pick has replaced it in this thread (Codex keeps a turn's
     /// model for the turns after it, so going back to the default has to be said).
     private var defaultModel: String?
@@ -70,7 +73,7 @@ final class AlborCodexRunner: AlborRunner {
 
     /// The `-c` overrides: read-only sandbox, nothing to approve, no shell, none of the person's own
     /// MCP servers, plugins or hooks, and Albor's tools server named "albor".
-    static func arguments(tools server: (url: String, tokenVariable: String)?, otherServers: [String], quiet: Bool = false) -> [String] {
+    static func arguments(tools server: (url: String, tokenVariable: String)?, otherServers: [String], quiet: Bool = false, web: Bool = true) -> [String] {
         var args = ["app-server"]
         func set(_ setting: String) { args += ["-c", setting] }
         // Its thinking in a few words.
@@ -78,7 +81,7 @@ final class AlborCodexRunner: AlborRunner {
         // Albor asks the person itself, through its tools, before anything risky; Codex never asks.
         set(#"approval_policy="never""#)
         set(#"sandbox_mode="read-only""#)
-        set(quiet ? #"web_search="disabled""# : #"web_search="live""#)
+        set(quiet || !web ? #"web_search="disabled""# : #"web_search="live""#)
         for feature in ["shell_tool", "unified_exec", "browser_use", "in_app_browser", "plugins", "apps", "hooks",
                         "computer_use", "memories", "multi_agent", "image_generation", "skill_mcp_dependency_install",
                         "tool_suggest"] {
@@ -123,7 +126,18 @@ final class AlborCodexRunner: AlborRunner {
         resetsAt = nil
         lastError = nil
         stopWanted = false
-        let words = carryOver.map { $0 + "\n\n---\n\n" + text } ?? text
+        var words = carryOver.map { $0 + "\n\n---\n\n" + text } ?? text
+        // Web search switched: Codex takes it only as it starts. A new process, carrying on the same thread.
+        let switched = process?.isRunning == true && startedWeb != web
+        if switched {
+            let kept = thread ?? resumeThread
+            reset()
+            resumeThread = kept
+        }
+        // A thread carried on keeps the instructions it began with, so the switch is said with the words too.
+        if switched || (!web && process?.isRunning != true && resumeThread != nil) {
+            words = "(" + (web ? AlborBrief.webOn : AlborBrief.webOff) + ")\n\n" + words
+        }
         if process?.isRunning != true {
             guard await start(window: window) else { return }
         }
@@ -166,7 +180,7 @@ final class AlborCodexRunner: AlborRunner {
             sink?.failed("Codex isn't on this Mac. Connect ChatGPT again.")
             return false
         }
-        brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window)
+        brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window, web: web)
         var env = await AlborCLI.environment()
         var server: (url: String, tokenVariable: String)?
         if !bare, let config = await AlborToolServer.shared.mcpConfig(for: window),
@@ -181,7 +195,8 @@ final class AlborCodexRunner: AlborRunner {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
-        process.arguments = Self.arguments(tools: server, otherServers: Self.personsServers(), quiet: quiet || bare)
+        process.arguments = Self.arguments(tools: server, otherServers: Self.personsServers(), quiet: quiet || bare, web: web)
+        startedWeb = web
         process.environment = env
         process.currentDirectoryURL = AlborYourAI.workFolder
         let out = Pipe(), err = Pipe(), inn = Pipe()
@@ -398,11 +413,19 @@ final class AlborCodexRunner: AlborRunner {
         case "mcpToolCall":
             var name = item["tool"] as? String ?? ""
             name = name.replacingOccurrences(of: "mcp__albor__", with: "")
+            if done, name == "open", item["status"] as? String == "completed", let url = (item["arguments"] as? [String: Any])?["url"] as? String {
+                sink?.opened(url)
+            }
             // Said once, as it starts: when it ends, a deleted or renamed note no longer goes by that name.
             if done, AlborNoteTools.names.contains(name) { break }
             sink?.put(id, .step, AlborBrief.step(name, item["arguments"] as? [String: Any] ?? [:]))
         case "webSearch":
             sink?.outsideContent()
+            // A search alone is no source; a page it opened, or looked through, is (WebSearchAction openPage, findInPage).
+            if done, let action = item["action"] as? [String: Any], ["openPage", "findInPage"].contains(action["type"] as? String),
+               let url = action["url"] as? String {
+                sink?.opened(url)
+            }
             let query = (item["query"] as? String) ?? ((item["action"] as? [String: Any])?["query"] as? String) ?? ""
             sink?.put(id, .step, query.isEmpty ? "Searching the web" : AlborBrief.step("web_search", ["query": query]))
         default:

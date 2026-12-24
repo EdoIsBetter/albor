@@ -357,6 +357,8 @@ struct AlborChatEntry: Identifiable, Equatable {
     var attached: [String]? = nil
     /// When it was said; nil in chats saved before this was kept.
     var at: Date? = Date()
+    /// An answer's web pages.
+    var sources: [AlborSource]? = nil
 }
 
 /// One Your AI chat in a window: entries, approvals and plan; the CLI work is the runner's (AlborRunner).
@@ -379,6 +381,8 @@ final class AlborClaudeChat {
     private var resumeIDs: [String: String] = [:]
     private var resumeAt: [String: Int] = [:]
     private var persistWaiting = false
+    /// The chat's web search switch, as the panel last said it.
+    var web = true
 
     /// A private window's chat is never written.
     var isPrivate: Bool { AlborSavedChats.shared.isPrivate(window: window) }
@@ -393,7 +397,7 @@ final class AlborClaudeChat {
         let saved = AlborSavedChat(
             id: savedID, kind: AlborSavedChat.yoursKind, plan: plan,
             title: AlborSavedChat.title(from: first.text), titleOverride: nil, created: now, updated: now,
-            entries: entries.map { AlborSavedEntry(id: $0.id, kind: $0.kind.rawValue, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at) },
+            entries: entries.map { AlborSavedEntry(id: $0.id, kind: $0.kind.rawValue, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at, sources: $0.sources) },
             resume: resumeIDs, resumeAt: resumeAt, files: allowedFiles.isEmpty ? nil : allowedFiles)
         AlborSavedChats.shared.keep(saved)
     }
@@ -424,7 +428,8 @@ final class AlborClaudeChat {
         runner?.reset()
         runner = nil
         savedID = saved.id
-        entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at) }
+        web = saved.web ?? true
+        entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at, sources: $0.sources) }
         allowedFiles = saved.files ?? []
         attachments = []
         plan = saved.plan ?? AlborPlan.claude.id
@@ -604,6 +609,8 @@ final class AlborClaudeChat {
     private var carryOver: String?
     /// The message in flight and what went with it, to send again if the saved conversation is gone.
     private var lastSent = ""
+    /// The web pages opened in the turn under way, for its answer.
+    private var turnSources: [AlborSource] = []
     private var lastCarryOver: String?
 
     /// The plan ran out and another one is ready (owner, 19 Dec 2026: ask in the chat, don't switch alone).
@@ -729,6 +736,7 @@ final class AlborClaudeChat {
         showMemoryNoticeOnce()
         persist()
         lastSent = text
+        turnSources = []
         working = true
         AlborAIAccess.announce("\(planName) is working")
         limitHit = false
@@ -738,6 +746,7 @@ final class AlborClaudeChat {
         // The pick belongs to the plan it was made for; another plan runs on its own default.
         runner.model = picked?.plan == plan ? picked?.model : nil
         runner.effort = picked?.plan == plan ? picked?.effort : nil
+        runner.web = web
         let context = carryOver
         carryOver = nil
         lastCarryOver = context
@@ -819,6 +828,7 @@ final class AlborClaudeChat {
         runner?.reset()
         runner = nil
         savedID = UUID().uuidString
+        web = true
         resumeIDs = [:]
         resumeAt = [:]
         entries = []
@@ -848,15 +858,27 @@ extension AlborClaudeChat: AlborRunnerSink {
     func finished() {
         // The runner can report the end after the person pressed Stop; only a turn that was running counts.
         let wasWorking = working
+        guard wasWorking else { working = false; return }
+        attachSources()
         working = false
-        guard wasWorking else { return }
         captureResume()
         persist()
         AlborAIAccess.announce("\(planName) is done")
         Task { await AlborMemoryPass.shared.runIfDue() }
     }
 
+    func opened(_ url: String) { AlborSource.add(url, to: &turnSources) }
+
+    /// The turn's pages go on its last answer; a turn that said nothing has none.
+    private func attachSources() {
+        defer { turnSources = [] }
+        guard !turnSources.isEmpty, let at = entries.lastIndex(where: { $0.kind == .answer }),
+              at > (entries.lastIndex { $0.kind == .user } ?? -1) else { return }
+        entries[at].sources = turnSources
+    }
+
     func failed(_ words: String) {
+        attachSources()
         working = false
         captureResume()
         entries.append(AlborChatEntry(id: UUID().uuidString, kind: .error, text: words))
@@ -883,6 +905,7 @@ extension AlborClaudeChat: AlborRunnerSink {
     }
 
     func ranOut(until: Date?) {
+        attachSources()
         limitHit = true
         working = false
         captureResume()

@@ -17,6 +17,10 @@
 //                 "AlborPanel.tabs"          reply (closure taking [[String: Any]]: the current space's tabs, for the + menu)
 //                 "AlborPanel.pickTab"       panel, tab, title, cli, files, tabs (picked), reply (closure taking a String?)
 //                 "AlborPanel.icon"          host, reply (closure taking an NSImage?)
+//                 "AlborPanel.open"          panel, url (a source under an answer, into a new tab)
+//                 "AlborPanel.web"           panel, reply (closure taking a Bool?: Albor AI's web search setting, nil when
+//                                            it can't search). A send carries `web` (Bool) once the chat's switch is set;
+//                                            .chatChanged's action "web" sets it between messages
 //                 "AlborPanel.sync"          (a panel came into a window: send chats and models)
 //                 "AlborPanel.site"          panel, site (a website id, or absent: back to the chat)
 //                 "AlborPanel.provider"      panel, cli, site? (what the panel's picker says now)
@@ -25,16 +29,18 @@
 //  Albor to Yab:  "AlborPanel.models"        entries: [[cli, title, ready, reason?, models]]; a row with cli "site"
 //                                            is a website for the picker's Websites group (site, title)
 //                 "AlborPanel.chats"         chats: [[id, title, cli, pinned, archived, created, updated, items]]; an item may carry
-//                                            `buttons` and `missing`, as a note event does
+//                                            `buttons` and `missing`, as a note event does; an answer may carry `sources`;
+//                                            a chat carries `web` when its switch was set
 //                 "AlborPanel.line"          chat, id, text, buttons?: one line of a chat says something else now (Forget)
 //                 "AlborPanel.debug"         panel, command, arg, reply (closure taking String)
 //                 "AlborPanel.ask"           panel, cli, text, reply (closure taking a Bool: whether the panel took it)
 //                 "AlborPanel.draft"         panel, text, reply (as above): words for the field, unsent
 //                 "AlborPanel.openPicker"    panel (the picker, from Albor's website header)
 //                 "AlborPanel.siteShown"     panel, site? (the website Albor shows there, kept while the panel was closed)
+//                 "AlborPanel.front"         (the window's front tab, its address or its title changed)
 //
 //  Events Albor passes to `event` (all main actor):
-//    text{id,text}  step{id,text}  note{id?,text,action?,actionTitle?,buttons?: [{title,run}],missing?,failed?}
+//    text{id,text,sources?: [{url,title?}]}  step{id,text}  note{id?,text,action?,actionTitle?,buttons?: [{title,run}],missing?,failed?}
 //    approval{words,detail,answer}  approvalEnd{}  done{}  error{text,view?,label?}  limit{text}
 //    card{id,view,label}  (view: AnyView, a live card in the turn; on an error, one that stands under it)
 
@@ -79,6 +85,10 @@ enum AlborHost {
         var site: String?
         var since = Date()
         var shownID: String?
+        /// The web search switch of the chat not begun yet.
+        var webNext: Bool?
+        /// The tab the last suggestion put with the message: the next suggestion's takes its place.
+        var ideaTab: AlborHostTab?
         weak var mic: NSView?
         var micWidth: CGFloat = 0
         /// Browser.chatFocus as the composer last answered it.
@@ -314,6 +324,7 @@ enum AlborHost {
         if let mount = mount(of: browser), mount.shownID != browser.chatID {
             mount.shownID = browser.chatID
             mount.since = Date()
+            if browser.chatID != nil { mount.webNext = nil }
         }
         announce(browser)
         NotificationCenter.default.post(name: Notification.Name("AlborHost.shownChanged"), object: nil)
@@ -453,6 +464,11 @@ enum AlborHost {
         if let effort = session.effort { info["effort"] = effort }
         if retry { info["retry"] = true }
         if let edit { info["edit"] = edit }
+        if chat == nil, let mount = mount(of: browser), let on = mount.webNext {
+            webs[id] = on
+            mount.webNext = nil
+        }
+        if let on = webs[id] { info["web"] = on }
         NotificationCenter.default.post(name: Notification.Name("AlborPanel.send"), object: window, userInfo: info)
     }
 
@@ -497,6 +513,7 @@ enum AlborHost {
         // Before the first message there is no chat: a new one, and this one stays in the list.
         guard chat.items.first(where: { $0.kind == .asked })?.id != item.id else {
             browser.newChat()
+            mount(of: browser)?.webNext = webs[id]
             return again(item, files, chat: nil, in: browser)
         }
         guard let cut = cutBack(chat: chat, from: item.id), let session = Agents.shared.session(id) else { return }
@@ -514,9 +531,11 @@ enum AlborHost {
         guard session?.state.live != true, let chat = session.map({ Agents.shared.chat(of: $0) }) ?? Chats.shared.chat(id) else { return }
         guard chat.items.first(where: { $0.kind == .asked })?.id != item.id else {
             browser.newChat()
+            mount(of: browser)?.webNext = webs[id]
             return again(item, files, chat: nil, in: browser)
         }
         let new = UUID().uuidString
+        webs[new] = webs[id]
         let copy = makeSession(id: new, cli: chat.cli, model: session?.model ?? chat.model, from: chat)
         copy.effort = session?.effort
         copy.title = (chat.title.isEmpty ? "Chat" : chat.title) + branchMark
@@ -673,6 +692,112 @@ enum AlborHost {
         }
     }
 
+    // MARK: web search, per chat
+
+    /// The switches the person has set, by chat.
+    private static var webs: [String: Bool] = [:]
+
+    /// The ⋯ menu's Web search for this chat, or the next one: nil where there is no switch.
+    static func web(chat: Chat?, browser: Browser) -> Bool? {
+        guard isOn else { return nil }
+        let cli = chat.map { Agents.shared.session($0.id)?.cli ?? $0.cli } ?? browser.chatChoice.cli ?? "mac"
+        let chosen: Bool? = if let chat { webs[chat.id] } else { mount(of: browser)?.webNext }
+        guard cli == "mac" else { return clis.contains(cli) ? chosen ?? true : nil }
+        // Albor AI: on or off as the person's own setting until the chat says otherwise.
+        var setting: Bool?
+        let reply: @MainActor (Bool?) -> Void = { setting = $0 }
+        tell(browser, "AlborPanel.web", ["reply": reply])
+        return setting.map { chosen ?? $0 }
+    }
+
+    /// The ⋯ menu of the panel that came up last, for the test word yab-more.
+    static weak var shownMore: ChatMore?
+
+    static func setWeb(_ on: Bool, chat: Chat?, browser: Browser) {
+        if let chat {
+            webs[chat.id] = on
+            changed(chat.id, "web", on)
+        } else {
+            mount(of: browser)?.webNext = on
+        }
+        Agents.shared.objectWillChange.send()
+    }
+
+    // MARK: an answer's sources
+
+    struct Source: Equatable {
+        let url: URL
+        let title: String?
+        var host: String {
+            let host = url.host() ?? url.absoluteString
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+    }
+
+    /// The sources as a ChatItem keeps them: a line each, the address, a tab, the title.
+    private static func kept(sources value: Any?) -> [String: String]? {
+        let lines = (value as? [[String: String]] ?? []).compactMap { row in
+            row["url"].map { $0 + "\t" + (row["title"] ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        }
+        return lines.isEmpty ? nil : ["sources": lines.joined(separator: "\n")]
+    }
+
+    /// A turn's sources, in order, each page once. http and https only.
+    static func sources(in turn: [ChatItem]) -> [Source] {
+        var found: [Source] = []
+        for line in turn.compactMap({ $0.extra?["sources"] }).joined(separator: "\n").split(separator: "\n") {
+            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+            guard let url = parts.first.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()),
+                  !found.contains(where: { $0.url == url }) else { continue }
+            found.append(Source(url: url, title: parts.count > 1 ? parts[1] : nil))
+        }
+        return found
+    }
+
+    static func open(_ source: Source, in browser: Browser) { tell(browser, "AlborPanel.open", ["url": source.url]) }
+
+    /// The newest answer's sources in the shown chat.
+    private static func newestSources(_ browser: Browser) -> [Source] {
+        let items = shownChat(browser).map { Agents.shared.session($0.id)?.items ?? $0.items } ?? []
+        guard let answer = items.lastIndex(where: { $0.extra?["sources"] != nil }) else { return [] }
+        return sources(in: [items[answer]])
+    }
+
+    // MARK: what an empty chat suggests
+
+    /// Changes as the window's front tab does, so the suggestions follow it.
+    final class Front: ObservableObject {
+        static let shared = Front()
+        @Published var changes = 0
+    }
+
+    /// Fixed rows about the page in front. Nothing is asked of any AI to write them.
+    static let ideas = ["Summarize this page", "What are the main points?", "Explain it simply"]
+
+    /// The web page in front, if there is one (none in a private window).
+    static func frontTab(in browser: Browser) -> AlborHostTab? { tabs(in: browser).first(where: \.front) }
+
+    /// A click on a suggestion: its words in the field, unsent, and for a plan the page as a chip, so the person sees
+    /// it goes along. Albor AI reads the open page itself.
+    @discardableResult
+    static func idea(_ index: Int, in browser: Browser) -> String {
+        guard browser.chatID == nil, ideas.indices.contains(index), let tab = frontTab(in: browser) else { return "no suggestion" }
+        let words = ideas[index], there = browser.chatAttach.words(for: browser.chatID)
+        // Another suggestion picked takes the last one's place; the person's own words stay.
+        if there.isEmpty || ideas.contains(there) { browser.chatDraft = words } else { draft(words, in: browser) }
+        let mount = mount(of: browser)
+        if let last = mount?.ideaTab, last != tab, browser.chatAttach.current(chat: nil, browser: browser).contains(.hostTab(last)) {
+            browser.chatAttach.remove(.hostTab(last), chat: nil, browser: browser)
+        }
+        mount?.ideaTab = nil
+        if clis.contains(browser.chatChoice.cli ?? "mac"),
+           !browser.chatAttach.current(chat: nil, browser: browser).contains(.hostTab(tab)) {
+            mount?.ideaTab = tab
+            pick(tab, chat: nil, browser: browser)
+        }
+        return "idea \(words)"
+    }
+
     /// A click on a tab's row: off the field if it is there, else added once Albor says it can be read.
     static func pick(_ tab: AlborHostTab, chat: Chat?, browser: Browser, done: (@MainActor (String) -> Void)? = nil) {
         let item = ChatAttachment.hostTab(tab)
@@ -701,7 +826,9 @@ enum AlborHost {
         switch type {
         case "text":
             guard let key = event["id"] as? String else { return }
-            session.items.put(ChatItem(id: "t-" + key, kind: .message, text: text, state: .running), at: Date())
+            var item = ChatItem(id: "t-" + key, kind: .message, text: text, state: .running)
+            item.extra = kept(sources: event["sources"])
+            session.items.put(item, at: Date())
             session.result = text
         case "step":
             guard let key = event["id"] as? String else { return }
@@ -873,7 +1000,10 @@ enum AlborHost {
                                          text: text.isEmpty && !labels.isEmpty ? ChatAttachment.noWords : text, state: .done, began: at ?? updated)
                     if at == nil { asked.extra = ["untimed": "1"] }   // an older chat: when it was said isn't known
                     items.append(asked)
-                case "answer": items.append(ChatItem(id: itemID, kind: .message, text: text, state: .done, began: at ?? updated))
+                case "answer":
+                    var answer = ChatItem(id: itemID, kind: .message, text: text, state: .done, began: at ?? updated)
+                    answer.extra = kept(sources: entry["sources"])
+                    items.append(answer)
                 case "step": items.append(ChatItem(id: itemID, kind: .message, name: "status", text: text, state: .done))
                 case "error": items.append(ChatItem(id: itemID, kind: .message, name: "error", text: text, state: .done))
                 default: items.append(ChatItem(id: itemID, kind: .message, name: "note", text: text, state: .done))
@@ -886,6 +1016,7 @@ enum AlborHost {
                             started: created, updated: updated)
             chat.pinned = row["pinned"] as? Bool ?? false
             chat.archived = row["archived"] as? Bool == true ? true : nil
+            webs[id] = row["web"] as? Bool
             chats.append(chat)
         }
         let live = Set(Agents.shared.sessions.filter { $0.state.live }.map(\.id))
@@ -913,6 +1044,9 @@ enum AlborHost {
         center.addObserver(forName: Notification.Name("AlborPanel.models"), object: nil, queue: .main) { note in
             let rows = note.userInfo?["entries"] as? [[String: Any]] ?? []
             MainActor.assumeIsolated { applyModels(rows) }
+        }
+        center.addObserver(forName: Notification.Name("AlborPanel.front"), object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Front.shared.changes += 1 }
         }
         center.addObserver(forName: Notification.Name("AlborPanel.layout"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Panels.shared.objectWillChange.send() }
@@ -1053,6 +1187,27 @@ enum AlborHost {
                 handle(["type": "note", "id": id, "text": text, "buttons": buttons], chat: chat.id)
             }
             return "notes"
+        case "idea":
+            // yab-idea:<1-3>: a click on that suggestion of an empty chat.
+            return idea((Int(arg) ?? 0) - 1, in: browser)
+        case "source":
+            // yab-source:<n>: a click on the newest answer's nth source (from 1).
+            let list = newestSources(browser)
+            guard let n = Int(arg), list.indices.contains(n - 1) else { return "no such source (\(list.count))" }
+            open(list[n - 1], in: browser)
+            return "source \(list[n - 1].host)"
+        case "more":
+            // yab-more: opens or closes the ⋯ menu of the panel that came up last.
+            guard let more = shownMore else { return "no menu" }
+            more.open.toggle()
+            return "menu \(more.open ? "open" : "closed")"
+        case "web":
+            // yab-web:<on|off>: the ⋯ menu's Web search of the shown chat, or the next one.
+            let chat = shownChat(browser)
+            guard arg == "on" || arg == "off" else { return "on or off" }
+            guard web(chat: chat, browser: browser) != nil else { return "no web search switch" }
+            setWeb(arg == "on", chat: chat, browser: browser)
+            return "web search \(arg)"
         case "site":
             // The same path as a click on a row of the picker's Websites group.
             guard let found = sites.first(where: { $0.id == arg }) else {
@@ -1218,7 +1373,12 @@ enum AlborHost {
         let entry = entries.map { "\($0.cli)=\($0.ready ? "ready" : "off")" }.joined(separator: " ")
         out.append("entries: " + entry)
         let id = browser.chatPinned
+        out.append("ideas: " + (browser.chatID == nil && frontTab(in: browser) != nil ? ideas.joined(separator: " | ") : "-"))
+        out.append("tab chips: " + browser.chatAttach.items(for: browser.chatID).compactMap(\.hostTab).map(\.host).joined(separator: " "))
         out.append("shown: \(id ?? "(new chat)")")
+        out.append("web search: " + (web(chat: shownChat(browser), browser: browser).map { $0 ? "on" : "off" } ?? "-"))
+        // Never an address's query.
+        out.append("sources: " + newestSources(browser).map { $0.host + $0.url.path() }.joined(separator: " | "))
         if let id, let session = Agents.shared.session(id) {
             out.append("session: state=\(session.state.rawValue) cli=\(session.cli) items=\(session.items.count)")
             out.append("permit: " + (session.permit.map { $0.question + (($0.detail.isEmpty) ? "" : " | " + $0.detail.replacingOccurrences(of: "\n", with: " / ")) } ?? "-"))

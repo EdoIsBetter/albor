@@ -15,6 +15,27 @@ import Foundation
 
 // MARK: - One saved chat
 
+/// A web page the AI opened (or cited) for an answer.
+struct AlborSource: Codable, Equatable {
+    var url: String
+    var title: String? = nil
+
+    /// Adds the page to `list`, once per address (its #part aside). Web pages only.
+    static func add(_ url: String, title: String? = nil, to list: inout [AlborSource]) {
+        func page(_ url: String) -> String { String(url.prefix { $0 != "#" }) }
+        guard let scheme = URL(string: url)?.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              !list.contains(where: { page($0.url) == page(url) }) else { return }
+        list.append(AlborSource(url: url, title: title?.isEmpty == false ? title : nil))
+    }
+
+    /// Albor AI's citations as sources; nil when there are none.
+    static func of(_ citations: [URLCitation]) -> [AlborSource]? {
+        var list: [AlborSource] = []
+        for citation in citations { add(citation.url, title: citation.title, to: &list) }
+        return list.isEmpty ? nil : list
+    }
+}
+
 /// One line of a Your AI chat, as written to disk (AlborChatEntry's kind as its word).
 struct AlborSavedEntry: Codable, Equatable {
     var id: String
@@ -28,6 +49,8 @@ struct AlborSavedEntry: Codable, Equatable {
     var attached: [String]? = nil
     /// When it was said (missing in older files).
     var at: Date? = nil
+    /// An answer's web pages (missing in older files).
+    var sources: [AlborSource]? = nil
 }
 
 /// One message of an Albor AI chat, as written to disk. Runtime-only parts (tab undo, found tabs) stay out.
@@ -71,6 +94,8 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
     var files: [String]? = nil
     /// A few words for the chat, said by the model on this Mac (missing in older files).
     var shortName: String? = nil
+    /// The chat's web search switch; missing is on (Albor AI: the person's own setting).
+    var web: Bool? = nil
 
     var isArchived: Bool { archived == true }
     var isAlbor: Bool { kind == Self.alborKind }
@@ -105,6 +130,7 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
         chat.titleOverride = old.titleOverride
         chat.created = old.created
         chat.shortName = old.shortName
+        chat.web = old.web
         if let title = old.titleOverride ?? old.shortName { chat.title = title }
         return chat
     }
@@ -132,13 +158,15 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
                 let words = asked && entry.attached != nil ? AlborClaudeChat.shownWords(entry.text) : entry.text
                 return AlborSavedMessage(role: asked ? "user" : "assistant",
                                          content: words.isEmpty ? "Look at what I attached and tell me what matters." : words,
-                                         timestamp: entry.at ?? updated, failed: entry.kind == "error" ? true : nil, attached: entry.attached)
+                                         timestamp: entry.at ?? updated,
+                                         citations: (entry.sources ?? []).map { URLCitation(url: $0.url, title: $0.title, content: nil, startIndex: 0, endIndex: 0) },
+                                         failed: entry.kind == "error" ? true : nil, attached: entry.attached)
             }
             chat.entries = []
         } else {
             chat.entries = messages.enumerated().map { index, message in
                 AlborSavedEntry(id: "\(id)-\(index)", kind: message.role == "user" ? "user" : message.failed == true ? "error" : "answer",
-                                text: message.content, attached: message.attached, at: message.timestamp)
+                                text: message.content, attached: message.attached, at: message.timestamp, sources: AlborSource.of(message.citations))
             }
             chat.messages = []
         }
@@ -171,6 +199,7 @@ final class AlborSavedChats {
     @ObservationIgnored private var waiting: [String: AlborSavedChat] = [:]
     @ObservationIgnored private var writing = false
     @ObservationIgnored private var early: [String: String] = [:]
+    @ObservationIgnored private var earlyWeb: [String: Bool] = [:]
     @ObservationIgnored private var isPrivateWindow: (UUID) -> Bool = { _ in true }   // until configured: nothing is written
     nonisolated private static let disk = DispatchQueue(label: "albor.chats", qos: .utility)
     @ObservationIgnored private let storage: URL
@@ -237,6 +266,7 @@ final class AlborSavedChats {
             chat.shortName = name
             chat.title = name
         }
+        if old == nil, let on = earlyWeb.removeValue(forKey: chat.id) { chat.web = on }
         if let old, old.sameContent(as: chat) { return }
         chat.updated = Date()
         if old != nil { chat.archived = nil }
@@ -282,8 +312,17 @@ final class AlborSavedChats {
         save(all[index])
     }
 
+    /// The chat's web search switch. One set before the chat is stored waits for it, as a short name does.
+    func setWeb(_ id: String, _ on: Bool) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { earlyWeb[id] = on; return }
+        guard all[index].web != on else { return }
+        all[index].web = on
+        save(all[index])
+    }
+
     func remove(_ id: String) {
         early[id] = nil
+        earlyWeb[id] = nil
         all.removeAll { $0.id == id }
         waiting[id] = nil
         guard Self.safe(id) else { return }

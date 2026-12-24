@@ -673,6 +673,14 @@ private struct ChatTurn: View, Equatable {
                         .padding(.leading, MessageBubble.tailRoom)
                         .modifier(ChatCardReveal(ready: cardsReady))
                 }
+                // Albor host hook: the web pages the AI opened for this answer.
+                if AlborHost.isOn, !working {
+                    let sources = AlborHost.sources(in: turn)
+                    if !sources.isEmpty {
+                        AlborSourcesRow(browser: browser, sources: sources)
+                            .modifier(ChatCardReveal(ready: cardsReady))
+                    }
+                }
                 // The chat's own lines after the answer: you stopped it, a
                 // background task done, out of room.
                 ForEach(trailing) { item in

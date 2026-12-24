@@ -1323,7 +1323,9 @@ struct ChatSuggestions: View {
     }
 
     var body: some View {
-        if browser.inMail && peek.page == nil {
+        if AlborHost.isOn {
+            AlborSuggestions(browser: browser) // Albor host hook: Albor's tabs, not Yab's, and no model writes ideas
+        } else if browser.inMail && peek.page == nil {
             MailSuggestions(browser: browser, attach: browser.chatAttach)
         } else {
             page
@@ -1368,6 +1370,31 @@ struct ChatSuggestions: View {
         // Over the field, where the words go: picked or typed, the same place.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .task(id: tab?.address) { if let tab { PageWords.warm(tab); await ideas.load(tab) } }
+    }
+}
+
+/// Albor host hook: an empty chat's three rows about the web page in front, as ChatSuggestions draws its ideas.
+private struct AlborSuggestions: View {
+    let browser: Browser
+    @ObservedObject private var front = AlborHost.Front.shared
+    /// The panel's window, which Albor is asked through, is there once the column is up.
+    @State private var up = false
+
+    var body: some View {
+        let _ = (front.changes, up)
+        VStack(alignment: .leading, spacing: 2) {
+            if let tab = AlborHost.frontTab(in: browser) {
+                ForEach(Array(AlborHost.ideas.enumerated()), id: \.element) { index, words in
+                    ChatIdea(host: tab.host, icon: tab.icon, words: words, order: index, rise: false) {
+                        AlborHost.idea(index, in: browser)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, ChatLook.fieldInset) // as a page's ideas: in line with the field under them
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .onAppear { up = true }
     }
 }
 
@@ -1441,6 +1468,8 @@ private struct ChatIdea: View {
     /// The page's site, for its mark; none for mail's, which carry the
     /// envelope its chip has.
     let host: String?
+    /// The tab's own icon, when there is a tab to take it from (Albor's).
+    var icon: NSImage? = nil
     let words: String
     /// The key that does it in mail too (D), drawn at the row's end.
     var keys: String? = nil
@@ -1457,7 +1486,7 @@ private struct ChatIdea: View {
             HStack(alignment: .top, spacing: 10) {
                 Group {
                     if let host {
-                        SiteMark(host: host, size: 14)
+                        SiteMark(host: host, size: 14, icon: icon)
                     } else {
                         Symbol("envelope", size: 13)
                             .foregroundStyle(Palette.muted)

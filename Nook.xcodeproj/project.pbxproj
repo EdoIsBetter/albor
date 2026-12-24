@@ -34,11 +34,17 @@
 		105000000000000000000204 /* NookTweaks in Frameworks */ = {isa = PBXBuildFile; productRef = 105000000000000000000104 /* NookTweaks */; };
 		105000000000000000000205 /* NookWeb in Frameworks */ = {isa = PBXBuildFile; productRef = 105000000000000000000105 /* NookWeb */; };
 		105000000000000000000206 /* NookUI in Frameworks */ = {isa = PBXBuildFile; productRef = 105000000000000000000106 /* NookUI */; };
+		A1B0C0DE0000000000000002 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = A1B0C0DE0000000000000001 /* THIRD_PARTY_NOTICES.md */; };
+		A1B0C0DE0000000000000004 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A1B0C0DE0000000000000003 /* LICENSE */; };
+		A1B0C0DE0000000000000006 /* licenses in Resources */ = {isa = PBXBuildFile; fileRef = A1B0C0DE0000000000000005 /* licenses */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		7F8340FC2E37F39400674A5D /* Nook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nook.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		105000000000000000000009 /* NookiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NookiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B0C0DE0000000000000001 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
+		A1B0C0DE0000000000000003 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		A1B0C0DE0000000000000005 /* licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; name = licenses; path = docs/albor/licenses; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -193,6 +199,9 @@
 		7F8340F32E37F39400674A5D = {
 			isa = PBXGroup;
 			children = (
+				A1B0C0DE0000000000000001 /* THIRD_PARTY_NOTICES.md */,
+				A1B0C0DE0000000000000005 /* licenses */,
+				A1B0C0DE0000000000000003 /* LICENSE */,
 				105000000000000000000002 /* NookiOS */,
 				7F6409912F4729B600A02697 /* Onboarding */,
 				2D0834C72EC8D90400C302AC /* Settings */,
@@ -337,6 +346,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B0C0DE0000000000000002 /* THIRD_PARTY_NOTICES.md in Resources */,
+				A1B0C0DE0000000000000006 /* licenses in Resources */,
+				A1B0C0DE0000000000000004 /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

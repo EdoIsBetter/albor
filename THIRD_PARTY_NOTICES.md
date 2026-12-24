@@ -789,3 +789,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Open-Meteo
+
+- [Weather data by Open-Meteo.com](https://open-meteo.com/), used by the weather widget and the rain notice (`App/Albor/AlborWidgetData.swift`)
+- City search uses Open-Meteo's geocoding, with location data based on [GeoNames](https://www.geonames.org)
+
+The data is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). See [Open-Meteo's licence page](https://open-meteo.com/en/licence).
+
+Changes: Albor rounds the figures, turns weather codes into its own words and icons, and works out when rain starts from the 15-minute forecast.

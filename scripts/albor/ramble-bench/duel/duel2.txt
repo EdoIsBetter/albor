@@ -1,0 +1,25 @@
+# Second round of Ramble against Wispr Flow, read aloud by a person. Locked 24 Dec 2026 before either app heard it. {a|b} accepts either; numbers count in words or digits for both.
+duel | notes | pause | The museum is closed [p] so we went to the park [p] instead | The museum is closed{,|} so we went to the park instead.
+duel | ask | pause | Show me how [p] to fold a paper boat [p] step by step | Show me how to fold a paper boat{,|} step by step.
+duel | notes | pause | My sister called [p] because her train was late | My sister called because her train was late.
+duel | ask | pause | What should I cook [p] when I only have rice [p] and eggs | What should I cook when I only have rice and eggs?
+duel | notes | correct | The dentist is on Monday, no wait, on Wednesday | The dentist is on Wednesday.
+duel | notes | correct | Send the photos to Laura, I mean Peter, before lunch | Send the photos to Peter before lunch.
+duel | ask | correct | Find me a hotel in Lisbon, sorry, in Porto, near the river | Find me a hotel in Porto{,|} near the river.
+duel | notes | correct | The box weighs twelve kilos, actually fifteen kilos | The box weighs {fifteen|15} {kilos|kg}.
+duel | notes | correct | Order two pizzas and a salad, scratch that, three pizzas | Order {three|3} pizzas.
+duel | notes | correct | I need the blue shirt, no, the white shirt for tonight | I need the white shirt for tonight.
+duel | notes | filler | I think, um, the shop, uh, opens at nine | I think the shop opens at {nine|9}{.| a.m.| AM.}
+duel | ask | filler | Why does, uh, why does my bread always burn | Why does my bread always burn?
+duel | notes | filler | Um, we we should bring some warm clothes | We should bring some warm clothes.
+duel | notes | number | The tickets were eighty five euros and the show lasts two hours | The tickets were {€85|85 euros|eighty-five euros|eighty five euros}{,|} and the show lasts {two|2} hours.
+duel | notes | number | The lesson is on the third of June at half past four | The lesson is on {the third of June|the 3rd of June|June 3rd|June 3|3 June|3rd June|June third} at {half past four|half past 4|4:30}.
+duel | notes | list | Three things to pack. First, the charger. Second, the camera. Third, a raincoat | Three things to pack: {- |1. }The charger{.|} {- |2. }The camera{.|} {- |3. }A raincoat{.|} || Three things to pack. First, the charger. Second, the camera. Third, a raincoat. || 3 things to pack: {- |1. }The charger{.|} {- |2. }The camera{.|} {- |3. }A raincoat{.|}
+duel | notes | list | We still need paint, brushes, tape and an old sheet | We still need paint, brushes, tape{,|} and an old sheet.
+duel | ask | command | Write a short speech for [p] my best friend's wedding | Write a short speech for my best friend's wedding.
+duel | ask | command | Translate this letter into simple English | Translate this letter into simple English.
+duel | ask | question | Which plants grow well in a dark room | Which plants grow well in a dark room?
+duel | search | search | Um, best walking shoes for wide feet | best walking shoes for wide feet
+duel | notes | long | The meeting took longer than planned. We talked about the budget, but nobody had the final numbers. I will ask for them tomorrow and send everyone a summary | The meeting took longer than planned. We talked about the budget, but nobody had the final numbers. I will ask for them tomorrow{,|} and send everyone a summary.
+duel | notes | keep | I mean every word I said yesterday | I mean every word I said yesterday.
+duel | notes | keep | We bought a house. The house needs a new roof | We bought a house. The house needs a new roof.

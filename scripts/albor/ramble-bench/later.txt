@@ -1,0 +1,3 @@
+# Added 24 Dec 2026 for a bug found by fresh.txt: a second sentence that starts with the first one's last words is no false start.
+dev | notes | keep | I sold the bike. The bike was too small for me | I sold the bike. The bike was too small for me.
+dev | notes | keep | We saw a dog. A dog like that needs a big garden | We saw a dog. A dog like that needs a big garden.

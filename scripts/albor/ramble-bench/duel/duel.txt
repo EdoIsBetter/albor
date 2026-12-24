@@ -1,0 +1,25 @@
+# Ramble against Wispr Flow, read aloud by a person. Locked 24 Dec 2026 before either app heard it. {a|b} accepts either.
+duel | notes | pause | The new neighbors are friendly [p] but their dog barks [p] all night | The new neighbors are friendly{,|} but their dog barks all night.
+duel | ask | pause | Can you explain [p] why the sky turns red [p] at sunset | Can you explain why the sky turns red at sunset?
+duel | notes | pause | I left my jacket [p] at the restaurant [p] so I have to go back tomorrow | I left my jacket at the restaurant{,|} so I have to go back tomorrow.
+duel | ask | pause | Find a quiet place [p] where I can work for two hours | Find a quiet place where I can work for two hours.
+duel | notes | correct | Dinner is at seven, no wait, at eight | Dinner is at eight.
+duel | notes | correct | Tell Emma, sorry, tell David that the keys are in the drawer | Tell David that the keys are in the drawer.
+duel | ask | correct | Book a flight to Vienna, I mean Prague, for next Thursday | Book a flight to Prague for next Thursday.
+duel | notes | correct | We need forty chairs, actually fifty chairs, for the wedding | We need fifty chairs for the wedding.
+duel | notes | correct | Buy milk, eggs and butter, scratch that, cheese | Buy milk, eggs{,|} and cheese.
+duel | notes | correct | The wall should be gray, no, dark blue | The wall should be dark blue.
+duel | notes | filler | So, um, I was thinking, uh, maybe we should leave earlier | {So, |So }I was thinking{,|} maybe we should leave earlier. || I was thinking{,|} maybe we should leave earlier.
+duel | ask | filler | How can I, um, how can I get candle wax out of a carpet | How can I get candle wax out of a carpet?
+duel | notes | filler | The the printer is, uh, out of paper again | The printer is out of paper again.
+duel | notes | number | The repair costs one hundred and fifty euros and takes three days | The repair costs {€150|150 euros} and takes three days.
+duel | ask | number | Remind me on the fifth of May at a quarter to nine | Remind me on {the fifth of May|the 5th of May|May 5th|May 5} at {a quarter to nine|quarter to nine|8:45|a quarter to 9|quarter to 9}.
+duel | notes | list | Three jobs for Saturday. First, wash the car. Second, fix the lamp. Third, call my aunt | Three jobs for Saturday: {- |1. }Wash the car{.|} {- |2. }Fix the lamp{.|} {- |3. }Call my aunt{.|} || Three jobs for Saturday. First, wash the car. Second, fix the lamp. Third, call my aunt.
+duel | notes | list | The salad needs tomatoes, cucumber, olives and a little salt | The salad needs tomatoes, cucumber, olives{,|} and a little salt.
+duel | ask | command | Write a thank you note to [p] my piano teacher | Write a {thank you|thank-you} note to my piano teacher.
+duel | ask | command | Summarize this page in three short sentences | Summarize this page in three short sentences.
+duel | ask | question | Is it better to buy or to rent an apartment | Is it better to buy or to rent an apartment?
+duel | search | search | Um, how to repair a flat bicycle tire without tools | how to repair a flat bicycle tire without tools
+duel | notes | long | The trip was better than expected. The weather stayed dry, and we found a small beach with almost nobody there. Next year I want to go back, but for two weeks instead of one | The trip was better than expected. The weather stayed dry{,|} and we found a small beach with almost nobody there. Next year{,|} I want to go back, but for two weeks instead of one.
+duel | notes | keep | I actually enjoyed the first half more than the second | I actually enjoyed the first half more than the second.
+duel | notes | keep | I sent the letter. The letter should arrive on Monday | I sent the letter. The letter should arrive on Monday.

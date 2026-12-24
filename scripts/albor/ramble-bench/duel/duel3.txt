@@ -1,0 +1,25 @@
+# Third round of Ramble against Wispr Flow, read aloud by a person. Sentences written by a separate agent that never saw Ramble's code. Locked 24 Dec 2026 before either app heard it. {a|b} accepts either; numbers count in words or digits for both.
+duel | notes | pause | Please send the [p] signed contract to the accounts team before Friday | Please send the signed contract to the accounts team before Friday.
+duel | ask | pause | Can you explain [p] how compound interest works in simple terms | Can you explain how compound interest works{,|} in simple terms?
+duel | notes | pause | I bought two [p] tickets for the Sunday train to Florence | I bought {two|2} tickets for the Sunday train to Florence.
+duel | notes | pause | Call the plumber tomorrow [p] The kitchen tap is still leaking | Call the plumber tomorrow. The kitchen tap is still leaking.
+duel | ask | pause | Thanks for the summary [p] Could you make it shorter for my boss | Thanks for the summary{.|!} Could you make it shorter for my boss?
+duel | notes | correct | Let's meet at six, no wait, at seven thirty tonight | Let's meet at {7:30|seven thirty|half past seven|half past 7|7:30 p.m.|7:30 PM} tonight.
+duel | ask | correct | Please ask Marco to send the file, sorry, Giulia to send the file | Please ask {Giulia|Julia} to send the file.
+duel | notes | correct | We could eat at the Italian place on Via Roma, I mean near the station | We could eat at the Italian place near the station.
+duel | notes | correct | Bring the red folder, actually the blue folder, to the meeting | Bring the blue folder to the meeting.
+duel | ask | correct | The budget for the trip is twelve thousand, scratch that, fifteen thousand euros | The budget for the trip is {15,000 euros|15000 euros|fifteen thousand euros|15 thousand euros|€15,000|€15000}.
+duel | notes | correct | I will call the bank today, I mean, I will email them instead | {I will|I'll} email them instead. || {I will|I'll} email the bank {today|instead|today instead}.
+duel | notes | filler | Um, so the the quote from the builder came in today | {So the|So, the|The} quote from the builder came in today.
+duel | ask | filler | I uh I think we should wait until the new estimate arrives | I think we should wait until the new estimate arrives.
+duel | notes | filler | Um, can we we move the call to Thursday | Can we move the call to Thursday?
+duel | notes | number | The train to Naples leaves at seven forty five on the twelfth of March | The train to Naples leaves at {7:45|seven forty five|seven forty-five|quarter to eight} on {the 12th of March|the twelfth of March|12 March|March 12|March 12th}.
+duel | ask | number | Can you add up twelve euros, nineteen euros and thirty euros for me | Can you add up {€12|12 euros|twelve euros}, {€19|19 euros|nineteen euros}{,|} and {€30|30 euros|thirty euros} for me?
+duel | notes | list | Here is the plan. First, call the accountant. Second, pay the gas bill. Third, email Anna | {Here is|Here's} the plan{:|.} {- |1. }Call the accountant{.|} {- |2. }Pay the gas bill{.|} {- |3. }Email Anna{.|} || {Here is|Here's} the plan{.|:} First, call the accountant. Second, pay the gas bill. Third, email Anna.
+duel | notes | list | Please bring milk, sugar, lemons and a bottle of wine to the party | Please bring milk, sugar, lemons{,|} and a bottle of wine to the party.
+duel | ask | long | I want to visit Rome next month for a few days. I have four days and about five hundred euros for transport and food. What should I see first and in what order | I want to visit Rome next month for a few days. I have {four|4} days and about {€500|500 euros|five hundred euros} for transport and food. What should I see first{,|} and in what order?
+duel | notes | long | Yesterday I went to the post office to send a parcel to my cousin in Milan. The clerk said it would take three days so I asked for the fastest option. Then I bought some fruit | Yesterday{,|} I went to the post office to send a parcel to my cousin in Milan. The clerk said it would take {three|3} days{,|} so I asked for the fastest option. Then I bought some fruit.
+duel | notes | keep | I actually liked the new version of the app more than I expected | I actually liked the new version of the app more than I expected.
+duel | notes | command | Thank you for your help, new line, best regards, Anna | Thank you for your help{.|,|!|} {Best|best} regards{,|} Anna{.|}
+duel | ask | question | What is the difference between a debit card and a credit card | {What is|What's} the difference between a debit card and a credit card?
+duel | search | search | Um, train times from Milan to Turin tomorrow morning | {Train|train} times from Milan to Turin tomorrow morning{.|}

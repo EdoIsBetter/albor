@@ -1,0 +1,25 @@
+# Third held-out set, locked 24 Dec 2026 before the last fixes. Run once for the final number. {a|b} accepts either.
+held | notes | pause | The bakery on the corner [p] sells the best rye bread [p] in town | The bakery on the corner sells the best rye bread in town.
+held | ask | pause | Tell me which countries [p] drive on the left | Tell me which countries drive on the left.
+held | notes | pause | I forgot my umbrella [p] so I waited in the library [p] until the rain stopped | I forgot my umbrella{,|} so I waited in the library until the rain stopped.
+held | ask | pause | Could you check [p] if my essay has any spelling mistakes | Could you check if my essay has any spelling mistakes?
+held | notes | correct | The concert starts at seven, sorry, eight o'clock | The concert starts at {eight o'clock|8 o'clock|8:00}.
+held | notes | correct | My flight lands on Sunday, no, Saturday evening | My flight lands on Saturday evening.
+held | ask | correct | Draw a map of Spain, I mean Portugal, with the main cities | Draw a map of Portugal with the main cities.
+held | notes | correct | Give the tickets to Nina, actually, give them to Oscar | {Give the tickets|Give them} to Oscar.
+held | notes | correct | I paid thirty euros, no wait, thirty five euros for the lamp | I paid {€35|35 euros} for the lamp.
+held | notes | correct | Ask the neighbors about the fence, scratch that, about the tree | Ask the neighbors about the tree.
+held | notes | filler | It was, uh, a really nice evening, um, by the lake | It was a really nice evening by the lake.
+held | ask | filler | Where can I, um, where can I buy a used bicycle | Where can I buy a used bicycle?
+held | notes | filler | Um, the the lights in the garage are not working | The lights in the garage are not working.
+held | notes | number | The recipe needs two hundred fifty grams of flour and half a liter of milk | The recipe needs {250|two hundred fifty} {grams|g} of flour and {half a|a half} liter of milk.
+held | notes | number | Our appointment is on October twenty first at nine fifteen in the morning | Our appointment is on October {21st|21} at 9:15 {in the morning|a.m.|AM}.
+held | notes | list | Two reasons to stay. One, the food is great. Two, the beach is close | Two reasons to stay: {- |1. }The food is great{.|} {- |2. }The beach is close{.|}
+held | notes | list | Bring a towel, sunscreen, a hat and plenty of water | Bring a towel, sunscreen, a hat{,|} and plenty of water.
+held | ask | command | Write a birthday message for [p] my colleague who loves gardening | Write a birthday message for my colleague who loves gardening.
+held | ask | command | Tell me a story about a lighthouse keeper | Tell me a story about a lighthouse keeper.
+held | ask | question | Do I need a visa to visit Japan for ten days | Do I need a visa to visit Japan for {ten|10} days?
+held | search | search | Um, cheap train tickets from Paris to Barcelona in July | cheap train tickets from Paris to Barcelona in July
+held | notes | long | I finished the first chapter last night. It is slow at the beginning, but the ending surprised me. Next week I want to start the second book, because my friend says it is even better | I finished the first chapter last night. It is slow at the beginning, but the ending surprised me. Next week{,|} I want to start the second book{,|} because my friend says it is even better.
+held | notes | keep | We met Tom. Tom was late as usual | We met Tom. Tom was late{,|} as usual.
+held | notes | keep | I have no idea what he means by that | I have no idea what he means by that.

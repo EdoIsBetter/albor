@@ -1,0 +1,26 @@
+#!/bin/zsh
+# Measures Ramble end to end on the locked cases. Usage: scripts/albor/ramble-bench/run dev|held [cases file]
+# The spoken audio is made with macOS voices and kept in build/ramble-bench.
+here=${0:A:h}; root=${here:h:h:h}; set=${1:-dev}; cases=${2:-$here/cases.txt}; voices=(Samantha Daniel Moira)
+(cd "$root" && shasum -a 256 -c --quiet scripts/albor/ramble-bench/locked.sha256) || { echo "The locked cases were changed"; exit 1 }
+work="$root/build/ramble-bench"; audio="$work/audio-${cases:t:r}"; src="$work/src-$set-${cases:t:r}"; mkdir -p "$audio" "$src"
+i=0; while IFS= read -r line; do
+  [[ -z "$line" || "$line" == \#* ]] && continue; i=$((i+1)); spoken=${${(@s: | :)line}[4]}
+  for v in $voices; do f="$audio/$i-$v.aiff"; [[ -s "$f" ]] || print -r -- "${spoken//\[p\]/[[slnc 1200]]}" | say -v $v -o "$f" -f - ; done
+done < "$cases"
+# NOISE=10 adds background noise 10 dB under the voice (pink noise, like a fan or a street).
+if [[ -n "$NOISE" ]]; then
+  for f in "$audio"/*-${^voices}.aiff; do o="${f:r}+noise$NOISE.aiff"; [[ -s "$o" ]] && continue
+    level=$(ffmpeg -hide_banner -i "$f" -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p')
+    ffmpeg -v error -y -i "$f" -filter_complex "anoisesrc=color=pink:r=22050:seed=7,volume=0dB[r];[r]volume=$((level - NOISE + 19))dB[n];[0:a][n]amix=inputs=2:duration=first:normalize=0" "$o"
+  done
+  voices=(${^voices}+noise$NOISE)
+fi
+cp "$root"/App/Albor/AlborRamble{Rules,OnDevice,Hearing,Merge,Pauses,SmallWords}.swift "$here/main.swift" "$src/"
+{ echo 'import Foundation'; sed -n '/^enum AlborRambleTidy/,$p' "$root/App/Albor/AlborRamble.swift" } > "$src/Tidy.swift"
+swiftc -O -swift-version 5 "$src"/*.swift -o "$work/bench-$set-${cases:t:r}" 2>&1 | grep error: && exit 1
+# One process a voice, side by side.
+ears=$(cat "$root"/App/Albor/AlborRamble{Hearing,Merge}.swift | shasum | cut -c1-8)
+for v in $voices; do "$work/bench-$set-${cases:t:r}" $set "$audio" $v "$cases" $ears > "$work/$set-${cases:t:r}-$v.txt" & done; wait
+for v in $voices; do echo "== $v"; cat "$work/$set-${cases:t:r}-$v.txt"; done
+for v in $voices; do cat "$work/$set-${cases:t:r}-$v.txt"; done | awk -v s=$set '/no edit needed/ { split($5, a, "/"); right += a[1]; all += a[2] } END { printf "\nTOTAL %s: no edit needed %d/%d = %.0f%%\n", s, right, all, 100 * right / all }'

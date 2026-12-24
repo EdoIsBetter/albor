@@ -1,0 +1,31 @@
+# Second held-out set, locked 24 Dec 2026 before the fixes that followed the first held-out run. {a|b} accepts either.
+held | ask | pause | Is it true [p] that cats sleep more [p] in the winter | Is it true that cats sleep more in the winter?
+held | notes | pause | The gym closes early [p] on Sundays [p] so I should go before lunch | The gym closes early on Sundays{,|} so I should go before lunch.
+held | notes | pause | We finally booked the ferry [p] to Sardinia [p] with room for the car | We finally booked the ferry to Sardinia with room for the car.
+held | ask | pause | What happens if [p] I miss my connecting flight | What happens if I miss my connecting flight?
+held | notes | pause | My neighbor asked whether [p] we could turn the music down after ten | My neighbor asked whether we could turn the music down after {ten|10}.
+held | notes | correct | The train leaves from platform four, no, platform nine | The train leaves from platform {nine|9}.
+held | ask | correct | Order six chairs, actually eight chairs, for the garden | Order {eight|8} chairs for the garden.
+held | notes | correct | Grandma arrives in April, I mean May, and stays for two weeks | Grandma arrives in May{,|} and stays for {two|2} weeks.
+held | notes | correct | Put the keys under the mat, scratch that, in the mailbox | Put the keys in the mailbox.
+held | ask | correct | Email the contract to Laura, sorry, to Sofia, before noon | Email the contract to Sofia before noon.
+held | notes | correct | The paint should be yellow, no wait, light green | The paint should be light green.
+held | notes | filler | I was, um, thinking that, uh, we could move the desk to the window | I was thinking that we could move the desk to the window.
+held | notes | filler | We should, we should really fix the back door | We should really fix the back door.
+held | ask | filler | How do I, uh, how do I remove a scratch from a wooden table | How do I remove a scratch from a wooden table?
+held | notes | filler | The thing is, um, nobody told me about the meeting | The thing is{,|} nobody told me about the meeting.
+held | notes | number | The package weighs two point four kilos and costs eighteen euros to send | The package weighs 2.4 {kilos|kg} and costs {€18|18 euros} to send.
+held | notes | number | About sixty percent of the seats were sold by Friday | About {60%|60 percent|sixty percent} of the seats were sold by Friday.
+held | ask | number | Wake me up at quarter past six tomorrow | Wake me up at {quarter past six|a quarter past six|6:15|quarter past 6|a quarter past 6} tomorrow.
+held | notes | list | To do today. First, water the plants. Second, pay the electricity bill. Third, answer Tom | To do today: {- |1. }Water the plants{.|} {- |2. }Pay the electricity bill{.|} {- |3. }Answer Tom{.|}
+held | notes | list | The guests are Maria, Paolo, Ingrid and Sam | The guests are Maria, Paolo, Ingrid{,|} and Sam.
+held | ask | command | Make a packing list for [p] a weekend in Copenhagen | Make a packing list for a weekend in Copenhagen.
+held | ask | command | Explain the rules of chess to a beginner | Explain the rules of chess to a beginner.
+held | ask | command | Rewrite this message so that [p] it sounds more friendly | Rewrite this message so that it sounds more friendly.
+held | ask | question | Should I water the lawn in the morning or in the evening | Should I water the lawn in the morning or in the evening?
+held | search | search | Best way to store fresh basil, um, for more than a week | best way to store fresh basil for more than a week
+held | notes | long | The apartment is on the second floor and has a small balcony. The kitchen is new, but the bathroom needs work. If we offer a little less than the asking price, we can use the difference to replace the tiles | The apartment is on the second floor{,|} and has a small balcony. The kitchen is new, but the bathroom needs work. If we offer a little less than the asking price, we can use the difference to replace the tiles.
+held | notes | keep | There is no actual proof that he was there | There is no actual proof that he was there.
+held | notes | keep | I like the car. The car is quiet and easy to park | I like the car. The car is quiet and easy to park.
+held | notes | keep | He came in at two, sorry about that | He came in at {two|2}{,|.|;} {sorry|Sorry} about that.
+held | notes | keep | On Monday I have no time and on Tuesday I am away | On Monday{,|} I have no time{,|} and on Tuesday{,|} I am away.

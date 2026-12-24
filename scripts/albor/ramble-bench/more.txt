@@ -1,0 +1,4 @@
+# Added 24 Dec 2026, after the first run: dollars must stay dollars, and other currencies must not become dollars.
+dev | notes | number | The ticket costs forty dollars and the hotel is ninety dollars a night | The ticket costs $40 and the hotel is $90 a night. || The ticket costs $40, and the hotel is $90 a night.
+dev | notes | number | The ticket costs forty euros and the hotel is ninety euros a night | The ticket costs €40 and the hotel is €90 a night. || The ticket costs €40, and the hotel is €90 a night. || The ticket costs 40 euros and the hotel is 90 euros a night.
+dev | notes | number | She paid three hundred pounds for the old piano | She paid £300 for the old piano. || She paid 300 pounds for the old piano.

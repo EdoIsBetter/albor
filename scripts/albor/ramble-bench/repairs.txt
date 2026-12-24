@@ -1,0 +1,49 @@
+# Skipped small words, corrections, words to keep and times. Written by a separate agent, locked 24 Dec 2026 unread, before the fix was written. {a|b} accepts either.
+held | notes | missing | Remind me call the dentist tomorrow morning | Remind me to call the dentist tomorrow morning.
+held | ask | missing | What is the best way learn Spanish quickly | What is the best way to learn Spanish quickly?
+held | notes | missing | I left my keys on table by the door | I left my keys on the table by the door.
+held | ask | missing | Can you suggest good book about gardening | Can you suggest a good book about gardening?
+held | notes | missing | Let's meet by the station noon | Let's meet by the station at noon.
+held | ask | missing | Dinner ready in about ten minutes | Dinner is ready in about ten minutes.
+held | ask | missing | Quick question what is the capital Australia | Quick question what is the capital of Australia?
+held | notes | missing | Buy flowers Mum's birthday on Sunday | Buy flowers for Mum's birthday on Sunday.
+held | ask | missing | I'm happy to share my notes you | I'm happy to share my notes with you.
+held | notes | missing | Got a letter yesterday the council | Got a letter yesterday from the council.
+held | ask | missing | Tell me more the history of Rome | Tell me more about the history of Rome.
+held | notes | missing | My sister works London and loves it | My sister works in London and loves it.
+held | notes | complete | Call Anna, buy milk | Call Anna, buy milk.
+held | notes | complete | I go home at six every day | I go home at six every day.
+held | ask | complete | She plays piano every Sunday with her friends | She plays piano every Sunday with her friends.
+held | notes | complete | Mum is at work until late tonight | Mum is at work until late tonight.
+held | notes | complete | Help me move the sofa to the garage on Saturday | Help me move the sofa to the garage on Saturday.
+held | ask | complete | Can you help me move house next week | Can you help me move house next week?
+held | notes | complete | Keep the shop open all day tomorrow | Keep the shop open all day tomorrow.
+held | notes | complete | Meeting next Monday in the main hall | Meeting next Monday in the main hall.
+held | ask | complete | Hey what's the weather like in Lisbon today | Hey{,|} what's the weather like in Lisbon today?
+held | ask | complete | Explain why the sky looks blue to a child | Explain why the sky looks blue to a child.
+held | ask | complete | Give me three ideas for a birthday gift for my dad | Give me three ideas for a birthday gift for my dad.
+held | notes | complete | Dentist Thursday, groceries after, gym later | Dentist Thursday, groceries after, gym later.
+held | notes | complete | Water the plants while I'm away this weekend | Water the plants while I'm away this weekend.
+held | ask | complete | Pick up the kids from school after lunch | Pick up the kids from school after lunch.
+held | notes | correct | Put it in the drawer, I mean, on the table | Put it on the table.
+held | ask | correct | Book a table for two, no wait, for four people | Book a table for four people.
+held | notes | correct | Remind Ben tomorrow, sorry, remind Ben on Friday | Remind Ben on Friday.
+held | ask | correct | Please draft a reply to Mark, actually, to Jen | Please draft a reply to Jen.
+held | ask | correct | Could you check the train, no wait, the coach to Bristol | Could you check the coach to Bristol?
+held | ask | correct | Meet at the library, I mean, at the cafe near the park | Meet at the cafe near the park.
+held | ask | correct | Can you ask Sarah about the budget, sorry, ask Tom about the budget | Can you ask Tom about the budget?
+held | notes | correct | Buy apples on Monday, actually, buy pears on Monday | Buy pears on Monday.
+held | ask | correct | Where is the spare key, sorry, where is the spare charger | Where is the spare charger?
+held | notes | correct | Turn left at the bridge, no wait, right at the bridge | Turn right at the bridge.
+held | notes | correct | We need more milk, or rather, more bread | We need more bread.
+held | ask | correct | Email the invoice to finance, I mean, to the accounts team | Email the invoice to the accounts team.
+held | ask | keep | I mean it when I say thank you so much | I mean it when I say thank you so much.
+held | notes | keep | Sorry about the mess in the hallway, I'll clean it later | Sorry about the mess in the hallway, I'll clean it later.
+held | ask | keep | Can you read this email. Actually could you check the date too | Can you read this email? Actually, could you check the date too?
+held | notes | keep | I bought fresh bread today. Sorry I forgot the butter | I bought fresh bread today. Sorry, I forgot the butter.
+held | ask | keep | The train was late, actually the whole line was closed | The train was late, actually the whole line was closed.
+held | notes | keep | What I mean is we should leave early | What I mean is we should leave early.
+held | notes | time | Stand-up starts at nine twenty every morning | Stand-up starts at {9:20|nine twenty} every morning.
+held | ask | time | Could you set an alarm for seven forty five tomorrow | Could you set an alarm for {7:45|seven forty five|quarter to eight} tomorrow?
+held | notes | time | Bus to the airport leaves at six fifteen | Bus to the airport leaves at {6:15|six fifteen|quarter past six}.
+held | ask | time | Is the shop still open at ten thirty tonight | Is the shop still open at {10:30|ten thirty|half past ten} tonight?

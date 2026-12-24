@@ -38,7 +38,7 @@ struct AlborMicButton: View {
         if AlborRamble.enabled {
             HStack(spacing: 6) {
                 // The sound being picked up, beside the mic: it slides in when you start and out when you stop.
-                if listening { VoiceMeter(level: ramble.level, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+                if listening { VoiceMeter(meter: ramble.meter, maxHeight: yab ? 22 : 30).transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
                 else if ramble.phase == .tidying { TidyingDots().transition(.opacity) }
 
                 micButton(ramble: ramble, listening: listening)
@@ -117,35 +117,69 @@ private struct AlborYabQuietRoundStyle: ButtonStyle {
     }
 }
 
-/// A live meter: thirteen bars in the space's color that rise and fall with the voice, tallest in the middle and
-/// fading toward the ends. Each has its own rhythm, so a steady voice still ripples, and in a pause they breathe.
+/// A live strip of thick round bars in the space's color: your voice springs up out of a row of faint dots at the right and
+/// slides off to the left. In a pause the bars are flat pills.
 private struct VoiceMeter: View {
-    let level: Float
-    private let count = 13
-    private let barWidth: CGFloat = 3.5
-    private let gap: CGFloat = 3
+    let meter: AlborRambleMeter
     var maxHeight: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: gap) {
-                ForEach(0..<count, id: \.self) { i in
-                    let from = abs(Double(i) - Double(count - 1) / 2) / (Double(count - 1) / 2)   // 0 middle ... 1 ends
-                    let reach = 1 - 0.62 * from * from
-                    let wave = 0.5 + 0.5 * sin(t * (7.5 + Double(i % 3) * 1.7) + Double(i) * 0.85)
-                    let breathe = 0.09 + 0.07 * (0.5 + 0.5 * sin(t * 2.3 + Double(i) * 0.55))
-                    // Quiet speech should still move: the level is lifted before it is used.
-                    let lifted = pow(Double(level), 0.7)
-                    let amount = min(1, (breathe + lifted * (0.4 + 0.6 * wave)) * reach)
-                    Capsule(style: .continuous)
-                        .fill(rambleAccent.opacity(1 - 0.5 * from))
-                        .frame(width: barWidth, height: 4 + (maxHeight - 4) * amount)
-                }
-            }
-            .frame(width: CGFloat(count) * barWidth + CGFloat(count - 1) * gap, height: maxHeight)
+            let now = ProcessInfo.processInfo.systemUptime + context.date.timeIntervalSinceNow
+            VoiceStrip(bars: AlborRambleStrip.bars(meter, now: now, count: VoiceStrip.count(maxHeight), bounce: !reduceMotion),
+                       color: rambleAccent, maxHeight: maxHeight)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// One moment of the strip.
+struct VoiceStrip: View {
+    let bars: [AlborRambleStrip.Bar]
+    let color: Color
+    var maxHeight: CGFloat = 30
+    @Environment(\.self) private var environment
+
+    // Google's proportions: the tallest bar about three times its width, the gap a quarter of it.
+    private static func barWidth(_ maxHeight: CGFloat) -> CGFloat { min(7, maxHeight * 0.3) }
+    private static func pitch(_ maxHeight: CGFloat) -> CGFloat { barWidth(maxHeight) * 1.25 }
+    /// As many as fit in about 80 points.
+    static func count(_ maxHeight: CGFloat) -> Int { Int((82 / pitch(maxHeight)).rounded()) }
+
+    var body: some View {
+        let full = Self.barWidth(maxHeight), pitch = Self.pitch(maxHeight), rim = lighter
+        Canvas { canvas, size in
+            for bar in bars {
+                let middle = CGPoint(x: size.width - full / 2 - (bar.place - 0.5) * pitch, y: size.height / 2)
+                var width = full * 0.42, height = full * 0.42
+                if bar.lit {
+                    let rest = full * (0.5 + 0.17 * bar.grown)
+                    width = full * (0.5 + 0.5 * bar.grown)
+                    height = rest + (maxHeight - rest) * bar.height
+                }
+                let shape = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+                func capsule(_ rect: CGRect) -> Path { Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2, style: .circular) }
+                canvas.opacity = bar.strength * (bar.lit ? 1 : 0.28)
+                canvas.fill(capsule(shape), with: .color(color))
+                // The louder, the more its light rim shows around the deep core.
+                guard bar.lit, bar.height > 0.02 else { continue }
+                canvas.opacity = bar.strength * min(1, bar.height * 2.5)
+                canvas.fill(capsule(shape), with: .color(rim))
+                canvas.drawLayer { core in
+                    core.clip(to: capsule(shape))
+                    core.addFilter(.blur(radius: full * 0.13))
+                    core.fill(capsule(shape.insetBy(dx: width * 0.2, dy: width * 0.24)), with: .color(color))
+                }
+            }
+        }
+        .frame(width: CGFloat(Self.count(maxHeight)) * pitch - (pitch - full), height: maxHeight)
+    }
+
+    /// The space's color with some white in it.
+    private var lighter: Color {
+        let c = color.resolve(in: environment), white: Float = 0.45
+        return Color(Color.Resolved(red: c.red + (1 - c.red) * white, green: c.green + (1 - c.green) * white, blue: c.blue + (1 - c.blue) * white, opacity: c.opacity))
     }
 }
 

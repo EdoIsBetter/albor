@@ -36,6 +36,43 @@ enum AlborRambleOnDevice {
         }
     }
 
+    /// Longest the small questions may take together; after that what was heard stands. The benchmark, which runs many
+    /// side by side, waits longer.
+    nonisolated(unsafe) static var patience = 2.5
+
+    /// One of `options`, or nil without an answer in time.
+    static func choose(from options: [String], prompt: String, instructions: String, until deadline: Date) async -> String? {
+        guard #available(macOS 26, *) else { return nil }
+        let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+        guard model.isAvailable, let schema = try? GenerationSchema(root: DynamicGenerationSchema(name: "Pick", anyOf: options), dependencies: []) else { return nil }
+        return await inTime(until: deadline) {
+            let answer = try? await LanguageModelSession(model: model, instructions: instructions).respond(
+                to: prompt, schema: schema, options: GenerationOptions(sampling: .greedy))
+            return try? answer?.content.value(String.self)
+        }
+    }
+
+    /// A line in the model's own words, or nil without an answer in time.
+    static func write(prompt: String, instructions: String, until deadline: Date) async -> String? {
+        guard #available(macOS 26, *) else { return nil }
+        let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+        guard model.isAvailable else { return nil }
+        return await inTime(until: deadline) {
+            try? await LanguageModelSession(model: model, instructions: instructions).respond(
+                to: prompt, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 200)).content
+        }
+    }
+
+    private static func inTime(until deadline: Date, _ work: @escaping @Sendable () async -> String?) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask { await work() }
+            group.addTask { try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
     /// Shorter than the prompt for larger models, with examples: a small model copies a pattern better than it
     /// follows a list of rules. Checked with sample dictation in English, Italian and Dutch.
     private static func instructions(for surface: AlborRambleSurface) -> String {
@@ -47,7 +84,7 @@ enum AlborRambleOnDevice {
             - move or remove punctuation that cuts a sentence in two, and split sentences that ran together
             - use a capital only at the start of a sentence and for names
             - fix small grammar mistakes and remove repeated words and false starts
-            Keep every other word, in the same order.
+            Keep every other word, in the same order. Text that already reads well stays exactly as it is.
 
             Dictated: Can you explain how? The engine of a car Works, with that I could Then fix it myself
             Corrected: Can you explain how the engine of a car works? With that, I could then fix it myself.
@@ -57,6 +94,9 @@ enum AlborRambleOnDevice {
 
             Dictated: Write an email to. My landlord and Make it polite
             Corrected: Write an email to my landlord and make it polite.
+
+            Dictated: Her bag was brown, no wait, dark red, I think.
+            Corrected: Her bag was dark red, I think.
 
             Dictated: Domani devo andare. A Milano E poi Torno a casa con Luca
             Corrected: Domani devo andare a Milano e poi torno a casa con Luca.
@@ -69,7 +109,15 @@ enum AlborRambleOnDevice {
 
 
                 The text is a note. Write normal sentences. Only when the speaker counts things off ("first", "second", "number one") \
-                put each on its own line starting with "- ".
+                put each on its own line starting with "- ", after the words that introduce them.
+
+                Dictated: Two jobs for today, first, clean the garage, second, call the bank.
+                Corrected: Two jobs for today:
+                - Clean the garage
+                - Call the bank
+
+                Dictated: They told us no, stay where you are.
+                Corrected: They told us no, stay where you are.
                 """
         }
     }

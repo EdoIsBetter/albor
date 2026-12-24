@@ -1,0 +1,21 @@
+# Pauses, locked 24 Dec 2026 before the pause fix was written. Half belong together, half are two sentences. {a|b} accepts either.
+held | notes | join | The keys are on the shelf [p] next to the front door | The keys are on the shelf next to the front door.
+held | ask | join | Explain to me [p] how a bridge stays up [p] in strong wind | Explain to me how a bridge stays up in strong wind.
+held | notes | join | We stayed at home [p] because of the storm | We stayed at home because of the storm.
+held | ask | join | Where can I park [p] if the garage is full | Where can I park if the garage is full?
+held | notes | join | I want to learn Greek [p] before we travel to Athens | I want to learn Greek before we travel to Athens.
+held | notes | join | The shop was full [p] so I came back later | The shop was full{,|} so I came back later.
+held | ask | join | Compare these two phones [p] and tell me which one is lighter | Compare these two phones{,|} and tell me which one is lighter.
+held | notes | join | The man who fixed our roof [p] lives across the street | The man who fixed our roof lives across the street.
+held | ask | join | What is the easiest way [p] to clean a leather sofa | What is the easiest way to clean a leather sofa?
+held | notes | join | He plays the guitar [p] every evening [p] after dinner | He plays the guitar every evening after dinner.
+held | notes | apart | The bus was late again [p] I will take the bike tomorrow | The bus was late again. I will take the bike tomorrow.
+held | notes | apart | Paula passed her exam [p] Everyone was very proud | Paula passed her exam. Everyone was very proud.
+held | ask | apart | My laptop makes a strange noise [p] What could be the problem | My laptop makes a strange noise. What could be the problem?
+held | notes | apart | The garden looks great [p] When it rains the path gets muddy | The garden looks great. When it rains{,|} the path gets muddy.
+held | ask | apart | Write a poem about winter [p] Keep it under ten lines | Write a poem about winter. Keep it under {ten|10} lines.
+held | notes | apart | I finished the report [p] In the afternoon I will call the client | I finished the report. In the afternoon{,|} I will call the client.
+held | notes | apart | The soup is ready [p] To make it spicier we can add pepper | The soup is ready. To make it spicier{,|} we can add pepper.
+held | ask | apart | Is the museum open today [p] Can I bring my dog | Is the museum open today? Can I bring my dog?
+held | notes | apart | Our train leaves at noon [p] The tickets are in my bag | Our train leaves at noon. The tickets are in my bag.
+held | notes | apart | They painted the kitchen [p] It looks much bigger now | They painted the kitchen. It looks much bigger now.

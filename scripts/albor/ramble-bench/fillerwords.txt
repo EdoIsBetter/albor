@@ -1,0 +1,13 @@
+# Filler words that are really meant, locked 24 Dec 2026 before the fix. From the owner: "what do you know" became "what do". {a|b} accepts either.
+dev | ask | keep | What do you know | What do you know?
+dev | ask | keep | What do you know about black holes | What do you know about black holes?
+dev | ask | keep | Do you know a good Italian restaurant | Do you know a good Italian restaurant?
+dev | notes | keep | Let me know if you know the answer | Let me know if you know the answer.
+dev | ask | keep | How do you know when the pasta is ready | How do you know when the pasta is ready?
+dev | notes | keep | Invite the people you know from work | Invite the people you know from work.
+dev | notes | keep | I need a screw of five mm | I need a screw of {5|five} {mm|millimeters|millimetres}.
+dev | notes | keep | They took him to the E R last night | They took him to the {ER|E.R.} last night.
+dev | ask | keep | Do you know what I mean | Do you know what I mean?
+dev | ask | keep | What kind of music do you like | What kind of music do you like?
+dev | notes | filler | It was, you know, really late | It was really late.
+dev | notes | filler | You know, I think we should go home | I think we should go home.

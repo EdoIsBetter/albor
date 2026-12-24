@@ -1,0 +1,21 @@
+#!/bin/zsh
+# Ramble against Wispr Flow on the same takes. Usage: duel/run record | score, then a round (duel or duel2)
+# Recordings stay in ~/Documents/Ramble vs Flow, outside the repository.
+here=${0:A:h}; root=${here:h:h:h:h}; work="$root/build/ramble-bench/duel"; mkdir -p "$work/src"
+round=${2:-duel}; takes="$HOME/Documents/Ramble vs Flow"; [[ "$round" == duel ]] || takes+=" ${round#duel}"
+(cd "$root" && shasum -a 256 -c --quiet scripts/albor/ramble-bench/locked.sha256) || { echo "The locked cases were changed"; exit 1 }
+if [[ "$1" == record ]]; then
+  app="$work/Voice test.app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  cp "$here/recorder.swift" "$work/main.swift"; swiftc -swift-version 5 "$work/main.swift" -o "$app/Contents/MacOS/VoiceTest" || exit 1
+  cp "$here/$round.txt" "$app/Contents/Resources/duel.txt"
+  p="$app/Contents/Info.plist"; rm -f "$p"
+  for k in "CFBundleIdentifier string org.alborbrowser.voicetest" "CFBundleName string Voice test" "CFBundleExecutable string VoiceTest" "CFBundlePackageType string APPL" "NSMicrophoneUsageDescription string Records you reading the test sentences, so Ramble and Wispr Flow can be compared on the same take."; do /usr/libexec/PlistBuddy -c "Add :$k" "$p" >/dev/null; done
+  codesign --force -s - "$app" 2>/dev/null; [[ -n "$NO_OPEN" ]] || open --env DUEL_DIR="$takes" "$app"
+else
+  cp "$root"/App/Albor/AlborRamble{Rules,OnDevice,Hearing,Merge,Pauses,SmallWords}.swift "$work/src/"
+  { echo 'import Foundation'; sed -n '/^enum AlborRambleTidy/,$p' "$root/App/Albor/AlborRamble.swift" } > "$work/src/Tidy.swift"
+  { sed '/^Task {/,$d' "$here/../main.swift"; cat "$here/score.swift" } > "$work/src/main.swift"
+  swiftc -O -swift-version 5 "$work"/src/*.swift -o "$work/score" 2>&1 | grep error: && exit 1
+  # The time Ramble really has.
+  PATIENCE=2.5 "$work/score" "$takes" "$here/$round.txt"
+fi

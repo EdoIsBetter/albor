@@ -446,6 +446,14 @@ struct AlborClaudePanel<Header: View>: View {
             .background(NookDesign.Surface.fill, in: NookDesign.Radius.shape(NookDesign.Radius.sm))
             .overlay { if ui.increasedContrast { NookDesign.Radius.shape(NookDesign.Radius.sm).strokeBorder(Color.primary.opacity(0.6), lineWidth: 1) } }
             .accessibilityElement(children: .contain)
+        case .picture:
+            Label(entry.text, systemImage: "photo")
+                .font(ui.font(11, .medium))
+                .foregroundStyle(ui.secondary)
+        case .artifact:
+            Label(entry.text, systemImage: "chart.bar.doc.horizontal")
+                .font(ui.font(11, .medium))
+                .foregroundStyle(ui.secondary)
         case .file:
             let path = entry.path ?? ""
             let there = !path.isEmpty && FileManager.default.fileExists(atPath: path)

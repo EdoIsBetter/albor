@@ -20,7 +20,7 @@ final class AlborToolServer {
     static let shared = AlborToolServer()
 
     nonisolated private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Nook", category: "AlborToolServer")
-    nonisolated private static let maxBody = 4 * 1024 * 1024
+    nonisolated private static let maxBody = 12 * 1024 * 1024   // show_page's 5 MB of HTML, escaped
     /// A call can wait on the person's approval, which itself gives up after five minutes.
     private static let callTimeout: Duration = .seconds(360)
 
@@ -399,7 +399,7 @@ final class AlborToolServer {
             return result
         }
         // Everything but settings can bring in words a page or a file wrote: notes may then ask first.
-        if !["settings_find", "setting_change", "setting_undo"].contains(name) { chat.outsideContent() }
+        if !["settings_find", "setting_change", "setting_undo", AlborArtifacts.toolName].contains(name) { chat.outsideContent() }
 
         // Albor's newer tools: each is read, change or risky, and the control level decides (AlborMoreTools).
         if isMore {
@@ -422,12 +422,25 @@ final class AlborToolServer {
         executor.approvalHandler = { await chat.mayClick($0) }
         executor.cursorName = chat.planName
 
+        // Typing into a document of an online editor puts its card on the turn: note where it types.
+        let page = name == "type" ? state.selectedItemID.flatMap { browserManager.getWebView(for: $0, in: state.id) } : nil
+        let document = page?.url.flatMap(AlborEditors.document)
+        #if DEBUG
+        _ = AlborEditors.selfCheck
+        #endif
+
         let call = AIToolCall(name: tool, arguments: toolArgs)
         let outcome = await withTimeout(Self.callTimeout) { try? await executor.execute(call) }
         guard let result = outcome ?? nil else {
             return text("\(name) did not finish in time.", error: true)
         }
         var content = result.content
+        // "Filled: " is fillField's word for done; its refusals come back as ordinary words too.
+        if let page, let document, !result.isError, content.hasPrefix("Filled: "),
+           page.url.flatMap(AlborEditors.document)?.identity == document.identity {
+            let title = AlborEditors.title(page.title ?? "", service: document.service)
+            chat.documentTyped(AlborDocumentTouch(document: document, title: title, webView: page))
+        }
         if Self.pageContentTools.contains(name) {
             content = DevHandoff.pageContent(content, nonce: String(format: "%08x", UInt32.random(in: .min ... .max)))
         }

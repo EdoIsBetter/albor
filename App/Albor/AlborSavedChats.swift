@@ -325,6 +325,8 @@ final class AlborSavedChats {
         earlyWeb[id] = nil
         all.removeAll { $0.id == id }
         waiting[id] = nil
+        AlborArtifacts.shared.forget(chat: id)
+        AlborPictures.forget(chat: id)
         guard Self.safe(id) else { return }
         let file = storage.appendingPathComponent(id + ".json")
         Self.disk.async { try? FileManager.default.removeItem(at: file) }

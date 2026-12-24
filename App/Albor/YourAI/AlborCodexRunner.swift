@@ -39,6 +39,10 @@ final class AlborCodexRunner: AlborRunner {
     /// What to do with the answer to each request we sent, by id.
     private var pending: [Int: (_ result: [String: Any]?, _ error: String?) -> Void] = [:]
     private var thread: String?
+    /// The thread's session tree (`thread.sessionId`), which may name Codex's folder of pictures.
+    private var session: String?
+    /// CODEX_HOME as the running process has it.
+    private var codexHome = ""
     /// A saved chat's thread to carry on, asked for in place of a new thread (Codex app-server `thread/resume`).
     private var resumeThread: String?
     private var turn: String?
@@ -82,8 +86,10 @@ final class AlborCodexRunner: AlborRunner {
         set(#"approval_policy="never""#)
         set(#"sandbox_mode="read-only""#)
         set(quiet || !web ? #"web_search="disabled""# : #"web_search="live""#)
+        // Pictures, in a chat only: never for the memory pass or a selection command.
+        set("features.image_generation=\(!quiet)")
         for feature in ["shell_tool", "unified_exec", "browser_use", "in_app_browser", "plugins", "apps", "hooks",
-                        "computer_use", "memories", "multi_agent", "image_generation", "skill_mcp_dependency_install",
+                        "computer_use", "memories", "multi_agent", "skill_mcp_dependency_install",
                         "tool_suggest"] {
             set("features.\(feature)=false")
         }
@@ -180,7 +186,7 @@ final class AlborCodexRunner: AlborRunner {
             sink?.failed("Codex isn't on this Mac. Connect ChatGPT again.")
             return false
         }
-        brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window, web: web)
+        brief = bare ? AlborSelectionAgent.brief : quiet ? AlborMemory.quietBrief : AlborBrief.text(for: window, web: web) + "\n\n" + AlborBrief.pictures
         var env = await AlborCLI.environment()
         var server: (url: String, tokenVariable: String)?
         if !bare, let config = await AlborToolServer.shared.mcpConfig(for: window),
@@ -198,6 +204,7 @@ final class AlborCodexRunner: AlborRunner {
         process.arguments = Self.arguments(tools: server, otherServers: Self.personsServers(), quiet: quiet || bare, web: web)
         startedWeb = web
         process.environment = env
+        codexHome = env["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.codex"
         process.currentDirectoryURL = AlborYourAI.workFolder
         let out = Pipe(), err = Pipe(), inn = Pipe()
         process.standardOutput = out
@@ -268,6 +275,7 @@ final class AlborCodexRunner: AlborRunner {
                 return
             }
             self.thread = id
+            self.session = (result?["thread"] as? [String: Any])?["sessionId"] as? String
             let said = self.waiting
             self.waiting = []
             for words in said { self.say(words) }
@@ -292,6 +300,7 @@ final class AlborCodexRunner: AlborRunner {
                 return
             }
             self.thread = thread
+            self.session = (result?["thread"] as? [String: Any])?["sessionId"] as? String
             let said = self.waiting
             self.waiting = []
             for words in said { self.say(words) }
@@ -419,6 +428,8 @@ final class AlborCodexRunner: AlborRunner {
             // Said once, as it starts: when it ends, a deleted or renamed note no longer goes by that name.
             if done, AlborNoteTools.names.contains(name) { break }
             sink?.put(id, .step, AlborBrief.step(name, item["arguments"] as? [String: Any] ?? [:]))
+        case "imageGeneration":
+            picture(item, id: id, done: done)
         case "webSearch":
             sink?.outsideContent()
             // A search alone is no source; a page it opened, or looked through, is (WebSearchAction openPage, findInPage).
@@ -430,6 +441,24 @@ final class AlborCodexRunner: AlborRunner {
             sink?.put(id, .step, query.isEmpty ? "Searching the web" : AlborBrief.step("web_search", ["query": query]))
         default:
             break
+        }
+    }
+
+    /// An `imageGeneration` item: {status, result (base64), savedPath?, failure?}.
+    private func picture(_ item: [String: Any], id: String, done: Bool) {
+        guard !quiet, !bare else { return }
+        guard done else { sink?.put(id, .step, "Making a picture"); return }
+        if let failure = item["failure"] as? [String: Any] {
+            // A note, and not in the words a used-up plan is told by: the chat itself can go on.
+            let back = (failure["resetsAt"] as? NSNumber).map { " until " + Date(timeIntervalSince1970: $0.doubleValue).formatted(date: .abbreviated, time: .shortened) } ?? " for now"
+            sink?.put("no-" + id, .note, "No more pictures on your ChatGPT plan\(back): its picture limit is reached.")
+        } else if item["status"] as? String == "failed" {
+            sink?.put("no-" + id, .note, "ChatGPT couldn't make that picture.")
+        } else {
+            let folders = [thread, session].compactMap { $0 }
+                .filter { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } }
+                .map { URL(fileURLWithPath: codexHome, isDirectory: true).appendingPathComponent("generated_images/" + $0, isDirectory: true) }
+            sink?.picture("pic-" + id, savedPath: item["savedPath"] as? String, base64: item["result"] as? String, folders: folders)
         }
     }
 

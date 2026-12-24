@@ -328,7 +328,10 @@ struct TopBarView: View {
                 // Two texts so a narrow bar cuts the path or title first and then the host's
                 // head: `accounts.google.com.x.evil.tld` must keep `evil.tld`.
                 HStack(spacing: 0) {
-                    if isOnSettings {
+                    if AlborArtifactTab.isArtifact(shownSession?.url) {
+                        // Albor: never the page's own title here, so it can't pass for a site.
+                        Text("Artifact").foregroundStyle(toolbarIsDark ? Color.white.opacity(0.8) : Color.black.opacity(0.7))
+                    } else if isOnSettings {
                         Text("Settings").foregroundStyle(toolbarIsDark ? Color.white.opacity(0.8) : Color.black.opacity(0.7))
                     } else if isOnNewTab {
                         Text("Search or enter address")   // Albor: wireframe placeholder
@@ -447,7 +450,7 @@ struct TopBarView: View {
     /// Albor: the panel grows from the field (Dia-style); a new tab starts empty.
     private func openAddressPanel() {
         let url = shownSession?.url
-        commandPalette.openFromAddressField(url.map { AlborNewTab.isNewTab($0) ? nil : $0 } ?? nil)
+        commandPalette.openFromAddressField(url.map { AlborNewTab.isNewTab($0) || AlborArtifactTab.isArtifact($0) ? nil : $0 } ?? nil)
     }
 
     /// Nil while another window holds the page: its controls stay inert until Move Here.
@@ -504,7 +507,7 @@ struct TopBarView: View {
     /// A page Albor draws itself: the new tab page or Settings (they share the bar's colours).
     private var isOnNewTab: Bool {
         let url = shownSession?.url
-        return AlborNewTab.isNewTab(url) || AlborSettingsTab.isSettings(url)
+        return AlborNewTab.isNewTab(url) || AlborSettingsTab.isSettings(url) || AlborArtifactTab.isArtifact(url)
     }
 
     /// The above, or the page for a load that failed: all on the same paper, so the same bar.

@@ -60,7 +60,7 @@ enum AlborNewTab {
     static let url = URL(string: "about:blank#albor-new-tab")!
 
     static func isNewTab(_ url: URL?) -> Bool {
-        (url?.absoluteString.hasPrefix("about:blank") ?? false) && !AlborSettingsTab.isSettings(url)
+        (url?.absoluteString.hasPrefix("about:blank") ?? false) && !AlborSettingsTab.isSettings(url) && !AlborArtifactTab.isArtifact(url)
     }
 
     /// New Tab / ⌘T: a real tab in the sidebar, showing the new tab page, its field focused.

@@ -46,6 +46,7 @@ final class ChatQuickLook: NSObject, QLPreviewPanelDataSource {
     func ended() {
         items = []
         BrowserWindows.shared.activeBrowser?.chatFocus += 1
+        AlborHost.lookEnded() // Albor host hook
         // Control went elsewhere with the panel up: it stayed, empty
         // ("No items selected"), off where it was.
         DispatchQueue.main.async {

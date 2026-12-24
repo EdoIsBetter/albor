@@ -469,7 +469,8 @@ private struct ChatTurn: View, Equatable {
     /// yab's line where the agent ran out of room and the other carried on.
     private var handover: ChatItem? { turn.last { $0.kind == .message && $0.name == Agents.handedOver } }
     private var steps: [ChatItem] {
-        turn.filter { [.tool, .command, .edit, .subagent].contains($0.kind) && !StepWords.of($0).quiet }
+        turn.filter { [.tool, .command, .edit, .subagent].contains($0.kind) && !StepWords.of($0).quiet
+            && !(AlborHost.isOn && $0.name == "Artifact") } // Albor host hook: a shown page is a card, not work
     }
     /// A turn you stopped, said in a quiet line of its own: its steps never are.
     private var stoppedWords: String {
@@ -491,7 +492,8 @@ private struct ChatTurn: View, Equatable {
     /// Albor host hook: Albor's steps come as "status" lines, so the last one before its last words counts too. Without it
     /// everything it said was one answer, drawn above the steps.
     private var lastWork: Int {
-        let work = turn.lastIndex { ![.message, .thinking, .asked, .card].contains($0.kind) } ?? -1
+        let work = turn.lastIndex { ![.message, .thinking, .asked, .card].contains($0.kind)
+            && !(AlborHost.isOn && $0.name == "Artifact") } ?? -1 // Albor host hook: a shown page is a card, not work
         guard AlborHost.isOn, let words = turn.lastIndex(where: { Self.said($0) && !$0.text.isEmpty }) else { return work }
         return max(work, turn[..<words].lastIndex { $0.kind == .message && $0.name == "status" } ?? -1)
     }
@@ -584,7 +586,8 @@ private struct ChatTurn: View, Equatable {
                     .background(alignment: .top) { Color.clear.frame(height: 1).id(ChatTranscript.mark(asked.id)) }
             }
             if working || !messages.isEmpty || !steps.isEmpty || !fallen.isEmpty || ending == "stopped" || ending == "failed"
-                || turn.contains(where: { $0.kind == .widget || $0.isNote || $0.isThought }) {
+                || turn.contains(where: { $0.kind == .widget || $0.isNote || $0.isThought })
+                || (AlborHost.isOn && !cards.isEmpty) { // Albor host hook: a turn that only showed a page
                 if let handover {
                     Text(handover.text)
                         .chatFont(12.5)
@@ -603,7 +606,8 @@ private struct ChatTurn: View, Equatable {
                         AlborCardRow(card: card) // Albor host hook: a live card, the turn's width, up as a result card is
                             .transition(still ? .identity : ResultCardArrival.rise)
                     } else if item.isNote {
-                        ChatNote(item: item)
+                        ChatNote(item: item, browser: browser, files: AlborHost.files(turn), pictures: AlborHost.madePictures(turn))
+                            .padding(.top, AlborHost.tuck(item, under: index > 0 ? along[index - 1] : nil)) // Albor host hook: 12 between file cards
                     } else if item.isThought {
                         // Thoughts in a row, one fold: "Thought for 34s".
                         if index == 0 || !along[index - 1].isThought {
@@ -683,6 +687,7 @@ private struct ChatTurn: View, Equatable {
                 }
                 // The chat's own lines after the answer: you stopped it, a
                 // background task done, out of room.
+                let trailing = trailing
                 ForEach(trailing) { item in
                     // Albor host hook: an earlier turn's error, its reason as ChatAside says it.
                     if AlborHost.isOn, item.name == "error" {
@@ -691,7 +696,8 @@ private struct ChatTurn: View, Equatable {
                         AlborCardRow(card: card) // Albor host hook: a live card, the turn's width, up as a result card is
                             .transition(still ? .identity : ResultCardArrival.rise)
                     } else {
-                        ChatNote(item: item)
+                        ChatNote(item: item, browser: browser, files: AlborHost.files(turn), pictures: AlborHost.madePictures(turn))
+                            .padding(.top, AlborHost.tuck(item, under: trailing.firstIndex { $0.id == item.id }.flatMap { $0 > 0 ? trailing[$0 - 1] : nil })) // Albor host hook
                     }
                 }
                 if !working, ending == "stopped" {
@@ -734,7 +740,10 @@ private struct ChatTurn: View, Equatable {
                 // artifact, in the turn of its newest version.
                 if ArtifactPages.on {
                     ForEach(cards, id: \.key) { ref in
-                        ArtifactCard(browser: browser, chat: chat.id, ref: ref)
+                        Group {
+                            if AlborHost.isOn { AlborArtifactCard(browser: browser, chat: chat.id, ref: ref) } // Albor host hook
+                            else { ArtifactCard(browser: browser, chat: chat.id, ref: ref) }
+                        }
                             .transition(still ? .identity : .opacity)
                             .modifier(ChatCardReveal(ready: cardsReady))
                     }

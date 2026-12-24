@@ -446,7 +446,10 @@ enum AlborFileTools {
 
     /// A folder name from the chat's first question: short, no slashes or colons, nothing hidden.
     private static func chatFolderName(_ chat: AlborClaudeChat) -> String {
-        let first = chat.entries.first(where: { $0.kind == .user })?.text ?? ""
+        folderName(question: chat.entries.first(where: { $0.kind == .user })?.text ?? "")
+    }
+
+    private static func folderName(question first: String) -> String {
         let line = AlborSavedChat.title(from: first)
         let cleaned = line.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\u{2026}").union(.controlCharacters)).joined(separator: " ")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -460,9 +463,11 @@ enum AlborFileTools {
     }
 
     /// The chat's folder, made when first needed, and only if it really is inside Downloads.
-    private static func folder(for chat: AlborClaudeChat) -> URL? {
+    private static func folder(for chat: AlborClaudeChat) -> URL? { folder(named: chatFolderName(chat)) }
+
+    private static func folder(named name: String) -> URL? {
         guard let root = AlborPrefs.downloadsFolder else { return nil }
-        let url = root.appendingPathComponent("Albor", isDirectory: true).appendingPathComponent(chatFolderName(chat), isDirectory: true)
+        let url = root.appendingPathComponent("Albor", isDirectory: true).appendingPathComponent(name, isDirectory: true)
         do { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) } catch { return nil }
         guard let rootPath = downloadsRoot, real(url).hasPrefix(rootPath + "/") else { return nil }
         return url
@@ -491,6 +496,11 @@ enum AlborFileTools {
             }
         }
         return nil
+    }
+
+    /// The Save button under a picture ChatGPT made: into the chat's folder, under a free name.
+    static func savePicture(_ data: Data, ending: String, question: String) -> URL? {
+        folder(named: folderName(question: question)).flatMap { write(data, base: "Picture", ending: ending, in: $0) }
     }
 
     /// Writes, tells the chat, and answers.

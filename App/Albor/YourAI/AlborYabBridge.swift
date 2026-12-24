@@ -19,7 +19,7 @@
 //  .provider, .active, .mic
 //  Albor to Yab:  AlborPanel.models (rows with cli "site" are the picker's Websites), .chats, .debug, .openPicker, .siteShown
 //  Events given to a send's `event` closure: text, step, note, approval, approvalEnd, private, done,
-//  card, error, limit (see AlborHost.swift in Yab).
+//  card, artifact, error, limit (see AlborHost.swift in Yab). A note with `picture` is a picture ChatGPT made.
 //
 
 import AlborYabPanel
@@ -150,6 +150,7 @@ final class AlborYabBridge {
                   let windowState = bridge.windowState, let browserManager = bridge.browserManager else { return }
             _ = browserManager.tabs.open(url: url, in: windowState, placement: .newTab)
         }
+        watch("AlborPanel.artifact") { $0.artifact($1) }
         watch("AlborPanel.pickTab") { bridge, note in bridge.tabPicked(note) }
         watch("AlborPanel.icon") { _, note in
             guard let host = note.userInfo?["host"] as? String,
@@ -359,6 +360,7 @@ final class AlborYabBridge {
                     var item: [String: Any] = ["id": entry.id, "kind": entry.kind, "text": entry.text]
                     if let at = entry.at { item["at"] = at.timeIntervalSince1970 }
                     if let sources = entry.sources { item["sources"] = Self.rows(sources) }
+                    item.merge(Self.artifactRow(kind: entry.kind, path: entry.path, chat: chat.id)) { _, new in new }
                     item.merge(lineButtons(kind: entry.kind, text: entry.text, path: entry.path, memory: entry.memory != nil,
                                            entry: entry.id, chat: chat.id)) { _, new in new }
                     if let attached = entry.attached {
@@ -386,6 +388,66 @@ final class AlborYabBridge {
         }
     }
 
+    // MARK: Artifacts
+
+    /// What an artifact line carries besides its title (the text).
+    private static func artifactRow(kind: String, path: String?, chat: String) -> [String: Any] {
+        guard kind == AlborChatEntry.Kind.artifact.rawValue, let found = AlborArtifacts.reference(path) else { return [:] }
+        var row: [String: Any] = ["artifact": found.id, "version": found.version]
+        // A document of an online editor (AlborDocuments): the card says which one.
+        if AlborDocuments.isDocument(found.id) { row["service"] = AlborDocuments.shared.service(chat: chat, id: found.id) }
+        return row
+    }
+
+    /// The card's picture (answered at once) or one of its doings.
+    private func artifact(_ note: Notification) {
+        guard let info = note.userInfo, let action = info["action"] as? String, let chat = info["chat"] as? String,
+              let id = info["artifact"] as? String, let version = info["version"] as? Int, !isPrivate else { return }
+        #if DEBUG
+        if action == "testDocument" { testDocument(info, chat: chat); return }
+        #endif
+        if AlborDocuments.isDocument(id), let windowState, let browserManager {
+            AlborDocuments.shared.perform(info, action: action, chat: chat, id: id, version: version, state: windowState, browserManager: browserManager)
+            return
+        }
+        guard let key = AlborArtifactKey(chat: chat, id: id), !isPrivate, let windowState, let browserManager else { return }
+        if action == "picture" {
+            (info["reply"] as? @MainActor (URL) -> Void)?(AlborArtifacts.shared.picture(key, version))
+            return
+        }
+        AlborArtifacts.shared.perform(action, key, version: version, window: window, state: windowState, browserManager: browserManager)
+    }
+
+    #if DEBUG
+    /// yab-doc (AlborHost's debug): a document's card on the shown chat's last turn, with a made-up picture or none.
+    private func testDocument(_ info: [AnyHashable: Any], chat id: String) {
+        _ = AlborEditors.selfCheck
+        let reply = info["reply"] as? @MainActor ([String: Any]) -> Void
+        guard let address = (info["address"] as? String).flatMap({ URL(string: $0) }), let document = AlborEditors.document(address) else {
+            reply?(["failed": "not a document of an editor"]); return
+        }
+        var held = AlborClaudeChats.holding(id).first
+        if held == nil, let saved = AlborSavedChats.shared.chat(id), !saved.isAlbor, let windowState {
+            let spare = AlborClaudeChat(window: windowState.id)
+            spare.open(saved)
+            held = spare
+        }
+        guard let chat = held, !chat.working, let made = AlborDocuments.shared.add(document, chat: id) else {
+            reply?(["failed": "no saved chat of Your AI to put it on"]); return
+        }
+        let title = AlborEditors.title(info["title"] as? String ?? "", service: document.service)
+        let entry = UUID().uuidString
+        chat.put(entry, .artifact, title)
+        chat.setPath("\(made.id)/\(made.version)", of: entry)
+        if info["picture"] as? Bool == true, let png = AlborDocuments.madeUpPicture() {
+            AlborDocuments.shared.keep(png, chat: id, id: made.id, version: made.version)
+        }
+        var event = Self.artifactRow(kind: AlborChatEntry.Kind.artifact.rawValue, path: "\(made.id)/\(made.version)", chat: id)
+        event.merge(["type": "artifact", "id": entry, "text": title]) { _, new in new }
+        reply?(event)
+    }
+    #endif
+
     // MARK: Buttons on a chat's lines
 
     /// The buttons one of Your AI's lines has, live or opened again, as a note event takes them. Undo is not here:
@@ -400,12 +462,23 @@ final class AlborYabBridge {
         switch kind {
         case "file":
             let path = path ?? ""
+            guard !path.isEmpty else { return [:] }
             var buttons = [button("Show in Finder") { AlborFileTools.showInFinder(path) }]
             if AlborFileTools.opens(path) { buttons.insert(button("Open") { AlborFileTools.open(path) }, at: 0) }
-            let missing: @MainActor () -> String? = {
-                !path.isEmpty && FileManager.default.fileExists(atPath: path) ? nil : "The file is no longer there."
-            }
-            return ["buttons": buttons, "missing": missing]
+            // `file`: the panel shows the line as the file's card. Only ever the path Albor recorded for this entry.
+            return ["buttons": buttons, "file": path]
+        case "picture":
+            guard let name = path, let file = AlborPictures.file(chat, name) else { return [:] }
+            let saved = AlborPictures.saved(chat, name)
+            let first = saved.map { found in
+                button("Show in Finder") {
+                    // Gone since: the line offers Save again.
+                    if FileManager.default.fileExists(atPath: found) { AlborFileTools.showInFinder(found) }
+                    else { Self.redraw(picture: entry, name, in: chat) }
+                }
+            } ?? button("Save") { Self.save(picture: entry, name, in: chat) }
+            // `picture`: the panel shows the line as the picture itself. Only ever Albor's own copy.
+            return ["buttons": [first, button("Copy") { AlborPictures.copy(chat, name) }], "picture": file.path]
         case "memory" where memory:
             return ["buttons": [button("Forget") { Self.forget(entry, in: chat) }, settings]]
         case "memoryNotice":
@@ -414,6 +487,25 @@ final class AlborYabBridge {
             return ["buttons": [settings]]
         default:
             return [:]
+        }
+    }
+
+    /// Save under a picture.
+    private static func save(picture entry: String, _ name: String, in chat: String) {
+        let question = AlborSavedChats.shared.chat(chat)?.entries.first { $0.kind == "user" }?.text ?? ""
+        if !AlborPictures.save(chat, name, question: question) {
+            AlborToastCenter.shared.post(AlborToast(key: "ai-panel", windowID: nil, leading: .icon(.chat),
+                                                    title: "The picture couldn't be saved.", detail: nil, duration: 6))
+        }
+        redraw(picture: entry, name, in: chat)
+    }
+
+    /// The picture's buttons changed: every window showing the line takes them.
+    private static func redraw(picture entry: String, _ name: String, in chat: String) {
+        for bridge in bridges.values {
+            var info: [String: Any] = ["chat": chat, "id": entry, "text": "Picture"]
+            info.merge(bridge.lineButtons(kind: "picture", text: "Picture", path: name, memory: false, entry: entry, chat: chat)) { _, new in new }
+            NotificationCenter.default.post(name: Notification.Name("AlborPanel.line"), object: bridge.window, userInfo: info)
         }
     }
 
@@ -482,6 +574,8 @@ final class AlborYabBridge {
             saved.resume = [:]
             saved.resumeAt = [:]
             store.keep(saved)
+            AlborArtifacts.shared.branch(from: id, to: branch)
+            AlborPictures.branch(from: id, to: branch)
         }
         if saved.isAlbor {
             let ai = AIService(configService: aiService.configService)
@@ -915,7 +1009,11 @@ final class AlborYabBridge {
                     message["actionTitle"] = "Undo"
                 }
                 late(message)
-            case .file:
+            case .artifact:
+                var message: [String: Any] = ["type": "artifact", "id": entry.id, "text": entry.text]
+                message.merge(Self.artifactRow(kind: entry.kind.rawValue, path: entry.path, chat: id)) { _, new in new }
+                event(message)
+            case .file, .picture:
                 var message: [String: Any] = ["type": "note", "id": entry.id, "text": entry.text]
                 message.merge(lineButtons(kind: entry.kind.rawValue, text: entry.text, path: entry.path, memory: false,
                                           entry: entry.id, chat: id)) { _, new in new }
@@ -959,8 +1057,8 @@ final class AlborYabBridge {
             if !chat.working, chat.approval == nil, started || sendReturned { break }
         }
         guard !run.cancelled else {
-            // Stopped: what it had already done can still be undone.
-            for entry in chat.entries where entry.kind == .undo && !baseline.contains(entry.id) { emit(entry) }
+            // Stopped: what it had already done can still be undone, and the documents it typed in have their cards.
+            for entry in chat.entries where (entry.kind == .undo || entry.kind == .artifact) && !baseline.contains(entry.id) { emit(entry) }
             return
         }
         pump()

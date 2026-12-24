@@ -18,6 +18,11 @@
 //                 "AlborPanel.pickTab"       panel, tab, title, cli, files, tabs (picked), reply (closure taking a String?)
 //                 "AlborPanel.icon"          host, reply (closure taking an NSImage?)
 //                 "AlborPanel.open"          panel, url (a source under an answer, into a new tab)
+//                 "AlborPanel.artifact"      panel, chat, artifact (its id), version, action (picture|open|reveal|save),
+//                                            reply (picture only: closure taking a URL, answered at once). A document of
+//                                            an online editor (id "doc-…") has picture|favicon|open|copy, favicon's reply
+//                                            taking an NSImage?. DEBUG: action testDocument with address, title, picture
+//                                            (Bool), reply (closure taking the artifact event, or {failed})
 //                 "AlborPanel.web"           panel, reply (closure taking a Bool?: Albor AI's web search setting, nil when
 //                                            it can't search). A send carries `web` (Bool) once the chat's switch is set;
 //                                            .chatChanged's action "web" sets it between messages
@@ -31,7 +36,7 @@
 //  Albor to Yab:  "AlborPanel.models"        entries: [[cli, title, ready, reason?, models]]; a row with cli "site"
 //                                            is a website for the picker's Websites group (site, title)
 //                 "AlborPanel.chats"         chats: [[id, title, cli, pinned, archived, created, updated, items]]; an item may carry
-//                                            `buttons` and `missing`, as a note event does; an answer may carry `sources`;
+//                                            `buttons`, `file` and `picture`, as a note event does; an answer may carry `sources`;
 //                                            a chat carries `web` when its switch was set
 //                 "AlborPanel.line"          chat, id, text, buttons?: one line of a chat says something else now (Forget)
 //                 "AlborPanel.debug"         panel, command, arg, reply (closure taking String)
@@ -39,12 +44,21 @@
 //                 "AlborPanel.draft"         panel, text, reply (as above): words for the field, unsent
 //                 "AlborPanel.openPicker"    panel (the picker, from Albor's website header)
 //                 "AlborPanel.siteShown"     panel, site? (the website Albor shows there, kept while the panel was closed)
+//                 "AlborPanel.stills"        (an artifact's picture was written; its cards look again)
 //                 "AlborPanel.front"         (the window's front tab, its address or its title changed)
 //
 //  Events Albor passes to `event` (all main actor):
-//    text{id,text,sources?: [{url,title?}]}  step{id,text}  note{id?,text,action?,actionTitle?,buttons?: [{title,run}],missing?,failed?}
+//    text{id,text,sources?: [{url,title?}]}  step{id,text}  note{id?,text,action?,actionTitle?,buttons?: [{title,run}],file?,picture?,failed?}
 //    approval{words,detail,answer}  approvalEnd{}  done{}  error{text,view?,label?}  limit{text}
 //    card{id,view,label}  (view: AnyView, a live card in the turn; on an error, one that stands under it)
+//    artifact{id,text (the title),artifact,version}: a page the AI showed (AlborArtifactCard). A saved chat's
+//    item of kind "artifact" carries the same text, artifact and version. A document Albor's AI typed in is one too,
+//    with id "doc-…" and `service` ("Google Docs") besides.
+//
+//  A note with `file` (the path Albor recorded for a file it saved) is shown as that file's card
+//  (ChatFileCard) with the note's buttons under it, not as its words. "Open" also stands in the card's menu.
+//  A note with `picture` (Albor's own copy of a picture the AI made) is shown as that picture (AlborPictureView),
+//  its buttons under it and in its menu.
 
 import AppKit
 import Foundation
@@ -371,10 +385,8 @@ enum AlborHost {
         let title: String
         let run: @MainActor () -> Void
     }
-    /// A line's buttons, and what the line says in their place once they no longer apply (a file gone).
     struct Line {
         var buttons: [LineButton]
-        var missing: (@MainActor () -> String?)?
     }
     /// The buttons on a chat's lines, by the line's id.
     private static var actions: [String: Line] = [:]
@@ -390,13 +402,14 @@ enum AlborHost {
         if let run = info["action"] as? @MainActor () -> Void, let title = info["actionTitle"] as? String {
             buttons.insert(LineButton(title: title, run: run), at: 0)
         }
-        return buttons.isEmpty ? nil : Line(buttons: buttons, missing: info["missing"] as? @MainActor () -> String?)
+        return buttons.isEmpty ? nil : Line(buttons: buttons)
     }
 
     /// A line says something else now: in the live session, whether it came from a turn ("n-") or a saved chat.
     /// The kept chat follows when Albor sends its chats again.
     private static func changeLine(_ info: [String: Any]) {
         guard let chat = info["chat"] as? String, let id = info["id"] as? String, let text = info["text"] as? String else { return }
+        Lines.shared.changes += 1
         for key in [id, "n-" + id] {
             actions[key] = line(info)
             guard let session = Agents.shared.session(chat), var item = session.items.first(where: { $0.id == key }) else { continue }
@@ -405,6 +418,51 @@ enum AlborHost {
         }
         Agents.shared.objectWillChange.send()
     }
+
+    /// Bumped as a line's buttons change, for views that would not redraw by their item alone.
+    final class Lines: ObservableObject {
+        static let shared = Lines()
+        @Published var changes = 0
+    }
+
+    // MARK: pictures the AI made
+
+    /// Where a line keeps its picture's path. Not "image": those ChatItem.pictures draws again as thumbnails.
+    static let madePicture = "alborPicture"
+
+    static func madePictures(_ items: [ChatItem]) -> [String] { items.compactMap { $0.extra?[madePicture] } }
+
+    // MARK: file cards
+
+    /// Where a line keeps its saved file's path. Not "file": those ChatItem.files draws again under the answer.
+    static let savedFile = "alborFile"
+
+    static func files(_ items: [ChatItem]) -> [String] { items.compactMap { $0.extra?[savedFile] } }
+
+    /// Two file cards under each other stand 12 apart, the turn's other rows 14.
+    static func tuck(_ item: ChatItem, under previous: ChatItem?) -> CGFloat {
+        isOn && item.extra?[savedFile] != nil && previous?.extra?[savedFile] != nil ? 12 - AlborBubble.gap : 0
+    }
+
+    /// Quick Look takes its controller from the key window's line of responders, and the chat's own anchor may sit in
+    /// another panel or window. One of the host's goes into the window of the panel asked from.
+    private static weak var lookAnchor: ChatQuickLookAnchor?
+    private static weak var lookFrom: Browser?
+
+    static func look(_ path: String, of files: [String], in browser: Browser) {
+        guard let window = browser.chatColumnView?.window, let inner = window.contentView else { return }
+        let content = inner.superview ?? inner
+        let anchor = lookAnchor ?? ChatQuickLookAnchor()
+        if anchor.superview !== content { content.addSubview(anchor) }
+        lookAnchor = anchor
+        lookFrom = browser
+        ChatQuickLook.shared.anchor = anchor
+        let all = files.map { URL(fileURLWithPath: $0) }
+        ChatQuickLook.shared.show(all, at: files.firstIndex(of: path) ?? 0)
+    }
+
+    /// Quick Look closed: the keyboard back to the message field (a hosted panel is no window of BrowserWindows).
+    static func lookEnded() { lookFrom?.chatFocus += 1 }
 
     /// The live views Albor hands over, by the line's id (never in ChatItem, which is compared and saved).
     private static var cards: [String: (view: AnyView, label: String)] = [:]
@@ -840,6 +898,8 @@ enum AlborHost {
             let key = "n-" + (event["id"] as? String ?? UUID().uuidString)
             var item = ChatItem(id: key, kind: .message, name: "note", text: text, state: .done)
             if event["failed"] as? Bool == true { item.extra = ["failed": "1"] }
+            if let file = event["file"] as? String { item.extra = [savedFile: file] }
+            if let picture = event["picture"] as? String { item.extra = [madePicture: picture] }
             actions[key] = line(event)
             session.items.put(item, at: Date())
         case "card":
@@ -847,6 +907,9 @@ enum AlborHost {
             let label = event["label"] as? String ?? ""
             cards["c-" + key] = (view, label)
             session.items.put(ChatItem(id: "c-" + key, kind: .message, name: "note", text: label, state: .done), at: Date())
+        case "artifact":
+            guard let key = event["id"] as? String, let item = artifactItem("a-" + key, event) else { return }
+            session.items.put(item, at: Date())
         case "approval":
             guard let answer = event["answer"] as? @MainActor (Bool) -> Void else { return }
             let detail = (event["detail"] as? [String] ?? []).joined(separator: "\n")
@@ -875,6 +938,76 @@ enum AlborHost {
             break
         }
         Agents.shared.objectWillChange.send()
+    }
+
+    // MARK: artifacts
+
+    /// A page Albor's AI showed, as the step ArtifactRef reads, so ArtifactCard.placement stands one card
+    /// for it in the turn of its newest version.
+    private static func artifactItem(_ id: String, _ info: [String: Any]) -> ChatItem? {
+        guard let artifact = info["artifact"] as? String, let version = info["version"] as? Int else { return nil }
+        let title = info["text"] as? String ?? ""
+        var item = ChatItem(id: id, kind: .tool, name: "Artifact", text: title, state: .done)
+        item.extra = ["artifact": "albor:" + artifact, "artifactID": artifact, "artifactSeq": String(version), "title": title]
+        // A document of an online editor: its service rides in `icon`, which Albor's card has no other use for.
+        if let service = info["service"] as? String { item.extra?["icon"] = service }
+        return item
+    }
+
+    private static func artifactInfo(_ action: String, _ ref: ArtifactRef, chat: String) -> [String: Any] {
+        ["action": action, "chat": chat, "artifact": ref.id ?? "", "version": ref.seq]
+    }
+
+    /// Open, Show in Finder or Save a Copy… on a card: Albor does it.
+    static func artifact(_ action: String, _ ref: ArtifactRef, chat: String, in browser: Browser) {
+        tell(browser, "AlborPanel.artifact", artifactInfo(action, ref, chat: chat))
+    }
+
+    static func picture(_ ref: ArtifactRef, chat: String, in browser: Browser) -> URL? {
+        var found: URL?
+        let reply: @MainActor (URL) -> Void = { found = $0 }
+        var info = artifactInfo("picture", ref, chat: chat)
+        info["reply"] = reply
+        tell(browser, "AlborPanel.artifact", info)
+        return found
+    }
+
+    static func favicon(_ ref: ArtifactRef, chat: String, in browser: Browser) -> NSImage? {
+        var found: NSImage?
+        let reply: @MainActor (NSImage?) -> Void = { found = $0 }
+        var info = artifactInfo("favicon", ref, chat: chat)
+        info["reply"] = reply
+        tell(browser, "AlborPanel.artifact", info)
+        return found
+    }
+
+    /// yab-doc:<address>|<title>[|none]: a document's card on the shown chat's last turn (test; a DEBUG Albor answers).
+    private static func testDocument(_ arg: String, browser: Browser) -> String {
+        let parts = arg.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        guard let chat = shownChat(browser) else { return "no chat" }
+        var said = "Albor didn't answer"
+        let reply: @MainActor ([String: Any]) -> Void = { event in
+            if let why = event["failed"] as? String { said = why; return }
+            said = "document card added"
+            handle(event, chat: chat.id)
+        }
+        tell(browser, "AlborPanel.artifact", ["action": "testDocument", "chat": chat.id, "artifact": "", "version": 0, "reply": reply,
+                                              "address": parts.first ?? "", "title": parts.count > 1 ? parts[1] : "",
+                                              "picture": parts.count < 3 || parts[2] != "none"])
+        return said
+    }
+
+    /// Bumped as Albor writes a picture.
+    final class Stills: ObservableObject {
+        static let shared = Stills()
+        @Published var changes = 0
+    }
+
+    /// The shown chat's cards, newest last.
+    private static func artifacts(_ browser: Browser) -> [ArtifactRef] {
+        guard let chat = shownChat(browser) else { return [] }
+        let placed = ArtifactCard.placement(ChatTranscript.turns(for: chat, live: Agents.shared.session(chat.id)?.state.live == true))
+        return placed.keys.sorted().flatMap { placed[$0] ?? [] }
     }
 
     private static func finish(_ session: Agents.Session, _ state: Agents.State) {
@@ -1007,8 +1140,13 @@ enum AlborHost {
                     answer.extra = kept(sources: entry["sources"])
                     items.append(answer)
                 case "step": items.append(ChatItem(id: itemID, kind: .message, name: "status", text: text, state: .done))
+                case "artifact": if let item = artifactItem(itemID, entry) { items.append(item) }
                 case "error": items.append(ChatItem(id: itemID, kind: .message, name: "error", text: text, state: .done))
-                default: items.append(ChatItem(id: itemID, kind: .message, name: "note", text: text, state: .done))
+                default:
+                    var note = ChatItem(id: itemID, kind: .message, name: "note", text: text, state: .done)
+                    if let file = entry["file"] as? String { note.extra = [savedFile: file] }
+                    if let picture = entry["picture"] as? String { note.extra = [madePicture: picture] }
+                    items.append(note)
                 }
                 if kind != "user", kind != "answer" { actions[itemID] = line(entry) }
             }
@@ -1046,6 +1184,9 @@ enum AlborHost {
         center.addObserver(forName: Notification.Name("AlborPanel.models"), object: nil, queue: .main) { note in
             let rows = note.userInfo?["entries"] as? [[String: Any]] ?? []
             MainActor.assumeIsolated { applyModels(rows) }
+        }
+        center.addObserver(forName: Notification.Name("AlborPanel.stills"), object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Stills.shared.changes += 1 }
         }
         center.addObserver(forName: Notification.Name("AlborPanel.front"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Front.shared.changes += 1 }
@@ -1189,9 +1330,69 @@ enum AlborHost {
                 handle(["type": "note", "id": id, "text": text, "buttons": buttons], chat: chat.id)
             }
             return "notes"
+        case "files":
+            // yab-files:<path>|<path>: made-up file lines with those paths on the shown chat (nothing is sent to any AI).
+            guard let chat = shownChat(browser) else { return "no chat" }
+            let paths = arg.split(separator: "|").map(String.init)
+            guard !paths.isEmpty, paths.allSatisfy({ $0.hasPrefix("/") }) else { return "full paths" }
+            _ = madeUpSession(chat, in: browser)
+            for path in paths {
+                let url = URL(fileURLWithPath: path)
+                var buttons: [[String: Any]] = [["title": "Show in Finder", "run": { @MainActor () -> Void in
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                } as @MainActor () -> Void]]
+                // As AlborFileTools.opens: never a kind that could open an app.
+                if ["txt", "md", "csv", "json", "html", "pdf", "png"].contains(url.pathExtension.lowercased()) {
+                    buttons.insert(["title": "Open", "run": { @MainActor () -> Void in _ = NSWorkspace.shared.open(url) } as @MainActor () -> Void], at: 0)
+                }
+                handle(["type": "note", "id": "made-up-file-" + url.lastPathComponent, "text": url.lastPathComponent,
+                        "file": path, "buttons": buttons], chat: chat.id)
+            }
+            return "files \(paths.count)"
+        case "picture":
+            // yab-picture:<path>: a made-up picture line with that file on the shown chat's last turn. Its Save
+            // only changes the button; nothing is written or sent.
+            guard let chat = shownChat(browser) else { return "no chat" }
+            guard arg.hasPrefix("/") else { return "a full path" }
+            _ = madeUpSession(chat, in: browser)
+            let url = URL(fileURLWithPath: arg)
+            let key = "made-up-picture-" + url.lastPathComponent
+            func buttons(saved: Bool) -> [[String: Any]] {
+                let first: @MainActor () -> Void = saved ? { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                    : { changeLine(["chat": chat.id, "id": key, "text": "Picture", "buttons": buttons(saved: true)]) }
+                let copy: @MainActor () -> Void = {
+                    guard let image = NSImage(contentsOf: url) else { return }
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.writeObjects([image])
+                }
+                return [["title": saved ? "Show in Finder" : "Save", "run": first], ["title": "Copy", "run": copy]]
+            }
+            handle(["type": "note", "id": key, "text": "Picture", "picture": arg, "buttons": buttons(saved: false)], chat: chat.id)
+            return "picture"
+        case "look":
+            // yab-look:<n>: a click on the newest nth file card (from 1).
+            let items = shownChat(browser)?.items ?? []
+            let cards = items.indices.filter { items[$0].extra?[savedFile] != nil }
+            guard let n = Int(arg), n >= 1, n <= cards.count else { return "no such card (\(cards.count))" }
+            let at = cards[cards.count - n]
+            guard let path = items[at].extra?[savedFile] else { return "no such card" }
+            let start = items[..<at].lastIndex { $0.kind == .asked } ?? 0
+            let end = items[at...].firstIndex { $0.kind == .asked } ?? items.count
+            look(path, of: files(Array(items[start..<end])), in: browser)
+            return "look " + URL(fileURLWithPath: path).lastPathComponent
         case "idea":
             // yab-idea:<1-3>: a click on that suggestion of an empty chat.
             return idea((Int(arg) ?? 0) - 1, in: browser)
+        case "doc":
+            return testDocument(arg, browser: browser)
+        case "artifact":
+            // yab-artifact:<open|n>: a click on the newest card, or the nth newest (from 1).
+            let cards = artifacts(browser)
+            let n = arg == "open" ? 1 : Int(arg) ?? 0
+            guard let chat = shownChat(browser), n >= 1, n <= cards.count else { return "no such artifact (\(cards.count))" }
+            let ref = cards[cards.count - n]
+            artifact("open", ref, chat: chat.id, in: browser)
+            return "artifact \(ref.title)"
         case "source":
             // yab-source:<n>: a click on the newest answer's nth source (from 1).
             let list = newestSources(browser)
@@ -1357,7 +1558,12 @@ enum AlborHost {
 
     private static func buttonWords(_ item: String) -> String {
         guard let line = actions[item] else { return "" }
-        return " [button: " + line.buttons.map(\.title).joined(separator: " | ") + "]" + (line.missing?().map { " [\($0)]" } ?? "")
+        return " [button: " + line.buttons.map(\.title).joined(separator: " | ") + "]"
+    }
+
+    /// A file card's line in the dump: the file's name, never its folder.
+    private static func fileWords(_ item: ChatItem) -> String {
+        item.extra?[savedFile].map { " [file: \(URL(fileURLWithPath: $0).lastPathComponent)]" } ?? ""
     }
 
     private static func dump(_ browser: Browser) -> String {
@@ -1387,15 +1593,21 @@ enum AlborHost {
             out.append("transcript:")
             for item in session.items {
                 let label = item.name.isEmpty ? item.kind.rawValue : item.kind.rawValue + "/" + item.name
-                out.append("  [\(label) \(item.state.rawValue)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + buttonWords(item.id))
+                out.append("  [\(label) \(item.state.rawValue)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + fileWords(item) + buttonWords(item.id))
             }
         } else if let id, let chat = Chats.shared.chat(id) {
             out.append("session: none (kept chat, cli=\(chat.cli), items=\(chat.items.count))")
             for item in chat.items {
                 let label = item.name.isEmpty ? item.kind.rawValue : item.kind.rawValue + "/" + item.name
-                out.append("  [\(label)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + buttonWords(item.id))
+                out.append("  [\(label)] " + String(item.text.prefix(200)).replacingOccurrences(of: "\n", with: " ") + fileWords(item) + buttonWords(item.id))
             }
         }
+        // Count and pixel sizes only: nothing of a picture.
+        let made = shownChat(browser).map { madePictures(Agents.shared.session($0.id)?.items ?? $0.items) } ?? []
+        out.append("pictures: \(made.count) " + made.map { AlborPictureView.pixels($0).map { "\(Int($0.width))x\(Int($0.height))" } ?? "gone" }.joined(separator: " "))
+        let cards = artifacts(browser), isDocument = { (ref: ArtifactRef) in ref.id?.hasPrefix("doc-") == true }
+        out.append("artifacts: " + cards.filter { !isDocument($0) }.map { "\($0.title) (version \($0.seq))" }.joined(separator: " | "))
+        out.append("documents: " + cards.filter(isDocument).map { "\($0.title) (\($0.icon ?? "-"))" }.joined(separator: " | "))
         out.append("history:")
         for chat in Chats.shared.all { out.append("  \(chat.id) | \(chat.title) | \(chat.cli)\(chat.pinned ? " | pinned" : "")\(chat.archived == true ? " | archived" : "")") }
         return out.joined(separator: "\n")

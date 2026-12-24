@@ -801,6 +801,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Artifact libraries
+
+Bundled in `App/Albor/YourAI/ArtifactLibraries` (licence texts beside them), written into AI-made pages that ask for them:
+
+- [Chart.js](https://www.chartjs.org) 4.6.4, MIT, Copyright (c) 2014-2024 Chart.js Contributors
+- [Mermaid](https://mermaid.js.org) 13.0.0, MIT, Copyright (c) 2014-2026 Knut Sveidqvist. Its bundled dependencies' notices are at the top of `mermaid.min.js`
+- [KaTeX](https://katex.org) 0.19.1, MIT, Copyright (c) 2013-2020 Khan Academy and other contributors. Changed: its woff2 fonts are inlined in `katex-inline.min.css`
+- [htm](https://github.com/developit/htm) 3.1.1 (`preact/standalone`), Apache-2.0
+- [Preact](https://preactjs.com), bundled in that file, MIT, Copyright (c) 2015-present Jason Miller
+
 ## Open-Meteo
 
 - [Weather data by Open-Meteo.com](https://open-meteo.com/), used by the weather widget and the rain notice (`App/Albor/AlborWidgetData.swift`)

@@ -29,6 +29,14 @@ struct ChatFileCard: View {
     let group: [String]
     /// What is already known of it (a test's picture); read when nil.
     var preread: About? = nil
+    /// Albor host hook: in Albor, the line's buttons stand under the card (Show in Finder among them, so the card's
+    /// folder button is left out), Open only where Albor offers it, and a click looks through Albor's window.
+    struct Albor {
+        let buttons: [AlborHost.LineButton]
+        let look: @MainActor () -> Void
+    }
+    var albor: Albor? = nil
+    @Environment(\.colorScheme) private var scheme
     @State private var about: About?
     @State private var hovering = false
     @FocusState private var focused: Bool
@@ -43,13 +51,22 @@ struct ChatFileCard: View {
         let there = known?.there ?? true
         // Gone, only what is in the card fades: the card itself stays
         // opaque, or the black its shadow is cast from shows through.
-        return framed(row(known, there: there).opacity(there ? 1 : 0.55), there: there)
+        let card = framed(row(known, there: there).opacity(there ? 1 : 0.55), there: there)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(url.lastPathComponent + (known.map { ", " + $0.line } ?? ""))
             .accessibilityAddTraits(.isButton)
             .task(id: path) {
                 if let preread { about = preread } else { about = await About.read(url) }
             }
+        // Albor host hook: the buttons under it; a file gone has none.
+        return VStack(alignment: .leading, spacing: 8) {
+            card
+            if there, let albor, !albor.buttons.isEmpty {
+                WrapRow(spacing: 8) {
+                    ForEach(albor.buttons.indices, id: \.self) { AlborLineButtonView(button: albor.buttons[$0]) }
+                }
+            }
+        }
     }
 
     private func row(_ known: About?, there: Bool) -> some View {
@@ -67,7 +84,7 @@ struct ChatFileCard: View {
                     .monospacedDigit()
                     .lineLimit(1)
             }
-            if there {
+            if there, albor == nil { // Albor host hook: its Show in Finder stands under the card
                 Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Symbol("folder", size: 14) }
                     .buttonStyle(.yab(.quiet, .regular, icon: .square))
                     .keyTip("Show in Finder · " + Self.place(url.deletingLastPathComponent()))
@@ -104,7 +121,12 @@ struct ChatFileCard: View {
     }
 
     @ViewBuilder private var menu: some View {
-        Button("Open") { NSWorkspace.shared.open(url) }
+        // Albor host hook: Open only for the kinds Albor opens, so a changed chat file never opens an app.
+        if let albor {
+            if let open = albor.buttons.first(where: { $0.title == "Open" }) { Button("Open") { open.run() } }
+        } else {
+            Button("Open") { NSWorkspace.shared.open(url) }
+        }
         Button("Show in Finder", mark: "yab.folder.search") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         Button("Copy") {
             NSPasteboard.general.clearContents()
@@ -114,13 +136,38 @@ struct ChatFileCard: View {
 
     /// Quick Look over Yab, ← and → walking the turn's files.
     private func look() {
+        if let albor { return albor.look() } // Albor host hook
         let all = group.map { URL(fileURLWithPath: AgentLines.localPath($0)) }
         ChatQuickLook.shared.show(all, at: all.firstIndex(of: url) ?? 0)
     }
 
     /// The file's first page, the corner of a control, a band at its foot
     /// with the format in its own color. A picture is its own thumb.
-    private var thumb: some View {
+    @ViewBuilder private var thumb: some View {
+        if albor != nil, let format = Self.format(url) ?? (url.pathExtension.isEmpty ? ("FILE", Self.plain) : nil) {
+            tile(format.word, format.color)
+        } else {
+            page
+        }
+    }
+
+    private static let plain = Color(red: 0.54, green: 0.56, blue: 0.60)
+
+    /// Albor host hook: the kind of file in its own color on a soft tile of it. A picture still shows itself.
+    private func tile(_ word: String, _ color: Color) -> some View {
+        let dark = scheme == .dark
+        let ink = color.mix(with: dark ? .white : .black, by: dark ? 0.45 : 0.3)
+        return Text(word)
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 6)
+            .frame(width: CardFrame.well, height: CardFrame.well)
+            .background(ink.opacity(dark ? 0.18 : 0.12), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+    }
+
+    private var page: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         let format = Self.format(url)
         return Color.white
@@ -181,6 +228,7 @@ struct ChatFileCard: View {
                 return Self.line(url)
             }.value
             guard let line else { return About(there: false, line: "") }
+            if AlborHost.isOn, ChatFileCard.format(url) != nil { return About(there: true, line: line) } // Albor host hook: a tile, no picture to make
             let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: CardFrame.well, height: CardFrame.well),
                                                        scale: 2, representationTypes: .thumbnail)
             let thumb = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
@@ -192,12 +240,14 @@ struct ChatFileCard: View {
         nonisolated static func line(_ url: URL) -> String {
             let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+            // Albor host hook: words are counted only in a file small enough to read whole.
+            let huge = AlborHost.isOn && bytes > 2 << 20
             let what: String
             switch url.pathExtension.lowercased() {
             case "pdf":
                 let pages = PDFDocument(url: url)?.pageCount ?? 0
                 what = pages == 1 ? "1 page" : "\(pages) pages"
-            case "md", "markdown", "txt":
+            case "md" where !huge, "markdown" where !huge, "txt" where !huge:
                 let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
                 let count = text.split(whereSeparator: { $0.isWhitespace }).count
                 what = (count.formatted(.number)) + (count == 1 ? " word" : " words")

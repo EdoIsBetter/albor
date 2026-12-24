@@ -399,6 +399,10 @@ struct WindowView: View {
                         let parts = String(word.dropFirst(5)).split(separator: "|", maxSplits: 1).map(String.init)
                         let args = parts.count > 1 ? (parts[1].data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]) : [:]
                         let chat = AlborClaudeChats.of(windowState.id)
+                        // Albor: a page shown with no question asked would be in no saved chat (test).
+                        if [AlborArtifacts.toolName, "type"].contains(parts.first), !chat.entries.contains(where: { $0.kind == .user }) {
+                            chat.put(UUID().uuidString, .user, "Artifact test")
+                        }
                         Task {
                             var result = await AlborToolServer.shared.callForTesting(parts.first ?? "", args, chatKey: chat.key)
                             // Pictures are reported by size, never written out.
@@ -409,6 +413,7 @@ struct WindowView: View {
                                     return item
                                 }
                             }
+                            if [AlborArtifacts.toolName, "type"].contains(parts.first) { result["chat"] = chat.savedID }   // for yab-open:<id>
                             let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
                             try? (data.flatMap { String(data: $0, encoding: .utf8) } ?? "(no result)").write(toFile: dir + "/tool.txt", atomically: true, encoding: .utf8)
                         }
@@ -1203,12 +1208,23 @@ struct WindowView: View {
             // Albor: hidden under the new tab page, so its own fill can't fringe the card's edge.
             // Also under Settings: a white blank page showed at its rounded corners.
             // Albor (12 Dec 2026): the Library page lives inside WebsiteView, so it stays shown over both.
-            .opacity(split == nil && (showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url)) && !windowState.isHistoryPageVisible ? 0 : 1)
+            .opacity(split == nil && (showsNewTab || AlborSettingsTab.isSettings(browserManager.tabs.selectedSession(in: windowState)?.url) || AlborArtifactTab.isArtifact(browserManager.tabs.selectedSession(in: windowState)?.url)) && !windowState.isHistoryPageVisible ? 0 : 1)
             .zIndex(2000)
             // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
             .overlay {
                 if split == nil, showsNewTab, !windowState.isHistoryPageVisible {
                     AlborNewTabPage()
+                        .environmentObject(browserManager)
+                        .environment(windowState)
+                        .clipShape(pageShape)
+                }
+            }
+            // Albor: an artifact, in a web view of its own over its tab's blank page.
+            .overlay {
+                if split == nil, let session = browserManager.tabs.selectedSession(in: windowState),
+                   AlborArtifactTab.isArtifact(session.url), !windowState.isHistoryPageVisible {
+                    AlborArtifactTabPage(itemID: session.itemID, url: session.url)
+                        .id(session.itemID)
                         .environmentObject(browserManager)
                         .environment(windowState)
                         .clipShape(pageShape)

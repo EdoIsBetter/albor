@@ -12,6 +12,11 @@ import SwiftUI
 /// One of the chat's own lines (ChatItem.notes), by its name.
 struct ChatNote: View {
     let item: ChatItem
+    /// Albor host hook: for a file line's card: the panel it is in, and the turn's files (← and → in Quick Look).
+    let browser: Browser
+    var files: [String] = []
+    /// Albor host hook: the turn's pictures, the same way.
+    var pictures: [String] = []
 
     var body: some View {
         switch item.name {
@@ -57,34 +62,38 @@ struct ChatNote: View {
         case "sent":
             ChatSent(item: item)
                 .padding(.leading, MessageBubble.words)
+        case "note" where AlborHost.isOn && item.extra?[AlborHost.madePicture] != nil:
+            // Albor host hook: a picture the AI made, shown where it was made.
+            AlborPictureView(browser: browser, item: item.id, path: item.extra?[AlborHost.madePicture] ?? "", group: pictures)
+                .padding(.leading, MessageBubble.words)
+        case "note" where AlborHost.isOn && item.extra?[AlborHost.savedFile] != nil:
+            // Albor host hook: a file it saved, as Yab's file card with the line's buttons under it.
+            let path = item.extra?[AlborHost.savedFile] ?? ""
+            ChatFileCard(path: path, group: files, albor: .init(buttons: AlborHost.line(for: item.id)?.buttons ?? []) {
+                AlborHost.look(path, of: files, in: browser)
+            })
+            .padding(.leading, MessageBubble.words)
         default:
             // "note" and "notice": one quiet line.
-            // Albor host hook: a line from Albor can carry buttons (Undo; Forget; Open, Show in Finder).
+            // Albor host hook: a line from Albor can carry buttons (Undo; Forget).
             let line = AlborHost.line(for: item.id)
             Group {
-                if let gone = line?.missing?() {
-                    VStack(alignment: .leading, spacing: 4) {
-                        noteWords
-                        Text(gone)
-                            .chatFont(12.5)
-                            .foregroundStyle(Palette.muted)
-                    }
-                } else if let buttons = line?.buttons, buttons.count > 1 {
+                if let buttons = line?.buttons, buttons.count > 1 {
                     // Beside the words when all fits on one line, else under them.
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             noteWords.fixedSize()
-                            ForEach(buttons.indices, id: \.self) { button(buttons[$0]) }
+                            ForEach(buttons.indices, id: \.self) { AlborLineButtonView(button: buttons[$0]) }
                         }
                         VStack(alignment: .leading, spacing: 6) {
                             noteWords
-                            WrapRow(spacing: 8) { ForEach(buttons.indices, id: \.self) { button(buttons[$0]) } }
+                            WrapRow(spacing: 8) { ForEach(buttons.indices, id: \.self) { AlborLineButtonView(button: buttons[$0]) } }
                         }
                     }
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         noteWords
-                        if let only = line?.buttons.first { button(only) }
+                        if let only = line?.buttons.first { AlborLineButtonView(button: only) }
                     }
                 }
             }
@@ -101,7 +110,13 @@ struct ChatNote: View {
             .textSelection(.enabled)
     }
 
-    private func button(_ button: AlborHost.LineButton) -> some View {
+}
+
+/// Albor host hook: one button of a line, under its words or its file card.
+struct AlborLineButtonView: View {
+    let button: AlborHost.LineButton
+
+    var body: some View {
         Button(button.title, action: button.run)
             .buttonStyle(.yab(.secondary, .small))
             .focusable(false)

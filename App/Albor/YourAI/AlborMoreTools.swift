@@ -35,7 +35,7 @@ enum AlborMoreTools {
 
     static let names: Set<String> = Set([
         "screenshot", "bookmarks", "bookmark_add", "bookmark_update", "bookmark_move", "bookmark_folder_create",
-        "bookmark_delete", "tidy_tabs", "settings_find", "setting_change", "setting_undo",
+        "bookmark_delete", "tidy_tabs", "settings_find", "setting_change", "setting_undo", AlborArtifacts.toolName,
     ]).union(AlborFileTools.names)
 
     /// This chat's setting changes, newest last. In memory only.
@@ -96,7 +96,7 @@ enum AlborMoreTools {
                  schema(["id": str("Setting id from settings_find"), "value": str("One of the allowed values")], required: ["id", "value"])),
             tool("setting_undo", "Undo a setting change", .change,
                  "Undo the last setting you changed in this chat, if it has not been changed since.", schema([:])),
-        ] + AlborFileTools.toolList
+        ] + AlborFileTools.toolList + AlborArtifacts.toolList
     }()
 
     // MARK: - Entry
@@ -122,6 +122,7 @@ enum AlborMoreTools {
         let prepared: Prepared
         switch name {
         case "screenshot": return await screenshot(args, ctx)
+        case AlborArtifacts.toolName: return AlborArtifacts.call(args, ctx)
         case "tidy_tabs": return await tidy(args, ctx)
         case "bookmarks": prepared = bookmarks(args, ctx)
         case "bookmark_add": prepared = bookmarkAdd(args, ctx)

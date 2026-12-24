@@ -55,6 +55,9 @@ public struct ItemFavicon: View {
             if (session?.url ?? item.url).map(AlborPageMarker.restored)?.absoluteString.hasPrefix("about:blank#albor-settings") == true {
                 Image(systemName: "gearshape").resizable().scaledToFit().padding(1).foregroundStyle(.secondary)
             } else
+            if (session?.url ?? item.url).map(AlborPageMarker.restored)?.absoluteString.hasPrefix("about:blank#albor-artifact-") == true {
+                Image(systemName: "chart.bar.doc.horizontal").resizable().scaledToFit().padding(1).foregroundStyle(.secondary)
+            } else
             // A new tab shows the Albor mark, not whatever blank-page icon WebKit reports.
             if !showLetter, (session?.url ?? item.url)?.absoluteString.hasPrefix("about:blank") != true,
                // A session's placeholder globe is not an icon: only a real one shows, else the

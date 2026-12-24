@@ -345,7 +345,7 @@ final class SignInOutput: @unchecked Sendable {
 
 /// One line in a Your AI chat.
 struct AlborChatEntry: Identifiable, Equatable {
-    enum Kind: String, Equatable { case user, answer, step, note, error, memory, memoryNotice, undo, file }
+    enum Kind: String, Equatable { case user, answer, step, note, error, memory, memoryNotice, undo, file, artifact, picture }
     let id: String
     var kind: Kind
     var text: String
@@ -390,6 +390,38 @@ final class AlborClaudeChat {
     @ObservationIgnored private(set) var noteSafety = AlborNoteTools.Safety()
     func outsideContent() { noteSafety.outside = true }
 
+    /// The online documents the running turn typed in, newest of each (AlborDocuments).
+    @ObservationIgnored private var documents: [AlborDocumentTouch] = []
+
+    /// The `type` tool changed a document. Outside a turn (a test, or a call that ends after Stop) its card comes at once.
+    func documentTyped(_ touch: AlborDocumentTouch) {
+        guard !isPrivate else { return }
+        documents.removeAll { $0.document.identity == touch.document.identity }
+        documents.append(touch)
+        if !working { showDocuments() }
+    }
+
+    #if DEBUG
+    /// For the yab-doc test line (AlborYabBridge).
+    func setPath(_ path: String, of id: String) {
+        guard let at = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[at].path = path
+        persist()
+    }
+    #endif
+
+    /// The turn is over: a card for each, then its picture.
+    private func showDocuments() {
+        let touched = documents
+        documents = []
+        for touch in touched {
+            guard let made = AlborDocuments.shared.add(touch.document, chat: savedID) else { continue }
+            entries.append(AlborChatEntry(id: UUID().uuidString, kind: .artifact, text: touch.title, path: "\(made.id)/\(made.version)"))
+            AlborDocuments.shared.take(touch, chat: savedID, id: made.id, version: made.version)
+        }
+        if !touched.isEmpty { persist() }
+    }
+
     /// Keeps the chat as it is now (a moment later on disk). Only chats with a question in them, never a private window's.
     func persist() {
         guard !isPrivate, let first = entries.first(where: { $0.kind == .user }) else { return }
@@ -429,6 +461,7 @@ final class AlborClaudeChat {
         runner = nil
         savedID = saved.id
         web = saved.web ?? true
+        documents = []
         entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at, sources: $0.sources) }
         allowedFiles = saved.files ?? []
         attachments = []
@@ -456,7 +489,10 @@ final class AlborClaudeChat {
         let asked = entries[at].text
         // With files, the words as sent carry "Attached: …" lines after them.
         guard asked == words || asked.hasPrefix(words.isEmpty ? "Attached: " : words + "\n\nAttached: ") else { return }
+        let removed = Array(entries[at...])
         entries.removeSubrange(at...)
+        AlborArtifacts.shared.trim(chat: savedID, removed: removed, kept: entries)
+        AlborPictures.trim(chat: savedID, removed: removed, kept: entries)
         resumeAt = resumeAt.mapValues { min($0, at) }
         offer = nil
         limitHit = false
@@ -476,7 +512,10 @@ final class AlborClaudeChat {
         // The edited message's own files go with it again.
         let edited = entries[at].text
         attachments = allowedFiles.filter { edited.contains("(file id \(AlborFileTools.id(of: $0)))") }
+        let removed = Array(entries[at...])
         entries.removeSubrange(at...)
+        AlborArtifacts.shared.trim(chat: savedID, removed: removed, kept: entries)
+        AlborPictures.trim(chat: savedID, removed: removed, kept: entries)
         runner?.stop()
         runner?.sink = nil   // what the old process still says is no longer this chat's
         runner?.reset()
@@ -728,6 +767,12 @@ final class AlborClaudeChat {
         persist()
     }
 
+    /// A page the AI showed: its card in the chat. `path` is "<id>/<version>".
+    func artifactShown(id: String, version: Int, title: String) {
+        entries.append(AlborChatEntry(id: UUID().uuidString, kind: .artifact, text: title, path: "\(id)/\(version)"))
+        persist()
+    }
+
     private func send(_ text: String, echo: Bool, attached: [String]? = nil) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -811,6 +856,7 @@ final class AlborClaudeChat {
         answer(false)
         runner?.stop()
         working = false
+        showDocuments()
     }
 
     /// A fresh chat that takes the given saved-chat id (the Yab panel names its chats; Albor keeps them under that name).
@@ -832,6 +878,7 @@ final class AlborClaudeChat {
         resumeIDs = [:]
         resumeAt = [:]
         entries = []
+        documents = []
         noteSafety = .init()
         allowedFiles = []
         attachments = []
@@ -860,6 +907,7 @@ extension AlborClaudeChat: AlborRunnerSink {
         let wasWorking = working
         guard wasWorking else { working = false; return }
         attachSources()
+        showDocuments()
         working = false
         captureResume()
         persist()
@@ -868,6 +916,17 @@ extension AlborClaudeChat: AlborRunnerSink {
     }
 
     func opened(_ url: String) { AlborSource.add(url, to: &turnSources) }
+
+    /// A picture ChatGPT made: kept in Albor's folder, its line naming the copy.
+    func picture(_ id: String, savedPath: String?, base64: String?, folders: [URL]) {
+        guard !entries.contains(where: { $0.id == id }) else { return }
+        guard let name = AlborPictures.keep(chat: savedID, savedPath: savedPath, base64: base64, folders: folders) else {
+            put(id, .note, "Couldn't show the picture ChatGPT made.")
+            return
+        }
+        entries.append(AlborChatEntry(id: id, kind: .picture, text: "Picture", path: name))
+        persist()
+    }
 
     /// The turn's pages go on its last answer; a turn that said nothing has none.
     private func attachSources() {
@@ -878,6 +937,7 @@ extension AlborClaudeChat: AlborRunnerSink {
     }
 
     func failed(_ words: String) {
+        showDocuments()
         attachSources()
         working = false
         captureResume()
@@ -905,6 +965,7 @@ extension AlborClaudeChat: AlborRunnerSink {
     }
 
     func ranOut(until: Date?) {
+        showDocuments()
         attachSources()
         limitHit = true
         working = false

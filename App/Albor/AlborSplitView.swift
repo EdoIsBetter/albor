@@ -466,6 +466,8 @@ struct AlborSplitOwnPages: View {
                     AlborNewTabPage()
                 } else if AlborSettingsTab.isSettings(url) {
                     AlborSettingsPage().environmentObject(browserManager.gradientColorManager)
+                } else if let url, AlborArtifactTab.isArtifact(url) {
+                    AlborArtifactTabPage(itemID: itemID, url: url)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

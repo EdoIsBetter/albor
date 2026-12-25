@@ -1,7 +1,7 @@
 <div align="center">
   <img width="160" height="160" src="Nook/Assets.xcassets/AlborIcon.appiconset/icon_256x256@2x.png" alt="Albor icon">
   <h1>Albor</h1>
-  <p>A calm, open-source browser for Mac.</p>
+  <p><b>A calm browser that feels like yours.</b><br>Open source, for Mac.</p>
   <p>
     <a href="https://github.com/EdoIsBetter/albor/releases/latest/download/Albor.dmg"><b>Download for Mac</b></a>
     · <a href="https://edoisbetter.github.io/albor/">Website and install steps</a>
@@ -18,7 +18,7 @@ Albor is Spanish for *dawn*. It needs an Apple silicon Mac with macOS 15.5 or la
 - **Ad blocking built in:** no extension needed.
 - **Privacy per space:** HTTPS-only browsing and strict protection when you want them.
 - **Extensions:** add them from the web stores.
-- **Your AI:** use your own Claude Code, Codex or Gemini plan in a side panel, or Albor AI on your Mac.
+- **AI if you want it:** use Albor AI on your Mac, or connect Claude, ChatGPT or Gemini with your own key.
 - **Ramble:** speak, and Albor tidies what you said into text.
 - **Notes and widgets:** keep notes beside the page, and put the weather and more on the new tab page.
 

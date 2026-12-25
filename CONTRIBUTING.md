@@ -1,6 +1,6 @@
-# Contributing to Nook
+# Contributing to Albor
 
-Thanks for your interest in contributing to Nook. This covers how to set up the project, what we expect in a pull request, and how to report issues.
+Thanks for your interest in contributing to Albor. This covers how to set up the project, what we expect in a pull request, and how to report issues.
 
 ## AI Assistance Notice
 
@@ -18,11 +18,11 @@ You need an Apple Silicon Mac and Xcode 26 or later.
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/nook-browser/Nook.git
-   cd Nook
+   git clone https://github.com/EdoIsBetter/albor.git
+   cd albor
    ```
 
-2. **Install the Metal Toolchain** (Xcode 26 and later ship without it; Nook has one shader)
+2. **Install the Metal Toolchain** (Xcode 26 and later ship without it; Albor needs it for its shaders)
    ```bash
    xcodebuild -downloadComponent MetalToolchain
    ```
@@ -34,6 +34,7 @@ You need an Apple Silicon Mac and Xcode 26 or later.
    Swift packages resolve on their own the first time the project opens.
 
 4. **Build and run**
+   - Choose the `Nook` scheme, which builds Albor
    - Set your Development Team under Signing & Capabilities
    - Press `Cmd + R` to build and run
 
@@ -70,10 +71,10 @@ There is no app test target. Logic with its own checks lives in `Checks/` folder
 
 ### Creating Pull Requests
 
-1. **Create your branch from `develop`**:
+1. **Create your branch from `main`**:
    ```bash
-   git checkout develop
-   git pull origin develop
+   git checkout main
+   git pull origin main
    git checkout -b feature/your-feature-name
    ```
 
@@ -84,7 +85,7 @@ There is no app test target. Logic with its own checks lives in `Checks/` folder
    git push origin feature/your-feature-name
    ```
 
-4. **Open a Pull Request to `develop`**
+4. **Open a Pull Request to `main`**
    - Provide a clear description of the changes
    - Reference any related issues
    - Include screenshots or videos for UI changes
@@ -100,7 +101,7 @@ There is no app test target. Logic with its own checks lives in `Checks/` folder
 Be descriptive and thorough. Include:
 
 - **macOS version**
-- **Nook version**
+- **Albor version**
 - **Clear steps to reproduce the issue**
 - **Expected vs actual behavior**
 - **Screenshots if applicable**
@@ -111,7 +112,7 @@ Be descriptive and thorough. Include:
 Provide detailed context. Include:
 
 - **Clear description of the feature and its use case**
-- **Explain how it fits with Nook's goals** (fast, built-in ad blocking, light on battery)
+- **Explain how it fits with Albor's goals** (calm, private, built-in ad blocking)
 - **Consider implementation complexity and user impact**
 - **Check that similar functionality doesn't already exist**
 
@@ -123,4 +124,4 @@ Provide detailed context. Include:
 
 ## License
 
-By contributing to Nook, you agree that your contributions will be licensed under the GPL-3.0 License.
+By contributing to Albor, you agree that your contributions will be licensed under the GPL-3.0 License.

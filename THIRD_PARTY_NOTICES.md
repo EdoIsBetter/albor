@@ -1,5 +1,15 @@
 # Third-party notices
 
+## Nook
+
+Albor is a modified version of Nook, © the Nook contributors, changed since November 2026. It is not affiliated with or endorsed by Nook.
+
+Source: https://github.com/nook-browser/Nook
+
+GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
+
+## Development tools
+
 These tools run during development or on GitHub. Hosted Dependabot follows GitHub’s managed version. The recorded revision is the source reviewed for this configuration.
 
 ## gitleaks/gitleaks

@@ -1796,7 +1796,7 @@ private struct BoxDrawing: View {
                 // Liquid Glass over a material, tinted with the ground, as
                 // the box has it: the glass gives its rim and its shadow.
                 shape.fill(.regularMaterial)
-                Color.clear.glassEffect(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
+                Color.clear.yabGlass(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
             } else {
                 // Without glass: the ground and two short shadows close under it.
                 let tint = dim ? Color.black.opacity(0.3) : Color.black.opacity(0.05)
@@ -1935,10 +1935,10 @@ struct WindowFieldDrawing: View {
             if #available(macOS 26.0, *), !solid {
                 if compact {
                     shape.fill(.ultraThinMaterial)
-                    Color.clear.glassEffect(.regular.tint(ground.opacity(dim ? Omnibox.compactGlassTintDark : Omnibox.compactGlassTint)), in: shape)
+                    Color.clear.yabGlass(.regular.tint(ground.opacity(dim ? Omnibox.compactGlassTintDark : Omnibox.compactGlassTint)), in: shape)
                 } else {
                     shape.fill(.regularMaterial)
-                    Color.clear.glassEffect(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
+                    Color.clear.yabGlass(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
                 }
             } else {
                 shape.fill(ground)

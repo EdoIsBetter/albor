@@ -133,8 +133,7 @@ private struct AlborFloatingSurface<S: InsettableShape>: ViewModifier {
                 if liquid, #available(macOS 26, iOS 26, *) {
                     // The toasts' scrim (AlborToastMetrics): bare glass turns mid-grey over a white page in
                     // dark, and the second line fell under 4.5:1.
-                    shape.fill(scheme == .dark ? Color.black.opacity(0.6) : Color.white.opacity(0.62))
-                        .glassEffect(.regular, in: shape)
+                    Color.clear.alborGlass(.regular, scrim: scheme == .dark ? .black.opacity(0.6) : .white.opacity(0.62), in: shape)
                 } else {
                     shape.fill(thick ? Material.thickMaterial : Material.regularMaterial)
                 }

@@ -723,10 +723,10 @@ struct Omnibox: View {
                     // with a breath of the ground. The box's thicker
                     // material made it a white slab and hid its edge's bend.
                     shape.fill(.ultraThinMaterial)
-                    Color.clear.glassEffect(.regular.tint(ground.opacity(dim ? Self.compactGlassTintDark : Self.compactGlassTint)), in: shape)
+                    Color.clear.yabGlass(.regular.tint(ground.opacity(dim ? Self.compactGlassTintDark : Self.compactGlassTint)), in: shape)
                 } else {
                     shape.fill(shy ? AnyShapeStyle(.thickMaterial) : AnyShapeStyle(.regularMaterial))
-                    Color.clear.glassEffect(.regular.tint(ground.opacity(Self.glassTint)), in: shape)
+                    Color.clear.yabGlass(.regular.tint(ground.opacity(Self.glassTint)), in: shape)
                 }
                 siteLight
             } else {

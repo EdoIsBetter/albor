@@ -228,15 +228,20 @@ struct AlborSpacePicker: View {
         theme = next
     }
 
-    /// All of them, a family to a line.
+    /// All 21, seven to a line, so every column lines up (owner, 25 Dec 2026). A family to a line put six over five.
     private var all: some View {
-        VStack(spacing: AlborColourRow.gap) {
-            ForEach(AlborColorway.Family.allCases, id: \.self) { family in
+        let looks = AlborColorway.all, columns = 7
+        return VStack(spacing: NookDesign.Spacing.lg) {
+            ForEach(Array(stride(from: 0, to: looks.count, by: columns)), id: \.self) { start in
                 HStack(spacing: 0) {
-                    let looks = AlborColorway.all.filter { $0.family == family }
-                    ForEach(looks, id: \.id) { each in
-                        if each.id != looks.first?.id { Spacer(minLength: 0) }
-                        AlborColourDot(look: each, chosen: each.id == look?.id, dark: isDark) { wear(each) }
+                    ForEach(start..<(start + columns), id: \.self) { index in
+                        if index != start { Spacer(minLength: 0) }
+                        if looks.indices.contains(index) {
+                            let each = looks[index]
+                            AlborColourDot(look: each, chosen: each.id == look?.id, dark: isDark) { wear(each) }
+                        } else {
+                            Color.clear.frame(width: AlborColourRow.dot, height: AlborColourRow.dot)
+                        }
                     }
                 }
             }

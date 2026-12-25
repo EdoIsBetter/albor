@@ -383,7 +383,7 @@ struct SwitcherPanel: View {
                 // leaving shows through, blurred, tinted with the ground so
                 // the titles read over any page. Drawn by the window server;
                 // its rim and shadow are the glass's own.
-                Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(scheme == .dark ? 0.7 : 0.6)), in: shape)
+                Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(scheme == .dark ? 0.7 : 0.6)), in: shape)
             } else {
                 shape
                     .fill(Palette.ground) // design: the grid's solid card as it was, moved under the glass check

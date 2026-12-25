@@ -321,7 +321,7 @@ public final class AlborFolderSync {
         KeyName.highContrastTabTitles, KeyName.showLoadingLine,
         KeyName.showChatButton, KeyName.showNotesButton, KeyName.showSiteControlsButton,
         KeyName.addressOnCurrentTab, KeyName.tabNumbers, KeyName.pageCard, KeyName.pageCardFullScreen,
-        KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.showBackButton,
+        KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.liquidGlass, KeyName.showBackButton,
         KeyName.showForwardButton, KeyName.showReloadButton, KeyName.showSidebarButton,
         KeyName.showLibraryButton, KeyName.showSpaceIcons, KeyName.showNewSpaceButton,
         KeyName.commandSIconsOnly, KeyName.slideColumn, KeyName.tabsShowLetter, KeyName.pinCounts,
@@ -331,7 +331,7 @@ public final class AlborFolderSync {
     ]
 
     static let allowedSettings = switches.union([
-        KeyName.glassStyle, "albor.tabLayout", KeyName.glassClear, KeyName.glassGrain,
+        KeyName.glassStyle, KeyName.insteadOfGlass, "albor.tabLayout", KeyName.glassClear, KeyName.glassGrain,
         KeyName.defaultPageZoom
     ])
 
@@ -341,6 +341,7 @@ public final class AlborFolderSync {
         if let text = value as? String {
             switch key {
             case KeyName.glassStyle: return ["frosted", "liquid"].contains(text)
+            case KeyName.insteadOfGlass: return ["solid", "frosted"].contains(text)
             case "albor.tabLayout": return ["sidebar", "top"].contains(text)
             default: return false
             }

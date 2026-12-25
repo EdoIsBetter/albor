@@ -191,7 +191,7 @@ private struct ChipGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            content.background { Color.clear.glassEffect(.regular, in: shape) }   // behind, as AlborTabSurface
+            content.background { Color.clear.alborGlass(.regular, in: shape) }   // behind, as AlborTabSurface
         } else {
             content.nookFloatingSurface(in: shape)
         }

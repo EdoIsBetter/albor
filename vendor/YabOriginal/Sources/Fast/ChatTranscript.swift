@@ -67,7 +67,7 @@ struct ChatTranscript: View {
     @ViewBuilder
     static func glass(new: Bool, plain: Bool) -> some View {
         if #available(macOS 26.0, *), !plain, PullView.glassy {
-            Color.clear.glassEffect(new ? Glass.regular.tint(Color.accentColor.opacity(0.7)).interactive() : Glass.regular.interactive(), in: Circle())
+            Color.clear.yabGlass(new ? Glass.regular.tint(Color.accentColor.opacity(0.7)).interactive() : Glass.regular.interactive(), role: .head, in: Circle())
         } else {
             Circle().fill(.regularMaterial)
                 .overlay(Circle().fill(Color.accentColor.opacity(new ? 0.85 : 0)))

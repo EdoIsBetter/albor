@@ -260,7 +260,7 @@ struct AlborGlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if #available(macOS 26.0, *), !solid {
-                Color.clear.glassEffect(.regular, in: .capsule)
+                Color.clear.yabGlass(.regular, role: .control, in: Capsule())
             } else {
                 Capsule().fill(YabDesign.Palette.ink.opacity(0.07))
             }

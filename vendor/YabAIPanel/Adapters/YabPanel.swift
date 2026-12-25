@@ -257,9 +257,9 @@ public struct YabFieldGlass<S: InsettableShape>: View {
                 ZStack {
                     if lifted { shape.fill(.regularMaterial) }
                     if head {
-                        Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(0.7)), in: shape)
+                        Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(0.7)), role: .head, in: shape)
                     } else {
-                        Color.clear.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+                        Color.clear.yabGlass(interactive ? .regular.interactive() : .regular, role: lifted ? .card : .control, in: shape)
                     }
                 }
             } else {

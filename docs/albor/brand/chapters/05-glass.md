@@ -25,7 +25,7 @@ Rules: a well holds only fixed groups (never a single button, and never controls
 |---|---|---|
 | Toasts | **Clear** Liquid Glass with a scrim under the words: white 62% in light, black 60% in dark | Reads over any page; the scrim keeps primary text at 4.5:1 or better in the worst case |
 | Toolbar panels: site menu, the lock's site panel, ⌘D bookmark card | **Regular** Liquid Glass, the notch part of the same outline | Dense text stays readable; the glass flows into the notch |
-| The tab you're on | **Regular, interactive** Liquid Glass that reacts to the pointer | Settings › Tabs › Glass on the open tab, on by default |
+| The tab you're on | **Regular, interactive** Liquid Glass that reacts to the pointer | Settings › Appearance › Liquid Glass › On tabs, on by default |
 | Settings' section list | The window's own glass, Frosted or Liquid | Navigation floats beside the settings. The cards stay solid, for reading (owner, 23 Dec 2026) |
 | Settings' buttons, pop-ups and chosen segment | **Regular, interactive** Liquid Glass over a touch of ink; only the ink before macOS 26 | Controls answer the pointer |
 | Edge chip | Regular Liquid Glass | Floats at the page's edge |
@@ -86,5 +86,16 @@ Picking a colour sets its glass (owner, 22 Dec 2026). The Glass setting can stil
 Shadows must never be cut off. The glass sidebar's shadow is cut out where the card lies, so it never darkens the glass. Small windows (tooltips) keep 12 of room round the plate for the glass's own shadow. The extension panel keeps a 48 pt margin for its shadow.
 
 ## Reduce Transparency
+
+Settings › Appearance › Liquid Glass takes it away without that (owner, 25 Dec 2026). **On tabs** covers the open tab and favourite. **Everywhere else** covers all other glass inside the window, the AI panel's and Notes' too. The window's own glass stays, as each space chose it on purpose. In its place:
+
+| Instead of glass | A card that floats | A control that stays put |
+|---|---|---|
+| Solid | The raised surface, the glass edge and the floating shadow | The button fill, no outline |
+| Frosted | A regular material, with the same edge and shadow. Allowed only because the person chose it | A thin material under the button fill, no outline |
+
+The AI and Notes panels' own ground follows it too (owner, 25 Dec 2026): Solid is one flat colour with nothing showing through (`AlborPanelCard.ground`), Frosted keeps the light frost.
+
+New glass goes through `alborGlass` (`yabGlass` in the panels), never `glassEffect` directly, so both switches reach it.
 
 With Reduce Transparency on, every glass above becomes the solid floating surface, and the window's chrome becomes opaque. Nothing else changes.

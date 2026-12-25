@@ -196,7 +196,7 @@ public struct YabButtonStyle: ButtonStyle {
                 .background {
                     let shape = face
                     if kind == .glass, LiquidGlass.wanted, #available(macOS 26.0, *) {
-                        Color.clear.glassEffect(.regular.interactive(), in: shape)
+                        Color.clear.yabGlass(.regular.interactive(), role: .control, in: shape)
                             .overlay(shape.fill(surfaceInk.opacity(pressed ? 0.08 : hovering ? 0.04 : 0)))
                     } else if kind == .primary && glass && LiquidGlass.wanted {
                         shape.fill(surfaceInk.opacity(pressed ? 0.7 : hovering ? 0.78 : 0.86))

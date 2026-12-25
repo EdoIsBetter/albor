@@ -98,7 +98,7 @@ private struct HUDPlate<Plate: InsettableShape>: View {
         if #available(macOS 26.0, *), LiquidGlass.wanted {
             ZStack {
                 shape.fill(.regularMaterial)
-                Color.clear.glassEffect(.regular.tint(ground.opacity(surface == .dark ? space == nil ? Self.tint : Self.spaceTint : 0.35)), in: shape)
+                Color.clear.yabGlass(.regular.tint(ground.opacity(surface == .dark ? space == nil ? Self.tint : Self.spaceTint : 0.35)), ground: ground, in: shape)
             }
             .environment(\.colorScheme, surface == .dark ? .dark : surface == .light ? .light : colorScheme)
         } else {

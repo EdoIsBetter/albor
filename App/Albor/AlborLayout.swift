@@ -134,6 +134,8 @@ struct AlborSidePanelGround: ViewModifier {
     @Environment(\.alborSystemScheme) private var systemScheme
     @Environment(\.nookSettings) private var settings
     @Environment(\.accessibilityReduceTransparency) private var solid
+    @AppStorage(AlborGlass.onKey) private var glass = true
+    @AppStorage(AlborGlass.insteadKey) private var insteadOfGlass = "solid"
 
     /// The ground's colour, flat: what a note or a chat stands on while it flies over its list, and the forms over a panel.
     private func flat(_ ui: AlborWindowUI) -> NSColor {
@@ -170,7 +172,7 @@ struct AlborSidePanelGround: ViewModifier {
                 if line == .top { AlborPanelLine(axis: .horizontal, inset: flush ? 0 : AlborPanelLine.inset + sides) }
             }
             .background {
-                if flush { ui.toolbarColor.padding(.top, top) } else { AlborPanelCard(joined: joined)
+                if flush { ui.toolbarColor.padding(.top, top) } else { AlborPanelCard(joined: joined, ground: glass || insteadOfGlass == "frosted" ? nil : flat(ui))
                     .padding(.top, joined.contains(.top) ? 0 : cardTop + NookDesign.Chrome.pageInset)
                     .padding(.bottom, joined.contains(.bottom) ? 0 : NookDesign.Chrome.pageInset)
                     .padding(.leading, joined.contains(.leading) ? 0 : sides)
@@ -187,6 +189,8 @@ struct AlborSidePanelGround: ViewModifier {
 private struct AlborPanelCard: View {
     /// The sides where it runs on into the next panel, square; the others are the card's own ends.
     let joined: Edge.Set
+    /// Settings › Appearance › Liquid Glass off, and Solid: this colour, nothing showing through (owner, 25 Dec 2026).
+    let ground: NSColor?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var solid
 
@@ -195,8 +199,8 @@ private struct AlborPanelCard: View {
 
     var body: some View {
         shape
-            .fill(Color.white.opacity(scheme == .dark ? 0.055 : 0.5))
-            .background { if !solid { shape.fill(.ultraThinMaterial).opacity(Self.frost) } }
+            .fill(ground.map { Color(nsColor: $0) } ?? Color.white.opacity(scheme == .dark ? 0.055 : 0.5))
+            .background { if !solid, ground == nil { shape.fill(.ultraThinMaterial).opacity(Self.frost) } }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

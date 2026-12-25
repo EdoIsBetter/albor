@@ -1573,7 +1573,7 @@ private struct GlassSearch: View {
             .frame(height: Self.height)
             .background {
                 if #available(macOS 26.0, *), !reduceTransparency {
-                    Color.clear.glassEffect(.regular, in: .capsule)
+                    Color.clear.yabGlass(.regular, role: .control, in: Capsule())
                 } else {
                     Capsule().fill(.regularMaterial)
                 }
@@ -2709,7 +2709,7 @@ struct GlassTrack<Option: Hashable>: View {
         .padding(inset)
         .background {
             if #available(macOS 26.0, *), !reduceTransparency {
-                Color.clear.glassEffect(.regular, in: outer)
+                Color.clear.yabGlass(.regular, in: outer)
             } else {
                 outer.fill(Color(nsColor: .controlBackgroundColor))
             }

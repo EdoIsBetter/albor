@@ -166,7 +166,7 @@ private struct CardGround: ViewModifier {
             .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
             .background {
                 if #available(macOS 26.0, *), !solid {
-                    Color.clear.glassEffect(.regular.interactive(), in: shape)
+                    Color.clear.yabGlass(.regular.interactive(), role: .control, in: shape)
                         .overlay(shape.fill(YabDesign.Palette.ink.opacity(over ? 0.04 : 0)))
                 } else {
                     shape.fill(YabDesign.Palette.ink.opacity(over ? 0.08 : 0.05))

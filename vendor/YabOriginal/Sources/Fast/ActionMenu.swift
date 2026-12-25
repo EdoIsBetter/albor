@@ -784,7 +784,7 @@ struct ActionMenuGlass: ViewModifier {
             content
                 .clipShape(shape)
                 .background(.regularMaterial, in: shape)
-                .glassEffect(.regular, in: shape)
+                .yabGlass(.regular, in: shape)
         } else {
             content
                 .modifier(PickerPlate())

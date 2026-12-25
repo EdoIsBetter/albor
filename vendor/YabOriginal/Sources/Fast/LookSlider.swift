@@ -451,7 +451,7 @@ private struct GlassBead: View {
         let side = on ? LookSlider.bead + 4 : LookSlider.bead
         Group {
             if #available(macOS 26.0, *) {
-                Circle().fill(tint.opacity(on ? 0.5 : 0.35)).glassEffect(.regular, in: Circle())
+                Circle().fill(tint.opacity(on ? 0.5 : 0.35)).yabGlass(.regular, role: .control, in: Circle())
             } else {
                 Circle().fill(tint.opacity(0.5))
             }

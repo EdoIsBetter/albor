@@ -40,6 +40,8 @@ public enum AlborPrefs {
         public static let glassClear = "albor.glass.clear"          // 0 = the space's colour, 1 = clear
         public static let glassGrain = "albor.glass.grain"
         public static let liquidGlassTab = "albor.tabs.liquid"
+        public static let liquidGlass = "albor.glass.surfaces"      // everything but tabs and the window itself
+        public static let insteadOfGlass = "albor.glass.instead"    // "solid" | "frosted"
         public static let showBackButton = "albor.toolbar.back"
         public static let showForwardButton = "albor.toolbar.forward"
         public static let showReloadButton = "albor.toolbar.reload"
@@ -85,6 +87,8 @@ public enum AlborPrefs {
         Key.glassClear: 0.4,
         Key.glassGrain: 0.0,
         Key.liquidGlassTab: true,   // the owner's pick (2026-12-03)
+        Key.liquidGlass: true,
+        Key.insteadOfGlass: "solid",
         Key.showBackButton: true,
         Key.showForwardButton: true,
         Key.showReloadButton: true,

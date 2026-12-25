@@ -144,7 +144,7 @@ private struct AlborFloatSurface: View {
 
     var body: some View {
         if #available(macOS 26.0, *), !reduceTransparency {
-            Color.clear.glassEffect(.regular, in: shape)
+            Color.clear.alborGlass(.regular, in: shape)
         } else {
             shape.fill(.ultraThickMaterial).overlay(shape.strokeBorder(NookDesign.Surface.glassEdge))
         }

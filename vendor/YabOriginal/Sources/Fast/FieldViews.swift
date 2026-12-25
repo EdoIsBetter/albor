@@ -857,7 +857,7 @@ struct FieldGlass<S: InsettableShape>: View {
                 // the page read through its own words.
                 ZStack {
                     if lifted { shape.fill(.regularMaterial) }
-                    Color.clear.glassEffect(.regular, in: shape)
+                    Color.clear.yabGlass(.regular, role: lifted ? .card : .control, in: shape)
                 }
             } else {
                 ZStack {

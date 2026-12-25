@@ -44,7 +44,7 @@ private struct AlborPanelSurface: ViewModifier {
                 Group {
                     if #available(macOS 26.0, *), !reduceTransparency {
                         shape.fill(Color.clear)
-                            .glassEffect(.regular, in: shape)
+                            .alborGlass(.regular, in: shape)
                     } else {
                         shape.fill(NookDesign.Surface.raised)
                             .overlay(shape.stroke(NookDesign.Surface.glassEdge, lineWidth: NookDesign.Size.hairlineWidth))

@@ -204,6 +204,9 @@ public struct AlborAppearanceSections: View {
     @AppStorage(K.reduceAnimations) private var reduceAnimations = false
     @AppStorage(K.lowPowerSimple) private var lowPower = true
     @AppStorage("albor.glass.style") private var glassStyle = "frosted"
+    @AppStorage(K.liquidGlassTab) private var glassTabs = true
+    @AppStorage(K.liquidGlass) private var glassElsewhere = true
+    @AppStorage(K.insteadOfGlass) private var insteadOfGlass = "solid"
     @State private var spaceID: UUID?
 
     private var spaces: [SpaceRecord] { tabs.orderedSpaces.filter { !$0.isAgent } }
@@ -245,6 +248,15 @@ public struct AlborAppearanceSections: View {
                         .padding(.bottom, 6)
                 }
                 AlborPrefSegments("Glass", detail: "How much of your desktop shows through \(space.name)", glassOptions, selection: glass(space))
+            }
+        }
+        if #available(macOS 26, *) {
+            Section("Liquid Glass") {
+                AlborPrefToggle("On tabs", detail: "The open tab and favourite", find: "glass on the open tab", isOn: $glassTabs)
+                AlborPrefToggle("Everywhere else", detail: "Menus, cards, buttons, and the AI and Notes panels. The window keeps its own", find: "remove turn off liquid glass", isOn: $glassElsewhere)
+                if !glassElsewhere {
+                    AlborPrefSegments("Instead of glass", [("solid", "Solid"), ("frosted", "Frosted")], selection: $insteadOfGlass)
+                }
             }
         }
         Section("Window") {
@@ -311,7 +323,6 @@ public struct AlborTabsSections: View {
     @AppStorage("albor.tabLayout") private var tabLayout = "sidebar"
     @AppStorage(K.slideColumn) private var slideColumn = true
     @AppStorage(K.commandSIconsOnly) private var commandSIcons = false
-    @AppStorage(K.liquidGlassTab) private var liquidTab = true
     @AppStorage(NookDesign.Tab.roomierKey) private var roomier = false
     @AppStorage(K.tabsShowLetter) private var showLetter = false
     @AppStorage(K.highContrastTabTitles) private var contrast = false
@@ -359,7 +370,6 @@ public struct AlborTabsSections: View {
             AlborPrefSegments("Tabs show", [(false, "Site icon"), (true, "First letter")], selection: $showLetter)
             AlborPrefToggle("Stronger tab titles", detail: "Black or white instead of soft grey", isOn: $contrast)
             AlborPrefToggle("Show the address on the open tab", detail: "Its title comes back when you point at it", isOn: $addressOnTab)
-            if #available(macOS 26, *) { AlborPrefToggle("Glass on the open tab", isOn: $liquidTab) }
             AlborPrefToggle("Tab numbers while you hold \u{2318}", detail: "Go to a tab with \u{2318}1 to \u{2318}9", isOn: $tabNumbers)
         }
         Section("Old tabs") {

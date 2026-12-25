@@ -1462,7 +1462,7 @@ struct ChatHead: View {
                 }
                 .background {
                     if #available(macOS 26.0, *), PullView.glassy {
-                        Color.clear.glassEffect(.regular, in: .capsule)
+                        Color.clear.yabGlass(.regular, role: .control, in: Capsule())
                     } else {
                         Capsule().fill(Palette.ink.opacity(0.07)) // design: the glass button's own wash
                     }
@@ -1593,7 +1593,7 @@ struct ChatHead: View {
                 }
                 .background {
                     if #available(macOS 26.0, *), PullView.glassy {
-                        Color.clear.glassEffect(.regular, in: .capsule)
+                        Color.clear.yabGlass(.regular, role: .control, in: Capsule())
                     } else {
                         Capsule().fill(Palette.ink.opacity(0.07)) // design: the glass button's own wash
                     }
@@ -1617,7 +1617,7 @@ struct ChatHead: View {
             // Tinted with the column's ground, deeper than the omnibox's
             // glass: the turns scrolling under it stay out of the name's
             // way.
-            Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(Self.tint)), in: shape)
+            Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(Self.tint)), role: .head, in: shape)
         } else {
             shape.fill(.regularMaterial)
         }
@@ -2647,7 +2647,7 @@ private struct ChatHistory: View {
             .frame(height: 32)
             .background {
                 if #available(macOS 26.0, *), !reduceTransparency {
-                    Color.clear.glassEffect(.regular, in: .capsule)
+                    Color.clear.yabGlass(.regular, role: .head, in: Capsule())
                 } else {
                     Capsule().fill(.regularMaterial)
                 }
@@ -2765,7 +2765,7 @@ private struct ChatCardGround<Card: Shape>: View {
         if #available(macOS 26.0, *), LiquidGlass.wanted {
             let space = Color(nsColor: browser.prefs.swatch.color(dark: scheme == .dark, custom: browser.prefs.backdropColor))
             Color.clear
-                .glassEffect(.regular.tint(space.opacity(scheme == .dark ? 0.22 : 0.14)).interactive(), in: shape)
+                .yabGlass(.regular.tint(space.opacity(scheme == .dark ? 0.22 : 0.14)).interactive(), role: .head, in: shape)
                 .overlay(shape.fill(Palette.ink.opacity(over ? 0.04 : 0)))
         } else {
             shape.fill(Palette.ink.opacity(over ? 0.08 : 0.05))

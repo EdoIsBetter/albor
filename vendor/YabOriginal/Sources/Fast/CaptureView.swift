@@ -1257,7 +1257,7 @@ struct CaptureGlass: View {
         if #available(macOS 26.0, *), PullView.glassy {
             ZStack {
                 shape.fill(.regularMaterial)
-                Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
+                Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
             }
         } else {
             shape

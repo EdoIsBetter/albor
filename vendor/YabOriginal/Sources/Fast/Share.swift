@@ -625,7 +625,7 @@ struct ShareBox: View {
     private var ground: some View {
         if #available(macOS 26.0, *), !solid {
             shape.fill(.regularMaterial)
-            Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
+            Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(Omnibox.glassTint)), in: shape)
         } else {
             shape
                 .fill(scheme == .dark ? Omnibox.nearer : Palette.ground) // design: the field's box (Omnibox), not a card

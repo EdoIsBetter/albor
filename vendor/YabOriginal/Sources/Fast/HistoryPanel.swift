@@ -280,7 +280,7 @@ struct PanelGround: ViewModifier {
                 .padding(DropFrame.inset)
                 .frame(width: width, alignment: .leading)
                 .background(Palette.ground.opacity(scheme == .dark ? PullView.darkVeil : 0), in: shape)
-                .glassEffect(.regular, in: shape)
+                .yabGlass(.regular, in: shape)
         } else {
             content.dropFrame(width: width)
         }

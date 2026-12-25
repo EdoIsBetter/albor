@@ -58,8 +58,7 @@ private struct AlborToastSurface: ViewModifier {
             // turn dark text onto the dark scrim. Here `.primary` is the plain appearance colour.
             content
                 .background {
-                    shape.fill(AlborToastMetrics.scrim(scheme))
-                        .glassEffect(.clear, in: shape)
+                    Color.clear.alborGlass(.clear, scrim: AlborToastMetrics.scrim(scheme), in: shape)
                 }
                 .clipShape(shape)
                 .contentShape(shape)

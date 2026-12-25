@@ -328,7 +328,8 @@ public struct AlborSettingsTile: View {
 
 extension View {
     /// What a control in Settings is made of (owner, 23 Dec 2026): a touch of ink under Liquid Glass that answers the
-    /// pointer. Behind the label, never round it, so words and icons keep plain colours. Only the ink before macOS 26.
+    /// pointer. Behind the label, never round it, so words and icons keep plain colours. Only the ink before macOS 26, or with
+    /// Liquid Glass off: these lie on solid cards, where frost would show nothing.
     func alborSettingsGlass(_ ink: Double, in shape: RoundedRectangle) -> some View {
         modifier(AlborSettingsGlass(ink: ink, shape: shape))
     }
@@ -338,9 +339,10 @@ private struct AlborSettingsGlass: ViewModifier {
     let ink: Double
     let shape: RoundedRectangle
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(AlborGlass.onKey) private var glass = true
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), glass {
             // Glass brightens what is under it: good in dark, but on a white card it bleached the button away,
             // so in light the ink lies on the glass instead.
             let light = scheme == .light

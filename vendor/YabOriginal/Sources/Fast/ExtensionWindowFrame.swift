@@ -455,7 +455,7 @@ private struct ExtensionWindowGlass: View {
         if #available(macOS 26.0, *), LiquidGlass.wanted {
             ZStack {
                 shape.fill(.regularMaterial)
-                Color.clear.glassEffect(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
+                Color.clear.yabGlass(.regular.tint(ground.opacity(Omnibox.glassTint)), in: shape)
             }
         } else {
             shape

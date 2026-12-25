@@ -548,7 +548,7 @@ extension View {
                 } else {
                     ZStack {
                         shape.fill(.regularMaterial)
-                        Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
+                        Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
                     }
                 }
             }
@@ -624,8 +624,7 @@ public struct ScrimGlass<Plate: Shape>: View {
     public init(shape: Plate) { self.shape = shape }
 
     public var body: some View {
-        shape.fill(scheme == .dark ? Color.black.opacity(0.6) : Color.white.opacity(0.62))
-            .glassEffect(.regular, in: shape)
+        Color.clear.yabGlass(.regular, scrim: scheme == .dark ? .black.opacity(0.6) : .white.opacity(0.62), in: shape)
     }
 }
 

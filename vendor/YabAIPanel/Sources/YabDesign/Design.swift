@@ -545,7 +545,7 @@ extension View {
             background {
                 ZStack {
                     shape.fill(.regularMaterial)
-                    Color.clear.glassEffect(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
+                    Color.clear.yabGlass(.regular.tint(Palette.ground.opacity(0.55)), in: shape)
                 }
             }
         } else {

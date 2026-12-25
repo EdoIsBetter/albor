@@ -391,25 +391,29 @@ struct HistoryRowView: View {
 /// A history page's favicon: the cache first, the network only for a row on screen.
 struct HistoryFavicon: View {
     let url: URL
-    @State private var favicon: SwiftUI.Image?
+    @State private var favicon: PlatformImage?
 
     var body: some View {
-        (favicon ?? SwiftUI.Image(systemName: "globe"))
-            .resizable()
-            .scaledToFit()
+        Group {
+            if let favicon {
+                AlborSharpFavicon(bitmap: favicon)
+            } else {
+                SwiftUI.Image(systemName: "globe").resizable().scaledToFit()
+            }
+        }
             .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
             .foregroundStyle(.secondary)
             // Cancelled when the row scrolls away; the old onAppear Task kept fetching for rows long gone.
             .task(id: FaviconCache.key(for: url)) {
                 guard url.scheme == "http" || url.scheme == "https", let host = FaviconCache.key(for: url) else { return }
                 if let cached = await FaviconCache.shared.cachedImage(forPage: url) {
-                    favicon = SwiftUI.Image(platformImage: cached)
+                    favicon = cached
                     return
                 }
                 guard let image = try? await FaviconFinder(url: url).fetchFaviconURLs().download().largest().image?.image,
                       !Task.isCancelled else { return }
                 FaviconCache.shared.store(image, for: host)
-                favicon = SwiftUI.Image(platformImage: FaviconCache.shared.image(for: host) ?? image)
+                favicon = FaviconCache.shared.image(for: host) ?? image
             }
     }
 }

@@ -302,7 +302,7 @@ private struct AlborReadingRow: View {
         Button(action: action) {
             HStack(spacing: Self.iconGap) {
                 Group {
-                    if let icon { Image(nsImage: icon).resizable().scaledToFit() }
+                    if let icon { AlborSharpFavicon(bitmap: icon) }
                     else { Image(systemName: "globe").resizable().scaledToFit().foregroundStyle(.secondary) }
                 }
                 .frame(width: Self.icon, height: Self.icon)

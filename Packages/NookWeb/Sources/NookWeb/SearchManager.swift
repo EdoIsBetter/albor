@@ -47,12 +47,15 @@ public class SearchManager {
         public let title: String
         public let url: URL
         public let favicon: SwiftUI.Image
+        /// Albor: the same icon as a bitmap (AlborSharpFavicon); nil for the globe.
+        public let faviconBitmap: PlatformImage?
 
-        public init(itemID: UUID, title: String, url: URL, favicon: SwiftUI.Image) {
+        public init(itemID: UUID, title: String, url: URL, favicon: SwiftUI.Image, faviconBitmap: PlatformImage? = nil) {
             self.itemID = itemID
             self.title = title
             self.url = url
             self.favicon = favicon
+            self.faviconBitmap = faviconBitmap
         }
     }
 
@@ -289,7 +292,8 @@ public class SearchManager {
             let favicon = session?.favicon
                 ?? FaviconCache.shared.swiftUIImage(forPage: url)
                 ?? SwiftUI.Image(systemName: "globe")
-            return TabMatch(itemID: item.id, title: title, url: url, favicon: favicon)
+            return TabMatch(itemID: item.id, title: title, url: url, favicon: favicon,
+                            faviconBitmap: session?.faviconBitmap ?? FaviconCache.shared.image(forPage: url))
         }
         // Nothing typed: most recently used first, like Cmd-Tab, so the top row is the tab you
         // were on before this one. This window's own recent list decides first (it also covers

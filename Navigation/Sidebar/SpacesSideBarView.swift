@@ -576,12 +576,22 @@ private struct SpaceThemeScope: ViewModifier {
     let spaceID: UUID
     let isIncognito: Bool
     let base: ColorScheme?
+    @Environment(\.colorScheme) private var inherited
+
+    /// Albor: what this page's site icons sit on.
+    private func faviconBackdrop(_ theme: SpaceTheme?) -> Color {
+        let systemDark = (base ?? inherited) == .dark
+        return Color(nsColor: SpaceChromeBackground.flat(
+            theme: theme, accent: AlborSpaceBackground.accent(of: spaceID, tabs: tabs, incognito: isIncognito),
+            isActive: true, dark: theme?.isDark(systemDark: systemDark) ?? systemDark, systemDark: systemDark, glass: true))
+    }
 
     func body(content: Content) -> some View {
         let space = tabs.space(spaceID)
         let theme = isIncognito || space?.isAgent == true ? nil : space?.theme
         content
             .environment(\.nookUsesDefaultSpaceTheme, space?.theme == nil)
+            .environment(\.alborFaviconBackdrop, faviconBackdrop(theme))
             .transformEnvironment(\.colorScheme) { scheme in
                 // As `spaceThemeAppearance`: a colourway that stays dark takes light text in light mode too.
                 if theme?.alborColorway?.whiteText == true { scheme = .dark; return }

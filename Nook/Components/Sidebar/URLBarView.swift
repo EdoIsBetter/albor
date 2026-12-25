@@ -348,7 +348,8 @@ struct URLBarView: View {
                 guard let url = session?.url ?? item.url, url.absoluteString != prefilledAddress else { return nil }
                 let title = item.customTitle ?? session?.title ?? item.displayTitle
                 let favicon = session?.favicon ?? FaviconCache.shared.swiftUIImage(forPage: url) ?? Image(systemName: "globe")
-                let match = SearchManager.TabMatch(itemID: item.id, title: title, url: url, favicon: favicon)
+                let match = SearchManager.TabMatch(itemID: item.id, title: title, url: url, favicon: favicon,
+                                                   faviconBitmap: session?.faviconBitmap ?? FaviconCache.shared.image(forPage: url))
                 return SearchManager.SearchSuggestion(text: title, type: .tab(match))
             }
     }
@@ -620,10 +621,12 @@ private struct AddressSuggestionFavicon: View {
 
     var body: some View {
         Group {
-            if case .tab(let match) = suggestion.type {
+            if case .tab(let match) = suggestion.type, let bitmap = match.faviconBitmap {
+                AlborSharpFavicon(bitmap: bitmap)
+            } else if case .tab(let match) = suggestion.type {
                 match.favicon.resizable().scaledToFit()
             } else if let cached {
-                Image(nsImage: cached).resizable().scaledToFit()
+                AlborSharpFavicon(bitmap: cached)
             } else {
                 AlborIcon(url == nil ? .search : .globe, size: 16).foregroundStyle(.secondary)
             }

@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import NookDesign
 import NookTabsCore
 import NookWeb
 
@@ -78,26 +79,61 @@ public struct ItemFavicon: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Albor: what site icons are drawn on. Nil is the window chrome in the space's colour.
+    @Entry public var alborFaviconBackdrop: Color? = nil
+}
+
 /// Albor (19 Dec 2026): a site icon at exactly its frame's pixels (points × the screen's scale).
+/// Owner, 25 Dec 2026: it can be seen on whatever is behind it. A dark one-colour logo is drawn
+/// light on a dark space (and the reverse); any other icon that would be lost gets a soft tile.
 public struct AlborSharpFavicon: View {
     let bitmap: PlatformImage
-    let scale: CGFloat
-    public init(bitmap: PlatformImage, scale: CGFloat) { self.bitmap = bitmap; self.scale = scale }
-    @Environment(\.colorScheme) private var colorScheme
+    let scale: CGFloat?
+    /// `scale` is the screen's when nil.
+    public init(bitmap: PlatformImage, scale: CGFloat? = nil) { self.bitmap = bitmap; self.scale = scale }
+    @Environment(\.self) private var environment
+
+    /// The tile's margin and corner, as shares of its side (the favourites clip their icons to the same corner).
+    private static let tileMargin = 0.12
+    private static let tileCorner = 0.24
 
     public var body: some View {
+        let treatment = treatment
         GeometryReader { geo in
-            let pixels = Int((min(geo.size.width, geo.size.height) * scale).rounded())
-            Image(platformImage: AlborFaviconPixels.exact(bitmap, pixels: pixels))
-                .resizable()
-                // Albor (owner, 22 Dec 2026): a black glyph can't be seen on a dark space, so there it is drawn light.
-                .renderingMode(colorScheme == .dark && AlborFaviconPixels.isDarkGlyph(bitmap) ? .template : .original)
-                .interpolation(.high)
-                .foregroundStyle(Color.white.opacity(0.85))
-                .scaledToFit()
-                .frame(width: geo.size.width, height: geo.size.height)
+            let side = min(geo.size.width, geo.size.height)
+            switch treatment {
+            case .asIs:
+                icon(side: side).frame(width: geo.size.width, height: geo.size.height)
+            case .flip(let light):
+                icon(side: side, mode: .template)
+                    .foregroundStyle((light ? Color.white : Color.black).opacity(0.85))
+                    .frame(width: geo.size.width, height: geo.size.height)
+            case .tile(let light):
+                icon(side: side * (1 - 2 * Self.tileMargin))
+                    .frame(width: side, height: side)
+                    .background(RoundedRectangle(cornerRadius: side * Self.tileCorner, style: .continuous)
+                        .fill(Color(white: light ? 0.92 : 0.2)))
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func icon(side: CGFloat, mode: Image.TemplateRenderingMode = .original) -> some View {
+        Image(platformImage: AlborFaviconPixels.exact(bitmap, pixels: Int((side * (scale ?? environment.displayScale)).rounded())))
+            .resizable()
+            .renderingMode(mode)
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: side, height: side)
+    }
+
+    private var treatment: AlborFaviconLegibility.Treatment {
+        guard let measured = AlborFaviconLegibility.of(bitmap) else { return .asIs }
+        let ground = (environment.alborFaviconBackdrop ?? NookDesign.Surface.chrome(tint: environment.alborSpaceTint))
+            .resolve(in: environment)
+        return measured.treatment(on: .init(red: Double(ground.red), green: Double(ground.green), blue: Double(ground.blue)))
     }
 }
 

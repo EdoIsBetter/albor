@@ -3,6 +3,7 @@ import SwiftUI
 import NookDesign
 import NookTabsCore
 import NookUI
+import NookWeb
 import AppKit
 import Combine
 import QuartzCore
@@ -91,6 +92,11 @@ final class NookDragPreviewWindow: NSWindow {
 private struct NookDragPreviewContent: View {
     @ObservedObject var manager: NookDragSessionManager
 
+    /// Albor: the dragged tab's icon as a bitmap, so it is drawn as its row draws it.
+    private var draggedFavicon: PlatformImage? {
+        manager.draggedItem.flatMap { URL(string: $0.urlString) }.flatMap { FaviconCache.shared.image(forPage: $0) }
+    }
+
     private var isTile: Bool {
         if case .favorites = manager.activeZone { return true }
         return false
@@ -105,7 +111,12 @@ private struct NookDragPreviewContent: View {
                 SpaceChromeBackground(theme: manager.draggedTheme, accent: manager.draggedAccent, isActive: true, blursBehind: false)
                 Color.clear.nookTabSurface(selected: true)
                 HStack(spacing: NookDesign.Spacing.md) {
-                    if let icon = manager.draggedIcon {
+                    if let bitmap = draggedFavicon {
+                        AlborSharpFavicon(bitmap: bitmap)
+                            .environment(\.alborFaviconBackdrop, NookDesign.Surface.chrome(tint: manager.draggedAccent))
+                            .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
+                            .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))
+                    } else if let icon = manager.draggedIcon {
                         icon.resizable().scaledToFit()
                             .frame(width: NookDesign.Size.favicon, height: NookDesign.Size.favicon)
                             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.xs))

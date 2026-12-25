@@ -22,11 +22,18 @@ struct TabSuggestionItem: View {
         HStack(alignment: .center, spacing: 0) {
             HStack(spacing: 9) {
                 ZStack {
-                    tab.favicon
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 14, height: 14)
+                    Group {
+                        if let bitmap = tab.faviconBitmap {
+                            AlborSharpFavicon(bitmap: bitmap)
+                                .environment(\.alborFaviconBackdrop, isSelected ? .white : nil)
+                        } else {
+                            tab.favicon
+                                .resizable()
+                                .scaledToFit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 14, height: 14)
                 }
                 .frame(width: 24, height: 24)
                 .background(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(NookDesign.Surface.fill))

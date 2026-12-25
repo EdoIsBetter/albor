@@ -16,7 +16,7 @@ struct HistorySuggestionItem: View {
     var isSelected: Bool = false
     
     @State private var isHovered: Bool = false
-    @State private var resolvedFavicon: SwiftUI.Image? = nil
+    @State private var resolvedFavicon: NSImage? = nil
 
     // Color configuration
     private var colors: ColorConfig {
@@ -29,11 +29,18 @@ struct HistorySuggestionItem: View {
     var body: some View {
         HStack(alignment: .center, spacing: 9) {
             ZStack {
-                (resolvedFavicon ?? Image(systemName: "globe"))
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(colors.faviconColor)
-                    .frame(width: 14, height: 14)
+                Group {
+                    if let resolvedFavicon {
+                        AlborSharpFavicon(bitmap: resolvedFavicon)
+                            .environment(\.alborFaviconBackdrop, isSelected ? .white : nil)
+                    } else {
+                        Image(systemName: "globe")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(colors.faviconColor)
+                    }
+                }
+                .frame(width: 14, height: 14)
             }
             .frame(width: 24, height: 24)
             .background(colors.faviconBackground)
@@ -68,7 +75,7 @@ struct HistorySuggestionItem: View {
         .task(id: entry.url) {
             resolvedFavicon = nil
             let image = await fetchFavicon(for: entry.url)
-            if !Task.isCancelled { resolvedFavicon = image.map(SwiftUI.Image.init(nsImage:)) }
+            if !Task.isCancelled { resolvedFavicon = image }
         }
     }
 

@@ -55,39 +55,6 @@ public enum AlborFaviconPixels {
         return result
     }
 
-    /// Whether an icon is a near-black shape on nothing (a black glyph, no light or coloured part,
-    /// see-through around it), so it can't be seen on a dark space. A black tile with a light glyph
-    /// in it is not: that one reads as it is. Kept per image.
-    public static func isDarkGlyph(_ image: NSImage) -> Bool {
-        if let known = darkGlyphs.object(forKey: image) { return known.boolValue }
-        let answer = measureDarkGlyph(image)
-        darkGlyphs.setObject(NSNumber(value: answer), forKey: image)
-        return answer
-    }
-
-    nonisolated(unsafe) private static let darkGlyphs = NSMapTable<NSImage, NSNumber>.weakToStrongObjects()
-
-    private static func measureDarkGlyph(_ image: NSImage) -> Bool {
-        let side = 24
-        var rect = CGRect(origin: .zero, size: image.size)
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        guard let cg = image.cgImage(forProposedRect: &rect, context: nil, hints: nil),
-              let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-        context.interpolationQuality = .high
-        context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-        var solid = 0, dark = 0
-        for i in stride(from: 0, to: pixels.count, by: 4) where pixels[i + 3] > 127 {
-            solid += 1
-            let alpha = Double(pixels[i + 3])
-            // The brightest channel: a deep but coloured icon keeps its colour.
-            if Double(max(pixels[i], pixels[i + 1], pixels[i + 2])) / alpha < 0.27 { dark += 1 }
-        }
-        guard solid > 0, solid < side * side * 95 / 100 else { return false }
-        return Double(dark) / Double(solid) > 0.95
-    }
-
     // MARK: - Private
 
     private static let cache: NSCache<NSString, NSImage> = {

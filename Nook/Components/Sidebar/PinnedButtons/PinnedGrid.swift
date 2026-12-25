@@ -222,7 +222,9 @@ private struct PinnedTile: View {
             PinnedTabView(
                 tabName: tabs.title(for: item),
                 tabURL: url,
-                tabIcon: ItemFavicon(item: item, session: session),
+                // Albor: checked against the resting tile in every state, so no icon changes on a click.
+                tabIcon: ItemFavicon(item: item, session: session)
+                    .environment(\.alborFaviconBackdrop, tileColors.map { Color(.sRGB, red: $0.fill.r, green: $0.fill.g, blue: $0.fill.b) }),
                 isActive: tabs.selectedItemID(in: windowState) == item.id,
                 isUnloaded: session?.isUnloaded ?? true,
                 hasLeftPinnedURL: tabs.hasLeftHome(item.id),

@@ -27,6 +27,8 @@ private enum Metrics {
     /// At rest each logo lies this far over the one before; under the pointer they stand this far apart.
     static let together: CGFloat = -5
     static let apart: CGFloat = 4
+    /// They spring a little past their places and settle.
+    @MainActor static var spread: Animation { moves ? .timingCurve(0.3, 1.3, 0.4, 1, duration: 0.32) : NookDesign.Motion.panel }
     static let dot: CGFloat = 16
     static let dotStep: CGFloat = 24
     /// Puts the last dot where the button's was.
@@ -112,7 +114,7 @@ struct AlborSplitName: View {
             .padding(.trailing, -NookDesign.Spacing.xs)   // as far from the end as from the top
         }
         .buttonStyle(AlborSplitPillStyle(on: open, color: color))
-        .onHoverTracking { inside in withAnimation(NookDesign.Motion.panel) { hovering = inside } }
+        .onHoverTracking { inside in withAnimation(Metrics.spread) { hovering = inside } }
         .overlay { AlborPillWave(progress: wave, color: color?.text ?? .primary).allowsHitTesting(false).accessibilityHidden(true) }
         .fixedSize(horizontal: false, vertical: true)
         .animation(Metrics.moves ? .spring(response: 0.42, dampingFraction: 0.8) : .easeOut(duration: 0.12), value: split.itemIDs)
@@ -131,7 +133,7 @@ struct AlborSplitName: View {
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: AlborSplitHeader.probe)) { note in
-            if note.object as? String == "hover" { withAnimation(NookDesign.Motion.panel) { hovering.toggle() } }
+            if note.object as? String == "hover" { withAnimation(Metrics.spread) { hovering.toggle() } }
         }
         #endif
     }

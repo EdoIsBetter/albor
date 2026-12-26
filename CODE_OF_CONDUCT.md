@@ -2,9 +2,9 @@
 
 ## Our Commitment
 
-We are committed to providing a welcoming and inclusive environment for all contributors to Nook, regardless of experience level, background, or identity.
+We are committed to providing a welcoming and inclusive environment for all contributors to Albor, regardless of experience level, background, or identity.
 
-Nook is built by volunteers who contribute their time and expertise out of passion for creating great software. We appreciate everyone who takes time to contribute to making Nook better.
+Albor is free, open-source software. We appreciate everyone who takes time to contribute to making Albor better.
 
 ## Expected Behavior
 
@@ -27,23 +27,22 @@ Nook is built by volunteers who contribute their time and expertise out of passi
 
 This Code of Conduct applies to all project spaces, including:
 - GitHub repository (issues, PRs, discussions)
-- Discord community
-- Any other official Nook communication channels
+- Any other official Albor communication channels
 
 ## Enforcement
 
 Project maintainers are responsible for clarifying standards and will take appropriate action in response to violations. This may include:
 - Warning the individual
-- Temporary or permanent ban from project spaces (GitHub, Discord, etc.)
-- Reporting to appropriate platforms (GitHub, Discord, etc.)
+- Temporary or permanent ban from project spaces
+- Reporting to appropriate platforms, such as GitHub
 
 ## Reporting
 
 If you experience or witness unacceptable behavior, please report it by:
 - Opening a GitHub issue (for public matters)
-- Contacting maintainers directly on Discord
+- Using GitHub's **Report content** or **Report abuse** option, which goes privately to GitHub
 
-All reports will be handled confidentially and reviewed promptly.
+GitHub issues are public, so please leave out private details.
 
 ## Attribution
 
@@ -51,4 +50,4 @@ This Code of Conduct is adapted from the [Contributor Covenant](https://www.cont
 
 ---
 
-By participating in the Nook community, you agree to abide by this Code of Conduct.
+By participating in the Albor community, you agree to abide by this Code of Conduct.

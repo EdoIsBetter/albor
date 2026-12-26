@@ -49,6 +49,7 @@ struct AlborMicButton: View {
                 else if here, ramble.phase == .tidying { TidyingDots().transition(.opacity) }
 
                 micButton(ramble: ramble, listening: listening)
+                .alborSpot("mic")
                 .focusable(false)
                 .disabled(ramble.phase == .preparing || ramble.phase == .tidying)
                 .alborHelp(listening ? "Stop and type what you said" : "Ramble: talk instead of typing")

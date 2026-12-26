@@ -14,6 +14,48 @@ import NookSettings
 import NookUI
 import NookWeb
 
+/// How a page was, over it while it is laid out at another width.
+@MainActor
+final class SplitStill {
+    private weak var veil: CALayer?
+    private let edge = CALayer()
+
+    /// `size` is the picture's, from the top; it fades `after` a moment for the page to be ready under it.
+    func show(_ still: CGImage, in layer: CALayer, size: CGSize, height: CGFloat, width: CGFloat, after: Double) {
+        veil?.removeFromSuperlayer()
+        let veil = CALayer()
+        veil.contents = still
+        veil.contentsGravity = .resize
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        veil.frame = CGRect(origin: CGPoint(x: 0, y: height - size.height), size: size)
+        veil.zPosition = 1
+        layer.addSublayer(veil)
+        // Past the page while the edge is on its way, its last column goes on, whatever colours it has.
+        edge.contents = still
+        edge.contentsGravity = .resize
+        edge.contentsRect = CGRect(x: 1 - 1 / CGFloat(still.width), y: 0, width: 1 / CGFloat(still.width), height: 1)
+        edge.frame = CGRect(x: 0, y: 0, width: max(size.width, width), height: height)
+        edge.zPosition = -1
+        extend(in: layer)
+        veil.opacity = 0
+        CATransaction.setCompletionBlock { [weak veil] in veil?.removeFromSuperlayer() }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.beginTime = CACurrentMediaTime() + after
+        fade.duration = 0.18
+        fade.fillMode = .backwards
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        veil.add(fade, forKey: "opacity")
+        CATransaction.commit()
+        self.veil = veil
+    }
+
+    func extend(in layer: CALayer) { if edge.contents != nil, edge.superlayer == nil { layer.addSublayer(edge) } }
+    func rest() { if edge.superlayer != nil { edge.removeFromSuperlayer() } }
+}
+
 final class SplitPaneView: NSView {
     // A CGColor is frozen at creation; re-resolve it when light/dark changes.
     override func viewDidChangeEffectiveAppearance() {
@@ -102,45 +144,16 @@ final class SplitPaneView: NSView {
         let isEntering = old.width < 2
         if !isNew || isEntering, window != nil, let still = still() {
             let size = isEntering ? CGSize(width: width, height: width * CGFloat(still.height) / CGFloat(max(1, still.width))) : old
-            veil?.removeFromSuperlayer()
-            let veil = CALayer()
-            veil.contents = still
-            veil.contentsGravity = .resize
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            veil.frame = CGRect(origin: CGPoint(x: 0, y: isEntering ? bounds.height - size.height : 0), size: size)
-            veil.zPosition = 1
-            layer?.addSublayer(veil)
-            // Past the page while the edge is on its way, its last column goes on, whatever colours it has.
-            edge.contents = still
-            edge.contentsGravity = .resize
-            edge.contentsRect = CGRect(x: 1 - 1 / CGFloat(still.width), y: 0, width: 1 / CGFloat(still.width), height: 1)
-            edge.frame = CGRect(x: 0, y: 0, width: max(size.width, width), height: bounds.height)
-            edge.zPosition = -1
-            if edge.superlayer == nil { layer?.addSublayer(edge) }
-            veil.opacity = 0
-            CATransaction.setCompletionBlock { [weak veil] in veil?.removeFromSuperlayer() }
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = 1
-            fade.toValue = 0
-            // A moment for the page to be ready under it.
-            fade.beginTime = CACurrentMediaTime() + (isEntering ? 0.2 : 0.05)
-            fade.duration = 0.18
-            fade.fillMode = .backwards
-            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            veil.add(fade, forKey: "opacity")
-            CATransaction.commit()
-            self.veil = veil
-        } else if !isNew, edge.contents != nil, edge.superlayer == nil {
-            layer?.addSublayer(edge)
+            if let layer { picture.show(still, in: layer, size: size, height: bounds.height, width: width, after: isEntering ? 0.2 : 0.05) }
+        } else if !isNew, let layer {
+            picture.extend(in: layer)
         }
         content.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
     }
-    private weak var veil: CALayer?
-    private let edge = CALayer()
+    private let picture = SplitStill()
 
     /// It has arrived: nothing is past the page any more.
-    func rest() { if edge.superlayer != nil { edge.removeFromSuperlayer() } }
+    func rest() { picture.rest() }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)

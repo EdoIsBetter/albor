@@ -26,45 +26,18 @@ struct ExtensionsStage: View {
     }
 
     var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 8) {
-                Text("Bring your extensions")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white)
-                Text(ExtensionChoiceList.subtitle(for: choices))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-
-            ExtensionChoiceList(choices: choices, selection: $selection, preview: preview)
-                .padding(20)
-                .frame(width: 400)
-                .background(.white.opacity(0.1))
-                .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
-
-            HStack(spacing: 12) {
-                Button {
-                    onDone(selection.chosen(from: choices))
-                } label: {
-                    Text(selection.installTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 24)
-                        .background(.white)
-                        .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
+        // Albor: the first screens' look (AlborFirstLook).
+        AlborFirstPage(title: "Bring your extensions.", line: ExtensionChoiceList.subtitle(for: choices)) {
+            VStack(spacing: 24) {
+                ExtensionChoiceList(choices: choices, selection: $selection, preview: preview)
+                    .padding(20)
+                    .frame(width: 440)
+                    .background(.white.opacity(0.6), in: NookDesign.Radius.shape(NookDesign.Radius.xxl))
+                HStack(spacing: 8) {
+                    Button(selection.installTitle) { onDone(selection.chosen(from: choices)) }
+                        .buttonStyle(AlborFirstButtonStyle()).keyboardShortcut(.defaultAction)
+                    Button("Skip") { onDone([]) }.buttonStyle(AlborFirstButtonStyle(main: false))
                 }
-                .buttonStyle(ScaleButtonStyle())
-
-                Button {
-                    onDone([])
-                } label: {
-                    Text("Skip")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .padding(12)
-                }
-                .buttonStyle(.plain)
             }
         }
     }

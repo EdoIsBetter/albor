@@ -74,6 +74,18 @@ enum AlborRowProbe {
             case "back": browser.splitManager.restore(item.id, in: window)
             default: browser.splitManager.move(item.id, to: Int(parts[2]) ?? 0, in: window)
             }
+        case "row-over", "row-let":     // row-over:<name>:<0…1 across the page>, a tab held there; row-let drops it
+            guard let item = find(parts[1]), let area = subview(SplitDropCaptureView.self, in: window), let part = Double(parts[2]) else { log = ["no tab or no page"]; return write() }
+            let x = area.bounds.width * part, splits = browser.splitManager
+            let joins = splits.canJoin(item.id, in: window.id)
+            log = ["area \(area.convert(area.bounds, to: nil)) joins \(joins)"]
+            if joins, parts[0] == "row-over" { splits.keepRoom(for: item.id, at: x, of: area.bounds.width, inset: area.inset, in: window.id) }
+            if joins, parts[0] == "row-let" {
+                let at = area.convert(NSPoint(x: x, y: area.bounds.midY), to: nil)
+                splits.fillRoom(with: item.id, at: x, of: area.bounds.width, from: CGPoint(x: at.x, y: (window.window?.contentView?.bounds.height ?? 0) - at.y), in: window.id)
+            }
+            write()
+        case "row-away": browser.splitManager.closeRoom(in: window.id)
         case "row-drag":        // row-drag:<name>:<from x>:<to x>, in the row
             guard let item = find(parts[1]), let zone = zone(in: window), let coordinator = zone.coordinator,
                   let from = Double(parts[2]), let to = Double(parts[3]) else { return }

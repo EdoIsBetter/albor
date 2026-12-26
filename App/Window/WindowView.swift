@@ -35,7 +35,9 @@ struct WindowView: View {
     /// Albor: Settings › Appearance › Tabs (down the side, or across the top) and the favorites bar.
     @AppStorage(AlborTabLayout.key) private var tabLayout = AlborTabLayout.sidebar.rawValue
     @AppStorage(AlborTabLayout.favoritesBarKey) private var showFavoritesBar = true
-    private var topTabs: Bool { tabLayout == AlborTabLayout.top.rawValue && !pageFS }
+    private var topTabs: Bool { (tabsMoveTo ?? (tabLayout == AlborTabLayout.top.rawValue)) && !pageFS }
+    /// Where the tabs are while they change over (`AlborTabLayout.move`), in one motion.
+    private var tabsMoveTo: Bool? { AlborWindowUI.of(windowState.id).tabsOnTopNow }
     /// Albor (top-tabs plan): ⌘S hides the row of tabs, and the window's top edge brings it out as a
     /// card. Only in the window in front: every window's hover manager follows that one.
     private var rowHidden: Bool { AlborWindowUI.of(windowState.id).rowHidden }
@@ -252,9 +254,9 @@ struct WindowView: View {
                             do { let d = try Data(contentsOf: url); lines.append("\(name): read \(d.count) bytes") }
                             catch { lines.append("\(name): \((error as NSError).domain) \((error as NSError).code) \(((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code ?? 0)") }
                         }
-                        let profiles = AlborChromeImport.profiles()
+                        let profiles = AlborChromium.profiles(root)
                         lines.append("profiles: " + profiles.map { "\($0.directory)=\($0.name)" }.joined(separator: ", "))
-                        for profile in profiles { lines.append("\(profile.directory) bookmarks: \(AlborChromeImport.bookmarks(profile).count)") }
+                        for profile in profiles { lines.append("\(profile.directory) bookmarks: \(AlborChromium.bookmarks(profile, root: root).count)") }
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? lines.joined(separator: "\n").write(toFile: dir + "/chrome-probe.txt", atomically: true, encoding: .utf8)
                     case let word? where word.hasPrefix("pref:"):
@@ -319,6 +321,15 @@ struct WindowView: View {
                            let web = browserManager.webViewCoordinator?.getWebView(for: session.itemID, in: windowState.id) {
                             web.window?.makeFirstResponder(web)
                         }
+                    case let word? where word.hasPrefix("type:"):
+                        // Types into whatever has the window's focus, as from the keyboard (test).
+                        for letter in word.dropFirst(5) {
+                            if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                        windowNumber: windowState.window?.windowNumber ?? 0, context: nil, characters: String(letter),
+                                                        charactersIgnoringModifiers: String(letter), isARepeat: false, keyCode: 0) {
+                                windowState.window?.sendEvent(e)
+                            }
+                        }
                     case let word? where word.hasPrefix("key:"):
                         // Posts a real key press with ⌘ (key:z) or ⇧⌘ (key:Z) into the window's event queue.
                         let key = String(word.dropFirst(4))
@@ -336,12 +347,27 @@ struct WindowView: View {
                         let r = windowState.window?.firstResponder
                         let text = "\(r.map { String(describing: type(of: $0)) } ?? "nil") key=\(windowState.window?.isKeyWindow ?? false)"
                         try? text.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/albor/build/first-responder.txt"), atomically: true, encoding: .utf8)
-                    case "safari-import":
+                    case let word? where word.hasPrefix("import:"):
+                        // import:<browser>: everything it holds, as the import window brings it (test).
                         Task {
-                            let text = await browserManager.importSafariProfiles(AlborSafariImport.profiles(), bookmarks: true,
-                                                                                 history: true, tabs: true, openTabs: [])
-                            try? text.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/albor/build/safari-import.txt"), atomically: true, encoding: .utf8)
+                            guard let source = AlborFirstSource(rawValue: String(word.dropFirst(7))) else { return }
+                            let move = AlborMove()
+                            await move.look(at: source, for: browserManager)
+                            _ = await move.bring(into: browserManager)
+                            let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                            var text = move.summary
+                            if ProcessInfo.processInfo.environment["ALBOR_TEST_KEY"] != nil {   // which space each cookie is in
+                                await move.bringSignIns(into: browserManager)
+                                text += "\n\(move.passwordLine ?? "")"
+                                for space in tabs.orderedSpaces {
+                                    let all = await tabs.profile(forSpace: space.id)?.dataStore.httpCookieStore.allCookies() ?? []
+                                    text += "\n\(space.name): " + all.map { $0.domain + " " + $0.name }.sorted().joined(separator: ", ")
+                                }
+                            }
+                            try? text.write(toFile: dir + "/import.txt", atomically: true, encoding: .utf8)
                         }
+                    case "import-window":
+                        browserManager.dialogManager.showDialog(BrowserImportDialog(onCancel: { browserManager.dialogManager.closeDialog() }))
                     case let word? where word.hasPrefix("palette-text:"):
                         windowState.commandPalette?.openFromAddressField(nil, prefill: String(word.dropFirst(13)))
                     case "ai-chat": browserManager.toggleAISidebar(for: windowState)
@@ -580,6 +606,11 @@ struct WindowView: View {
                               + "\n" + lines.joined(separator: "\n")).write(toFile: dir + "/tabs.txt", atomically: true, encoding: .utf8)
                     case "new-space": windowState.spaceDraftTheme = .randomPreset()
                     case "new-space-close": windowState.spaceDraftTheme = nil
+                    case let word? where word.hasPrefix("ai-cursor:"):   // Albor: the AI's cursor on the open page (test)
+                        if let page = tabs.selectedSession(in: windowState)?.activeWebView { AlborAICursor.debug(word, on: page) }
+                    case let word? where word.hasPrefix("size:"):   // Albor: size:900x600, for small-window pictures (test)
+                        let sides = word.dropFirst(5).split(separator: "x").compactMap { Double($0) }
+                        if sides.count == 2 { windowState.window?.setContentSize(NSSize(width: sides[0], height: sides[1])) }
                     case let word? where word.hasPrefix("appearance:"):
                         // appearance:<system|light|dark>, as picking it in Settings does.
                         if let mode = AppearanceMode(rawValue: String(word.dropFirst(11))) { nookSettings.appearanceMode = mode }
@@ -724,6 +755,8 @@ struct WindowView: View {
                     .frame(width: WindowResizeGrip.size, height: WindowResizeGrip.size)
             }
         }
+        // Albor: the first-use lessons and the first days' tips.
+        .overlay { AlborCoachLayer() }
         // Albor brand v2: the space's colour, for soft controls and the main action everywhere below.
         .environment(\.alborSpaceTint, alborSpaceTint)
         .environment(\.alborSpaceAccent, alborSpaceAccent)
@@ -967,7 +1000,7 @@ struct WindowView: View {
             if rowShown {
                 topTabsRow(inCard: false)
                     .padding(.horizontal, NookDesign.Chrome.pageInset)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(tabsMoveTo == nil ? .move(edge: .top).combined(with: .opacity) : AlborTabLayout.changeOver(.top))
                     .zIndex(3001)
             }
 
@@ -977,22 +1010,22 @@ struct WindowView: View {
                 } else if aiAppearsOnTrailingEdge {
                     SpacesSidebar()
                         .zIndex(10)
-                    WebContent()
+                    WebContent().alborSpot("page")
                     // Side by side, or one over the other where the window has no room for both.
                     let panels = AlborPanelLayout.of(windowState.id).stacks(settings: nookSettings)
                         ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
                     panels {
                         AlborSideColumn()
                         if aiVisible {
-                            AISidebar()
+                            AISidebar().alborSpot("ai")
                         }
                     }
                     .zIndex(11)
                 } else {
                     if aiVisible {
-                        AISidebar(top: topTabs ? 0 : AlborLayout.lightsBand)   // the window buttons are above it
+                        AISidebar(top: topTabs ? 0 : AlborLayout.lightsBand).alborSpot("ai")   // the window buttons are above it
                     }
-                    WebContent()
+                    WebContent().alborSpot("page")
                     AlborSideColumn()
                     SpacesSidebar()
                         .zIndex(10)
@@ -1006,6 +1039,7 @@ struct WindowView: View {
             .overlay(alignment: .trailing) {
                 if !windowState.isIncognito && !pageFS {
                     AlborEdgeChip()
+                        .alborSpot("chip")
                         .environmentObject(browserManager)
                         .environment(windowState)
                         .padding(.trailing, bordered ? NookDesign.Chrome.pageInset : 0)
@@ -1092,6 +1126,7 @@ struct WindowView: View {
     private func SpacesSidebar() -> some View {
         if windowState.isSidebarVisible && !topTabs {
             SpacesSideBarView()
+                .alborSpot("sidebar")
                 .environment(\.nookBaseColorScheme, systemColorScheme)
                 // Albor: icons only when the sidebar is the narrow strip.
                 .environment(\.alborCompactSidebar, windowState.sidebarWidth <= SidebarWidth.compact)
@@ -1116,6 +1151,8 @@ struct WindowView: View {
                 .environment(windowState)
                 .environment(commandPalette)
                 .environmentObject(browserManager.gradientColorManager)
+                .transition(tabsMoveTo == nil ? .opacity
+                            : AlborTabLayout.changeOver(nookSettings.sidebarPosition == .left ? .leading : .trailing))
         }
     }
 
@@ -1138,6 +1175,8 @@ struct WindowView: View {
         // Albor: in split view each page is a card with its own toolbar (AlborSplitView).
         let split = pageFS ? nil : windowState.shownSplit
         let splitInset = AlborSplitMetrics.inset(split, in: windowState.id, settings: nookSettings)
+        // Albor: the page's card, less the place kept free for a tab dragged over it (AlborSplitRoom).
+        let card = AlborRoomedCard(AlborSplitFlight.of(windowState.id).room, radius: cornerRadius)
 
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
@@ -1157,23 +1196,28 @@ struct WindowView: View {
                                        radius: cornerRadius, topInset: gapAbove ? 0 : AlborLayout.toolbarTop)
                                 .environmentObject(browserManager)
                                 .environment(windowState)
+                                .alborSplitRoom(windowState.id)
                                 .zIndex(2500)
                         }
                         PageCard(cornerRadius: cornerRadius - splitInset, hasTopBar: true, underToolbar: true)
+                            .alborSplitRoom(windowState.id)
                             .padding([.horizontal, .bottom], splitInset)
                     }
                     .modifier(SplitCardEdges(split: split))
-                    .nookWebPageShadow(in: NookDesign.Radius.shape(cornerRadius), enabled: bordered && split == nil)
+                    .nookWebPageShadow(in: card, enabled: bordered && split == nil)
+                    .modifier(SplitTabDrops(split: split, enabled: !pageFS && !(showsNewTab && AlborWelcome.shared.isActive)))
                 } else {
                     VStack(spacing: 0) {
                         if let split { SplitTop(split, topInset: gapAbove ? 0 : AlborLayout.toolbarTop) }
                         PageCard(cornerRadius: cornerRadius - splitInset, hasTopBar: hasTopBar, underToolbar: split != nil)
+                            .alborSplitRoom(windowState.id)
                             .padding([.horizontal, .bottom], splitInset)
                     }
                         .modifier(SplitCardEdges(split: split))
                         // The loading indicator sits in the window's top inset, outside the frame
                         // whose edges cast the shadow.
-                        .nookWebPageShadow(in: NookDesign.Radius.shape(cornerRadius), enabled: bordered && split == nil)
+                        .nookWebPageShadow(in: card, enabled: bordered && split == nil)
+                        .modifier(SplitTabDrops(split: split, enabled: !pageFS && !(showsNewTab && AlborWelcome.shared.isActive)))
                 }
             }
 
@@ -1211,6 +1255,7 @@ struct WindowView: View {
             .environment(windowState)
             .zIndex(2500)
         AlborSplitToolbars(split: split, showsBookmarks: showsBookmarksBar(topTabs: false), covered: rowCardOut)
+            .alborSplitRoom(windowState.id)
             .padding(.horizontal, AlborSplitMetrics.inset(split, in: windowState.id, settings: nookSettings))
             .environmentObject(browserManager)
             .environment(windowState)
@@ -1249,12 +1294,27 @@ struct WindowView: View {
             // Albor: the new tab page fills the card (plan §5c): with no tab, or after New Tab / ⌘T.
             .overlay {
                 if split == nil, showsNewTab, !windowState.isHistoryPageVisible {
-                    AlborNewTabPage()
+                    // Albor: the welcome takes its place until finished or skipped.
+                    Group {
+                        #if DEBUG
+                        if AlborWelcome.shared.isActive { AlborWelcomePage() } else { AlborNewTabPage() }
+                        #else
+                        if AlborWelcome.shared.isActive { AlborWelcomePage() } else { AlborNewTabPage() }
+                        #endif
+                    }
                         .environmentObject(browserManager)
                         .environment(windowState)
                         .clipShape(pageShape)
                 }
             }
+            .alborWelcomeCommands()   // Albor: DEBUG only
+            #if DEBUG
+            .overlay {
+                if split == nil, AlborCoachGalleryPage.isList(browserManager.tabs.selectedSession(in: windowState)?.url) {
+                    AlborCoachGalleryPage().environment(windowState).clipShape(pageShape)
+                }
+            }
+            #endif
             // Albor: an artifact, in a web view of its own over its tab's blank page.
             .overlay {
                 if split == nil, let session = browserManager.tabs.selectedSession(in: windowState),
@@ -1376,7 +1436,7 @@ private struct SplitCardEdges: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { if let split { AlborSplitCards(split: split).padding(.top, top).padding([.horizontal, .bottom], inset) } }
+            .background { if let split { AlborSplitCards(split: split).alborSplitRoom(windowState.id).padding(.top, top).padding([.horizontal, .bottom], inset) } }
             .background { if let split { AlborSplitTint(split: split) } }
             .overlayPreferenceValue(AlborSplitThumbnailAnchors.self) { thumbnails in
                 if let split { AlborSplitFlights(split: split, top: top, inset: inset, thumbnails: thumbnails) }
@@ -1388,11 +1448,29 @@ private struct SplitCardEdges: ViewModifier {
 
     private var inset: CGFloat { AlborSplitMetrics.inset(split, in: windowState.id, settings: nookSettings) }
 
-    /// The cards start under the row.
-    private var top: CGFloat {
-        let gap = AlborLayout.pageIsCard(in: windowState.id, settings: nookSettings)
-            || (AlborTabLayout.isTop && !AlborWindowUI.of(windowState.id).rowHidden) ? 0 : AlborLayout.toolbarTop
-        return TopBarMetrics.height + gap + AlborSplitMetrics.headerFoot
+    private var top: CGFloat { splitCardsTop(in: windowState.id, settings: nookSettings) }
+}
+
+/// The cards start under the row.
+@MainActor private func splitCardsTop(in window: UUID, settings: NookSettingsService) -> CGFloat {
+    let gap = AlborLayout.pageIsCard(in: window, settings: settings)
+        || (AlborTabLayout.isTop && !AlborWindowUI.of(window).rowHidden) ? 0 : AlborLayout.toolbarTop
+    return TopBarMetrics.height + gap + AlborSplitMetrics.headerFoot
+}
+
+/// Albor: a tab dragged over the page joins it in split view.
+private struct SplitTabDrops: ViewModifier {
+    let split: SplitRecord?
+    let enabled: Bool
+    @EnvironmentObject private var browserManager: BrowserManager
+    @Environment(BrowserWindowState.self) private var windowState
+    @Environment(\.nookSettings) private var nookSettings
+
+    func body(content: Content) -> some View {
+        content.alborTakesTabs(browser: browserManager, window: windowState,
+                               top: split == nil ? 0 : splitCardsTop(in: windowState.id, settings: nookSettings),
+                               inset: AlborSplitMetrics.inset(split, in: windowState.id, settings: nookSettings),
+                               radius: AlborSplitMetrics.radius(split, in: windowState.id, settings: nookSettings), enabled: enabled)
     }
 }
 

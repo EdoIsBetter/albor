@@ -275,7 +275,7 @@ struct AlborLectureCard: View {
                     Button { paused ? lectures.resume() : lectures.pause() } label: { AlborPlayPause(playing: !paused) }
                         .buttonStyle(AlborPlayPauseStyle(filled: false))
                         .accessibilityLabel(paused ? "Continue" : "Pause")
-                    Button("Stop") { lectures.stop() }.buttonStyle(.yab(.secondary, .regular, capsule: true))
+                    Button("Stop") { lectures.stop() }.buttonStyle(.yab(.secondary, .regular, capsule: true)).alborSpot("lecture-stop")
                 }
             }
             .frame(height: 28)

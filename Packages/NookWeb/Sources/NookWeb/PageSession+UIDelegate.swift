@@ -44,7 +44,17 @@ extension PageSession {
             if LookupStore.record(for: lookup, in: support)?.searchURL == url { return false }
             return url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https"
         }
-        guard controller?.isSynced(itemID) == true, let from = self.url.host, let to = Self.destinationHost(of: url)
+        return AlborPrefs.pinsPeek && leavesPinnedSite(url)
+    }
+
+    /// What opens in a new tab when pins don't peek. Only http(s): `openInNewTab` takes nothing else.
+    func isWebLinkOutOfPin(_ url: URL) -> Bool {
+        !AlborPrefs.pinsPeek && ["http", "https"].contains(url.scheme?.lowercased() ?? "") && leavesPinnedSite(url)
+    }
+
+    /// A favorite or pinned tab, and a link to another site: the tab keeps its page.
+    func leavesPinnedSite(_ url: URL) -> Bool {
+        guard !isAgentPage, controller?.isSynced(itemID) == true, let from = self.url.host, let to = Self.destinationHost(of: url)
         else { return false }
         return !Self.isSameSite(from, to)
     }

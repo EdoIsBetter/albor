@@ -53,6 +53,7 @@ public enum AlborPrefs {
         public static let slideColumn = "albor.sidebar.slide"
         public static let tabsShowLetter = "albor.tabs.letter"      // a letter, not the site's icon
         public static let pinCounts = "albor.pins.counts"
+        public static let pinsPeek = "albor.pins.peek"              // a link to another site opens in Peek; off, in a new tab
         public static let bookmarksBarAbovePage = "albor.bookmarks.abovePage"
         public static let bookmarksIconsOnly = "albor.bookmarks.iconsOnly"
         public static let bookmarksNewTabsOnly = "albor.bookmarks.newTabsOnly"
@@ -100,6 +101,7 @@ public enum AlborPrefs {
         Key.slideColumn: true,
         Key.tabsShowLetter: false,
         Key.pinCounts: true,
+        Key.pinsPeek: true,
         Key.bookmarksBarAbovePage: false,
         Key.bookmarksIconsOnly: false,
         Key.bookmarksNewTabsOnly: true,   // the owner's pick (2026-12-19): the bar on new tabs only
@@ -128,6 +130,7 @@ public enum AlborPrefs {
     public static var highContrastTabTitles: Bool { d.bool(forKey: Key.highContrastTabTitles) }
     public static var showLoadingLine: Bool { d.bool(forKey: Key.showLoadingLine) }
     public static var askWhereToSave: Bool { d.bool(forKey: Key.askWhereToSave) }
+    public static var pinsPeek: Bool { d.bool(forKey: Key.pinsPeek) }
     public static var videoKeys: Bool { d.bool(forKey: Key.videoKeys) }
     /// A search engine's id for ⇧Return, or empty for "same as Return".
     public static var shiftReturnEngine: String { d.string(forKey: Key.shiftReturnEngine) ?? "" }

@@ -214,6 +214,7 @@ final class AlborLectures {
         waitsForTabs = false
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Writing down a \(lecture.thing)")
         tick()
+        AlborCoach.shared.used(lecture.source == .call ? .call : .lecture)   // Albor: first recording
         return true
     }
 

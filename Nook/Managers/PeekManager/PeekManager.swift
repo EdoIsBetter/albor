@@ -55,6 +55,7 @@ final class PeekManager {
         self.page = page
         windowId = window?.id
         openerID = source.itemID
+        if let window { AlborCoach.shared.used(.peek, in: window) }   // Albor: first Peek
     }
 
     /// Albor: false for a page there is nothing to preview of, or that another window shows.

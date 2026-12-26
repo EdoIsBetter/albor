@@ -37,6 +37,7 @@ struct SidebarBottomBar: View {
                 // The space dots sit on the bar's center line whatever the side clusters hold.
                 if !windowState.isIncognito && !compactSidebar && showSpaceIcons {   // Albor: no room on the icon strip
                     SpacesList()
+                        .alborSpot("space-row")
                         .frame(width: max(geo.size.width - 2 * reserve, 0))
                         .environmentObject(browserManager)
                         .environment(windowState)
@@ -56,7 +57,7 @@ struct SidebarBottomBar: View {
 
                     // Albor (owner, 15 Dec 2026, after Zigzag): the + is back, and Downloads sits left.
                     if !windowState.isIncognito {
-                        newSpaceButton
+                        newSpaceButton.alborSpot("new-space")
                     }
                 }
             }

@@ -67,8 +67,9 @@ struct AlborUpdatePromptOverlay: View {
     }
 
     private func claimIfNeeded() {
-        // Never over the first-run intro or onboarding, and only in the window in front.
-        guard waiting, isFront, settings.didFinishOnboarding, !windowState.isIncognito else { return }
+        // Never over the first-run intro, onboarding or the welcome, and only in the window in front.
+        guard waiting, isFront, settings.didFinishOnboarding, !windowState.isIncognito,
+              !AlborWelcome.shared.isActive else { return }
         prompt.claim(windowState.id)
     }
 }

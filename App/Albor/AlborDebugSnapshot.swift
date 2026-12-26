@@ -39,6 +39,7 @@ enum AlborDebugSnapshot {
         if let word = try? String(contentsOf: commandFile, encoding: .utf8) {
             try? FileManager.default.removeItem(at: commandFile)
             let word = word.trimmingCharacters(in: .whitespacesAndNewlines)
+            AlborDebugFilm.handle(word)
             NotificationCenter.default.post(name: .alborDebugCommand, object: word)
         }
         let request = dir.appendingPathComponent("request")

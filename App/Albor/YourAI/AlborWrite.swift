@@ -66,7 +66,6 @@ enum AlborWrite {
         let selectAll = AlborTypingRules.key("cmd+a")!
         let strokes = (replace ? [selectAll] : []) + keys + typed
 
-        let tabs = browserManager.tabs
         guard let item = state.selectedItemID, let webView = browserManager.getWebView(for: item, in: state.id),
               let url = webView.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
             return fail("There's no web page in the current tab to type in.")
@@ -129,7 +128,7 @@ enum AlborWrite {
                 spot = CGPoint(x: rect.midX / scale, y: rect.midY / scale)
             }
             if let spot {
-                await AlborAICursor.press(spot, on: webView, name: cursorName, accent: AlborAICursor.accent(state, tabs))
+                await AlborAICursor.press(spot, on: webView, name: cursorName)
             }
         }
 

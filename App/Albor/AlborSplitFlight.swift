@@ -64,6 +64,18 @@ final class AlborSplitFlight {
     /// The split as it was when the pane was picked up; the window's has the gap in it meanwhile.
     @ObservationIgnored private(set) var base: SplitRecord?
 
+    /// Kept free for a tab dragged over the page (AlborSplitRoom), and the fill shown there.
+    private(set) var room: AlborSplitRoom?
+    private(set) var place: AlborSplitRoom?
+    /// While the room opens or closes: the width a page on its own is going to.
+    private(set) var settled: CGFloat?
+    /// The side the dragged tab is at. The room follows once the pages' pictures are taken.
+    @ObservationIgnored var wanted: SplitViewManager.Side?
+    /// Let go there, and on its way in.
+    @ObservationIgnored var isFilling = false
+    @ObservationIgnored private var roomArea: CGFloat = 0
+    @ObservationIgnored private var roomTurn = 0
+
     /// Takes the preview away, once its picture lies under it.
     @ObservationIgnored var leavePreview: (() -> Void)?
     @ObservationIgnored private var isLifted = false
@@ -116,6 +128,35 @@ final class AlborSplitFlight {
     private static let lift = AlborSpring.Pace(response: 0.28, damping: 0.86)
     /// Reduce Motion fades in place of travel.
     static var travels: Bool { !NookDesign.Motion.isReduced && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    // MARK: Room
+
+    func openRoom(_ next: AlborSplitRoom, of width: CGFloat) {
+        roomArea = width
+        roomTurn += 1
+        settled = width - next.width
+        withAnimation(Self.makeRoom) { (room, place) = (next, next) }
+    }
+
+    func closeRoom() {
+        (wanted, isFilling) = (nil, false)
+        guard room != nil else { return }
+        settled = roomArea
+        withAnimation(Self.makeRoom) { (room, place) = (nil, nil) }
+        roomTurn += 1
+        let turn = roomTurn
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45 / Self.speed) { if self.roomTurn == turn { self.settled = nil } }
+    }
+
+    /// What takes its place is there: the fill fades under it.
+    func endRoom() {
+        (wanted, isFilling) = (nil, false)
+        guard room != nil else { return }
+        roomTurn += 1
+        room = nil
+        settled = nil
+        withAnimation(.easeOut(duration: 0.25)) { place = nil }
+    }
 
     // MARK: Moving
 

@@ -324,7 +324,7 @@ public final class AlborFolderSync {
         KeyName.fadeScrollBars, KeyName.liquidGlassTab, KeyName.liquidGlass, KeyName.showBackButton,
         KeyName.showForwardButton, KeyName.showReloadButton, KeyName.showSidebarButton,
         KeyName.showLibraryButton, KeyName.showSpaceIcons, KeyName.showNewSpaceButton,
-        KeyName.commandSIconsOnly, KeyName.slideColumn, KeyName.tabsShowLetter, KeyName.pinCounts,
+        KeyName.commandSIconsOnly, KeyName.slideColumn, KeyName.tabsShowLetter, KeyName.pinCounts, KeyName.pinsPeek,
         KeyName.bookmarksBarAbovePage, KeyName.bookmarksIconsOnly, KeyName.bookmarksNewTabsOnly,
         KeyName.reduceAnimations, KeyName.lowPowerSimple, "albor.favoritesBar", "albor.roomierTabs",
         "albor.bookmarks.barHidden"

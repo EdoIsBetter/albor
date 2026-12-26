@@ -34,8 +34,10 @@ class ImportManager: ObservableObject {
 
     /// Web Store extensions enabled in any Arc profile, described from the copy Arc keeps of each,
     /// or by their ID where Arc has no copy.
-    func arcExtensions() -> [ExtensionOffer] {
-        let userData = arcDirectory.appendingPathComponent("User Data")
+    func arcExtensions() -> [ExtensionOffer] { chromiumExtensions(in: arcDirectory.appendingPathComponent("User Data")) }
+
+    /// Albor: the same for any Chromium browser's data folder (Chrome's: AlborChromeImport.root).
+    func chromiumExtensions(in userData: URL) -> [ExtensionOffer] {
         let profiles = ((try? FileManager.default.contentsOfDirectory(atPath: userData.path)) ?? [])
             .filter { $0 == "Default" || $0.hasPrefix("Profile ") }.sorted()
             .map { userData.appendingPathComponent($0) }

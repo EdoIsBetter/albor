@@ -754,12 +754,13 @@ extension PageSession: WKNavigationDelegate {
         if navigationAction.navigationType == .linkActivated,
            navigationAction.targetFrame?.isMainFrame == true, !isDetached,
            let url = navigationAction.request.url, !OAuthDetector.isLikelyOAuthURL(url),
-           shouldRedirectToPeek(url: url)
+           case let peeks = shouldRedirectToPeek(url: url), peeks || isWebLinkOutOfPin(url)
         {
             decisionHandler(.cancel)
             RunLoop.current.perform { [weak self] in
                 guard let self else { return }
-                self.controller?.sessionDelegate?.presentPeek(url: url, from: self)
+                // Settings › Tabs can turn Peek off here; the link gets a tab then, and the pin still stays.
+                if peeks { self.controller?.sessionDelegate?.presentPeek(url: url, from: self) } else { self.openInNewTab(url, foreground: true) }
             }
             return
         }

@@ -18,13 +18,24 @@ class KeyboardShortcutManager {
     private let userDefaults = UserDefaults.standard
     private let shortcutsKey = "keyboard.shortcuts"
     private let shortcutsVersionKey = "keyboard.shortcuts.version"
-    private let currentVersion = 12 // Increment when adding new shortcuts; 12 (Albor) moved Pin/Unpin Tab to Cmd+Opt+D and added Bookmark Page (Cmd+D). Increment when adding new shortcuts; 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
+    private let currentVersion = 13 // Increment when adding new shortcuts; 13 (Albor) gave Cmd+Opt+arrows to tabs and Cmd+M back to Minimize, as in Chrome; 12 (Albor) moved Pin/Unpin Tab to Cmd+Opt+D and added Bookmark Page (Cmd+D); 11 added Pin/Unpin Tab (Cmd+D) and Stop Loading (Cmd+.); 10 added Go to Space 1-9 (Ctrl+1-9) and moved Next/Previous Space to Cmd+Opt+arrows
 
     /// Defaults that changed key: a user still on the old key gets the new one.
     private let movedDefaults: [(action: ShortcutAction, from: KeyCombination, version: Int)] = [
         (.nextSpace, KeyCombination(key: "]", modifiers: [.command, .control]), 10),
         (.previousSpace, KeyCombination(key: "[", modifiers: [.command, .control]), 10),
         (.togglePinTab, KeyCombination(key: "d", modifiers: [.command]), 12),   // Albor: ⌘D is Bookmark Page
+        // Albor (owner, 26 Dec 2026): Chrome's keys for everyone. Spaces keep swiping, their icons and ⌃1 to ⌃9.
+        (.nextSpace, KeyCombination(key: "right", modifiers: [.command, .option]), 13),
+        (.previousSpace, KeyCombination(key: "left", modifiers: [.command, .option]), 13),
+        (.muteUnmuteAudio, KeyCombination(key: "m", modifiers: [.command]), 13),
+    ]
+
+    /// Albor: Chrome's second pair of keys for the next and previous tab, beside ⌃Tab. An action has one key
+    /// of its own, so these stand apart; a key someone gives another action wins.
+    private static let chromeTabKeys: [String: ShortcutAction] = [
+        KeyCombination(key: "right", modifiers: [.command, .option]).lookupKey: .nextTab,
+        KeyCombination(key: "left", modifiers: [.command, .option]).lookupKey: .previousTab,
     ]
 
     /// Hash-based storage for O(1) lookup: ["cmd+t": KeyboardShortcut]
@@ -102,11 +113,12 @@ class KeyboardShortcutManager {
         for moved in movedDefaults where moved.version > savedVersion {
             guard let old = shortcutMap[moved.from.lookupKey], old.action == moved.action,
                   let new = KeyboardShortcut.defaultShortcuts.first(where: { $0.action == moved.action }),
-                  shortcutMap[new.keyCombination.lookupKey] == nil else { continue }
+                  shortcutMap[new.lookupKey] == nil else { continue }
             var updated = old
             updated.keyCombination = new.keyCombination
+            if new.keyCombination.key.isEmpty { updated.isEnabled = false }
             shortcutMap[old.keyCombination.lookupKey] = nil
-            shortcutMap[updated.keyCombination.lookupKey] = updated
+            shortcutMap[updated.lookupKey] = updated
         }
         saveShortcuts()
     }
@@ -273,7 +285,8 @@ class KeyboardShortcutManager {
         }
         
 
-        guard let shortcut = shortcutMap[keyCombination.lookupKey],
+        guard let shortcut = shortcutMap[keyCombination.lookupKey]
+                ?? Self.chromeTabKeys[keyCombination.lookupKey].flatMap({ self.shortcut(for: $0) }),
               shortcut.isEnabled else {
             return false
         }

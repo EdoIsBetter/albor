@@ -35,6 +35,45 @@ enum AlborTabLayout: String, CaseIterable {
     }
 
     static var isTop: Bool { UserDefaults.standard.string(forKey: key) == top.rawValue }
+
+    /// The window changes over in one motion (owner, 26 Dec 2026: two slides with a stop between looked clumsy):
+    /// the old tabs are gone at once, the page glides to its new shape, and the new tabs settle in as it lands.
+    private static let glide = Animation.spring(response: 0.42, dampingFraction: 1)
+    private static let glideTime: TimeInterval = 0.6    // the spring at rest
+
+    static func changeOver(_ edge: Edge) -> AnyTransition {
+        let away: CGSize = switch edge {
+        case .top: CGSize(width: 0, height: -10)
+        case .bottom: CGSize(width: 0, height: 10)
+        case .leading: CGSize(width: -14, height: 0)
+        case .trailing: CGSize(width: 14, height: 0)
+        }
+        return .asymmetric(
+            insertion: .offset(away).combined(with: .opacity).animation(.smooth(duration: 0.3).delay(0.14)),
+            removal: .opacity.animation(.easeOut(duration: 0.1)))
+    }
+
+    /// Changes this window's tabs to the top or the side. Neither place is left hidden.
+    @MainActor static func move(top: Bool, in window: BrowserWindowState) async {
+        let ui = AlborWindowUI.of(window.id)
+        guard ui.tabsOnTopNow == nil, top != isTop else { return }
+        let still = NookDesign.Motion.isReduced
+        if !still {
+            ui.tabsOnTopNow = !top      // held where they are while the setting changes
+            // In its own update: a leaving view keeps the transition it was last drawn with.
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        UserDefaults.standard.set((top ? AlborTabLayout.top : .sidebar).rawValue, forKey: key)
+        UserDefaults.standard.set(false, forKey: rowHiddenKey)
+        withAnimation(still ? nil : glide) {
+            ui.rowHidden = false
+            window.isSidebarVisible = true
+            if !still { ui.tabsOnTopNow = top }
+        }
+        guard !still else { return }
+        try? await Task.sleep(for: .seconds(glideTime))
+        ui.tabsOnTopNow = nil
+    }
 }
 
 enum AlborTopTabsMetrics {

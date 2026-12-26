@@ -89,6 +89,7 @@ struct PinnedGrid: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
+                    .alborSpot("favourites")
                     .animation(NookDesign.Motion.quick, value: isDragging)
                 }
             } else {

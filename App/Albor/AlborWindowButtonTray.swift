@@ -115,7 +115,7 @@ struct AlborWindowButtonTray: View {
                 // Dia: the glyph starts 20 after the last light, centred on the lights' line.
                 // The 28 pt button puts its 16 pt glyph 6 in from its edge.
                 Button(action: toggleSidebar) {
-                    Label { Text("Hide Sidebar") } icon: { AlborIcon(.sidebar) }
+                    Label { Text("Hide Sidebar") } icon: { AlborIcon(.sidebar).alborSpot("sidebar-button") }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyleAlbor())

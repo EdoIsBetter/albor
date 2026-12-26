@@ -96,7 +96,7 @@ struct NookCommands: Commands {
                 .keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(after: .appSettings) {
-            Button("Import from another Browser") {
+            Button("Import from another Browser…") {
                 browserManager.dialogManager.showDialog(
                     BrowserImportDialog(
                         onCancel: {

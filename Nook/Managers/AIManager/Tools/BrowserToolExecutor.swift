@@ -388,11 +388,10 @@ class BrowserToolExecutor {
         }
         do {
             // Albor: the cursor goes there first, and the click lands as it presses.
-            if let cursorName, let windowState, let browserManager,
+            if let cursorName,
                let spot = try await webView.evaluateJavaScript(script(.point, expected)) as? [String: Any],
                let x = spot["x"] as? Double, let y = spot["y"] as? Double {
-                await AlborAICursor.press(CGPoint(x: x, y: y), on: webView, name: cursorName,
-                                          accent: AlborAICursor.accent(windowState, browserManager.tabs))
+                await AlborAICursor.press(CGPoint(x: x, y: y), on: webView, name: cursorName)
             }
             // The person may have moved on while they were asked.
             if AlborSiteRules.site(webView.url) != AlborSiteRules.site(page) { return changed() }

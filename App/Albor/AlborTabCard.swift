@@ -120,7 +120,7 @@ extension View {
 struct AlborTabCardRow: ViewModifier {
     let item: Item
     func body(content: Content) -> some View {
-        if item.isFolder { content } else { content.alborTabCardSource(item.id, placement: .trailing) }
+        if item.isFolder { content } else { content.alborTabCardSource(item.id, placement: .trailing).alborTabSpot(item.id) }
     }
 }
 
@@ -163,29 +163,37 @@ struct AlborTabCardOverlay: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let anchor, let itemID = card.itemID, card.windowID == windowState.id {
-                let row = proxy[anchor]
-                let edge = NookDesign.Spacing.md
-                let width = AlborTabCardMetrics.width
-                AlborTabCardView(itemID: itemID)
-                    .frame(width: width)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onHoverTracking { card.cardHover($0) }
-                    .alignmentGuide(.top) { _ in 0 }
-                    // Trailing: past the sidebar's inset and the 6 pt gutter to the page card, then `gap` clear of it.
-                    .offset(
-                        x: card.placement == .trailing
-                            ? min(row.maxX + NookDesign.Spacing.sidebarInset + NookDesign.Spacing.sm + AlborTabCardMetrics.gap, proxy.size.width - width - edge)
-                            : min(max(edge, row.midX - width / 2), proxy.size.width - width - edge),
-                        y: card.placement == .trailing
-                            ? min(max(edge, row.minY - AlborTabCardMetrics.inset), proxy.size.height - 280)
-                            : row.maxY + AlborTabCardMetrics.gap
-                    )
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: card.placement == .trailing ? .leading : .top)))
-                    .id(itemID)
+            let itemID = card.windowID == windowState.id ? card.itemID : nil
+            let place = itemID == nil ? nil : anchor.map { proxy[$0] }
+            ZStack(alignment: .topLeading) {
+                if let row = place, let itemID {
+                    let edge = NookDesign.Spacing.md
+                    let width = AlborTabCardMetrics.width
+                    AlborTabCardView(itemID: itemID)
+                        .frame(width: width)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onHoverTracking { card.cardHover($0) }
+                        .alignmentGuide(.top) { _ in 0 }
+                        // Trailing: past the sidebar's inset and the 6 pt gutter to the page card, then `gap` clear of it.
+                        .offset(
+                            x: card.placement == .trailing
+                                ? min(row.maxX + NookDesign.Spacing.sidebarInset + NookDesign.Spacing.sm + AlborTabCardMetrics.gap, proxy.size.width - width - edge)
+                                : min(max(edge, row.midX - width / 2), proxy.size.width - width - edge),
+                            y: card.placement == .trailing
+                                ? min(max(edge, row.minY - AlborTabCardMetrics.inset), proxy.size.height - 280)
+                                : row.maxY + AlborTabCardMetrics.gap
+                        )
+                        // Out of the tab, a few points and gone in 0.12 s; it leaves by fading only (owner, 26 Dec 2026).
+                        // From tab to tab it is the same card, moving.
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .offset(x: card.placement == .trailing ? -6 : 0, y: card.placement == .below ? -6 : 0)),
+                            removal: .opacity))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // On the tab's place, not its id: the place comes a pass later, and the card used to pop in unanimated.
+            .animation(NookDesign.Motion.quick, value: place)
         }
-        .animation(NookDesign.Motion.quick, value: card.itemID)
     }
 }
 

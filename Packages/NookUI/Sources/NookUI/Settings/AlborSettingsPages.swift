@@ -332,6 +332,7 @@ public struct AlborTabsSections: View {
     @AppStorage(K.addressOnCurrentTab) private var addressOnTab = false
     @AppStorage(K.tabNumbers) private var tabNumbers = true
     @AppStorage(K.pinCounts) private var pinCounts = true
+    @AppStorage(K.pinsPeek) private var pinsPeek = true
     @AppStorage("albor.bookmarks.barHidden") private var barHidden = false
     @AppStorage(K.bookmarksNewTabsOnly) private var newTabsOnly = true
     @AppStorage(K.bookmarksIconsOnly) private var iconsOnly = false
@@ -380,11 +381,13 @@ public struct AlborTabsSections: View {
                             [(12, "12 hours"), (24, "24 hours"), (168, "7 days"), (720, "30 days"), (0, "Never")], selection: $settings.archiveAfter)
             AlborPrefPicker("Put unused tabs to sleep", detail: "A sleeping tab loads again when you open it",
                             [(TabManagementMode.powerSaving, "Sooner, saves battery"), (.standard, "Normally"),
-                             (.performance, "Later, keeps them ready")], selection: $settings.tabManagementMode)
+                             (.performance, "Later, keeps them ready"), (.never, "Never")], selection: $settings.tabManagementMode)
             AlborPrefButton("Put all other tabs to sleep", find: "unload inactive memory", "Sleep now") { tabs.unloadAllHidden() }
             AlborPrefToggle("Group tabs under the page that opened them", isOn: $settings.nestTabsFromLinks)
         }
         Section("Pins and bookmarks") {
+            AlborPrefToggle("Pinned tabs open links in Peek", detail: "Links to other sites, from favourites too. Off, they open in a new tab",
+                            find: "preview link small window", isOn: $pinsPeek)
             if !top {
                 AlborPrefToggle("Unread counts on favourites", isOn: $pinCounts)
                 AlborPrefToggle("Preview favourites when you point at them", detail: "For GitHub: your open pull requests",

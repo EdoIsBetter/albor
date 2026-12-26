@@ -126,6 +126,7 @@ struct NookApp: App {
         let toolExecutor = BrowserToolExecutor(browserManager: browserManager)
         toolExecutor.cursorName = "Albor AI"
         aiService.browserToolExecutor = toolExecutor
+        AlborAIBrand.shared.config = aiConfigService   // whose colour Albor AI's cursor wears
 
         // Start enabled MCP servers
         mcpManager.startEnabledServers(configs: aiConfigService.mcpServers)

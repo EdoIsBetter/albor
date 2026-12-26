@@ -1,165 +1,61 @@
 // Licensed under GPL-3.0. See LICENSE.
 import AppKit
-import WebKit
+import NookTabsCore
 
+/// Over the page and its toolbar: takes tabs dragged there for split view (AlborSplitRoom). It never
+/// moves as the page makes way, and passes every click through.
 final class SplitDropCaptureView: NSView {
     weak var browserManager: BrowserManager?
-    weak var splitManager: SplitViewManager?
     var windowId: UUID?
-    private var isDragActive: Bool = false
+    /// How far inside it the pages lie, in a coloured split.
+    var inset: CGFloat = 0
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        commonInit()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        commonInit()
-    }
-
-    private func commonInit() {
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.clear.cgColor
         // Tab drags only; page text drags must fall through to the web view
         registerForDraggedTypes([.nookTabItem])
-        // Transparent to normal mouse events; only DnD uses these callbacks
-        isHidden = false
     }
 
-    // Only intercept events during an active drag; otherwise pass through
-    override func hitTest(_ point: NSPoint) -> NSView? { 
-        // Return nil to pass through all mouse events when not dragging
-        // This allows right-clicks to reach the webview below for context menus
-        return isDragActive ? self : nil 
-    }
-    
-    // Override acceptsFirstResponder to prevent this view from intercepting events
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override var acceptsFirstResponder: Bool { false }
 
     // MARK: - Dragging
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        isDragActive = true
-        updatePreview(sender)
-        updateDragLocation(sender)
-        return .copy
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { update(sender) }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { update(sender) }
+
+    /// What the source allows inside Albor; nothing for a tab that can't join, such as the page itself.
+    private func update(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard let splits = browserManager?.splitManager, let window, let windowId, let id = item(sender),
+              splits.canJoin(id, in: windowId) else { return [] }
+        let x = convert(sender.draggingLocation, from: nil).x
+        splits.keepRoom(for: id, at: x, of: bounds.width, inset: inset, in: windowId)
+        return window.isVisible ? .move : []
     }
 
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        isDragActive = true
-        updateDragLocation(sender)
-        updatePreview(sender)
-        return .copy
-    }
+    override func draggingExited(_ sender: NSDraggingInfo?) { leave() }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) {
-        isDragActive = false
-        if let windowId {
-            splitManager?.updateDragLocation(nil, for: windowId)
-            splitManager?.endPreview(cancel: true, for: windowId)
-        }
-        // Signal UI to clear any drag-hiding state even on invalid drops
-        NotificationCenter.default.post(name: .tabDragDidEnd, object: nil)
-    }
+    // Every drag ends here, including rejected drops.
+    override func draggingEnded(_ sender: NSDraggingInfo) { leave() }
 
-    // Every drag ends here, including rejected drops; a stuck flag makes hitTest swallow page clicks.
-    override func draggingEnded(_ sender: NSDraggingInfo) {
-        isDragActive = false
+    private func leave() {
+        if let windowId { browserManager?.splitManager.closeRoom(in: windowId) }
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard let bm = browserManager, let sm = splitManager, let windowId else { return false }
-        let pb = sender.draggingPasteboard
-        guard let id = NookDragItem.fromPasteboard(pb)?.tabId else {
-            // Invalid payload; clear any lingering drag UI state
-            sm.updateDragLocation(nil, for: windowId)
-            sm.endPreview(cancel: false, for: windowId)
-            NotificationCenter.default.post(name: .tabDragDidEnd, object: nil)
+        guard let splits = browserManager?.splitManager, let windowId, let id = item(sender), splits.canJoin(id, in: windowId) else {
+            leave()
             return false
         }
-        guard bm.tabs.item(id) != nil else {
-            sm.updateDragLocation(nil, for: windowId)
-            sm.endPreview(cancel: false, for: windowId)
-            NotificationCenter.default.post(name: .tabDragDidEnd, object: nil)
-            return false
-        }
-        
-        let side = sideForDragInCard(sender)
-        guard let dropSide = side else {
-            sm.updateDragLocation(nil, for: windowId)
-            sm.endPreview(cancel: false, for: windowId)
-            return false
-        }
-        
-        sm.updateDragLocation(nil, for: windowId)
-        sm.endPreview(cancel: false, for: windowId)
-        
-        if let windowState = bm.windowRegistry?.windows[windowId] {
-            let at = sender.draggingLocation
-            let point = window?.contentView.map { CGPoint(x: at.x, y: $0.bounds.height - at.y) }
-            sm.enterSplit(with: id, placeOn: dropSide, from: point, in: windowState)
-        }
+        let at = sender.draggingLocation
+        let point = window?.contentView.map { CGPoint(x: at.x, y: $0.bounds.height - at.y) }
+        splits.fillRoom(with: id, at: convert(at, from: nil).x, of: bounds.width, from: point, in: windowId)
         // Cancel any in-progress sidebar/tab drag to prevent unintended reorder/removal
-        DispatchQueue.main.async {
-            NookDragSessionManager.shared.cancelDrag()
-        }
-        isDragActive = false
+        DispatchQueue.main.async { NookDragSessionManager.shared.cancelDrag() }
         return true
     }
 
-    // MARK: - Helpers
-    private func updatePreview(_ sender: NSDraggingInfo) {
-        let side = sideForDragInCard(sender)
-        guard let windowId, let sm = splitManager else { return }
-        
-        let currentState = sm.getSplitState(for: windowId)
-        if currentState.isPreviewActive {
-            sm.updatePreviewSide(side, for: windowId)
-        } else {
-            sm.beginPreview(side: side, for: windowId)
-        }
-    }
-    
-    private func updateDragLocation(_ sender: NSDraggingInfo) {
-        let loc = convert(sender.draggingLocation, from: nil)
-        if let windowId {
-            splitManager?.updateDragLocation(loc, for: windowId)
-        }
-    }
-
-    /// Check if drag location is within card bounds and return which side
-    /// Card dimensions: 237x394, positioned with 20pt padding from edges
-    private func sideForDragInCard(_ sender: NSDraggingInfo) -> SplitViewManager.Side? {
-        let loc = convert(sender.draggingLocation, from: nil)
-        let cardWidth: CGFloat = 237
-        let cardHeight: CGFloat = 394
-        let cardPadding: CGFloat = 20
-        
-        // Calculate card positions (centered vertically)
-        let viewHeight = bounds.height
-        let cardTop = (viewHeight - cardHeight) / 2
-        let cardBottom = cardTop + cardHeight
-        
-        // Left card bounds
-        let leftCardLeft = cardPadding
-        let leftCardRight = leftCardLeft + cardWidth
-        
-        // Right card bounds
-        let rightCardRight = bounds.width - cardPadding
-        let rightCardLeft = rightCardRight - cardWidth
-        
-        // Check if location is within left card
-        if loc.x >= leftCardLeft && loc.x <= leftCardRight &&
-           loc.y >= cardTop && loc.y <= cardBottom {
-            return .left
-        }
-        
-        // Check if location is within right card
-        if loc.x >= rightCardLeft && loc.x <= rightCardRight &&
-           loc.y >= cardTop && loc.y <= cardBottom {
-            return .right
-        }
-        
-        return nil // Not within any card
-    }
+    private func item(_ sender: NSDraggingInfo) -> UUID? { NookDragItem.fromPasteboard(sender.draggingPasteboard)?.tabId }
 }

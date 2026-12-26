@@ -177,9 +177,6 @@ struct WebsiteView: View {
     @Environment(\.alborPageUnderToolbar) private var pageUnderToolbar
     @State private var hoveredLink: String?
     @State private var isCommandPressed: Bool = false
-    @State private var isDropTargeted: Bool = false
-    
-    private let dragCoordinateSpace = "splitPreview"
 
     @Environment(\.alborPageRadius) private var cornerRadius
 
@@ -218,6 +215,7 @@ struct WebsiteView: View {
                             split: windowState.shownSplit,
                             frames: frames,
                             covered: AlborSplitFlight.of(windowState.id).covered,
+                            settled: AlborSplitFlight.of(windowState.id).settled,
                             windowState: windowState,
                             compositorVersion: windowState.compositorVersion,
                             selectedItemID: windowState.selectedItemID,
@@ -225,7 +223,6 @@ struct WebsiteView: View {
                             squareTopCorners: browserManager.showsDeveloperBar(in: windowState) || pageUnderToolbar  // Albor
                           )
                         }
-                        .coordinateSpace(name: dragCoordinateSpace)
                         // The page-frame shadow is drawn separately by WindowView, and the
                         // corners come from the container layer's cornerRadius. A clipShape mask,
                         // shadow or compositingGroup on this branch recomposites the
@@ -322,19 +319,6 @@ struct WebsiteView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.99)))
             }
 
-            // Split preview overlay - shows cards during drag operations
-            if splitManager.getSplitState(for: windowState.id).isPreviewActive {
-                SplitPreviewOverlay()
-                    .environmentObject(splitManager)
-                    .environmentObject(browserManager)
-                    .environment(windowState)
-                    .coordinateSpace(name: dragCoordinateSpace)
-                    .animation(
-                        NookDesign.Motion.spring,
-                        value: splitManager.getSplitState(for: windowState.id).isPreviewActive
-                    )
-            }
-
             // A glance or a screenshot of the window shows that an agent drives this page.
             if windowState.spaceID != nil, windowState.spaceID == browserManager.tabs.agentSpaceID {
                 AgentFrame(shape: webViewClipShape, busy: browserManager.tabs.agentCallsInFlight > 0)
@@ -425,163 +409,6 @@ private struct AgentFrameStroke: NSViewRepresentable {
     }
 }
 
-// MARK: - Split Preview Overlay
-private struct SplitPreviewOverlay: View {
-    @EnvironmentObject var splitManager: SplitViewManager
-    @EnvironmentObject var browserManager: BrowserManager
-    @Environment(BrowserWindowState.self) private var windowState
-    
-    var body: some View {
-        GeometryReader { geometry in
-            let splitState = splitManager.getSplitState(for: windowState.id)
-            let previewSide = splitState.previewSide
-            let dragLocation = splitState.dragLocation
-            let cardPadding: CGFloat = 20
-            let cardWidth: CGFloat = 315
-            let cardHeight: CGFloat = 522
-            
-            HStack(spacing: 0) {
-                // Left card - vertically centered with magnetic effect
-                VStack {
-                    Spacer()
-                    MagneticCardView(
-                        side: .left,
-                        icon: "rectangle.lefthalf.filled",
-                        text: splitState.isSplit ? "Add at the left" : "Add left split",
-                        isTabHovered: previewSide == .left,
-                        dragLocation: dragLocation,
-                        cardFrame: CGRect(
-                            x: cardPadding,
-                            y: (geometry.size.height - cardHeight) / 2,
-                            width: cardWidth,
-                            height: cardHeight
-                        ),
-                        geometry: geometry,
-                        accentColor: browserManager.gradientColorManager.accentColor
-                    )
-                    Spacer()
-                }
-                .padding(.leading, cardPadding)
-                
-                Spacer()
-                
-                // Right card - vertically centered with magnetic effect
-                VStack {
-                    Spacer()
-                    MagneticCardView(
-                        side: .right,
-                        icon: "rectangle.righthalf.filled",
-                        text: splitState.isSplit ? "Add at the right" : "Add right split",
-                        isTabHovered: previewSide == .right,
-                        dragLocation: dragLocation,
-                        cardFrame: CGRect(
-                            x: geometry.size.width - cardPadding - cardWidth,
-                            y: (geometry.size.height - cardHeight) / 2,
-                            width: cardWidth,
-                            height: cardHeight
-                        ),
-                        geometry: geometry,
-                        accentColor: browserManager.gradientColorManager.accentColor
-                    )
-                    Spacer()
-                }
-                .padding(.trailing, cardPadding)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(false) // Don't intercept mouse events - let drag handling work
-        }
-    }
-}
-
-// MARK: - Magnetic Card View
-private struct MagneticCardView: View {
-    let side: SplitViewManager.Side
-    let icon: String
-    let text: String
-    let isTabHovered: Bool
-    let dragLocation: CGPoint?
-    let cardFrame: CGRect
-    let geometry: GeometryProxy
-    let accentColor: Color
-    
-    @EnvironmentObject var splitManager: SplitViewManager
-    @Environment(BrowserWindowState.self) private var windowState
-    
-    @State private var offset: CGSize = .zero
-    @State private var isMagneticallyActive: Bool = false
-    
-    // Computed property: card is hovered if previewSide matches OR if magnetically active
-    private var cardIsHovered: Bool {
-        let splitState = splitManager.getSplitState(for: windowState.id)
-        return splitState.previewSide == side || isMagneticallyActive
-    }
-    
-    var body: some View {
-        SplitCardView(
-            icon: icon,
-            text: text,
-            isTabHovered: cardIsHovered,
-            accentColor: accentColor
-        )
-        .offset(offset)
-        .scaleEffect(1.0) // Cards appear at full size
-        .animation(
-            NookDesign.Motion.spring,
-            value: offset
-        )
-        .transition(.asymmetric(
-            insertion: .scale(scale: 0.7, anchor: .center),
-            removal: .scale(scale: 0.5, anchor: .center).combined(with: .opacity)
-        ))
-        .onChange(of: dragLocation) { _, location in
-            guard let location = location else {
-                if isMagneticallyActive {
-                    isMagneticallyActive = false
-                    offset = .zero
-                    // Clear preview side when drag ends
-                    splitManager.updatePreviewSide(nil, for: windowState.id)
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
-                }
-                return
-            }
-            
-            // dragLocation is in NSView coordinates (relative to container view, bottom-left origin)
-            // cardFrame is in GeometryReader coordinates (top-left origin)
-            // Convert NSView Y coordinate to SwiftUI coordinate space
-            let geometryHeight = geometry.size.height
-            let convertedLocation = CGPoint(x: location.x, y: geometryHeight - location.y)
-            
-            let cardCenter = CGPoint(x: cardFrame.midX, y: cardFrame.midY)
-            
-            // Check if drag is within card bounds (with some margin for magnetic effect)
-            let margin: CGFloat = 50
-            let expandedFrame = cardFrame.insetBy(dx: -margin, dy: -margin)
-            
-            if expandedFrame.contains(convertedLocation) {
-                // Calculate magnetic offset (45% of distance to center)
-                let dx = (convertedLocation.x - cardCenter.x) * 0.45
-                let dy = (convertedLocation.y - cardCenter.y) * 0.45
-                offset = CGSize(width: dx, height: dy)
-                
-                if !isMagneticallyActive {
-                    isMagneticallyActive = true
-                    // Update preview side to indicate this card is hovered
-                    splitManager.updatePreviewSide(side, for: windowState.id)
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
-                }
-            } else {
-                if isMagneticallyActive {
-                    isMagneticallyActive = false
-                    offset = .zero
-                    // Clear preview side when leaving card
-                    splitManager.updatePreviewSide(nil, for: windowState.id)
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Tab Compositor Wrapper
 struct TabCompositorWrapper: NSViewRepresentable {
     let browserManager: BrowserManager
@@ -594,6 +421,8 @@ struct TabCompositorWrapper: NSViewRepresentable {
     var frames: AlborSplitFrames
     /// Panes a picture stands in for while they move between the split and the row (AlborSplitFlight).
     var covered: Set<UUID>
+    /// A page on its own has the width it is going to at once, as a pane has (AlborSplitRoom).
+    var settled: CGFloat?
     let windowState: BrowserWindowState
     var compositorVersion: Int
     var selectedItemID: UUID?
@@ -650,14 +479,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
         // Store reference to container view in WebViewCoordinator
         browserManager.webViewCoordinator?.setCompositorContainerView(containerView, for: windowState.id)
         
-        // Install AppKit drag-capture overlay above all webviews
-        let overlay = SplitDropCaptureView(frame: containerView.bounds)
-        overlay.autoresizingMask = [NSView.AutoresizingMask.width, NSView.AutoresizingMask.height]
-        overlay.browserManager = browserManager
-        overlay.splitManager = browserManager.splitManager
-        overlay.layer?.zPosition = 10_000
-        containerView.addSubview(overlay)
-
         // Observe size changes to recompute pane layout when available width changes
         let coord = context.coordinator
         // MEMORY LEAK FIX: Capture coord weakly to break potential retain cycle
@@ -696,6 +517,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
             container.split = split
             container.places = frames.panes
             container.covered = covered
+            container.pageID = currentId
             container.still = { [id = windowState.id] in AlborSplitFlight.of(id).takeStill($0) }
             container.radius = AlborSplitMetrics.radius(split, in: windowState.id, settings: browserManager.nookSettings)
         }
@@ -719,7 +541,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
                 DispatchQueue.main.async {
                     guard let window = nsView.window else { return }
                     for subview in nsView.subviews.reversed() {
-                        if subview is SplitDropCaptureView { continue }
                         if let webView = subview as? WKWebView, !webView.isHidden {
                             window.makeFirstResponder(webView)
                             return
@@ -736,6 +557,7 @@ struct TabCompositorWrapper: NSViewRepresentable {
         }
         
         (nsView as? ContainerView)?.layoutPanes()
+        (nsView as? ContainerView)?.settle(at: settled)
 
         // Mark the selected page as accessed (resets its unload timer)
         if let session = browserManager.tabs.selectedSession(in: windowState) {
@@ -762,14 +584,9 @@ struct TabCompositorWrapper: NSViewRepresentable {
         let pages = [selected] + split.shownPanes(for: windowState.id).map(tabs.session(for:))
         if pages.contains(where: { ($0?.webView?.fullscreenState ?? .notInFullscreen) != .notInFullscreen }) { return }
 
-        // Identify overlay (always preserved)
-        let overlay = containerView.subviews.compactMap { $0 as? SplitDropCaptureView }.first
-        // Keep the drop overlay and resize divider separate from page content.
-        let contentSubviews = containerView.subviews.filter {
-            !($0 is SplitDropCaptureView) && !($0 is SplitDividerView)
-        }
+        // Keep the resize dividers separate from page content.
+        let contentSubviews = containerView.subviews.filter { !($0 is SplitDividerView) }
 
-        // A drag preview leaves the panes alone; the drop cards draw over them.
         let paneIDs = split.shownPanes(for: windowState.id)
 
         if !paneIDs.isEmpty, let container = containerView as? ContainerView {
@@ -824,28 +641,6 @@ struct TabCompositorWrapper: NSViewRepresentable {
             }
         }
 
-        // Ensure overlay is on top
-        if let overlay = overlay {
-            overlay.frame = containerView.bounds
-            overlay.autoresizingMask = [NSView.AutoresizingMask.width, NSView.AutoresizingMask.height]
-            overlay.browserManager = browserManager
-            overlay.splitManager = browserManager.splitManager
-            overlay.windowId = windowState.id
-            // Re-order to top if needed
-            if overlay !== containerView.subviews.last {
-                overlay.removeFromSuperview()
-                containerView.addSubview(overlay)
-            }
-            overlay.layer?.zPosition = 10_000
-        } else {
-            let newOverlay = SplitDropCaptureView(frame: containerView.bounds)
-            newOverlay.autoresizingMask = [NSView.AutoresizingMask.width, NSView.AutoresizingMask.height]
-            newOverlay.browserManager = browserManager
-            newOverlay.splitManager = browserManager.splitManager
-            newOverlay.windowId = windowState.id
-            newOverlay.layer?.zPosition = 10_000
-            containerView.addSubview(newOverlay)
-        }
     }
 
     /// Sets a single webview as the only content in the container without removing it
@@ -865,9 +660,14 @@ struct TabCompositorWrapper: NSViewRepresentable {
             }
         }
 
+        desired.isHidden = false
+        // On its way to another width, it has that one already.
+        if let container = containerView as? ContainerView, container.settled != nil {
+            container.settlePage()
+            return
+        }
         desired.frame = containerView.bounds
         desired.autoresizingMask = [NSView.AutoresizingMask.width, NSView.AutoresizingMask.height]
-        desired.isHidden = false
     }
 
     /// Removes all non-overlay content subviews
@@ -993,6 +793,34 @@ private class ContainerView: NSView {
     var covered = Set<UUID>()
     var still: ((UUID) -> CGImage?)?
     var radius = NookDesign.Radius.card
+
+    private(set) var settled: CGFloat?
+    private let picture = SplitStill()
+
+    /// A page on its own while room opens beside it: laid out once, as a pane is, and the edge uncovers it.
+    func settle(at width: CGFloat?) {
+        guard settled != width else { return }
+        let old = subviews.first?.frame.size ?? bounds.size
+        settled = width
+        guard !showsSplit, let layer else { return picture.rest() }
+        guard let width else {
+            picture.rest()
+            subviews.first?.frame = bounds
+            subviews.first?.autoresizingMask = [.width, .height]
+            return
+        }
+        if abs(old.width - width) > 0.25, let id = split == nil ? pageID : nil, let still = still?(id) {
+            picture.show(still, in: layer, size: old, height: bounds.height, width: width, after: 0.05)
+        }
+        settlePage()
+    }
+    var pageID: UUID?
+
+    func settlePage() {
+        guard let settled, let page = subviews.first else { return }
+        page.autoresizingMask = [.height]
+        page.frame = NSRect(x: 0, y: 0, width: settled, height: bounds.height)
+    }
 
     /// Puts the panes and the dividers in their places, over the whole height.
     func layoutPanes() {

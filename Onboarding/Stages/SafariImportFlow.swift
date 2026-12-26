@@ -36,7 +36,7 @@ struct SafariImportFlow: View {
         VStack(spacing: 24) {
             Text("Import from Safari")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(AlborFirst.ink)
 
             contentView
         }
@@ -97,7 +97,7 @@ struct SafariImportFlow: View {
                 instructionRow(number: "4", text: "Save the zip file anywhere on your Mac")
             }
             .padding(24)
-            .background(.white.opacity(0.1))
+            .background(.white.opacity(0.6))
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
 
             VStack(spacing: 12) {
@@ -106,35 +106,35 @@ struct SafariImportFlow: View {
                         .strokeBorder(
                             style: StrokeStyle(lineWidth: 2, dash: [8, 4])
                         )
-                        .foregroundStyle(isDropTargeted ? .white : .white.opacity(0.4))
+                        .foregroundStyle(isDropTargeted ? AlborFirst.ink : AlborFirst.ink.opacity(0.4))
                         .background(
                             NookDesign.Radius.shape(NookDesign.Radius.lg)
-                                .fill(isDropTargeted ? .white.opacity(0.15) : .white.opacity(0.05))
+                                .fill(.white.opacity(isDropTargeted ? 0.6 : 0.3))
                         )
                         .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
 
                     VStack(spacing: 10) {
                         Image(systemName: "folder.badge.plus")
                             .font(.system(size: 28, weight: .light))
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(AlborFirst.soft)
 
                         Text("Drop export here")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(AlborFirst.soft)
 
                         Text("or")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.5))
+                            .foregroundStyle(AlborFirst.soft)
 
                         Button {
                             openFolderPicker()
                         } label: {
                             Text("Choose Folder")
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.black)
+                                .foregroundStyle(.white)
                                 .padding(.vertical, 8)
                                 .padding(.horizontal, 16)
-                                .background(.white)
+                                .background(AlborFirst.action)
                                 .clipShape(NookDesign.Radius.shape(NookDesign.Radius.md))
                         }
                         .buttonStyle(ScaleButtonStyle())
@@ -166,7 +166,7 @@ struct SafariImportFlow: View {
         } label: {
             Text("Back")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(AlborFirst.soft)
                 .padding(12)
         }
         .buttonStyle(.plain)
@@ -194,7 +194,7 @@ struct SafariImportFlow: View {
                 }
             }
             .padding(20)
-            .background(.white.opacity(0.1))
+            .background(.white.opacity(0.6))
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
             .fixedSize(horizontal: true, vertical: true)
 
@@ -205,14 +205,14 @@ struct SafariImportFlow: View {
                     HStack(spacing: 8) {
                         Text("Import")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(.white)
                         Image(systemName: "return")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.black.opacity(0.8))
+                            .foregroundStyle(.white)
                     }
                     .padding(.vertical, 12)
                     .padding(.horizontal, 24)
-                    .background(.white)
+                    .background(AlborFirst.action)
                     .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
                 }
                 .buttonStyle(ScaleButtonStyle())
@@ -227,7 +227,7 @@ struct SafariImportFlow: View {
                 } label: {
                     Text("Back")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(AlborFirst.soft)
                         .padding(12)
                 }
                 .buttonStyle(.plain)
@@ -245,7 +245,7 @@ struct SafariImportFlow: View {
 
             Text("This may take a moment...")
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(AlborFirst.soft)
         }
     }
 
@@ -265,7 +265,7 @@ struct SafariImportFlow: View {
             }
         }
         .padding(20)
-        .background(.white.opacity(0.1))
+        .background(.white.opacity(0.6))
         .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
         .fixedSize(horizontal: true, vertical: true)
 
@@ -275,14 +275,14 @@ struct SafariImportFlow: View {
             HStack(spacing: 8) {
                 Text("Continue")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                 Image(systemName: "return")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.black.opacity(0.8))
+                    .foregroundStyle(.white)
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 24)
-            .background(.white)
+            .background(AlborFirst.action)
             .clipShape(NookDesign.Radius.shape(NookDesign.Radius.lg))
         }
         .buttonStyle(ScaleButtonStyle())
@@ -295,14 +295,14 @@ struct SafariImportFlow: View {
         HStack(alignment: .top, spacing: 12) {
             Text(number)
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(.white)
+                .background(AlborFirst.action)
                 .clipShape(Circle())
 
             Text(.init(text))
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(AlborFirst.soft)
         }
     }
 
@@ -311,12 +311,12 @@ struct SafariImportFlow: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(AlborFirst.soft)
                 .frame(width: 20)
 
             Text(label)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(AlborFirst.ink)
 
             Spacer()
 
@@ -337,7 +337,7 @@ struct SafariImportFlow: View {
 
             Text(label)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(AlborFirst.ink)
         }
     }
 

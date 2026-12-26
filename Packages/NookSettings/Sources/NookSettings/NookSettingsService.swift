@@ -625,6 +625,11 @@ public final class NookSettingsService {
            userDefaults.object(forKey: adBlockerEnabledKey) == nil {
             userDefaults.set(true, forKey: adBlockerEnabledKey)
         }
+        // Albor (owner, 26 Dec 2026): a new install opens links from other apps as tabs, as Chrome does.
+        if userDefaults.object(forKey: didFinishOnboardingKey) == nil,
+           userDefaults.object(forKey: externalLinksInMiniWindowKey) == nil {
+            userDefaults.set(false, forKey: externalLinksInMiniWindowKey)
+        }
 
         // Register default values
         userDefaults.register(defaults: [
@@ -983,6 +988,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
     case powerSaving
     case standard
     case performance
+    case never   // Albor (owner, 26 Dec 2026): a real Off
 
     public var id: String { rawValue }
 
@@ -991,6 +997,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
         case .powerSaving: return "Power Saving"
         case .standard: return "Standard"
         case .performance: return "Performance"
+        case .never: return "Never"
         }
     }
 
@@ -999,6 +1006,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
         case .powerSaving: return "Aggressively puts tabs to sleep to minimize memory and battery usage. Best for laptops on battery."
         case .standard: return "Balanced tab management for everyday browsing."
         case .performance: return "Keeps tabs loaded longer for power users with many tabs open."
+        case .never: return "Tabs stay loaded, unless your Mac runs out of memory."
         }
     }
 
@@ -1007,6 +1015,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
         case .powerSaving: return "leaf.fill"
         case .standard: return "speedometer"
         case .performance: return "bolt.fill"
+        case .never: return "sun.max.fill"
         }
     }
 
@@ -1015,22 +1024,21 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
         case .powerSaving: return 300       // 5 minutes
         case .standard: return 1800         // 30 minutes
         case .performance: return 14400     // 4 hours
+        case .never: return .infinity
         }
     }
 
     public var maxLoadedTabs: Int? {
         switch self {
         case .powerSaving: return 8
-        case .standard: return nil
-        case .performance: return nil
+        case .standard, .performance, .never: return nil
         }
     }
 
     public var unloadsOnBackground: Bool {
         switch self {
         case .powerSaving: return true
-        case .standard: return false
-        case .performance: return false
+        case .standard, .performance, .never: return false
         }
     }
 
@@ -1039,8 +1047,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
     public var memoryPressureKeepCount: Int? {
         switch self {
         case .powerSaving: return 2
-        case .standard: return nil
-        case .performance: return nil
+        case .standard, .performance, .never: return nil
         }
     }
 
@@ -1049,7 +1056,7 @@ public enum TabManagementMode: String, CaseIterable, Identifiable {
         switch self {
         case .powerSaving: return 1.0  // Not used — keepCount takes precedence for powerSaving
         case .standard: return 0.5
-        case .performance: return 0.25
+        case .performance, .never: return 0.25
         }
     }
 }

@@ -264,6 +264,7 @@ final class AlborRamble {
         try engine.start()
         self.engine = engine
         phase = .listening
+        AlborCoach.shared.used(.ramble)   // Albor: first Ramble; shows once the key is let go
         lastVoice = Date()
         startedAt = Date()
         heardSomething = false

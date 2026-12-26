@@ -95,6 +95,7 @@ struct PeekOverlayView: View {
                 }
             }
             .frame(width: frame.width, height: frame.height)
+            .alborSpot("peek")
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { peek.cardFrame = $0 }
             // The buttons sit in the margin left of the card, level with its top.
             .overlay(alignment: .topLeading) {
@@ -139,7 +140,7 @@ struct PeekOverlayView: View {
     private var actionButtons: some View {
         VStack(spacing: NookDesign.Spacing.xxs) {
             Button(action: { peek.dismissPeek() }) {
-                AlborIcon(.close, size: 14)
+                AlborIcon(.close, size: 14).alborSpot("peek-close")
             }
             .help("Close")
             Button(action: { peek.moveToSplitView() }) {
@@ -149,7 +150,7 @@ struct PeekOverlayView: View {
             .disabled(!peek.canEnterSplitView)
             if peek.tabID == nil {
                 Button(action: { peek.moveToNewTab() }) {
-                    AlborIcon(.copyPlus, size: 14)
+                    AlborIcon(.copyPlus, size: 14).alborSpot("peek-tab")
                 }
                 .help("Open in a new tab")
             }

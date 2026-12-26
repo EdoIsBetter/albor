@@ -17,14 +17,20 @@ enum Main {
         // keeps its own sync and update settings.
         #if DEBUG
         setenv("YAB_PROBE", "albor-panel-probe", 1)
-        UserDefaults.standard.setVolatileDomain([
+        var forced: [String: Any] = [
             "settings.didFinishOnboarding": true,
             "settings.showAIAssistant": true,
             "settings.developerModeEnabled": false,
             "albor.sync.enabled": false,
             "SUEnableAutomaticChecks": false,
             "SUAutomaticallyUpdate": false
-        ], forName: UserDefaults.argumentDomain)
+        ]
+        // Testing the first run: ALBOR_FIRST_RUN=1 with a home folder of its own (CFFIXED_USER_HOME).
+        if ProcessInfo.processInfo.environment["ALBOR_FIRST_RUN"] == "1" {
+            forced["settings.didFinishOnboarding"] = nil
+            forced["settings.showAIAssistant"] = nil
+        }
+        UserDefaults.standard.setVolatileDomain(forced, forName: UserDefaults.argumentDomain)
         #else
         setenv("YAB_PROBE", "albor-panel", 1)
         #endif

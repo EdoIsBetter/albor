@@ -768,6 +768,9 @@ More tools for Your AI (`AlborControl.swift`, `AlborMoreTools.swift`) adapt Yab'
 read / change / risky classes and MCP annotations), `McpToolsPage.swift` and `AgentScreenshot.swift` (screenshot and its
 refusals), `McpToolsKnowing.swift` (bookmarks), `NativeActions.swift` and `NativeChanges.swift` (settings changes with undo).
 Albor's browser tools server, approvals, website panel and settings are Albor's own.
+Moving over from other browsers adapts Yab's `TabImport.swift` (the Chromium session file, Arc's theme colours),
+`FirefoxImport.swift` (`profiles.ini`, bookmarks) and `Import.swift` (the browsers' folders and key names, passwords and
+cookies), in `Nook/Managers/ImportManager/AlborPlaces.swift`, `AlborSignIns.swift`, `Arc.swift` and `Onboarding/AlborFirstSource.swift`.
 The window's frosted glass (`Packages/NookUI/Sources/NookUI/Spaces/AlborFrost.swift`) adapts Yab's `WindowBackdrop.swift` and
 `Design.swift` (the blur, and the veil over it).
 The space picker (`AlborSpacePicker.swift` and `AlborLookSlider.swift`, in the same folder) adapts Yab's `SpaceLook.swift`
@@ -792,6 +795,34 @@ Source: https://github.com/yetanotherbrowser/yab
 Apache License 2.0. Copyright 2026 Serafim Korablev. The full licence text is in `docs/albor/licenses/Yab-LICENSE`
 and Yab's NOTICE file, which Apache 2.0 asks to be passed on, is in `docs/albor/licenses/Yab-NOTICE`.
 The Yab and Yet Another Browser names, logo and app icons are trademarks of Serafim Korablev and are not used.
+
+## Cra
+
+The names of Arc's own space icons (`Nook/Managers/ImportManager/Arc.swift`) come from [Cra](https://github.com/crabrowser/cra).
+
+```
+MIT License
+
+Copyright (c) 2026 Victor Kildahl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Lucide
 
@@ -870,3 +901,11 @@ Bundled in `App/Albor/YourAI/ArtifactLibraries` (licence texts beside them), wri
 The data is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). See [Open-Meteo's licence page](https://open-meteo.com/en/licence).
 
 Changes: Albor rounds the figures, turns weather codes into its own words and icons, and works out when rain starts from the 15-minute forecast.
+
+## LobeHub Icons
+
+The AI brand colours of the on-page cursor (`App/Albor/YourAI/AlborAIBrand.swift`, `AlborAILight.swift`).
+
+Source: https://github.com/lobehub/lobe-icons
+
+MIT, Copyright (c) 2023 LobeHub. The names and colours belong to their companies.

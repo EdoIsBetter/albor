@@ -140,8 +140,7 @@ enum AlborHands {
         env.guarded = guarded
         env.stop = { state.selectedItemID != selected ? "The person switched tabs, so it stopped." : host.stopped() }
         if let cursorName = host.cursorName {
-            env.cursor = { await AlborAICursor.press($0, on: webView, name: cursorName,
-                                                      accent: AlborAICursor.accent(state, host.browserManager.tabs)) }
+            env.cursor = { await AlborAICursor.press($0, on: webView, name: cursorName) }
         }
         env.fence = { keyModel ? $0 : AlborMoreTools.untrusted($0) }
         env.mayFill = { GuardedTools.refusal(tool: "fillField", label: $0, guarded: guarded) }

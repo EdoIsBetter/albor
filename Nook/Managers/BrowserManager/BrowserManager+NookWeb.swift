@@ -146,6 +146,7 @@ extension BrowserManager: TabEventObserver {
         // opening tabs by hand never checked it and no cap could bind.
         compositorManager.pageActivated(session.itemID)
         updateSidebarPiP(new: session, previous: previous)
+        AlborCoach.shared.activated(session, previous: previous)   // Albor: the first days' tips
     }
 
     func tabClosed(itemID: UUID) {
@@ -163,6 +164,7 @@ extension BrowserManager: TabEventObserver {
 
     func tabPropertiesChanged(_ session: PageSession, properties: WKWebExtension.TabChangedProperties) {
         ExtensionSetRegistry.shared.manager(for: session)?.notifyTabPropertiesChanged(session, properties: properties)
+        if properties.contains(.URL) { AlborCoach.shared.visited(session) }   // Albor: the Favourites tip
     }
 
     func sameDocumentNavigation(_ session: PageSession, from old: URL) {

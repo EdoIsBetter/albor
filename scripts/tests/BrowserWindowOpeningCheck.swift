@@ -26,7 +26,11 @@ struct BrowserWindowOpeningCheck {
         let organizer = TabOrganizerManager()
         var registrations: [UUID: Int] = [:]
 
-        precondition(settings.externalLinksInMiniWindow, "New and upgrading users default to mini windows")
+        precondition(!settings.externalLinksInMiniWindow, "A new install opens links from other apps as tabs")
+        UserDefaults.standard.removeObject(forKey: "settings.externalLinksInMiniWindow")
+        UserDefaults.standard.set(true, forKey: "settings.didFinishOnboarding")
+        precondition(NookSettingsService().externalLinksInMiniWindow, "Upgrading users keep mini windows")
+        UserDefaults.standard.removeObject(forKey: "settings.didFinishOnboarding")
         settings.externalLinksInMiniWindow = false
         precondition(!NookSettingsService().externalLinksInMiniWindow, "The external-link preference must persist")
         settings.externalLinksInMiniWindow = true

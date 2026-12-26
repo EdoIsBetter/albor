@@ -30,6 +30,10 @@ struct SpaceCreationSidebar: View {
     /// For a new profile: the extension set it syncs with; nil is Separate.
     @State private var extensionsFrom: UUID?
     @State private var showThemeEditor = false
+    /// Albor (owner, 26 Dec 2026): the icon and colour the name suggested. Once the person picks their own of
+    /// either, that one stays theirs.
+    @State private var suggestedIcon: String?
+    @State private var suggestedTheme: SpaceTheme?
     @FocusState private var nameFocused: Bool
 
     private let cardSize = CGSize(width: 44, height: 56)
@@ -78,7 +82,9 @@ struct SpaceCreationSidebar: View {
             loginsFrom = windowState.spaceID.flatMap { tabs.space($0) }.flatMap { $0.isAgent ? nil : $0.id }
             extensionsFrom = ExtensionSetRegistry.shared.setID(for: windowState)
             nameFocused = true
+            suggestedTheme = windowState.spaceDraftTheme   // the one it opened with was nobody's choice
         }
+        .onChange(of: name) { _, name in suggest(for: name) }
         .onExitCommand(perform: cancel)
     }
 
@@ -255,6 +261,18 @@ struct SpaceCreationSidebar: View {
 
     // MARK: - Actions
 
+    private func suggest(for name: String) {
+        guard let look = AlborSpaceLook.suggested(for: name) else { return }
+        withAnimation(NookDesign.Motion.standard) {
+            if icon.isEmpty || icon == suggestedIcon { icon = look.icon; suggestedIcon = look.icon }
+            let worn = tabs.orderedSpaces.compactMap { $0.theme?.colorway }
+            if theme == suggestedTheme, let next = AlborSpaceLook.theme(for: name, worn: worn) {
+                windowState.spaceDraftTheme = next
+                suggestedTheme = next
+            }
+        }
+    }
+
     private func create() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let theme = self.theme
@@ -265,6 +283,7 @@ struct SpaceCreationSidebar: View {
             after: tabs.orderedSpaces.last { !$0.isAgent }?.id,
             sharingLoginsWith: loginsFrom
         ) else { return }
+        AlborCoach.shared.madeSpace(in: windowState)   // Albor: first second space
         tabs.setTheme(theme, forSpace: spaceID)
         if loginsFrom == nil, let profile = tabs.tree.dataStoreID(for: spaceID),
            extensionsFrom != ExtensionSetRegistry.shared.defaultSetID {

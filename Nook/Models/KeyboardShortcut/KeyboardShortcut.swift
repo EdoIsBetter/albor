@@ -372,8 +372,8 @@ extension KeyboardShortcut {
             KeyboardShortcut(action: .duplicateTab, keyCombination: KeyCombination(key: "d", modifiers: [.option])),
 
             // Space Management
-            KeyboardShortcut(action: .nextSpace, keyCombination: KeyCombination(key: "right", modifiers: [.command, .option])),
-            KeyboardShortcut(action: .previousSpace, keyCombination: KeyCombination(key: "left", modifiers: [.command, .option])),
+            KeyboardShortcut(action: .nextSpace, keyCombination: KeyCombination(key: ""), isEnabled: false),
+            KeyboardShortcut(action: .previousSpace, keyCombination: KeyCombination(key: ""), isEnabled: false),
             KeyboardShortcut(action: .goToSpace1, keyCombination: KeyCombination(key: "1", modifiers: [.control])),
             KeyboardShortcut(action: .goToSpace2, keyCombination: KeyCombination(key: "2", modifiers: [.control])),
             KeyboardShortcut(action: .goToSpace3, keyCombination: KeyCombination(key: "3", modifiers: [.control])),
@@ -413,7 +413,7 @@ extension KeyboardShortcut {
             KeyboardShortcut(action: .copyCurrentURL, keyCombination: KeyCombination(key: "c", modifiers: [.command, .shift])),
             KeyboardShortcut(action: .printPage, keyCombination: KeyCombination(key: "p", modifiers: [.command])),
             KeyboardShortcut(action: .hardReload, keyCombination: KeyCombination(key: "r", modifiers: [.command, .shift])),
-            KeyboardShortcut(action: .muteUnmuteAudio, keyCombination: KeyCombination(key: "m", modifiers: [.command])),
+            KeyboardShortcut(action: .muteUnmuteAudio, keyCombination: KeyCombination(key: "m", modifiers: [.command, .control])),
             KeyboardShortcut(action: .installExtension, keyCombination: KeyCombination(key: "e", modifiers: [.command, .shift])),
             KeyboardShortcut(action: .customizeSpaceGradient, keyCombination: KeyCombination(key: "g", modifiers: [.command, .shift])),
             KeyboardShortcut(action: .organizeTabs, keyCombination: KeyCombination(key: "o", modifiers: [.command, .shift, .option])),

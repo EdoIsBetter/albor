@@ -24,6 +24,9 @@ enum AlborNavProbe {
         case "nav-reload": session?.refresh()
         case "nav-unload": session?.unload()
         case let w where w.hasPrefix("nav-load:"): if let url = URL(string: String(w.dropFirst(9))) { session?.load(url) }
+        case "nav-pin":
+            if let id = windowState.selectedItemID, let space = browserManager.tabs.spaceID(of: id) { browserManager.tabs.pin(id, to: .pinned(spaceID: space)) }
+        case "nav-click-link": view?.evaluateJavaScript("document.querySelector('a').click()")
         case "nav-popup":
             // The first enabled extension's popup, as a click opens it (checks the popup's shape).
             let set = ExtensionSetRegistry.shared.manager(for: windowState)

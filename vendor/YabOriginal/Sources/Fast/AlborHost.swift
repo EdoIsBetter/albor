@@ -1713,3 +1713,16 @@ enum AlborHost {
         return out.joined(separator: "\n")
     }
 }
+
+/// Draws nothing: lets Albor's tutorial find the field, by its identifier, with its corner.
+struct AlborFieldMark: NSViewRepresentable {
+    let radius: CGFloat
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.identifier = NSUserInterfaceItemIdentifier("albor.ask-box")
+        view.wantsLayer = true
+        view.setAccessibilityElement(false)
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { view.layer?.cornerRadius = radius }
+}

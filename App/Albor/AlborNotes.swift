@@ -31,6 +31,8 @@ final class AlborWindowUI {
     }
 
     var libraryPanel: AlborLibrarySection?
+    /// Set only while the tabs change between the side and the top (`AlborTabLayout.move`).
+    var tabsOnTopNow: Bool?
     var notesOpen = false { didSet { if notesOpen != oldValue { notesOpenChanged() } } }
     /// Albor (owner, 12 Dec 2026): a page's own full screen (YouTube's player) fills the window:
     /// no sidebar, toolbar or card, and the window goes full screen (AlborPageFullScreen).
@@ -149,6 +151,7 @@ extension AlborWindowUI {
     fileprivate func notesOpenChanged() {
         if !notesOpen { notesListOpen = false; notesFolderForm = nil; lectureSetup = nil }
         guard !followingPlace else { return }
+        if notesOpen { AlborCoach.shared.used(.notes) }   // Albor: first Notes
         if notesOpen {
             notesShutAt.subtract(notesPlace.places)
             show((noteHere ?? AlborNotesStore.shared.lastOpen)?.id ?? UUID().uuidString)
@@ -397,6 +400,7 @@ struct AlborNotesPanel: View {
         .padding(.top, AlborNotesMetrics.headTop)
         .padding(.bottom, NookDesign.Chrome.pageInset)
         .frame(width: width)
+        .alborSpot("notes")
         .coordinateSpace(.named("notes"))
         .environment(\.alborIconLine, AlborNotesMetrics.iconLine)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
@@ -477,6 +481,7 @@ struct AlborNotesPanel: View {
                 .fixedSize()
                 .focusable(false)
                 .accessibilityLabel("More")
+                .alborSpot("notes-menu")
             }
             .modifier(AlborGlassCapsule())
             .fixedSize()

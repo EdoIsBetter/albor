@@ -116,7 +116,7 @@ struct TopBarView: View {
                         if let pane { AlborSplitGrip(itemID: pane).foregroundStyle(navButtonColor) }
                         if paneWidth >= AlborSplitMetrics.widthForNavigation, (showSidebarButton && sidebarButtonInToolbar) || showBackButton || showForwardButton || showReloadButton { navigationControls }
 
-                        urlBar
+                        urlBar.alborSpot("address")
                     }
 
                     // Albor: tools that come and go. An empty one must not leave its gap behind.
@@ -235,7 +235,7 @@ struct TopBarView: View {
             if showSidebarButton && sidebarButtonInToolbar {
             Button {
                 browserManager.toggleSidebar(for: windowState)
-            } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen) } }
+            } label: { Label { Text("Toggle Sidebar") } icon: { AlborIcon(windowState.isSidebarVisible ? .sidebar : .sidebarOpen).alborSpot("sidebar-button") } }
             .labelStyle(.iconOnly)
             .alborHelp(windowState.isSidebarVisible ? "Hide sidebar" : "Show sidebar", .toggleSidebar)
             .foregroundStyle(navButtonColor)

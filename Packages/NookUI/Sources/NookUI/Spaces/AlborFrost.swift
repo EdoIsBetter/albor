@@ -15,17 +15,22 @@
 import AppKit
 import SwiftUI
 
-struct AlborFrost: View {
+public struct AlborFrost: View {
     let isDark: Bool
     var veil = Self.veil
 
     /// Yab's: how much of the black or white lies on the blur.
-    static let veil = 0.6
+    public static let veil = 0.6
     /// On the row of tabs' floating card (owner, 23 Dec 2026: "more like frosted glass"): thinner, so the
     /// blur shows and the card stands off the plain toolbar under it.
-    static let cardVeil = 0.35
+    public static let cardVeil = 0.35
 
-    var body: some View {
+    public init(isDark: Bool, veil: Double = Self.veil) {
+        self.isDark = isDark
+        self.veil = veil
+    }
+
+    public var body: some View {
         FrostBlur(isDark: isDark)
             .overlay((isDark ? Color.black : .white).opacity(veil))
     }

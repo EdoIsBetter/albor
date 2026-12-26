@@ -40,8 +40,13 @@ struct ArcRouting {
 struct ArcSpace {
     let id: String
     let title: String
+    /// An emoji, or a symbol from Albor's icon picker.
     let emoji: String?
     let accentHex: String?
+    /// Albor: the colours picked in Arc's theme editor, the space's own first, and the texture over them.
+    var colors: [String] = []
+    var grain: Double = 0
+    var texture: String?
     let profile: String
     let pinned: [ArcNode]
     let unpinned: [ArcNode]
@@ -60,11 +65,15 @@ indirect enum ArcNode: Equatable {
 func parseArcSidebarData(_ data: Data) throws -> ArcImportResult {
     let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     let containers = (root?["sidebar"] as? [String: Any])?["containers"] as? [[String: Any]] ?? []
-    guard let container = containers.first(where: { $0["spaces"] != nil }) else { return ArcImportResult() }
+    // Albor: the fullest, since an odd window can have a container of its own ahead of the sidebar's.
+    guard let container = containers.filter({ $0["spaces"] != nil }).reversed().max(by: { list($0["spaces"]).count < list($1["spaces"]).count }) else { return ArcImportResult() }
 
     var items: [String: [String: Any]] = [:]
+    var inside: [String: [String]] = [:]   // Albor: some files name only an item's parent, and leave the parent out
     for case let item as [String: Any] in list(container["items"]) {
-        if let id = item["id"] as? String { items[id] = item }
+        guard let id = item["id"] as? String else { continue }
+        items[id] = item
+        if let parent = item["parentID"] as? String { inside[parent, default: []].append(id) }
     }
 
     var visited = Set<String>()
@@ -87,8 +96,8 @@ func parseArcSidebarData(_ data: Data) throws -> ArcImportResult {
         }
     }
     func contents(_ containerID: String?) -> [ArcNode] {
-        guard let containerID, let item = items[containerID] else { return [] }
-        return nodes(item["childrenIds"] as? [String] ?? [])
+        guard let containerID else { return [] }
+        return nodes(items[containerID]?["childrenIds"] as? [String] ?? inside[containerID] ?? [])
     }
 
     var result = ArcImportResult()
@@ -98,15 +107,24 @@ func parseArcSidebarData(_ data: Data) throws -> ArcImportResult {
     for (profile, containerID) in favorites.isEmpty ? pairs(mirror?["topAppsContainerIDs"]) : favorites {
         result.favorites[profile, default: []] += contents(containerID)
     }
+    // Albor: a profile the list leaves out can still have its favourites' container among the items.
+    for case let item as [String: Any] in list(container["items"]) {
+        guard let kind = ((item["data"] as? [String: Any])?["itemContainer"] as? [String: Any])?["containerType"] as? [String: Any],
+              let top = kind["topApps"] as? [String: Any], let profile = top["_0"].flatMap(key),
+              result.favorites[profile] == nil else { continue }
+        result.favorites[profile] = contents(item["id"] as? String)
+    }
     for case let space as [String: Any] in list(container["spaces"]) {
         let sections = Dictionary(pairs(space["containerIDs"] ?? space["newContainerIDs"]), uniquingKeysWith: { a, _ in a })
         let custom = space["customInfo"] as? [String: Any]
         let midTone = ((custom?["windowTheme"] as? [String: Any])?["primaryColorPalette"] as? [String: Any])?["midTone"]
+        let look = arcTheme(custom?["windowTheme"])
         result.spaces.append(ArcSpace(
             id: space["id"] as? String ?? "",
             title: space["title"] as? String ?? "",
-            emoji: (custom?["iconType"] as? [String: Any])?["emoji_v2"] as? String,
-            accentHex: hex(midTone as? [String: Any]),
+            emoji: arcIcon(custom?["iconType"] as? [String: Any]),
+            accentHex: look.colors.first ?? hex(midTone as? [String: Any]),
+            colors: look.colors, grain: look.grain, texture: look.texture,
             profile: space["profile"].flatMap(key) ?? "default",
             pinned: contents(sections["pinned"]),
             unpinned: contents(sections["unpinned"])
@@ -161,6 +179,47 @@ private func hex(_ color: [String: Any]?) -> String? {
           let b = color["blue"] as? Double else { return nil }
     let byte = { (v: Double) in Int((min(max(v, 0), 1) * 255).rounded()) }
     return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
+}
+
+/// Albor: a space's icon: an emoji, or one of the 56 on Arc's Icon tab as the picker's own symbol for the same thing
+/// (the matching emoji where it has none). Nil where there is none, or one this can't read.
+/// Arc's names come from Cra (ArcSpaceIcon.swift), MIT License, Copyright (c) 2026 Victor Kildahl.
+func arcIcon(_ type: [String: Any]?) -> String? {
+    if let emoji = type?["emoji_v2"] as? String, !emoji.isEmpty { return emoji }
+    if let code = type?["emoji"] as? Int, let scalar = Unicode.Scalar(UInt32(clamping: code)) { return String(Character(scalar)) }
+    return (type?["icon"] as? String).flatMap { arcIcons[$0] }
+}
+
+let arcIcons = [
+    "star": "star", "bookmark": "bookmark", "heart": "heart", "flag": "flag", "flash": "bolt", "triangle": "🔺", "medical": "cross.case",
+    "notifications": "bell", "bulb": "lightbulb", "shapes": "scribble", "grid": "square.grid.3x3", "apps": "square.grid.3x3",
+    "layers": "books.vertical", "server": "cpu", "albums": "books.vertical", "copy": "doc.text", "folder": "folder",
+    "fileTrayFull": "tray.full", "calendar": "calendar", "mail": "envelope", "checkbox": "checklist", "document": "doc.text",
+    "book": "book", "chatBubbleEllipses": "bubble.left", "people": "person.2", "terminal": "terminal",
+    "construction": "wrench.and.screwdriver", "square": "⬜", "egg": "🥚", "moon": "moon", "sunny": "sun.max", "planet": "🪐",
+    "leaf": "leaf", "cloud": "cloud", "paw": "pawprint", "bag": "bag", "gift": "gift", "bed": "🛏️", "restaurant": "fork.knife",
+    "barbell": "dumbbell", "airplane": "airplane", "musicalNote": "music.note", "colorPallete": "paintpalette", "video": "video",
+    "bandage": "bandage", "code": "chevron.left.forwardslash.chevron.right", "baseball": "⚾", "cloudOutline": "cloud", "map": "map",
+    "bonfire": "flame", "pizza": "🍕", "skull": "💀", "receipt": "📜", "thumbsUp": "hand.thumbsup", "train": "tram",
+    "rss": "newspaper", "search": "binoculars", "github": "chevron.left.forwardslash.chevron.right",
+]
+
+/// Albor: a space's colours as Arc's theme editor holds them, under background.single._0.style.color._0: one
+/// colour, or a gradient of two or three. Arc's own shades of them (overlayColors, the palettes) are left out.
+/// The rule comes from Yab (TabImport.swift), Apache License 2.0, Copyright 2026 Serafim Korablev.
+func arcTheme(_ raw: Any?) -> (colors: [String], grain: Double, texture: String?) {
+    let style = ["background", "single", "_0", "style", "color", "_0"].reduce(raw as? [String: Any]) { $0?[$1] as? [String: Any] }
+    func part(_ name: String) -> [String: Any]? { (style?[name] as? [String: Any])?["_0"] as? [String: Any] }
+    let single = part("blendedSingleColor"), gradient = part("blendedGradient")
+    let found = single.map { [$0["color"]] } ?? (gradient?["baseColors"] as? [Any] ?? []).map { Optional($0) }
+    var colors: [String] = []
+    for case let color as [String: Any] in found where (color["alpha"] as? Double ?? 1) > 0 {
+        if let one = hex(color), !colors.contains(one), colors.count < 3 { colors.append(one) }
+    }
+    let modifiers = (single ?? gradient)?["modifiers"] as? [String: Any]
+    let texture = modifiers?["overlay"] as? String ?? "grain", grain = min(1, max(0, modifiers?["noiseFactor"] as? Double ?? 0))
+    guard !colors.isEmpty, grain > 0, texture != "none" else { return (colors, 0, nil) }
+    return (colors, grain, texture)
 }
 
 // MARK: - Air Traffic Control

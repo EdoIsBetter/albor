@@ -283,6 +283,7 @@ struct ChatComposer: View {
         .padding(.bottom, 8)
         .frame(minHeight: 40)
         .background { FieldGlass(shape: RoundedRectangle(cornerRadius: large ? Radius.box : Radius.card, style: .continuous)) } // Albor host hook: concentric with 36 buttons 8 in
+        .background { AlborFieldMark(radius: large ? Radius.box : Radius.card).allowsHitTesting(false) } // Albor host hook: where Albor's tutorial points
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
         .animation(still ? nil : Motion.chatQuick, value: long)

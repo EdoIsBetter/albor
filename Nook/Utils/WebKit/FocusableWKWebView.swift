@@ -121,7 +121,11 @@ final class FocusableWKWebView: WKWebView, SessionWebView {
     /// opts it out, and only takes if set before the view enters an already occluded window.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         let selector = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
-        if newWindow != nil, owningSession?.isAgentPage == true, responds(to: selector) {
+        var staysDrawn = owningSession?.isAgentPage == true
+        #if DEBUG
+        staysDrawn = staysDrawn || AlborDebugFilm.keepsPagesDrawn
+        #endif
+        if newWindow != nil, staysDrawn, responds(to: selector) {
             typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
             unsafeBitCast(method(for: selector), to: Setter.self)(self, selector, false)
         }

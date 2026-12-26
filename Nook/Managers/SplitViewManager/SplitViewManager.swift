@@ -5,7 +5,7 @@ import NookTabsCore
 import NookWeb
 
 /// Split view per window. The panes live on `BrowserWindowState.split` (item ids, saved with the
-/// window); the active one is whichever the window selects. Only the drag preview state is kept here.
+/// window); the active one is whichever the window selects. What moves is in `AlborSplitFlight`.
 @MainActor
 final class SplitViewManager: ObservableObject {
     enum Side { case left, right }
@@ -13,23 +13,7 @@ final class SplitViewManager: ObservableObject {
     /// A pane's toolbar stops being usable much under this.
     static let paneMinimum: CGFloat = 220
 
-    /// A read-only snapshot of one window's split and preview state.
-    struct WindowSplitState {
-        var isSplit: Bool = false
-        var isPreviewActive: Bool = false
-        var previewSide: Side? = nil
-        var dragLocation: CGPoint? = nil
-    }
-
-    private struct Preview {
-        var isActive = false
-        var side: Side?
-        var dragLocation: CGPoint?
-    }
-
     weak var browserManager: BrowserManager?
-
-    @Published private var previews: [UUID: Preview] = [:]
 
     init(browserManager: BrowserManager? = nil) {
         self.browserManager = browserManager
@@ -41,12 +25,6 @@ final class SplitViewManager: ObservableObject {
 
     // MARK: - State
 
-    func getSplitState(for windowId: UUID) -> WindowSplitState {
-        let preview = previews[windowId] ?? Preview()
-        return WindowSplitState(isSplit: window(windowId)?.shownSplit != nil, isPreviewActive: preview.isActive,
-                                previewSide: preview.side, dragLocation: preview.dragLocation)
-    }
-
     func shownPanes(for windowId: UUID) -> [UUID] { window(windowId)?.shownSplit?.shown.map(\.itemID) ?? [] }
 
     // MARK: - Panes
@@ -56,6 +34,7 @@ final class SplitViewManager: ObservableObject {
     /// grows from `point`, where it was dropped (in the window, from its top left).
     func enterSplit(with itemID: UUID, placeOn side: Side = .right, from point: CGPoint? = nil, preview: CGRect? = nil, in window: BrowserWindowState) {
         guard let tabs = browserManager?.tabs, tabs.item(itemID) != nil else { return }
+        if window.shownSplit != nil || window.selectedItemID.map({ $0 != itemID }) == true { AlborCoach.shared.used(.split, in: window) }   // Albor: first Split View
         if let shown = window.shownSplit {
             withPictures(of: shown.shows(itemID) ? [] : inTheWay(in: shown, of: window), in: window) { [weak self, weak window] minimised in
                 guard let self, let window, var split = window.split, tabs.item(itemID) != nil else { return }
@@ -68,7 +47,7 @@ final class SplitViewManager: ObservableObject {
         guard let current = window.selectedItemID, current != itemID else { return }
         let whole = side == .left ? SplitRecord(left: itemID, right: current) : SplitRecord(left: current, right: itemID)
         guard AlborSplitFlight.travels else {
-            withAnimation(AlborSplitFlight.makeRoom) { window.split = whole }
+            withAnimation(AlborSplitFlight.makeRoom) { fill(window) { window.split = whole } }
             loadPanes(of: window)
             // Selecting again saves the window record with its new split.
             tabs.select(current, in: window)
@@ -193,7 +172,9 @@ final class SplitViewManager: ObservableObject {
 
     /// The panes used longest ago, which make way when another would leave them all too narrow.
     private func inTheWay(in split: SplitRecord, of window: BrowserWindowState) -> [UUID] {
-        guard let width = browserManager?.webViewCoordinator?.compositorContainerView(for: window.id)?.bounds.width else { return [] }
+        guard let pages = browserManager?.webViewCoordinator?.compositorContainerView(for: window.id)?.bounds.width else { return [] }
+        // All of it, room kept free or not.
+        let width = pages + (AlborSplitFlight.of(window.id).room?.width ?? 0)
         let most = max(2, Int((width + NookDesign.Chrome.splitGap) / (Self.paneMinimum + NookDesign.Chrome.splitGap)))
         var split = split
         var found: [UUID] = []
@@ -255,7 +236,13 @@ final class SplitViewManager: ObservableObject {
         AlborSplitFlight.of(window.id).run(
             leaving: minimising.compactMap { tabs.session(for: $0) }, coming: session, to: split, from: point, in: window, from: preview
         ) {
-            window.split = split
+            // One that makes way leaves its place to the others: they move, room or not.
+            if minimising.isEmpty {
+                self.fill(window) { window.split = split }
+            } else {
+                window.split = split
+                AlborSplitFlight.of(window.id).endRoom()
+            }
             settle.now()
         } landed: {
             settle.landed()
@@ -347,33 +334,76 @@ final class SplitViewManager: ObservableObject {
     }
 
     func cleanupWindow(_ windowId: UUID) {
-        previews.removeValue(forKey: windowId)
         AlborSplitFlight.forget(windowId)
     }
 
-    // MARK: - Preview During Drag-Over
+    // MARK: - A tab dragged over the page (AlborSplitRoom)
 
-    func beginPreview(side: Side?, for windowId: UUID) {
-        previews[windowId, default: Preview()].isActive = true
-        previews[windowId]?.side = side
-        window(windowId)?.refreshCompositor()
+    func canJoin(_ itemID: UUID, in windowId: UUID) -> Bool {
+        guard let window = window(windowId), let item = browserManager?.tabs.item(itemID), !item.isFolder else { return false }
+        return window.shownSplit != nil || (window.selectedItemID != nil && window.selectedItemID != itemID)
     }
 
-    func updatePreviewSide(_ side: Side?, for windowId: UUID) {
-        guard previews[windowId]?.isActive == true else { return }
-        previews[windowId]?.side = side
+    /// The pages move over for it at the side `x` is nearer to.
+    func keepRoom(for itemID: UUID, at x: CGFloat, of width: CGFloat, inset: CGFloat, in windowId: UUID) {
+        guard let window = window(windowId) else { return }
+        // One of the panes on screen: it only changes ends.
+        if window.shownSplit?.shows(itemID) == true { return }
+        let motion = AlborSplitFlight.of(windowId)
+        let side = AlborSplitRoom.side(at: x, in: width, now: motion.wanted)
+        guard side != motion.wanted else { return }
+        let isOpen = motion.room != nil
+        motion.wanted = side
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+        let open: @MainActor () -> Void = { [weak self, weak window] in
+            guard let self, let window, let side = motion.wanted,
+                  let place = self.place(for: itemID, on: side, of: width - inset * 2, in: window) else { return }
+            motion.openRoom(AlborSplitRoom(side: side, width: place + NookDesign.Chrome.splitGap), of: width - inset * 2)
+        }
+        // How the pages look now fades over them as they are laid out anew.
+        if isOpen { open() } else { withPictures(of: [], in: window) { _ in open() } }
     }
 
-    func updateDragLocation(_ location: CGPoint?, for windowId: UUID) {
-        previews[windowId, default: Preview()].dragLocation = location
+    /// The width it would have, dropped there.
+    private func place(for itemID: UUID, on side: Side, of width: CGFloat, in window: BrowserWindowState) -> CGFloat? {
+        var split: SplitRecord
+        if let shown = window.shownSplit {
+            split = shown
+            split.add(itemID, atStart: side == .left)
+        } else {
+            guard let current = window.selectedItemID, current != itemID else { return nil }
+            split = side == .left ? SplitRecord(left: itemID, right: current) : SplitRecord(left: current, right: itemID)
+        }
+        return split.frames(in: width)[itemID].map { CGFloat($0.width) }
     }
 
-    func dragLocation(for windowId: UUID) -> CGPoint? {
-        previews[windowId]?.dragLocation
+    func closeRoom(in windowId: UUID) {
+        let motion = AlborSplitFlight.of(windowId)
+        // Let go there: what comes next takes the place.
+        guard !motion.isFilling else { return }
+        motion.closeRoom()
     }
 
-    func endPreview(cancel: Bool, for windowId: UUID) {
-        previews[windowId] = Preview()
-        window(windowId)?.refreshCompositor()
+    func fillRoom(with itemID: UUID, at x: CGFloat, of width: CGFloat, from point: CGPoint?, in windowId: UUID) {
+        guard let window = window(windowId) else { return }
+        let motion = AlborSplitFlight.of(windowId)
+        let side = AlborSplitRoom.side(at: x, in: width, now: motion.wanted)
+        motion.wanted = nil
+        motion.isFilling = motion.room != nil
+        enterSplit(with: itemID, placeOn: side, from: point, in: window)
+        // It could not come after all.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if motion.isFilling { motion.closeRoom() } }
+    }
+
+    /// The split takes over from the room kept for it: its pages are in their places already.
+    private func fill(_ window: BrowserWindowState, _ change: () -> Void) {
+        let motion = AlborSplitFlight.of(window.id)
+        guard motion.room != nil else { return change() }
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
+        withTransaction(atOnce) {
+            change()
+            motion.endRoom()
+        }
     }
 }

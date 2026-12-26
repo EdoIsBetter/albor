@@ -177,14 +177,14 @@ struct AlborSplitHeader: View {
         HStack(spacing: NookDesign.Spacing.md) {
             if showSidebarButton, !topTabs, !windowState.isSidebarVisible {
                 Button { browserManager.toggleSidebar(for: windowState) } label: {
-                    Label { Text("Toggle Sidebar") } icon: { AlborIcon(.sidebarOpen) }
+                    Label { Text("Toggle Sidebar") } icon: { AlborIcon(.sidebarOpen).alborSpot("sidebar-button") }
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(NookIconButtonStyle(size: TopBarMetrics.control, radius: TopBarMetrics.buttonRadius))
                 .alborHelp("Show sidebar", .toggleSidebar)
             }
 
-            AlborSplitName(split: split)
+            AlborSplitName(split: split).alborSpot("split-name")
 
             Spacer(minLength: 0)
 
@@ -214,7 +214,7 @@ struct AlborSplitHeader: View {
             }
 
             HStack(spacing: TopBarMetrics.gap) {
-                addButton
+                addButton.alborSpot("split-add")
                 AlborAppMenuButton(color: .primary)
             }
         }
@@ -519,6 +519,7 @@ struct AlborSplitGrip: View {
         }
         .opacity(hovering ? 1 : 0.6)
         .frame(width: AlborSplitMetrics.grip.width, height: AlborSplitMetrics.grip.height)
+        .alborSpot("grip")
         .overlay(AlborSplitGripArea(
             began: { if windowState.selectedItemID != itemID { browserManager.tabs.select(itemID, in: windowState) } },
             place: { width in windowState.shownSplit?.frames(in: width)[itemID].map { CGFloat($0.x) } },

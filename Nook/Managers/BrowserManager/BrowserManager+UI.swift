@@ -66,6 +66,7 @@ extension BrowserManager: TabActions {
             SpaceCreationDialog(
                 onCreate: { [weak self] name, accentHex in
                     onCreate(name, accentHex)
+                    AlborCoach.shared.madeSpace()   // Albor: first second space (Settings)
                     self?.dialogManager.closeDialog()
                 },
                 onCancel: { [weak self] in self?.dialogManager.closeDialog() }

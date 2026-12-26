@@ -106,3 +106,17 @@ struct AlborFolderColorMenu: View {
         }
     }
 }
+
+extension AlborFolderColor {
+    /// The folder colour closest to one from another browser: by hue, or graphite for a grey.
+    public static func nearest(hex: String) -> AlborFolderColor? {
+        guard hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        let picked = NSColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        if picked.saturationComponent < 0.15 { return .graphite }
+        func distance(_ color: AlborFolderColor) -> CGFloat {
+            let gap = abs(color.nsColor.hueComponent - picked.hueComponent)
+            return min(gap, 1 - gap)
+        }
+        return allCases.filter { $0 != .graphite }.min { distance($0) < distance($1) }
+    }
+}

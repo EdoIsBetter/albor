@@ -181,7 +181,7 @@ class TabCompositorManager: ObservableObject {
         session.clearPageCache()
         // Pinned tabs and favorites are never unloaded automatically, so re-arming would only
         // wake the app.
-        if isPinned(itemID) { return }
+        if isPinned(itemID) || mode == .never { return }
 
         let remaining = mode.unloadTimeout - idle
         if remaining > 1 {
@@ -315,6 +315,7 @@ class TabCompositorManager: ObservableObject {
         guard !candidates.isEmpty else { return }
 
         let count: Int
+        if !critical, mode == .never { return }   // Albor: Off holds until the Mac is truly out of memory
         if !critical, mode.memoryPressureKeepCount == nil {
             // A warning asks for room, so the least important page goes and the rest stay.
             // Power Saving keeps its keep count at every level.

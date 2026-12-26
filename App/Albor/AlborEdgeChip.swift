@@ -181,6 +181,7 @@ struct AlborEdgeChip: View {
 
     private func setShown(_ value: Bool) {
         guard value != shown else { return }
+        if value { AlborCoach.shared.tried(.pillTip) }   // Albor: no side pill tip, or its tick
         withAnimation(.easeInOut(duration: 0.15)) { shown = value }
     }
 }

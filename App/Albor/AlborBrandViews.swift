@@ -41,6 +41,7 @@ struct AlborMark: View {
 /// at the hand-off the mark is simply there (the intro's mark lands exactly on it) and the
 /// wordmark and the line quietly fade into place.
 struct AlborHello: View {
+    var onStart: () -> Void
     // Albor: hold back only while the intro plays or is still to play. It plays once ever now, so
     // "not played this launch" no longer means it will (that left the mark hidden on a reset).
     @State private var waiting = AlborIntro.isPlaying || AlborIntro.shouldPlay
@@ -56,16 +57,22 @@ struct AlborHello: View {
                 }
                 .opacity(waiting ? 0 : 1)
             strip(delay: 0) {
-                AlborWordmark(size: 40)
-                    .foregroundStyle(.white)
+                AlborWordmark(size: 52)
+                    .foregroundStyle(AlborFirst.ink)
             }
-            .padding(.top, 8)
+            .padding(.top, 6)
             strip(delay: 0.12) {
-                Text("A calm, open-source browser.")
-                    .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(.white.opacity(0.7))
+                Text("A calm browser that feels like yours.")
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(AlborFirst.soft)
             }
-            .padding(.top, 12)
+            .padding(.top, 18)
+            strip(delay: 0.24) {
+                Button("Get started", action: onStart)
+                    .buttonStyle(AlborFirstButtonStyle()).keyboardShortcut(.defaultAction)
+                    .disabled(!risen)
+            }
+            .padding(.top, 32)
         }
         .onReceive(NotificationCenter.default.publisher(for: .alborIntroWillPlay)) { _ in
             var quiet = Transaction()

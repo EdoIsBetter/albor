@@ -47,8 +47,9 @@ struct ContentView: View {
             .onAppear {
                 // Set CommandPalette reference for global shortcuts
                 windowState.commandPalette = commandPalette
-                // Register this window state with the registry
-                windowRegistry.register(windowState)
+                // Albor: windows made by BrowserManager register before their view exists. One closed before it
+                // was drawn appears late, and registering here again would bring it back.
+                if providedWindowState == nil { windowRegistry.register(windowState) }
                 windowRegisteredAction?()
             }
             .onDisappear {

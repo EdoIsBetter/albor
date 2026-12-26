@@ -16,7 +16,8 @@ extension NSWindow: WindowHandle {
     public func applyFrame(_ rectString: String) {
         let rect = NSRectFromString(rectString)
         guard rect.width > 0, rect.height > 0 else { return }
-        // Two hops: the window restores its autosaved frame asynchronously after its own setup,
+        setBrowserFrame(rect, display: false)   // Albor: at once, so the window never shows at the default size first
+        // Again after two hops: the window restores its autosaved frame asynchronously after its own setup,
         // and would otherwise overwrite this one.
         DispatchQueue.main.async {
             DispatchQueue.main.async { [weak self] in

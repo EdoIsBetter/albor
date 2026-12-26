@@ -447,7 +447,7 @@ struct AlborSecurityCheck {
     static func syncSettings(tabs: TabsController) throws {
         let defaults = UserDefaults.standard
         let folder = TabsController.defaultDirectory.appendingPathComponent("sync")
-        precondition(AlborFolderSync.allowedSettings.count == 38, "Review changes to the sync allowlist")
+        precondition(AlborFolderSync.allowedSettings.count == 37, "Review changes to the sync allowlist")
         let safe = AlborPrefs.Key.showNotesButton
         let local = [AlborPrefs.Key.touchIDBeforeFilling, AlborPrefs.Key.fillSignIns,
                      "albor.storageAccess.files.invalid|class.invalid", "albor.storageAccess.v2.default",
@@ -548,7 +548,7 @@ struct AlborSecurityCheck {
         print("PASS authenticated sync, paired keys, failed write, migration, tampering, identity and replay")
         precondition(local.allSatisfy { defaults.bool(forKey: $0) })
         precondition(!(defaults.object(forKey: AlborPrefs.Key.showLoadingLine) is String))
-        precondition(!AlborFolderSync.accepts(1, for: safe) && !AlborFolderSync.accepts(5000, for: AlborPrefs.Key.addressWidth))
+        precondition(!AlborFolderSync.accepts(1, for: safe) && !AlborFolderSync.accepts(5000, for: AlborPrefs.Key.glassClear))
         print("PASS sync export, restricted import, type checks and safe preference propagation")
     }
 

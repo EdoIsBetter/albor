@@ -24,7 +24,7 @@ Rules: a well holds only fixed groups (never a single button, and never controls
 | Surface | Glass | Why |
 |---|---|---|
 | Toasts | **Clear** Liquid Glass with a scrim under the words: white 62% in light, black 60% in dark | Reads over any page; the scrim keeps primary text at 4.5:1 or better in the worst case |
-| Toolbar panels: site menu, the lock's site panel, ⌘D bookmark card | **Regular** Liquid Glass, the notch part of the same outline | Dense text stays readable; the glass flows into the notch |
+| Toolbar panels: site menu, the lock's site panel, ⌘D bookmark card, application menu | **Regular** Liquid Glass, the arrow part of the same outline | Dense text stays readable; the glass flows into the arrow |
 | The tab you're on | **Regular, interactive** Liquid Glass that reacts to the pointer | Settings › Appearance › Liquid Glass › On tabs, on by default |
 | Settings' section list | The window's own glass, Frosted or Liquid | Navigation floats beside the settings. The cards stay solid, for reading (owner, 23 Dec 2026) |
 | Settings' buttons, pop-ups and chosen segment | **Regular, interactive** Liquid Glass over a touch of ink; only the ink before macOS 26 | Controls answer the pointer |

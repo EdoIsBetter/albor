@@ -11,7 +11,7 @@ summary: Documents that disagree with the app, values written in place of tokens
 
 Release 0.4.25 (16 Dec 2026) against Albor Debug on 22 Dec, counted the same way in `App`, `Nook` and `Packages`. The AI panel's vendored code is not included.
 
-The line-by-line lists are from 19 Dec and use a wider count: `audit/mismatches.txt` for values, `audit/motion-inventory.txt` for animations. Their line numbers have moved since.
+The line-by-line lists use a wider count: `audit/mismatches.txt` for values is from 19 Dec, and its line numbers have moved since; `audit/motion-inventory.txt` for animations is from 25 Dec.
 
 ## Changed in the app
 

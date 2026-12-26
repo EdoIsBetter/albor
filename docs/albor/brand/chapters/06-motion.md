@@ -12,7 +12,7 @@ summary: The nine rules, the spring model, the tokens, and every signature motio
 ## Nine rules
 
 1. **It answers at once.** Something visible changes on the first frame after the click: a dim, the first step of a move. Slow work runs behind a motion that has already started.
-2. **Springs, not curves.** Going in, a small overshoot (damping about 0.85). Going out, quicker and calmer (0.95 or more), because the person is done.
+2. **Springs, not curves.** Going in, a small overshoot (damping about 0.85). Going out, quicker and calmer (0.95 or more), because the person is done. One exception: [the side panels](#the-side-panels) open, close and change screens on the AI panel's own curves.
 3. **Exits are faster than entrances.** About 0.8× the response.
 4. **Interruptible.** A new target mid-motion keeps the speed the value already has. No jump, no restart.
 5. **One thing, one path.** The element the person clicked is the thing that moves. If a swap can't be avoided, it lands on identical pixels.
@@ -20,6 +20,8 @@ summary: The nine rules, the spring model, the tokens, and every signature motio
 7. **Hide relayouts.** Content that must lay itself out again does it unseen and is revealed once it has painted.
 8. **Nothing goes blank or grey.** Whatever is behind a moving element stays as it was.
 9. **Light to run.** No heavy work on the main thread while something moves. Measure, then remove the biggest cost.
+
+**And one about reuse: keep a motion the owner likes exactly as it is.** Port its code and change only what was asked. Don't rebuild it "in the same spirit" and don't tone it down. *Owner, 3 Dec 2026.*
 
 The working notes, measured costs and how to check a motion are in `docs/albor/motion.md`. **Still frames can't prove feel.** The owner judges the feel live.
 
@@ -128,6 +130,22 @@ The collapsed sidebar comes back when the pointer reaches the window's edge, wit
 | Zoom popup | scales from the top on Spring(0.5, 0.8) | `WindowView` |
 | Intro fold (drawn version) | the screen of light shrinks into the window over 1.15 s on cubic(0.65, 0, 0.25, 1), corners rounding to 16 | `AlborIntro` |
 
+### Voice, notes, calls and top tabs
+
+Added 25 Dec 2026, read from the code. A spring written "0.42 s, bounce 0.24" is SwiftUI's own form; its damping is 1 minus the bounce.
+
+| Motion | Spec | Code |
+|---|---|---|
+| Ramble's voice strip | after Google's voice search. Thick round bars in the space's colour, 28 high under the typing area and as wide as it. Faint dots slide left, one place every 0.15 s; each in turn springs up to your voice, about a quarter too high after 0.2 s, and settles (0.40, 0.4). A pause leaves flat pills. While the words are tidied it dims to 45%. Reduce Motion: it slides, without the bounce | `AlborRambleStrip`, `AlborVoiceRow` |
+| Ramble's live words | what you say shows as it is heard, in fainter text (50% in the search bar), and the tidied words take its place | `alborHeard` |
+| Aa in a note | the round button draws out into a bar: 0.42 s, bounce 0.24. Its tools come out of a blur of 6 from Aa's side, the nearest first, 0.035 s apart (0.36 s, bounce 0.2). All leave together, ease-out 0.14 s. Aa turns into ✕ through a blur | `AlborNoteFormatBar` |
+| My notes and Transcript | the capsule slides to the chosen tab: 0.36 s, bounce 0.2 | `AlborNoteTabs` |
+| A recording's play and pause | grows to 1.06 under the pointer, gives to 0.86 when pressed and springs back (0.3 s, bounce 0.45); the symbol turns into the other. Small sound bars move while it plays | `AlborPlayPauseStyle`, `AlborEqualizer` |
+| Record this call? | slides in 20 from the right as it fades in: 0.4 s, bounce 0.15. Fades out in 0.18 s | `AlborCallCard` |
+| Suggested prompts, empty chat | rise 14 out of a blur of 8, the bottom one first, 0.06 s apart: 0.3 s, cubic(0.19, 1, 0.22, 1). They wait until the panel shows | `ChatIdea` |
+| Swiping a toast away | follows the pointer left, right and up, and resists downward. Past 45, or on a flick, it flies on 160 and fades, ease-out 0.18 s; otherwise it springs back on `panel` | `AlborToastSwipe` |
+| Switching space, top tabs: Melt | the tabs reshape into the next space's on Spring(0.32, 1). Old names go in 0.07 s, then the new ones come in 0.13 s (owner, 22 Dec 2026) | `AlborTopTabsMetrics.melt` |
+
 ## Icons
 
 **An icon moves once, when it is clicked. Hovering doesn't move it** (owner, 19 Dec 2026; Apple asks for no motion on things people do all the time). Hover shows as the control's fill. The motion is lucide-animated's, redone natively (`AlborIcon`). A plus turns 180° and a reload 360°, so they end as they began and never turn back.
@@ -160,3 +178,34 @@ Owner, 24 Dec 2026: Notes and everything Albor adds to the AI panel move as the 
 A form or screen that takes a panel's place has no ground of its own: it stands on the shared card, and what was there fades from behind it. On a see-through space any flat colour shows as a second card (owner, 24 Dec 2026).
 
 What flies stands on `yabGround`, the panel's own colour worked out flat (`AlborSidePanelGround`), not on Yab's near-black. Reduce Motion: fades only.
+
+## What the research says
+
+**Findings, not rules.** The owner hasn't decided on these. Apple was measured on a simulated iPhone and a Mac; Samsung was read, not measured. Everything is in `motion-apple.md` and `motion-samsung.md`, in `docs/albor/`.
+
+| Finding | From |
+|---|---|
+| Most of a movement is done in about 0.2 s, then it lands softly | Both |
+| Large surfaces don't bounce. A bounce belongs to a throw, or to something small coming out of its button | Apple |
+| Things grow from what was clicked and go back there | Apple |
+| What people do all day hardly moves | Apple |
+| Old text is gone before new text comes | Samsung |
+| Fades end before the movement does | Samsung |
+| Nothing takes longer than half a second | Samsung |
+
+Melt already follows two of them: no bounce, and the old names gone first.
+
+### A recipe for something with no motion yet
+
+From the Apple research; added to the book on 25 Dec 2026 (owner). The nine rules come first.
+
+1. How often is it used? Constantly: little or no motion.
+2. What did the person touch? Start there. Nothing touched: appear in place, with a small scale and a fade.
+3. What survives the change? Move and reshape that. Fade only the rest.
+4. What is behind it? Move it less, dim or blur it, on the same clock.
+5. How big is it? Large: damping 1. Small and born from a button: close to 1 on the Mac.
+6. Response 0.26 to 0.35. Following a finger: 0.15.
+7. Leaving: the same path, at the same speed or faster, never bouncing.
+8. Check it can be interrupted at every frame, then write its Reduce Motion version.
+
+A shared token that fits comes before a new number.

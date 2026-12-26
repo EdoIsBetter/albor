@@ -153,8 +153,8 @@
   background: rgba(255,255,255,.55); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); box-shadow: 0 0 0 .5px rgba(255,255,255,.6) inset, 0 12px 32px rgba(0,0,0,.18); }
 [data-theme=dark] .notchpanel { background: rgba(40,40,40,.5); }
 .notchpanel.static { position: static; visibility: visible; width: 70%; }
-.np-notch { position: absolute; top: -8px; right: 60px; width: 18px; height: 8px; background: inherit; clip-path: path("M0 8C5 8 6 0 9 0C12 0 13 8 18 8Z"); }
-.notchpanel.static .np-notch { right: auto; left: 30px; }
+.np-notch { position: absolute; top: -10.65px; right: 53px; width: 32px; height: 10.65px; background: inherit; clip-path: path("M0 10.65C2.11 10.65 4.12 9.8 5.58 8.3L12.1 1.64C13.13 .59 14.54 0 16 0C17.46 0 18.87 .59 19.9 1.64L26.42 8.3C27.88 9.8 29.89 10.65 32 10.65Z"); }
+.notchpanel.static .np-notch { right: auto; left: 40px; }
 .np-row { height: 36px; border-radius: 10px; background: var(--fill2); } .np-row.s { height: 20px; width: 60%; }
 .tips { justify-content: flex-start !important; }
 .tipbtn { position: relative; width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; color: var(--ink2); cursor: default; }

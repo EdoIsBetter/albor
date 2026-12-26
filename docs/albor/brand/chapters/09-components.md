@@ -82,20 +82,21 @@ Notes is the AI panel's sibling: the same head, buttons, widths and cards, on on
 |---|---|---|
 | Toast | top centre, 8 below the page's top; 44 tall, r16, 12 leading, a 16 pt icon 8 from the text, action 28 tall r8; at most 3, newest on top, 6 apart; 4 s with an action, 2.5 s without; hover pauses | `AlborToasts`, `AlborToastStyle` |
 | Tooltip | 28 tall with keys, 10 side padding, the shortcut on key plates, 8 under the control (under the pointer for rows and cards); dark Liquid Glass; 0.8 s delay, warm for 0.8 s | `AlborHelp`, `YabKeyTip` |
-| Toolbar panel | regular Liquid Glass, r16, 300 wide, an 18 × 8 notch, 10 below the button, 10 from the window's edges | `AlborPanelSurface` |
+| Toolbar panel | regular Liquid Glass, r16, 300 wide, the Mac's own popover arrow (32 × 10.65, its tip 2 below the button), 13 below the button, 10 from the window's edges. A button too close to the edge for the arrow to clear the rounded corner gets a panel without one, 8 below it, as a menu (owner, 25 Dec 2026) | `AlborPanelSurface` |
 | Tab card | regular Liquid Glass; keeps an auto-open sidebar out while it is up; 260 wide, r16, an 8 inset to a 244 × 150 thumbnail (r8), a two-line title, the host, four 32 buttons (r8). Split view opens the split's Add list under its button, to pick the tab this one goes beside; the card stays while the list is open (owner, 24 Dec 2026) | `AlborTabCard`, `AlborTabList` |
 | Split pill and panel | The pill holds the split's icon, name and its pages' logos, which move apart under the pointer, never tilted: the pill widens for them and the title, 264 at most, holds still. Logos lie bare, 5 over one another at rest, each cut clear of the next by 1.5. The panel follows the Add list: a plain search field, a hairline from side to side, rows clear until pointed at, page pictures with a soft shadow and no line (owner, 24 Dec 2026). A click opens its panel: rename, colour, icon, add, a search, and a row for each page. The colours unfold in the panel's first line, each dot in its own place, and a click anywhere else folds them. The space picker's own Transparency slider floats under them and sets the strength. A minimised pane opens with a click, or is dragged in where the open panes part for it; an open one is picked up by its dots and dropped in another place or in the row. Over the row it shrinks to a thumbnail's size. A page in the list that is not on screen shows as a preview first, and joins from there. Add finds this space's tabs, and on a search bookmarks and history (never history in a private window) | `AlborSplitPanel`, `AlborTransparencySlider`, `AlborTabList` |
 | Edge chip | regular Liquid Glass, r16, 6 padding; 28 buttons, the top one r10 (16 − 6); holds the extensions, Notes and AI. Both stay while their panel is open; a second click closes it (owner, 21 Dec 2026) | `AlborEdgeChip` |
 | Extension popup | its own panel: the extension's page edge to edge, r20, a 0.5 hairline (white or black 12%), the popup shadow; 8 from the button, inside the window | `AlborExtensionPanel` |
 | Command palette | r24, floating elevation | `CommandPalette` |
-| Bookmark card (⌘D) | a toolbar panel | `AlborBookmarkCard` |
+| Bookmark card (⌘D) | a toolbar panel. One title; the fields' names beside them in the quieter ink, on one column of 44; no line over the buttons (owner, 25 Dec 2026) | `AlborBookmarkCard` |
+| Translate button and card | The button is last in the address field: 28 tall, r10, icon 14. It says "Translate" for 4 s the first time on a site, then only its icon stays; on a translated page it is frosted and names the language. The card is a toolbar panel: the detected language as plain text, the one to translate into as a menu. It closes itself 2 s after the page is done, unless the pointer is on it. No card opens for a page translated by itself (owner, 25 Dec 2026) | `AlborTranslateButton` |
 | Floating sidebar | r11, `glassEdge` hairline, floating elevation; frosts the page when the space's chrome is glass | `SidebarHoverOverlayView` |
 
 The AI panel, its bubbles and its approval cards are in [AI & the orb](ai.html).
 
 ### The site panel
 
-It opens from the lock: the toolbar panel's glass, with the notch at the lock, on two pages.
+It opens from the lock: the toolbar panel's glass, with the arrow at the lock, on two pages.
 
 | Page | What it holds |
 |---|---|

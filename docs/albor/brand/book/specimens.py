@@ -371,7 +371,7 @@ def v_demo_glow():
 def v_demo_panel():
     return '''<div class="spec demo" data-demo="panel"><div class="stage dstage busy" style="height:260px"><div class="d-toolbar"><span class="nbtn"></span></div>
 <div class="notchpanel"><div class="np-notch"></div><div class="np-row"></div><div class="np-row"></div><div class="np-row s"></div></div></div>
-<p class="cap">Toolbar panels grow out of their button: scale 0.88 → 1 about the notch, Spring(0.3, 0.86); closing Spring(0.25, 1). Regular Liquid Glass, r16, 300 wide, notch 18 × 8, 10 under the button.</p></div>'''
+<p class="cap">Toolbar panels grow out of their button: scale 0.88 → 1 about its arrow, Spring(0.3, 0.86); closing Spring(0.25, 1). Regular Liquid Glass, r16, 300 wide, notch 18 × 8, 10 under the button.</p></div>'''
 
 
 def v_demo_tooltip():
@@ -543,7 +543,7 @@ def v_comp_overlays():
     return '''<div class="spec comp wide"><div class="grid g3">
 <div class="tile"><div class="ov-stage busy"><div class="toast static"><span class="t-ic">✓</span><span><b>Saved to bookmarks</b></span><span class="t-act">Edit</span></div></div><b>Toast</b><small>r16 · 44 · clear glass + scrim</small></div>
 <div class="tile"><div class="ov-stage busy"><div class="g-thick">Site menu</div></div><b>Tooltip</b><small>26 · r8 · thick material · system shadow</small></div>
-<div class="tile"><div class="ov-stage busy"><div class="notchpanel static"><div class="np-notch"></div><div class="np-row"></div><div class="np-row s"></div></div></div><b>Toolbar panel</b><small>r16 · 300 · notch 18 × 8</small></div>
+<div class="tile"><div class="ov-stage busy"><div class="notchpanel static"><div class="np-notch"></div><div class="np-row"></div><div class="np-row s"></div></div></div><b>Toolbar panel</b><small>r16 · 300 · arrow 32 × 10.65</small></div>
 <div class="tile"><div class="ov-stage" style="background:var(--win)"><div class="echip"><i></i><i></i><i></i></div></div><b>Edge chip</b><small>Regular glass, r16, 28 buttons, top button r10</small></div>
 <div class="tile"><div class="ov-stage" style="background:var(--win)"><div class="pcard static"><div class="pc-head"></div><div class="pc-l"></div><div class="pc-l s"></div></div></div><b>Extension popup</b><small>r20 · 0.5 hairline 12% · 8 from the button</small></div>
 <div class="tile"><div class="ov-stage" style="background:var(--win)"><svg viewBox="0 0 40 200" height="150"><path d="M20 0C20 12 20.75 24 20.75 36L20.75 164C20.75 176 20 188 20 200C20 188 19.25 176 19.25 164L19.25 36C19.25 24 20 12 20 0Z" fill="var(--ink2)"/></svg></div><b>Resize line</b><small>1.5 pt, tapers over 18% at each end, fades over 12%</small></div>
@@ -573,7 +573,7 @@ def v_inventory():
     files = re.findall(r"^## (.+?) \((\d+)\)$", txt, re.M)
     rows = "".join(f"<tr><td><code>{esc(f)}</code></td><td>{n}</td></tr>" for f, n in sorted(files, key=lambda x: -int(x[1])))
     total = sum(int(n) for _, n in files)
-    return f'<details class="spec"><summary><b>All {total} animation sites in {len(files)} files, 19 Dec 2026</b> (open)</summary><div class="tw" style="max-height:420px;overflow:auto"><table><thead><tr><th>File</th><th>Sites</th></tr></thead><tbody>{rows}</tbody></table></div><p class="cap">Every line, with the comment that explains it: <code>audit/motion-inventory.txt</code>.</p></details>'
+    return f'<details class="spec"><summary><b>All {total} animation sites in {len(files)} files, 25 Dec 2026</b> (open)</summary><div class="tw" style="max-height:420px;overflow:auto"><table><thead><tr><th>File</th><th>Sites</th></tr></thead><tbody>{rows}</tbody></table></div><p class="cap">Every line, with the comment that explains it: <code>audit/motion-inventory.txt</code>. Not counted: the original code of the AI panel (<code>vendor/YabOriginal</code>).</p></details>'
 
 
 # ---------------------------------------------------------------- AI

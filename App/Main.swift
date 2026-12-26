@@ -12,8 +12,9 @@ import Foundation
 @main
 enum Main {
     static func main() {
-        // Albor: the original-panel preview's test setup (Yab's test store, forced defaults). Debug only, so
-        // the installed Albor keeps its own sync and update settings.
+        // Albor: the AI panel keeps its things in a store of its own (AlborOriginalPanelMount.isPreview), apart from
+        // the Yab app's; without this it doesn't open. The forced defaults are Debug only, so the installed Albor
+        // keeps its own sync and update settings.
         #if DEBUG
         setenv("YAB_PROBE", "albor-panel-probe", 1)
         UserDefaults.standard.setVolatileDomain([
@@ -24,6 +25,8 @@ enum Main {
             "SUEnableAutomaticChecks": false,
             "SUAutomaticallyUpdate": false
         ], forName: UserDefaults.argumentDomain)
+        #else
+        setenv("YAB_PROBE", "albor-panel", 1)
         #endif
         LegacyDataMigration.migrateIfNeeded()
         // Albor: before any web view, Chrome extensions move to chrome-extension://<id>/ with their data.

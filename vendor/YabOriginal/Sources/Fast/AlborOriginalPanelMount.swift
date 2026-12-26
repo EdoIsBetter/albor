@@ -11,7 +11,8 @@ public final class AlborOriginalPanelMount {
     private let panel: Int
     private static var loadedDemo = false
 
-    nonisolated static var isPreview: Bool { Store.world == "albor-panel-probe" }
+    /// Albor's stores: the installed app's and Debug's (App/Main.swift).
+    nonisolated static var isPreview: Bool { Store.world == "albor-panel" || Store.world == "albor-panel-probe" }
 
     public init(panel: Int = 0) {
         browser = Browser(windowID: UUID())
@@ -20,7 +21,7 @@ public final class AlborOriginalPanelMount {
 
     /// Smoke-test entry point. Copy only a made-up chat into Yab's isolated test world.
     public func makePreview(savedConversation data: Data, width: CGFloat = 380) throws -> NSView {
-        guard Store.testing, Store.world == "albor-panel-probe" else { throw PreviewError.testProfileRequired }
+        guard Store.testing, Self.isPreview else { throw PreviewError.testProfileRequired }
         // Albor host hook: Albor's saved chats are the history, answered by Albor's assistants
         // (AlborHost). The synthetic demo chat (albor-panel-demo.json) is no longer loaded.
         AlborHost.isOn = true
@@ -420,7 +421,7 @@ public final class AlborOriginalPanelMount {
 public func albor_yab_original_make_panel(
     _ bytes: UnsafeRawPointer?, _ count: Int, _ width: Double, _ panel: Int
 ) -> UnsafeMutableRawPointer? {
-    guard ProcessInfo.processInfo.environment["YAB_PROBE"] == "albor-panel-probe",
+    guard AlborOriginalPanelMount.isPreview,
           let bytes, count > 0 else { return nil }
     do {
         let view = try AlborOriginalPanelMount(panel: panel).makePreview(

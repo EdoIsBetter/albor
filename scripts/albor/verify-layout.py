@@ -4,7 +4,7 @@ import sys
 
 contents = Path(sys.argv[1]) / "Contents"
 sparkle = Path("Frameworks/Sparkle.framework/Versions/B")
-expected = {Path("MacOS/Albor"), sparkle / "Sparkle", sparkle / "Autoupdate",
+expected = {Path("MacOS/Albor"), Path("Frameworks/libYabOriginalPanel.dylib"), sparkle / "Sparkle", sparkle / "Autoupdate",
             sparkle / "Updater.app/Contents/MacOS/Updater",
             *(sparkle / f"XPCServices/{name}.xpc/Contents/MacOS/{name}" for name in ("Installer", "Downloader"))}
 magic = {bytes.fromhex(value) for value in ("feedface", "feedfacf", "cafebabe", "cafebabf")}

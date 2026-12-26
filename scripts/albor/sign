@@ -41,6 +41,9 @@ sparkle_parts() {
            "$version/Autoupdate" "$version/Updater.app")
 }
 
+# The AI panel's library: Release signs and checks it like Sparkle's parts.
+panel() { print -r -- "$1/Contents/Frameworks/libYabOriginalPanel.dylib"; }
+
 verify_part() {
   local part="$1" kind="$2" details
   codesign --verify --strict --all-architectures -R="$requirement" "$part"
@@ -66,6 +69,7 @@ verify_release() {
   check_release_layout "$app"
   configure
   sparkle_parts "$app"
+  helpers+=("$(panel "$app")")
   codesign --verify --deep --strict --all-architectures -R="identifier \"org.alborbrowser.albor\" and $requirement" "$app"
   verify_part "$app" app
   verify_part "$framework" framework
@@ -108,6 +112,7 @@ for part in "${helpers[@]}"; do
   fi
 done
 sign_part --options runtime "$framework"
+if [[ "$bundle" == org.alborbrowser.albor ]]; then sign_part --options runtime "$(panel "$app")"; fi
 if [[ "$bundle" == org.alborbrowser.albor.debug ]]; then
   for dylib in "$app"/Contents/MacOS/*.dylib(N); do sign_part "$dylib"; done
 fi

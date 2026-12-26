@@ -11,6 +11,11 @@
 
 Albor is Spanish for *dawn*. It needs an Apple silicon Mac with macOS 15.5 or later.
 
+> [!WARNING]
+> **Albor is an early test version. It isn't ready for general public use.** It may have bugs, lose data or stop working. If you download it, you use it at your own risk. Keep backups, and don't rely on it for anything important.
+>
+> Albor comes "as is", with no warranty. As far as the law allows, its makers aren't liable for any damage or loss from using it. See sections 15 to 17 of the [licence](LICENSE).
+
 ## What it does
 
 - **Spaces:** group your tabs by what you're doing, each with its own colours and look.

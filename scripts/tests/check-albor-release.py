@@ -67,7 +67,7 @@ esac
 
     layout = ["python3", "-I", tools / "verify-layout.py", app]
     framework = app / "Contents/Frameworks/Sparkle.framework/Versions/B"
-    for binary in [app / "Contents/MacOS/Albor", framework / "Sparkle", framework / "Autoupdate",
+    for binary in [app / "Contents/MacOS/Albor", app / "Contents/Frameworks/libYabOriginalPanel.dylib", framework / "Sparkle", framework / "Autoupdate",
                    framework / "Updater.app/Contents/MacOS/Updater",
                    *(framework / f"XPCServices/{n}.xpc/Contents/MacOS/{n}" for n in ("Downloader", "Installer"))]:
         binary.parent.mkdir(parents=True, exist_ok=True)

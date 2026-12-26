@@ -80,7 +80,7 @@ final class NookDragPreviewWindow: NSWindow {
         let inset = NookDesign.Tab.previewPadding
         let frame = cardFrame.insetBy(dx: -inset, dy: -inset)
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = NookDesign.Motion.tabLandingDuration
+            context.duration = NookDesign.Motion.isReduced ? 0 : NookDesign.Motion.tabLandingDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().setFrame(frame, display: true)
         } completionHandler: {

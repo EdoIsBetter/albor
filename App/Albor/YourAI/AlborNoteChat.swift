@@ -144,7 +144,8 @@ enum AlborNoteChat {
                 // To rewrite it, the model reads it first.
                 let read = await call("readNotes", ["note": id])
                 if read.error { return say(refused(read.text)) }
-                now = read.text
+                // Only the person's own words are written over: never the transcript into them.
+                now = store.markdown(of: id)
             }
             guard let text = await body(text, title: title, material: now), !text.isEmpty else { return say(couldNot) }
             return await change("writeNote", ["note": id, "text": text, "rewrite": true], note: id)
@@ -204,7 +205,7 @@ enum AlborNoteChat {
             for note in shown {
                 turn.step("Reading your note “\(note.title)”")
                 if Task.isCancelled { return say("Stopped.") }
-                guard let words = await summed(store.markdown(of: note.id) ?? "", title: note.title, short: true) else { continue }
+                guard let words = await summed(store.whole(of: note.id) ?? "", title: note.title, short: true) else { continue }
                 lines.append("- **\(note.title)**: \(words)")
             }
             guard !lines.isEmpty else { return say("I couldn't sum those up.") }

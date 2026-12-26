@@ -30,16 +30,13 @@ struct ExtensionLibraryOverlay: View {
     @State private var appeared = false
 
     private let menuWidth: CGFloat = 300
-    private let gap: CGFloat = 10
-    private let notchWidth: CGFloat = 18
-    private let notchHeight: CGFloat = 8
 
     var body: some View {
         GeometryReader { proxy in
             if windowState.isExtensionLibraryVisible,
                let settings = browserManager.nookSettings,
                let anchor {
-                let buttonFrame = proxy[anchor]
+                let place = AlborPanelMetrics.place(under: proxy[anchor], width: menuWidth, in: proxy.size)
 
                 ZStack(alignment: .topLeading) {
                     Color.clear
@@ -53,20 +50,18 @@ struct ExtensionLibraryOverlay: View {
                         onDismiss: { close() }
                     )
                     .frame(width: menuWidth)
-                    // Albor (owner, 6 Dec 2026): Liquid Glass, the notch (pointing at the
+                    // Albor (owner, 6 Dec 2026): Liquid Glass, the arrow (pointing at the
                     // button) part of the same shape.
-                    .alborPanelSurface(notchX: buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size))
+                    .alborPanelSurface(arrowX: place.arrowX)
                     // Grows out of the button rather than appearing whole.
-                    .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(
-                        x: (buttonFrame.midX - originX(buttonFrame: buttonFrame, container: proxy.size)) / menuWidth, y: 0))
+                    .scaleEffect(appeared ? 1 : 0.88, anchor: place.growth)
                     .opacity(appeared ? 1 : 0)
                     .onAppear {
                         withAnimation(NookDesign.Motion.panel) { appeared = true }
                     }
                     .onDisappear { appeared = false }
                     .fixedSize()
-                    .offset(x: originX(buttonFrame: buttonFrame, container: proxy.size),
-                            y: buttonFrame.maxY + gap)
+                    .offset(x: place.origin.x, y: place.origin.y)
                 }
                 .transition(.opacity)
                 .onExitCommand { close() }
@@ -76,28 +71,9 @@ struct ExtensionLibraryOverlay: View {
         .ignoresSafeArea()
     }
 
-    /// Centred under the button, clamped so a narrow window cannot push it off screen.
-    private func originX(buttonFrame: CGRect, container: CGSize) -> CGFloat {
-        let preferred = buttonFrame.midX - menuWidth / 2
-        let maxX = max(gap, container.width - menuWidth - gap)
-        return min(max(gap, preferred), maxX)
-    }
-
     private func close() {
-        withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
+        withAnimation(NookDesign.Motion.panelOut) {
             windowState.isExtensionLibraryVisible = false
         }
-    }
-}
-
-/// A small rounded triangle pointing up.
-private struct PanelNotch: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY), control: CGPoint(x: rect.midX - rect.width * 0.18, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY), control: CGPoint(x: rect.midX + rect.width * 0.18, y: rect.minY))
-        path.closeSubpath()
-        return path
     }
 }

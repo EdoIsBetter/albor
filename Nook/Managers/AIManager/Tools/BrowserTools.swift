@@ -261,6 +261,14 @@ enum BrowserTools {
         ]
     )
 
+    /// Albor: typing in documents (AlborWrite). Not in `allTools`: only a model with a key gets it
+    /// (`BrowserToolExecutor.availableToolDefinitions`), never Albor AI on this Mac.
+    static let write = AIToolDefinition(
+        name: AlborWrite.name,
+        description: AlborWrite.words,
+        parameters: ["type": "object", "properties": AlborWrite.properties]
+    )
+
     static let allTools: [AIToolDefinition] = [
         navigateToURL, readPageContent, clickElement, fillField,
         getInteractiveElements,
@@ -270,6 +278,7 @@ enum BrowserTools {
     ]
 
     static let toolsByName: [String: AIToolDefinition] = {
-        Dictionary(allTools.map { ($0.name, $0) }, uniquingKeysWith: { _, latest in latest })
+        // Albor: AlborHands' tools are for models with a key, like `write`; here for their words in Settings.
+        Dictionary((AlborHands.definitions + allTools + [write]).map { ($0.name, $0) }, uniquingKeysWith: { _, latest in latest })
     }()
 }

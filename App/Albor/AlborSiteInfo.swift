@@ -281,12 +281,13 @@ struct AlborSiteInfo {
         // One toolbar panel at a time.
         windowState.isExtensionLibraryVisible = false
         ui.bookmarkCardID = nil
+        ui.appMenuOpen = false
         ui.siteInfoAll = all
         ui.siteInfoHost = info.host
     }
 
     static func close(_ windowState: BrowserWindowState) {
-        withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
+        withAnimation(NookDesign.Motion.panelOut) {
             AlborWindowUI.of(windowState.id).siteInfoHost = nil
         }
     }
@@ -386,7 +387,7 @@ struct AlborSiteLockButton: View {
 
 // MARK: - Panel
 
-/// The lock's panel in the window: as the ⌘D card, glass, notched at the lock, growing from it.
+/// The lock's panel in the window: as the ⌘D card, glass, its arrow at the lock, growing from it.
 struct AlborSiteInfoOverlay: View {
     let anchor: Anchor<CGRect>?
 
@@ -401,23 +402,22 @@ struct AlborSiteInfoOverlay: View {
             if let open = ui.siteInfoHost, let anchor,
                let info = AlborSiteInfo(browserManager, windowState), info.host == open {
                 let lock = proxy[anchor]
-                let width = AlborPanelMetrics.width
-                let x = min(max(AlborPanelMetrics.gap, lock.midX - width / 2), max(AlborPanelMetrics.gap, proxy.size.width - width - AlborPanelMetrics.gap))
+                let place = AlborPanelMetrics.place(under: lock, in: proxy.size)
                 ZStack(alignment: .topLeading) {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { close() }
 
                     AlborSiteInfoPanel(info: info, onClose: close)
-                        .alborPanelSurface(notchX: lock.midX - x)
+                        .alborPanelSurface(arrowX: place.arrowX)
                         .fixedSize()
-                        .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(x: (lock.midX - x) / width, y: 0))
+                        .scaleEffect(appeared ? 1 : 0.88, anchor: place.growth)
                         .opacity(appeared ? 1 : 0)
                         .onAppear {
                             withAnimation(NookDesign.Motion.panel) { appeared = true }
                         }
                         .onDisappear { appeared = false }
-                        .offset(x: x, y: lock.maxY + AlborPanelMetrics.gap)
+                        .offset(x: place.origin.x, y: place.origin.y)
 
                     // Escape, even while the page has the keyboard.
                     Button("Close", action: close)

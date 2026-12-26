@@ -94,6 +94,8 @@ final class AlborYabBridge {
         var effort: String?
         /// The chat's web search switch; nil when it was never set.
         var web: Bool?
+        /// What the person wrote in the project the chat is in.
+        var project: AlborProjectBrief?
         /// An earlier message this one replaces: how many questions stood before it, and its old words.
         var edited: (turn: Int, words: String)?
         init(cli: String, panel: Int) { self.cli = cli; self.panel = panel }
@@ -151,6 +153,15 @@ final class AlborYabBridge {
             _ = browserManager.tabs.open(url: url, in: windowState, placement: .newTab)
         }
         watch("AlborPanel.artifact") { $0.artifact($1) }
+        watch("AlborPanel.ideas") { _, note in
+            guard let info = note.userInfo, let address = info["address"] as? String, let title = info["title"] as? String,
+                  let reply = info["reply"] as? @MainActor ([String]) -> Void else { return }
+            reply(AlborPagePrompts.words(address: address, title: title, plan: info["cli"] as? String != "mac"))
+        }
+        watch("AlborPanel.isIdea") { _, note in
+            guard let words = note.userInfo?["words"] as? String, let reply = note.userInfo?["reply"] as? @MainActor (Bool) -> Void else { return }
+            reply(AlborPagePrompts.all.contains(words))
+        }
         watch("AlborPanel.pickTab") { bridge, note in bridge.tabPicked(note) }
         watch("AlborPanel.icon") { _, note in
             guard let host = note.userInfo?["host"] as? String,
@@ -374,6 +385,8 @@ final class AlborYabBridge {
                     "pinned": chat.pinned, "archived": chat.isArchived,
                     "created": chat.created.timeIntervalSince1970, "updated": chat.updated.timeIntervalSince1970, "items": items]
             if let web = chat.web { row["web"] = web }
+            if let project = chat.project { row["project"] = project }
+            if chat.unread == true { row["unread"] = true }
             return row
         }
         NotificationCenter.default.post(name: Notification.Name("AlborPanel.chats"), object: window, userInfo: ["chats": rows])
@@ -543,6 +556,8 @@ final class AlborYabBridge {
         case "archive": if let on = value as? Bool { store.archive(id, on) }
         case "delete": store.remove(id)
         case "web": if let on = value as? Bool, !isPrivate { store.setWeb(id, on) }
+        case "project": if !isPrivate { store.setProject(id, value as? String) }
+        case "unread": if let on = value as? Bool, !isPrivate { store.setUnread(id, on) }
         case "rewind", "branch":
             guard let cut = value as? [String: Any], let turn = cut["turn"] as? Int, let words = cut["words"] as? String else { return }
             cutSaved(id, turn: turn, words: words, branch: cut["branch"] as? String, title: cut["title"] as? String)
@@ -623,6 +638,7 @@ final class AlborYabBridge {
             run.edited = (turn, words)
         }
         run.web = info["web"] as? Bool
+        run.project = AlborProjectBrief(info["project"])
         if let web = run.web, !isPrivate { AlborSavedChats.shared.setWeb(id, web) }
         runs[id] = run
         let emit: Event = { [weak run] message in
@@ -640,10 +656,13 @@ final class AlborYabBridge {
             var attachments = attachments
             var titles: [String: String] = [:]
             var unread: String?
-            for tab in tabs where unread == nil {
+            for tab in tabs {
+                guard !run.cancelled, unread == nil else { break }
                 guard let itemID = tab["id"].flatMap(UUID.init) else { continue }
                 let title = tab["title"] ?? "This tab"
-                switch await self.readTab(itemID, title: title) {
+                let result = await self.readTab(itemID, title: title, sending: true)
+                guard !run.cancelled else { break }
+                switch result {
                 case .refused(let why): unread = why
                 case .text(let words):
                     // Too long for Albor AI is said by the files' own check.
@@ -737,9 +756,9 @@ final class AlborYabBridge {
         return title?.isEmpty == false ? title : nil
     }
 
-    private func readTab(_ id: UUID, title: String) async -> AlborTabText.Read {
+    private func readTab(_ id: UUID, title: String, sending: Bool = false) async -> AlborTabText.Read {
         guard let tabs = browserManager?.tabs else { return .refused("Albor can't read \(title).") }
-        return await AlborTabText.read(id, title: title, tabs: tabs, isPrivate: isPrivate)
+        return await AlborTabText.read(id, title: title, tabs: tabs, isPrivate: isPrivate, sending: sending)
     }
 
     /// A tab picked in the + menu: why it can't go with the message, or nil.
@@ -848,7 +867,8 @@ final class AlborYabBridge {
         var finished = false
         run.work = Task { @MainActor in
             aiService.webSearch = run.web
-            defer { aiService.webSearch = nil }
+            aiService.project = run.project
+            defer { aiService.webSearch = nil; aiService.project = nil }
             await aiService.sendMessage(text, windowState: windowState, attached: attached, files: files)
             finished = true
         }
@@ -971,6 +991,7 @@ final class AlborYabBridge {
         chat.use(plan.id)
         chat.pick(model: run.model, effort: run.effort)
         chat.web = run.web ?? true
+        chat.project = run.project
 
         // Files the person attached: the same refusals as before (private places, keys, folders).
         let urls = Self.files(attachments)
@@ -1030,6 +1051,7 @@ final class AlborYabBridge {
                         if chat.approval?.id == waiting.id { chat.answer(allow) }
                     }
                     let detail = (waiting.site.isEmpty ? [] : ["On \(waiting.site)"]) + waiting.lines
+                        + (waiting.text.isEmpty ? [] : [waiting.text])
                     var asked: [String: Any] = ["type": "approval", "words": waiting.action, "detail": detail, "answer": answer]
                     if let choice = waiting.choice {
                         asked["always"] = choice.canAlways
@@ -1159,7 +1181,7 @@ final class AlborYabBridge {
     /// The mic pressed as a click on it would: Ramble's toggle with the panel's own insert. Reports whether it
     /// started or why not, then puts it away again (no speech is needed or kept).
     private func pressMic(panel: Int, reply: @escaping @MainActor (String) -> Void) {
-        guard let insert = inserts[panel] else { reply("no mic slot in panel \(panel) (Yab has not asked for it)"); return }
+        guard let insert = inserts[panel] else { reply("no mic slot in panel \(panel) (the AI panel hasn’t requested it)"); return }
         guard AlborRamble.enabled else { reply("Ramble is off (Settings), so the mic button is hidden"); return }
         let ramble = AlborRamble.shared
         guard ramble.phase == .idle else { reply("Ramble is busy (\(ramble.phase))"); return }

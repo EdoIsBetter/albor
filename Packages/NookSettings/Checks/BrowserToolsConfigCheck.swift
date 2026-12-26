@@ -20,7 +20,8 @@ struct BrowserToolsConfigCheck {
             "navigateToURL", "readPageContent", "clickElement", "getInteractiveElements", "extractStructuredData", "summarizePage",
             "searchInPage", "getTabList", "switchTab", "createTab", "getSelectedText", "executeJavaScript",
         ]
-        let added = ["fillField", "reorganizeTabs", "organizeTabs"]
+        let added = ["fillField", "reorganizeTabs", "organizeTabs", "write",
+                     "hoverElement", "scrollPage", "dragElement", "chooseOption", "waitForPage"]
         precondition(BrowserToolsConfig.allToolNames == Set(twelve + added))
         precondition(BrowserToolsConfig().enabledTools == BrowserToolsConfig.allToolNames)
 

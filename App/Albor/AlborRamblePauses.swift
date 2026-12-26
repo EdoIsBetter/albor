@@ -51,13 +51,15 @@ enum AlborRamblePauses {
         let whole = join(a, b), apart = a + " " + b
         async let one = choose(whole, apart, until: deadline)
         async let two = choose(apart, whole, until: deadline)
-        async let three = isFragment(a, until: deadline)
-        async let four = isFragment(b, until: deadline)
-        let (first, second, before, after) = await (one, two, three, four)
+        let (first, second) = await (one, two)
         // Asked both ways round, because it leans to one side.
         switch (first == "A" ? 1 : 0) + (second == "B" ? 1 : 0) {
         case 2: return true
-        case 1: return after && (before || (next.count <= 4 && !subjects.contains(next.first ?? "")))
+        case 1:
+            // Only now, since it answers them one after another.
+            guard await isFragment(b, until: deadline) else { return false }
+            if next.count <= 4, !subjects.contains(next.first ?? "") { return true }
+            return await isFragment(a, until: deadline)
         default: return false
         }
     }

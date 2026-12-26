@@ -1,0 +1,45 @@
+#!/bin/sh
+# The parts of the `write` tool that need no page: keys, new-document and sign-in addresses.
+# Run from anywhere: scripts/albor/check-typing
+set -e
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/main.swift" <<'SWIFT'
+import Foundation
+var failed = 0
+func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAIL " + what) } }
+typealias R = AlborTypingRules
+
+for name in ["Return", "Tab", "Escape", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Backspace",
+             "Delete", "Shift+End", "Shift+Down", "Cmd+a", "Cmd+b", "Cmd+i", "Cmd+u", "Cmd+z", "Cmd+Shift+z", "Cmd+Home",
+             "Cmd+End", "Cmd+Left", "Cmd+Shift+Right", "ArrowUp"] { check(R.key(name) != nil, "key \(name)") }
+for name in ["Cmd+p", "Cmd+s", "Cmd+w", "Cmd+q", "Cmd+t", "Cmd+n", "Cmd+o", "Cmd+c", "Cmd+x", "Cmd+v", "Cmd+l", "Cmd+r",
+             "Cmd+Return", "Cmd+Backspace", "Cmd+Delete", "Cmd+Tab", "Ctrl+a", "Alt+Tab", "Option+e", "F5", "a", "Cmd", "",
+             "Cmd++", "Shift+a"] { check(R.key(name) == nil, "refused key \(name)") }
+check(R.key("Cmd+Shift+z")?.edit == "Redo", "redo")
+
+let strokes = R.strokes("a\tB\r\né\u{F700}\u{1b}\u{7f}😀")
+check(strokes.map(\.characters) == ["a", "\t", "B", "\r", "é", "😀"], "words can't press keys: \(strokes.map(\.characters))")
+check(strokes[1].isTab && strokes[3].isReturn && strokes[2].shift && !strokes[0].command, "tab, return, shift")
+check(strokes.allSatisfy { !$0.command }, "no commands from text")
+
+func url(_ s: String) -> URL { URL(string: s)! }
+for address in ["https://docs.new", "http://doc.new/", "https://sheets.new", "https://sheet.new", "https://slides.new", "https://word.new",
+                "https://excel.new", "https://www.docs.new./x?a=1", "https://docs.google.com/document/create",
+                "https://docs.google.com/spreadsheets/u/1/create", "https://docs.google.com/presentation/create?usp=x"] {
+    check(R.creates(url(address)) != nil, "creates \(address)")
+}
+for address in ["https://docs.google.com/document/d/1/edit", "https://docs.new.evil.com", "https://evil.com/docs.new", "file:///docs.new",
+                "https://docs.google.com/document/u/0/"] { check(R.creates(url(address)) == nil, "not creating \(address)") }
+for address in ["https://accounts.google.com/x", "https://example.com/login", "https://example.com/users/sign_in", "https://login.example.com"] {
+    check(R.signsIn(url(address)), "sign-in \(address)")
+}
+for address in ["https://docs.google.com/document/d/1/edit", "https://example.com/blog/how-to-log"] {
+    check(!R.signsIn(url(address)), "not sign-in \(address)")
+}
+print(failed == 0 ? "typing rules: all ok" : "typing rules: \(failed) failed")
+exit(failed == 0 ? 0 : 1)
+SWIFT
+swiftc -swift-version 5 "$root/App/Albor/YourAI/AlborTypingRules.swift" "$tmp/main.swift" -o "$tmp/check"
+"$tmp/check"

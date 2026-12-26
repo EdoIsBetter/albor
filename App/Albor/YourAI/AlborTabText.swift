@@ -25,7 +25,8 @@ enum AlborTabText {
     static var sendsPageInfo: Bool { UserDefaults.standard.object(forKey: AlborAIAccess.sendPageInfoKey) as? Bool ?? true }
 
     /// The page as it is now: its title and address (unless Settings keeps them back), then its text.
-    static func read(_ id: UUID, title: String, tabs: TabsController, isPrivate: Bool) async -> Read {
+    /// `sending`: a message takes it now; only then is a Google document's export asked for.
+    static func read(_ id: UUID, title: String, tabs: TabsController, isPrivate: Bool, sending: Bool) async -> Read {
         let cannot = Read.refused("Albor can't read \(title).")
         guard !isPrivate, tabs.item(id) != nil else { return cannot }
         // Never creates a view: a tab not loaded stays so.
@@ -36,22 +37,26 @@ enum AlborTabText {
         guard let url = view.url, url.scheme == "http" || url.scheme == "https",
               session.loadError == nil, session.blockedURL == nil, !session.isShowingWarning else { return cannot }
         // As for pictures: nothing from a page with a filled-in password or card field, or one that can't be asked.
-        let secret = try? await view.evaluateJavaScript(AlborMoreTools.secretScript)
-        guard let secret = secret as? Bool, !secret else { return cannot }
-        // The text as the read_page tool takes it.
+        // Check and read the same document in one WebKit turn. Fail closed unless
+        // the existing field check explicitly returns false.
         let script = """
         (function() {
+            if ((\(AlborMoreTools.secretScript)) !== false) return null;
             const clone = document.body.cloneNode(true);
             clone.querySelectorAll('script, style, noscript').forEach(el => el.remove());
             let text = clone.innerText || clone.textContent || '';
             return text.replace(/\\s+/g, ' ').trim().substring(0, \(most));
         })();
         """
-        guard let words = (try? await view.evaluateJavaScript(script)) as? String, !words.isEmpty,
-              view.url == url else { return cannot }
+        guard var words = (try? await view.evaluateJavaScript(script)) as? String else { return cannot }
+        if sending { words = await AlborDocumentText.words(view, page: words, most: most).text }
+        guard !words.isEmpty, view.url == url else { return cannot }
         let now = session.title.split(whereSeparator: \.isNewline).joined(separator: " ")
         let head = sendsPageInfo ? (now.isEmpty ? title : now) + "\n" + AIService.shortAddress(url.absoluteString) + "\n\n" : ""
-        return .text(String((head + words).replacingOccurrences(of: "\0", with: "").prefix(most)))
+        let combined = head + words
+        let clean = combined.utf8.contains(0) ? combined.replacingOccurrences(of: "\0", with: "") : combined
+        // A byte count within the limit also fits the character limit.
+        return .text(clean.utf8.count <= most ? clean : String(clean.prefix(most)))
     }
 
     /// The tabs' text files, this app's only: Albor and Albor Debug share the temporary folder.

@@ -47,7 +47,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Websites you allow can use your camera, for example for video calls.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Websites you allow can use your microphone, for example for calls. Ramble uses it too, when you press its button, to turn what you say into text.</string>
+	<string>Websites you allow can use your microphone, for example for calls. Ramble, lecture notes and call notes use it too, when you press their button, to turn what is said into text.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Albor can write down a lecture in one of your tabs, or a call. It only listens when you ask it to, to Albor's own tabs or the app you are calling with, and the sound stays on your Mac.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Ramble turns what you say into text. It uses your Mac's speech recognition, on this Mac where it can.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

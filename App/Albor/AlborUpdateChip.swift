@@ -105,6 +105,7 @@ struct AlborUpdateChip: View {
             .animation(NookDesign.Motion.standard, value: expanded)
             .onAppear {
                 isVisible = true
+                guard !NookDesign.Motion.isReduced else { return }   // Albor: the stripes stand still
                 withAnimation(.linear(duration: gradientAnimationDuration).repeatForever(autoreverses: false)) {
                     gradientPhase = 1.0
                 }

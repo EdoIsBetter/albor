@@ -829,6 +829,16 @@ struct AlborApprovalCard: View {
                     }
                 }
             }
+            if !approval.text.isEmpty {
+                ScrollView {
+                    Text(approval.text)
+                        .font(ui.font(11, .medium))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 180)
+                .fixedSize(horizontal: false, vertical: approval.text.count < 300 && !approval.text.contains("\n"))
+            }
             if !approval.site.isEmpty {
                 Text("on \(approval.site)")
                     .font(ui.font(11, .medium))
@@ -876,7 +886,8 @@ struct AlborApprovalCard: View {
         .padding(.horizontal, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(provider) wants to \(approval.action)" + (approval.site.isEmpty ? "" : " on \(approval.site)")
-                            + (approval.lines.isEmpty ? "" : ". " + approval.lines.prefix(12).joined(separator: ". ")))
+                            + (approval.lines.isEmpty ? "" : ". " + approval.lines.prefix(12).joined(separator: ". "))
+                            + (approval.text.isEmpty ? "" : ". " + approval.text))
         .accessibilityFocused($cardFocused)
         // Return allows only while the card itself has the keyboard (Tab to it), never from the chat box:
         // a Return meant to send a message must not approve a risky action. Esc anywhere is "Don't allow".

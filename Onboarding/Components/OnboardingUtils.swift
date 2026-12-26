@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import NookDesign
 import AppKit
 
 struct BlurSlideModifier: ViewModifier {
@@ -24,7 +25,7 @@ struct BlurSlideModifier: ViewModifier {
 
 extension AnyTransition {
     static var slideAndBlur: AnyTransition {
-        .asymmetric(
+        NookDesign.Motion.isReduced ? .opacity : .asymmetric(
             insertion: .modifier(
                 active: BlurSlideModifier(offset: 100, blur: 10, opacity: 0.5),
                 identity: BlurSlideModifier(offset: 0, blur: 0, opacity: 1)

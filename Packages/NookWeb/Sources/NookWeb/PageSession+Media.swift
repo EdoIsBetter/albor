@@ -26,36 +26,20 @@ extension PageSession {
         // Simple state check - optimized single-pass version
         let mediaCheckScript = """
             (() => {
-                const audios = document.querySelectorAll('audio');
-                const videos = document.querySelectorAll('video');
-
-                // Single pass through audios
-                const hasPlayingAudio = Array.from(audios).some(audio =>
-                    !audio.paused && !audio.ended && audio.readyState >= 2
-                );
-
-                // Single pass through videos for all checks
-                let hasPlayingVideoWithAudio = false;
+                let hasAudioContent = false;
                 let hasPlayingVideo = false;
-
-                Array.from(videos).forEach(video => {
-                    const isPlaying = !video.paused && !video.ended && video.readyState >= 2;
-                    if (isPlaying) {
-                        hasPlayingVideo = true;
-                        if (!video.muted && video.volume > 0) {
-                            hasPlayingVideoWithAudio = true;
-                        }
-                    }
-                });
-
-                const hasAudioContent = hasPlayingAudio || hasPlayingVideoWithAudio;
-
-                return {
-                    hasAudioContent: hasAudioContent,
-                    hasPlayingAudio: hasAudioContent,
-                    hasVideoContent: videos.length > 0,
-                    hasPlayingVideo: hasPlayingVideo
-                };
+                let hasVideoContent = false;
+                for (const element of document.querySelectorAll('audio, video')) {
+                    const isVideo = element.tagName === 'VIDEO';
+                    hasVideoContent ||= isVideo;
+                    if (element.paused || element.ended || element.readyState < 2) continue;
+                    hasPlayingVideo ||= isVideo;
+                    // Keep the selection check consistent with the injected media observer.
+                    hasAudioContent ||= !element.muted && element.volume > 0 &&
+                        (!isVideo || element.audioTracks?.length !== 0 || !!element.srcObject ||
+                         !Number.isFinite(element.duration) || element.currentSrc.startsWith('blob:'));
+                }
+                return {hasAudioContent, hasPlayingAudio: hasAudioContent, hasVideoContent, hasPlayingVideo};
             })();
             """
 

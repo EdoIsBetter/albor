@@ -36,33 +36,60 @@ struct AlborNoteRun: Codable, Equatable {
 
 struct AlborNote: Codable, Identifiable, Equatable {
     var id: String
-    /// What it belongs to: "space:<id>", "site:<host>" or "page:<address>"; nil for none.
+    /// What it is attached to: "site:<host>" or "page:<address>"; nil for none. Up to 24 Dec 2026 every note had one,
+    /// "space:<id>" too: those are read as attached to nothing (`attached`).
     var place: String?
     var folder: String?
     /// The person's own name for it; without one it goes by its first line.
     var name: String?
     var text = ""
     var runs: [AlborNoteRun] = []
+    /// What a lecture recorded into this note heard, apart from the person's own words. Nil: none was.
+    var transcript: String?
+    var transcriptRuns: [AlborNoteRun]?
     var created = Date()
     var updated = Date()
     var pinned = false
     var archived = false
 
-    private var lines: [String] {
-        text.split(whereSeparator: \.isNewline)
-            .map { AlborNoteList.plain(String($0)).trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+    /// The site or page it comes back with.
+    var attached: String? { place.flatMap { $0.hasPrefix("space:") ? nil : AlborNotesPlace.tidy($0) } }
+
+    /// The person's own; where there are none, the transcript's.
+    private func lines(limit: Int) -> [String] {
+        let own = Self.lines(text, limit: limit)
+        return own.isEmpty ? Self.lines(transcript ?? "", limit: limit) : own
+    }
+
+    /// Cards need at most a title and four lines, even for a long transcript.
+    private static func lines(_ text: String, limit: Int) -> [String] {
+        var result: [String] = []
+        var rest = text[...]
+        while !rest.isEmpty {
+            let end = rest.firstIndex(where: \.isNewline) ?? rest.endIndex
+            if end != rest.startIndex {
+                let line = AlborNoteList.plain(String(rest[..<end])).trimmingCharacters(in: .whitespaces)
+                if !line.isEmpty { result.append(line) }
+            }
+            guard result.count < limit, end != rest.endIndex else { break }
+            rest = rest[rest.index(after: end)...]
+        }
+        return result
     }
 
     var title: String {
-        guard let line = name ?? lines.first else { return "New note" }
-        return line.count > 60 ? line.prefix(59).trimmingCharacters(in: .whitespaces) + "…" : line
+        guard let line = name ?? lines(limit: 1).first else { return "New note" }
+        return line.prefix(61).count > 60 ? line.prefix(59).trimmingCharacters(in: .whitespaces) + "…" : line
     }
 
     /// What follows the title, for its card.
-    var preview: String { lines.dropFirst(name == nil ? 1 : 0).prefix(4).joined(separator: " ") }
+    var preview: String {
+        let skip = name == nil ? 1 : 0
+        return lines(limit: skip + 4).dropFirst(skip).joined(separator: " ")
+    }
 
-    var isBlank: Bool { name == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// A note a lecture was recorded into is never cleared away, whatever else it holds.
+    var isBlank: Bool { name == nil && transcript == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 struct AlborNoteFolder: Codable, Identifiable, Equatable {
@@ -85,12 +112,16 @@ final class AlborNotesStore {
         var notes: [AlborNote] = []
         var folders: [AlborNoteFolder] = []
         var current: [String: String] = [:]
+        var last: String?
     }
 
     private(set) var notes: [AlborNote] = []
     private(set) var folders: [AlborNoteFolder] = []
-    /// The note each place shows: the last one opened there.
+    /// The note each site and page opens: the last one open there. And the last one open anywhere.
     private var current: [String: String] = [:]
+    private var last: String?
+    // One writer per store keeps atomic replacements in edit order.
+    @ObservationIgnored private let writer = DispatchQueue(label: "Albor.notes.write", qos: .utility)
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     private static let directory: URL = {
@@ -109,6 +140,7 @@ final class AlborNotesStore {
                 notes = file.notes.filter { !$0.isBlank }
                 folders = file.folders
                 current = file.current
+                last = file.last
             } else {
                 // Never write over a file that can't be read.
                 let aside = "AlborNotes-unreadable-\(Int(Date().timeIntervalSince1970)).json"
@@ -122,7 +154,12 @@ final class AlborNotesStore {
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let store = AlborNotesStore.shared
-                if store.saveTask != nil { store.write() }
+                if store.saveTask != nil {
+                    store.saveTask?.cancel()
+                    store.write()
+                }
+                // Also drain a pending write if its debounce has already fired.
+                store.writer.sync {}
             }
         }
     }
@@ -132,13 +169,24 @@ final class AlborNotesStore {
     func note(_ id: String?) -> AlborNote? { id.flatMap { id in notes.first { $0.id == id } } }
     func folder(_ id: String?) -> AlborNoteFolder? { id.flatMap { id in folders.first { $0.id == id } } }
 
-    /// The note a place shows: the last one opened there, else its newest.
-    func current(for place: String) -> AlborNote? {
-        if let note = note(current[place]), note.place == place, !note.archived { return note }
-        return notes.filter { $0.place == place && !$0.archived }.max { $0.updated < $1.updated }
+    /// The notes attached to any of these places, newest first.
+    func notes(attachedTo places: [String]) -> [AlborNote] {
+        guard !places.isEmpty else { return [] }
+        return notes.filter { note in !note.archived && !note.isBlank && note.attached.map(places.contains) == true }
+            .sorted { $0.updated > $1.updated }
     }
 
-    func text(for place: String) -> String { current(for: place)?.text ?? "" }
+    /// The note a site or page opens: the last one open there, else its newest.
+    func current(for place: String) -> AlborNote? {
+        let there = notes(attachedTo: [place])
+        return there.first { $0.id == current[place] } ?? there.first
+    }
+
+    /// The last note open anywhere, else the newest.
+    var lastOpen: AlborNote? {
+        if let note = note(last), !note.archived { return note }
+        return notes.filter { !$0.archived && !$0.isBlank }.max { $0.updated < $1.updated }
+    }
 
     /// Pinned first, then newest first. `query` looks through names and words, in every folder.
     func list(folder: String? = nil, archived: Bool = false, query: String = "") -> [AlborNote] {
@@ -146,7 +194,7 @@ final class AlborNotesStore {
         return notes.filter { note in
             guard note.archived == archived, !note.isBlank else { return false }
             if !terms.isEmpty {
-                let words = (note.title + " " + note.text).lowercased()
+                let words = (note.title + " " + note.text + " " + (note.transcript ?? "")).lowercased()
                 return terms.allSatisfy { words.contains($0) }
             }
             return archived || note.folder == folder
@@ -154,7 +202,17 @@ final class AlborNotesStore {
         .sorted { ($0.pinned ? 1 : 0, $0.updated) > ($1.pinned ? 1 : 0, $1.updated) }
     }
 
+    /// The person's own words: what edits read and write.
     func markdown(of id: String) -> String? { note(id).map { AlborNoteMarkdown.write($0.text, $0.runs) } }
+
+    /// The transcript too, for an AI that only reads.
+    func whole(of id: String) -> String? {
+        note(id).map { note in
+            let own = AlborNoteMarkdown.write(note.text, note.runs)
+            guard let transcript = note.transcript, !transcript.isEmpty else { return own }
+            return (own.isEmpty ? "" : own + "\n\n") + "## Transcript\n" + AlborNoteMarkdown.write(transcript, note.transcriptRuns ?? [])
+        }
+    }
 
     // MARK: Writing
 
@@ -177,12 +235,29 @@ final class AlborNotesStore {
         setMarkdown(old + (old.isEmpty || old.hasSuffix("\n") ? "" : "\n") + markdown, of: id)
     }
 
+    /// Adds a lecture's words to the end of a note's transcript, the `bold` ones bold. Its open view adds them at once
+    /// (AlborNoteTextView.extend), so what is selected and the scroll stay.
+    func extendTranscript(_ id: String, with words: String, bold: NSRange? = nil) {
+        guard let old = note(id) else { return }
+        let end = old.transcript?.utf16.count ?? 0
+        change(id) {
+            if let bold { $0.transcriptRuns = ($0.transcriptRuns ?? []) + [AlborNoteRun(at: end + bold.location, count: bold.length, traits: .bold)] }
+            $0.transcript = ($0.transcript ?? "") + words
+            $0.updated = Date()
+        }
+        NotificationCenter.default.post(name: Self.extended, object: id + "#transcript", userInfo: ["words": words, "bold": bold as Any])
+    }
+    /// An empty one as a lecture begins; none when nothing came of it.
+    func setTranscript(_ id: String, _ transcript: String?) { change(id) { $0.transcript = transcript; $0.transcriptRuns = nil } }
+    static let extended = Notification.Name("AlborNoteExtended")
+
     /// What the editor holds. The first words in an empty one make the note.
     func write(_ text: String, _ runs: [AlborNoteRun], to id: String, place: String?, folder: String?) {
         if note(id) == nil {
             guard !text.isEmpty else { return }
             notes.append(AlborNote(id: id, place: place, folder: folder))
             if let place { current[place] = id }
+            last = id
         }
         change(id) {
             guard $0.text != text || $0.runs != runs else { return }
@@ -193,6 +268,18 @@ final class AlborNotesStore {
     func rename(_ id: String, _ name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         change(id) { $0.name = name.isEmpty ? nil : name }
+    }
+
+    /// A name typed over the title. On a new note it makes the note, as the first words do.
+    func name(_ id: String, _ name: String, place: String?, folder: String?) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if note(id) == nil {
+            guard !name.isEmpty else { return }
+            notes.append(AlborNote(id: id, place: place, folder: folder))
+            if let place { current[place] = id }
+            last = id
+        }
+        rename(id, name)
     }
 
     func pin(_ id: String, _ on: Bool) { change(id) { $0.pinned = on } }
@@ -206,11 +293,19 @@ final class AlborNotesStore {
         save()
     }
 
-    /// The place shows this note from now on.
-    func show(_ id: String) {
-        guard let place = note(id)?.place, current[place] != id else { return }
-        current[place] = id
+    /// It is the one open now: what Notes, and its site or page, open next.
+    func opened(_ id: String) {
+        guard let note = note(id) else { return }
+        guard last != id || note.attached.map({ current[$0] != id }) == true else { return }
+        last = id
+        if let place = note.attached { current[place] = id }
         save()
+    }
+
+    /// To a site or a page, or to nothing (nil).
+    func attach(_ id: String, to place: String?) {
+        if let place { current[place] = id }
+        change(id) { $0.place = place }
     }
 
     @discardableResult
@@ -263,8 +358,12 @@ final class AlborNotesStore {
 
     private func write() {
         saveTask = nil
-        guard let data = try? JSONEncoder().encode(File(notes: notes, folders: folders, current: current)) else { return }
-        try? data.write(to: Self.fileURL, options: .atomic)
+        let snapshot = File(notes: notes, folders: folders, current: current, last: last)
+        let url = Self.fileURL
+        writer.async {
+            guard let data = try? JSONEncoder().encode(snapshot) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
     }
 }
 

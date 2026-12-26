@@ -30,7 +30,50 @@ class BrowserToolExecutor {
     // MARK: - Tool Definitions
 
     func availableToolDefinitions(enabledTools: Set<String>) -> [AIToolDefinition] {
-        BrowserTools.allTools.filter { enabledTools.contains($0.name) }
+        let tools = BrowserTools.allTools.filter { enabledTools.contains($0.name) }
+        guard hasKeyModel else { return tools }
+        // Albor: a model with a key gets the page tools by ref (AlborHands), and `write`.
+        return AlborHands.offered(tools, enabled: enabledTools) + (enabledTools.contains(AlborWrite.name) ? [BrowserTools.write] : [])
+    }
+
+    /// Albor: the AI panel's model is one the person added with a key, not Albor AI on this Mac.
+    private var hasKeyModel: Bool {
+        guard let type = browserManager?.aiConfigService?.activeProviderType else { return false }
+        return type != .appleIntelligence
+    }
+
+    /// Albor: the documents `write` was allowed in for the message being answered.
+    private var writeGrants: (message: String, ids: Set<String>) = ("", [])
+
+    private var message: String {
+        browserManager?.aiService?.messages.last { $0.role == .user }.map { "\($0.id)" } ?? ""
+    }
+
+    /// Albor: `write` for a model with a key; its card is the chat's own approval dialog.
+    private func executeWrite(_ args: [String: Any], browserManager: BrowserManager, windowState: BrowserWindowState) async -> (String, Bool) {
+        guard hasKeyModel, agentSpace == nil, let confirm = confirmationHandler else { return ("write isn't available here.", true) }
+        let asked = message
+        if writeGrants.message != asked { writeGrants = (asked, []) }
+        let done = await AlborWrite.run(
+            args, browserManager: browserManager, state: windowState, cursorName: cursorName,
+            granted: { writeGrants.ids.contains($0) },
+            grant: { writeGrants.ids.insert($0) },
+            ask: { question in
+                var shown: [String: Any] = ["1 what": question.action]
+                if !question.lines.isEmpty { shown["2 note"] = question.lines.joined(separator: ". ") }
+                if !question.text.isEmpty { shown["3 text"] = question.text }
+                return await confirm(AlborWrite.name, shown)
+            },
+            stop: { self.message == asked ? nil : "Stopped." })
+        return (done.words, done.error)
+    }
+
+    /// Albor: opening this address makes a document in the person's account: ask, unless every opening is
+    /// asked about already.
+    private func mayCreate(_ url: URL) async -> Bool {
+        guard let confirm = confirmationHandler, let service = AlborTypingRules.creates(url),
+              browserManager?.aiConfigService?.browserToolsConfig.executionMode == .auto else { return true }
+        return await confirm("createTab", ["creates": "A new \(service) document in your account", "url": url.absoluteString])
     }
 
     /// Callback for requesting user confirmation before executing dangerous tools.
@@ -53,6 +96,30 @@ class BrowserToolExecutor {
     var approvalHandler: ((_ target: AlborClickTarget) async -> AlborClickAnswer)?
     /// Albor: the name on the cursor shown where this AI clicks and types; nil shows none (outside AIs).
     var cursorName: String?
+    /// Albor (Your AI): a yes or no of the chat's, and the words that end its turn (AlborHands).
+    var askHandler: ((_ action: String, _ lines: [String]) async -> Bool)?
+    var stopCheck: (@MainActor () -> String?)?
+
+    /// Albor: Claude, ChatGPT and models with a key drive the page by ref and point (AlborHands); Albor AI
+    /// on this Mac, DevMCP and everything else keep the tools below.
+    private func handles(_ tool: String) -> Bool {
+        AlborHands.names.contains(tool) && agentSpace == nil && (approvalHandler != nil || (hasKeyModel && confirmationHandler != nil))
+    }
+
+    private func executeHands(_ tool: String, _ args: [String: Any], webView: WKWebView, browserManager: BrowserManager,
+                              windowState: BrowserWindowState) async -> (words: String, error: Bool) {
+        var host = AlborHands.Host(webView: webView, browserManager: browserManager, windowState: windowState, cursorName: cursorName,
+                                   approval: approvalHandler, ask: askHandler)
+        if let stopCheck { host.stopped = stopCheck }
+        if approvalHandler == nil {
+            let asked = message
+            host.confirm = confirmationHandler
+            host.asksEachChange = browserManager.aiConfigService?.browserToolsConfig.executionMode == .askBeforeExecuting
+            host.stopped = { [weak self] in self?.message == asked ? nil : "Stopped." }
+            browserManager.aiService?.currentStepWords = AlborBrief.step(AlborHands.stepName(tool), args)
+        }
+        return await AlborHands.run(tool, args, host)
+    }
 
     // MARK: - Execute Tool Call
 
@@ -84,6 +151,25 @@ class BrowserToolExecutor {
         }
 
         let result: String
+
+        if toolCall.name == AlborWrite.name {
+            let (words, error) = await executeWrite(toolCall.arguments, browserManager: browserManager, windowState: windowState)
+            return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: words, isError: error)
+        }
+        if handles(toolCall.name) {
+            guard let webView = getWebView(browserManager: browserManager, windowState: windowState) else {
+                return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: "No active tab", isError: true)
+            }
+            let done = await executeHands(toolCall.name, toolCall.arguments, webView: webView, browserManager: browserManager, windowState: windowState)
+            return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: done.words, isError: done.error)
+        }
+        if AlborHands.newNames.contains(toolCall.name) {
+            return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: "\(toolCall.name) isn't available here.", isError: true)
+        }
+        if ["navigateToURL", "createTab"].contains(toolCall.name), let url = (toolCall.arguments["url"] as? String).flatMap(webURL),
+           !(await mayCreate(url)) {
+            return AIToolResult(toolCallId: toolCall.id, toolName: toolCall.name, content: "The person didn't allow this, so nothing was created.", isError: true)
+        }
 
         switch toolCall.name {
         case "navigateToURL":
@@ -244,7 +330,9 @@ class BrowserToolExecutor {
             }
             let title = dict["title"] as? String ?? ""
             let url = dict["url"] as? String ?? ""
-            let content = dict["content"] as? String ?? ""
+            var content = dict["content"] as? String ?? ""
+            // Albor: a Google document's text isn't in the page.
+            if selector == nil { content = await AlborDocumentText.words(webView, page: content, most: maxLength).text }
             return "Title: \(title)\nURL: \(url)\n\n\(content)"
         }
 
@@ -329,7 +417,7 @@ class BrowserToolExecutor {
 
     /// What pressing `owner` would pay, after Yab's AgentPermit (Apache-2.0): the amount on the button, else the one
     /// total named in its dialog, form or page. Whole amounts only; anything unclear or named twice is left empty, and asks.
-    private static let paymentScript = #"""
+    static let paymentScript = #"""
     const payment = owner => {
         const words = node => (node.innerText || node.value || '').trim();
         const text = words(owner).replace(/\s+/g, ' ').slice(0, 200);
@@ -437,6 +525,9 @@ class BrowserToolExecutor {
         guard let label = args["label"] as? String, !label.isEmpty, let text = args["text"] as? String else {
             return "Provide the field's 'label' and the 'text' to type"
         }
+        // In a known editor the editable areas are the document itself: `write`'s, which asks.
+        let areas = webView.url.flatMap(AlborEditors.document) == nil
+            ? ", [contenteditable=\"\"], [contenteditable=\"true\"], [contenteditable=\"plaintext-only\"]" : ""
         return try await act("fillField", in: webView, guarded: isGuarded(webView, browserManager)) { pass, expected in
             """
             (function() {
@@ -444,11 +535,13 @@ class BrowserToolExecutor {
                 const text = \(jsLiteral(text));
                 const expected = \(expected.map(jsLiteral) ?? "null");
                 const nameOf = field => [field.getAttribute('aria-label'), field.labels && field.labels[0] && field.labels[0].innerText,
-                                         field.getAttribute('placeholder'), field.getAttribute('name')]
+                                         field.getAttribute('placeholder'), field.getAttribute('name'),
+                                         ...(field.isContentEditable ? [field.getAttribute('aria-placeholder'), field.getAttribute('data-placeholder'),
+                                             (document.getElementById(field.getAttribute('aria-labelledby') || '') || {}).textContent] : [])]
                     .filter(part => typeof part === 'string' && part.trim()).join(' ').replace(/\\s+/g, ' ').trim().slice(0, 300);
                 let el = null;
                 let bestScore = Infinity;
-                for (const field of document.querySelectorAll('input, textarea, select')) {
+                for (const field of document.querySelectorAll('input, textarea, select\(areas)')) {
                     if (['hidden', 'submit', 'button', 'reset', 'image', 'checkbox', 'radio', 'file'].includes(field.type)) continue;
                     if (field.disabled || field.readOnly || field.getClientRects().length === 0) continue;
                     const name = nameOf(field);
@@ -471,6 +564,12 @@ class BrowserToolExecutor {
                     const option = [...el.options].find(o => o.text.trim().toLowerCase() === wanted || o.value.toLowerCase() === wanted);
                     if (!option) return { message: 'No option matching: ' + text };
                     el.value = option.value;
+                } else if (el.isContentEditable) {
+                    const was = el.innerText;
+                    getSelection().selectAllChildren(el);
+                    document.execCommand(text ? 'insertText' : 'delete', false, text);
+                    if (el.innerText === was && was.trim() !== text.trim()) return { message: 'The text did not go into: ' + name.substring(0, 100) };
+                    return { message: 'Filled: ' + name.substring(0, 100) };
                 } else {
                     // A framework watches the element's own setter, so the prototype's is called.
                     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -587,7 +686,8 @@ class BrowserToolExecutor {
         if let dict = result as? [String: Any] {
             let title = dict["title"] as? String ?? ""
             let url = dict["url"] as? String ?? ""
-            let content = dict["content"] as? String ?? ""
+            var content = dict["content"] as? String ?? ""
+            content = await AlborDocumentText.words(webView, page: content, most: 16_000).text   // Albor: Google documents
             return "Title: \(title)\nURL: \(url)\n\n\(content)"
         }
 
@@ -607,7 +707,7 @@ class BrowserToolExecutor {
         // bare String, which JSONSerialization rejects as an invalid top-level type
         // by raising an ObjC exception rather than returning an error.
         let script = """
-        const text = document.body.innerText;
+        const text = given || document.body.innerText;
         const needle = query.toLowerCase();
         const hay = text.toLowerCase();
         const matches = [];
@@ -621,8 +721,12 @@ class BrowserToolExecutor {
         return JSON.stringify({ count: matches.length, matches: matches });
         """
 
-        let result = try await webView.callAsyncJavaScript(script, arguments: ["query": query], contentWorld: .page)
-        return result as? String ?? "No matches found"
+        // Albor: a Google document's text isn't in the page, so it is searched in its export.
+        let isDocument = webView.url.flatMap(AlborDocumentRules.export) != nil
+        let document = isDocument ? await AlborDocumentText.read(webView) : nil
+        let result = try await webView.callAsyncJavaScript(script, arguments: ["query": query, "given": document ?? ""], contentWorld: .page)
+        let found = result as? String ?? "No matches found"
+        return isDocument && document == nil ? AlborDocumentText.unreadable + "\n" + found : found
     }
 
     private func executeGetTabList(browserManager: BrowserManager, windowState: BrowserWindowState) -> String {

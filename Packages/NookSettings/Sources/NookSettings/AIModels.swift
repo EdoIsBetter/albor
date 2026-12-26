@@ -219,7 +219,8 @@ public struct BrowserToolsConfig: Codable, Equatable {
     /// the person turned off stays off.
     public private(set) var knownToolNames = BrowserToolsConfig.allToolNames
 
-    public static let allToolNames: Set<String> = originalToolNames.union(["fillField", "reorganizeTabs", "organizeTabs"])
+    public static let allToolNames: Set<String> = originalToolNames.union(["fillField", "reorganizeTabs", "organizeTabs", "write",
+                                                                             "hoverElement", "scrollPage", "dragElement", "chooseOption", "waitForPage"])
 
     /// What a config saved without `knownToolNames` knew of.
     private static let originalToolNames: Set<String> = [

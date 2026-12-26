@@ -9,6 +9,43 @@
 import Foundation
 import FoundationModels
 
+/// Answers Apple's model has given during this dictation, and questions it is still busy with. The same question always
+/// gets the same answer (greedy sampling), so one asked while you were still talking needn't be asked again when you stop.
+actor AlborRambleAnswers {
+    static let shared = AlborRambleAnswers()
+
+    private struct Entry { let id: Int, task: Task<String?, Never>; var waiting = 0 }
+    private var given: [String: String] = [:], busy: [String: Entry] = [:], next = 0
+
+    /// Nothing that was said is kept for longer than the dictation it belongs to.
+    func forget() {
+        given = [:]
+        for entry in busy.values { entry.task.cancel() }
+        busy = [:]
+    }
+
+    func answer(to question: String, _ ask: @escaping @Sendable () async -> String?) async -> String? {
+        if let known = given[question] { return known }
+        guard !Task.isCancelled else { return nil }
+        if busy[question] == nil { next += 1; busy[question] = Entry(id: next, task: Task { await ask() }) }
+        busy[question]!.waiting += 1
+        let entry = busy[question]!
+        let result = await withTaskCancellationHandler { await entry.task.value } onCancel: { Task { await self.leave(question, entry.id) } }
+        if busy[question]?.id == entry.id {
+            busy[question] = nil
+            if let result, !entry.task.isCancelled { given[question] = result }
+        }
+        return result
+    }
+
+    /// Stops a question nobody waits for any more, so the ones that matter don't queue behind it.
+    private func leave(_ question: String, _ id: Int) {
+        guard busy[question]?.id == id else { return }
+        busy[question]!.waiting -= 1
+        if busy[question]!.waiting <= 0 { busy[question]!.task.cancel(); busy[question] = nil }
+    }
+}
+
 enum AlborRambleOnDevice {
     /// Nil when Apple Intelligence is off, fails or takes too long; the rules' version stands then.
     static func answer(_ said: String, surface: AlborRambleSurface, words: Int, again: Bool = false) async -> String? {
@@ -21,18 +58,9 @@ enum AlborRambleOnDevice {
             : "Dictated: \(said)\nCorrected:"
         // Longer dictation takes longer to write out again.
         let limit = min(30, 8 + Double(words) / 20)
-        return await withTaskGroup(of: String?.self) { group in
-            group.addTask {
-                try? await LanguageModelSession(model: model, instructions: instructions(for: surface)).respond(
-                    to: prompt, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: words * 3 + 60)).content
-            }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(limit))
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
+        return await inTime(until: Date().addingTimeInterval(limit), for: "\(surface)\n\(prompt)") {
+            try? await LanguageModelSession(model: model, instructions: instructions(for: surface)).respond(
+                to: prompt, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: words * 3 + 60)).content
         }
     }
 
@@ -45,7 +73,7 @@ enum AlborRambleOnDevice {
         guard #available(macOS 26, *) else { return nil }
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         guard model.isAvailable, let schema = try? GenerationSchema(root: DynamicGenerationSchema(name: "Pick", anyOf: options), dependencies: []) else { return nil }
-        return await inTime(until: deadline) {
+        return await inTime(until: deadline, for: "\(options)\n\(instructions)\n\(prompt)") {
             let answer = try? await LanguageModelSession(model: model, instructions: instructions).respond(
                 to: prompt, schema: schema, options: GenerationOptions(sampling: .greedy))
             return try? answer?.content.value(String.self)
@@ -57,15 +85,15 @@ enum AlborRambleOnDevice {
         guard #available(macOS 26, *) else { return nil }
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         guard model.isAvailable else { return nil }
-        return await inTime(until: deadline) {
+        return await inTime(until: deadline, for: "\(instructions)\n\(prompt)") {
             try? await LanguageModelSession(model: model, instructions: instructions).respond(
                 to: prompt, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 200)).content
         }
     }
 
-    private static func inTime(until deadline: Date, _ work: @escaping @Sendable () async -> String?) async -> String? {
+    private static func inTime(until deadline: Date, for question: String, _ work: @escaping @Sendable () async -> String?) async -> String? {
         await withTaskGroup(of: String?.self) { group in
-            group.addTask { await work() }
+            group.addTask { await AlborRambleAnswers.shared.answer(to: question, work) }
             group.addTask { try? await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()

@@ -273,7 +273,7 @@ final class SidebarPiPController: PictureInPictureHolder {
             DispatchQueue.main.async { self.trackDrag(freeSize: size) }
         } else {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = NookDesign.Motion.standardDuration
+                context.duration = NookDesign.Motion.isReduced ? 0 : NookDesign.Motion.standardDuration
                 panel.animator().setFrame(free, display: true)
             }
         }
@@ -350,7 +350,7 @@ final class SidebarPiPController: PictureInPictureHolder {
                 self.isOverDock = over
                 // Shrinks into the box on the way in, grows back under the pointer on the way out.
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = NookDesign.Motion.standardDuration
+                    context.duration = NookDesign.Motion.isReduced ? 0 : NookDesign.Motion.standardDuration
                     window.animator().setFrame(over ? zone ?? free : free, display: true)
                 }
             } else if !over {

@@ -263,7 +263,11 @@ extension TabsController {
 
         if let session = ensureSession(for: itemID) {
             if let previous, previous !== session {
-                previous.captureSwitcherSnapshot()
+                let previousID = previous.itemID
+                previous.captureSwitcherSnapshot(while: { [weak self] in
+                    guard let self else { return false }
+                    return self.allWindows.contains { self.recentItems(in: $0).prefix(Self.snapshotLimit).contains(previousID) }
+                })
                 dropStaleSwitcherSnapshots()
             }
             session.loadWebViewIfNeeded()
@@ -276,10 +280,12 @@ extension TabsController {
         window.refreshCompositor()
     }
 
+    private static let snapshotLimit = 8
+
     /// Keeps switcher pictures only for each window's 8 most recent tabs (what the card can show).
     private func dropStaleSwitcherSnapshots() {
-        let keep = Set(allWindows.flatMap { recentItems(in: $0).prefix(8) })
-        for session in sessions where session.switcherSnapshot != nil && !keep.contains(session.itemID) {
+        let keep = Set(allWindows.flatMap { recentItems(in: $0).prefix(Self.snapshotLimit) })
+        for session in snapshotOwners.allObjects where !keep.contains(session.itemID) {
             session.switcherSnapshot = nil
         }
     }
@@ -393,8 +399,7 @@ extension TabsController {
                 case .main:
                     recordClosed(entry)
                 case .privateWindow(let window):
-                    window.privateClosed.append(entry)
-                    if window.privateClosed.count > DeviceState.closedLimit { window.privateClosed.removeFirst() }
+                    window.pushPrivateClosed(entry)
                 }
             }
             save()
@@ -430,8 +435,7 @@ extension TabsController {
             if reason != .auto { recordClosed(closedEntry) }
             if let reason { archiveClosed(closedEntry, reason: reason) }
         case .privateWindow(let window):
-            window.privateClosed.append(closedEntry)
-            if window.privateClosed.count > DeviceState.closedLimit { window.privateClosed.removeFirst() }
+            window.pushPrivateClosed(closedEntry)
         }
     }
 
@@ -465,6 +469,7 @@ extension TabsController {
     /// Restores the newest closed entry and selects it. A private window reopens from its own
     /// in-memory history.
     public func reopenLastClosed(in window: BrowserWindowState) {
+        dropTrailingNewTabs(in: window)
         let owner = owner(of: window)
         let isPrivate = window.privateTree != nil
         guard let entry = isPrivate ? window.privateClosed.last : device.closed.last,

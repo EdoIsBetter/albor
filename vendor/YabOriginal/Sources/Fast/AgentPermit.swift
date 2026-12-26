@@ -188,7 +188,7 @@ struct AgentPermit: Equatable {
         case .mailChange(let label, _): return [Answer(title: label)]
         case .mailSite: return [Answer(title: "Go")]
         case .address: return [Answer(title: "Fill")]
-        case .native(let label, _): return [Answer(title: label)]
+        case .native(let label, _): return [Answer(title: AlborHost.isOn ? AlborHost.yes(label) : label)]
         case .saveSkill: return [Answer(title: "Save")]
         case .folder(let ask):
             // The last is the one Return gives.

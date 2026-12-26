@@ -4,7 +4,8 @@ import SwiftUI
 // A project's own card, as a contact's in Messages (docs/chat-projects.md,
 // concept KGEud9jpw3Rq4Jn9xho4hL, "About the Project"): its circle and name, four
 // tiles (Chat, Routine, Files, Pinned), then in inset groups what its chats
-// are told, what it remembers, its files, and at the foot Archive and Delete.
+// are told, its files, and at the foot Archive and Delete. Albor: no Memory group; Albor's memory is one
+// for every chat (owner, 25 Dec 2026).
 
 struct ChatProjectCard: View {
     let browser: Browser
@@ -12,8 +13,6 @@ struct ChatProjectCard: View {
     @ObservedObject private var chats = Chats.shared
     @ObservedObject private var routines = Routines.shared
     @State private var instructions = ""
-    @State private var notes: [String] = []
-    @State private var allNotes = false
     @State private var files: [URL] = []
     @FocusState private var writing: Bool
 
@@ -26,8 +25,6 @@ struct ChatProjectCard: View {
                     tiles
                     caption("Instructions")
                     group { instructionsCell }
-                    caption("Memory")
-                    group { memoryCells }
                     caption("Files")
                     group { fileCells }
                     group {
@@ -61,7 +58,6 @@ struct ChatProjectCard: View {
 
     private func load() {
         instructions = project.instructions
-        notes = Memory.projectNotes(project.id)
         files = Self.files(of: project)
     }
 
@@ -211,55 +207,6 @@ struct ChatProjectCard: View {
     }
 
     @ViewBuilder
-    private var memoryCells: some View {
-        HStack {
-            Text("Remember from these chats")
-                .font(.system(size: 13.5))
-            Spacer(minLength: 8)
-            Toggle("", isOn: Binding(get: { project.memoryOn }, set: { on in
-                var changed = project
-                changed.memoryOn = on
-                Projects.shared.update(changed)
-            }))
-            .toggleStyle(.switch)
-            .labelsHidden()
-            .controlSize(.small)
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: Self.row)
-        let shown = allNotes ? notes : Array(notes.prefix(Self.notes))
-        ForEach(shown, id: \.self) { note in
-            rule
-            NoteRow(note: note) {
-                Memory.forget(note, project: project.id)
-                notes = Memory.projectNotes(project.id)
-            }
-        }
-        if notes.isEmpty, project.memoryOn {
-            rule
-            Text("What its chats learn comes here.")
-                .font(.system(size: 13))
-                .foregroundStyle(Palette.faint)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .frame(minHeight: Self.row)
-        }
-        if notes.count > Self.notes, !allNotes {
-            rule
-            Button { allNotes = true } label: {
-                Text("Show All \(notes.count)")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: Self.row)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    @ViewBuilder
     private var fileCells: some View {
         ForEach(files, id: \.self) { file in
             Button { NSWorkspace.shared.open(file) } label: {
@@ -342,36 +289,6 @@ struct ChatProjectCard: View {
     static let circle: CGFloat = 92
     static let tile: CGFloat = 62
     static let row: CGFloat = 44
-    /// The facts shown before Show All.
-    static let notes = 3
     /// The groups' gray, as the concept's wash.
     static let wash = AlborHost.well
-}
-
-/// One fact the project keeps, a minus to forget it under the pointer.
-private struct NoteRow: View {
-    let note: String
-    let forget: () -> Void
-    @State private var over = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(note)
-                .font(.system(size: 13.5))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: forget) { Symbol("minus.circle.fill", size: 14) }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .foregroundStyle(ButtonCSS.danger)
-                .opacity(over ? 1 : 0)
-                .keyTip("Forget")
-                .accessibilityLabel("Forget")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: ChatProjectCard.row)
-        .contentShape(Rectangle())
-        .onHover { over = $0 }
-    }
 }

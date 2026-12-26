@@ -33,7 +33,7 @@ struct AlborOriginalYabPanel: NSViewRepresentable {
             report("Mounted the original ChatColumn inside Albor")
         } catch {
             report(error.localizedDescription)
-            let label = NSTextField(labelWithString: "Original Yab panel could not load")
+            let label = NSTextField(labelWithString: "Albor couldn’t load the AI panel.")
             label.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(label)
             NSLayoutConstraint.activate([
@@ -110,9 +110,11 @@ struct AlborOriginalYabPanel: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            #if DEBUG
             NotificationCenter.default.removeObserver(self, name: .alborDebugCommand, object: nil)
             guard window != nil else { return }
             NotificationCenter.default.addObserver(self, selector: #selector(testClick(_:)), name: .alborDebugCommand, object: nil)
+            #endif
         }
 
         @objc private func testClick(_ note: Notification) {

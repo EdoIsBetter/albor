@@ -167,6 +167,20 @@ actor AlborTranslateModels {
         return AlborTranslatePlan(source: from, target: to, steps: [first, second])
     }
 
+    /// The codes of the languages this one can be translated into with Albor's engine.
+    func targets(from source: Locale.Language) async -> Set<String> {
+        guard let from = Self.code(for: source), let catalogue = await loadCatalogue() else { return [] }
+        let direct = catalogue.keys.compactMap { pair -> String? in
+            let codes = pair.split(separator: ">").map(String.init)
+            guard codes.count == 2, step(from: codes[0], to: codes[1], in: catalogue) != nil else { return nil }
+            return codes[0] == from || codes[0] == "en" ? pair : nil
+        }
+        let own = Set(direct.filter { $0.hasPrefix(from + ">") }.map { String($0.dropFirst(from.count + 1)) })
+        // Every other pair goes through English.
+        guard from == "en" || own.contains("en") else { return own }
+        return own.union(direct.filter { $0.hasPrefix("en>") }.map { String($0.dropFirst(3)) }).subtracting([from])
+    }
+
     // MARK: - Download
 
     private func localURL(_ step: AlborTranslatePlan.Step, _ file: AlborTranslatePlan.File) -> URL {

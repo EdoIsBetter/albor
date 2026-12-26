@@ -8,6 +8,7 @@
 
 import AppKit
 import SwiftUI
+import NookDesign
 
 private struct WindowReader: NSViewRepresentable {
     let onChange: (NSWindow) -> Void
@@ -89,6 +90,7 @@ struct TransitionView<A: View, B: View>: View {
     }
 
     private func beginTransition(to newValue: Bool) {
+        guard !NookDesign.Motion.isReduced else { renderedShowB = newValue; return }   // Albor
         snapshot = captureSnapshot()
         progress = 0
         renderedShowB = newValue

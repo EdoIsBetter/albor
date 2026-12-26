@@ -99,8 +99,11 @@ final class AlborDocuments {
             }
             guard showing(), let webView else { return }
             let config = WKSnapshotConfiguration()
+            // The document, not the editor's toolbars, when it can be told apart.
+            let area = await AlborTyping.documentRect(webView)
+            if let area { config.rect = area }
             // In points; the picture comes back at the backing scale, 2x at most on a Mac.
-            config.snapshotWidth = NSNumber(value: Double(min(webView.bounds.width, 700)))
+            config.snapshotWidth = NSNumber(value: Double(min(area?.width ?? webView.bounds.width, 700)))
             config.afterScreenUpdates = true
             guard let image = try? await webView.takeSnapshot(configuration: config), showing(),
                   let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),

@@ -62,6 +62,12 @@ struct AlborNoteTextEditor: NSViewRepresentable {
     let accent: NSColor
     /// From the column's sides to the words.
     let inset: CGFloat
+    /// The note it shows, for words that come in from a lecture.
+    var note: String?
+    /// A click on a lecture's time.
+    var played: ((Double) -> Bool)?
+    /// False for a transcript: read and copied, not typed in.
+    var editable = true
     let changed: (String, [AlborNoteRun]) -> Void
     @Environment(\.colorScheme) private var scheme
 
@@ -76,6 +82,9 @@ struct AlborNoteTextEditor: NSViewRepresentable {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
+        // The last line can always be scrolled clear of the format bar.
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets.bottom = AlborNoteFormatBar.foot
         scroll.documentView = view
         apply(to: scroll)
         view.load(text, runs)
@@ -93,6 +102,11 @@ struct AlborNoteTextEditor: NSViewRepresentable {
         scroll.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         guard let view = scroll.documentView as? AlborNoteTextView else { return }
         view.changed = changed
+        view.isEditable = editable
+        view.isContinuousSpellCheckingEnabled = editable
+        view.setAccessibilityLabel(editable ? "Note" : "Transcript")
+        view.note = note
+        view.played = played
         view.accent = accent
         view.placeholder = placeholder
     }
@@ -110,6 +124,9 @@ final class AlborNoteTextView: NSTextView {
     /// What the store was last told, or gave.
     private(set) var reported: (text: String, runs: [AlborNoteRun]) = ("", [])
     private let undos = UndoManager()
+    fileprivate var played: ((Double) -> Bool)?
+    fileprivate var note: String? { didSet { if note != oldValue { listen() } } }
+    private var listening: (any NSObjectProtocol)?
 
     static func make() -> AlborNoteTextView {
         let storage = NSTextStorage(), layout = NSLayoutManager()
@@ -133,6 +150,32 @@ final class AlborNoteTextView: NSTextView {
         view.isContinuousSpellCheckingEnabled = true
         view.setAccessibilityLabel("Note")
         return view
+    }
+
+    private func listen() {
+        if let listening { NotificationCenter.default.removeObserver(listening) }
+        listening = note.map { id in
+            NotificationCenter.default.addObserver(forName: AlborNotesStore.extended, object: nil, queue: nil) { [weak self] said in
+                guard said.object as? String == id, let words = said.userInfo?["words"] as? String else { return }
+                let bold = said.userInfo?["bold"] as? NSRange
+                MainActor.assumeIsolated { self?.extend(words, bold: bold) }
+            }
+        }
+    }
+
+    deinit { if let listening { NotificationCenter.default.removeObserver(listening) } }
+
+    /// A lecture's next words. The cursor, what is selected and Undo stay as they are; the end stays in view if it was.
+    private func extend(_ words: String, bold: NSRange?) {
+        guard let storage = textStorage else { return }
+        let atEnd = visibleRect.maxY >= bounds.maxY - 40, selection = selectedRange()
+        let piece = NSMutableAttributedString(string: words, attributes: look(nil, [], list: nil))
+        if let bold { piece.setAttributes(look(nil, .bold, list: nil), range: bold) }
+        storage.append(piece)
+        setSelectedRange(selection)
+        reported = (string, readRuns())
+        needsDisplay = true
+        if atEnd, enclosingScrollView != nil { DispatchQueue.main.async { [weak self] in self.map { $0.scroll(NSPoint(x: 0, y: $0.bounds.maxY)) } } }
     }
 
     override var undoManager: UndoManager? { undos }
@@ -672,6 +715,10 @@ final class AlborNoteTextView: NSTextView {
                 setSelectedRange(caret)
                 return
             }
+            // A lecture's time, bold at the start of its line: heard again from there.
+            if event.clickCount == 1, at - line.location < 9, let storage = textStorage, at < storage.length,
+               Self.traits(storage.attributes(at: at, effectiveRange: nil)).contains(.bold), point.x < 90 * zoom,
+               let seconds = AlborLectureParagraphs.seconds(at: words.substring(with: line)), played?(seconds) == true { return }
         }
         super.mouseDown(with: event)
     }

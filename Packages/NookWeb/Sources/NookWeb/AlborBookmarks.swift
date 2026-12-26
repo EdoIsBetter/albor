@@ -86,19 +86,35 @@ public final class AlborBookmarkStore {
     /// Links whose title or address holds every word of `query`, best first.
     public func search(_ query: String, in spaceID: UUID?, limit: Int = 50) -> [AlborBookmark] {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return [] }
+        guard limit > 0, !words.isEmpty else { return [] }
         let scope = Self.isMerged ? nil : spaceID
-        return links(in: scope)
-            .filter { mark in
-                let haystack = mark.title.lowercased() + " " + (mark.url?.absoluteString.lowercased() ?? "")
-                return words.allSatisfy(haystack.contains)
+        // Suggestions need only three or four results. Compute each rank once and
+        // keep ties in the same traversal order as the stable full-list sort.
+        typealias Hit = (mark: AlborBookmark, rank: (urlOnly: Int, length: Int))
+        var hits: [Hit] = []
+        let suggestions = limit <= 4
+        for mark in records.values {
+            guard !mark.deleted, let url = mark.url, scope == nil || mark.spaceID == scope else { continue }
+            // Once the shortlist is all title matches, no URL-only hit can displace one.
+            if suggestions, hits.count == limit, let worst = hits.last,
+               worst.rank.urlOnly == 0, mark.title.count >= worst.rank.length { continue }
+            let title = mark.title.lowercased()
+            let haystack = title + " " + url.absoluteString.lowercased()
+            guard words.allSatisfy(haystack.contains) else { continue }
+            let hit: Hit = (mark, (words.allSatisfy(title.contains) ? 0 : 1, mark.title.count))
+            if suggestions {
+                if hits.count == limit {
+                    guard hit.rank < hits[limit - 1].rank else { continue }
+                    hits.removeLast()
+                }
+                let index = hits.firstIndex { hit.rank < $0.rank } ?? hits.endIndex
+                hits.insert(hit, at: index)
+            } else {
+                hits.append(hit)
             }
-            .sorted { lhs, rhs in
-                let l = words.allSatisfy(lhs.title.lowercased().contains), r = words.allSatisfy(rhs.title.lowercased().contains)
-                if l != r { return l }
-                return lhs.title.count < rhs.title.count
-            }
-            .prefix(limit).map { $0 }
+        }
+        if !suggestions { hits.sort { $0.rank < $1.rank } }
+        return hits.prefix(limit).map { $0.mark }
     }
 
     /// The folder path of a record ("Work › Recipes"), for display.

@@ -84,10 +84,9 @@ enum AlborRambleSmallWords {
             """, until: deadline), let found = added(sentence, whole), !found.isEmpty else { return [] }
         let better = put(found, into: sentence)
         guard better != sentence else { return [] }
-        async let one = prefers(better, to: sentence, last: true, until: deadline)
-        async let two = prefers(better, to: sentence, last: false, until: deadline)
-        let (first, second) = await (one, two)
-        return first && second ? found : []
+        // The other way round only when it matters.
+        guard await prefers(better, to: sentence, last: true, until: deadline) else { return [] }
+        return await prefers(better, to: sentence, last: false, until: deadline) ? found : []
     }
 
     /// What `whole` adds to `sentence`; nil when it changes anything else, adds other words, or more than two.

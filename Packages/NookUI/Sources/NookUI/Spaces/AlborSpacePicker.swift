@@ -217,7 +217,7 @@ struct AlborSpacePicker: View {
         AlborColourRow(page: page, chosen: look?.id, dark: isDark, turn: { page = $0 }, pick: wear)
         .equatable()
         .onChange(of: theme.colorway) { _, _ in
-            if let own = Self.page(of: theme), own != page { withAnimation(AlborColourRow.slide) { page = own } }
+            if let own = Self.page(of: theme), own != page { withAnimation(NookDesign.Motion.isReduced ? nil : AlborColourRow.slide) { page = own } }
         }
     }
 

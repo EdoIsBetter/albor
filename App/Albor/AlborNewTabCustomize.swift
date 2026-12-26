@@ -187,7 +187,7 @@ private struct AlborCustomizePage: View {
                 ChipFlow {
                     ShowChip(title: "Greeting", on: $showGreeting)
                     ShowChip(title: "Favourites", on: $showShortcuts)
-                    ShowChip(title: "Space note", on: $showNote)
+                    ShowChip(title: "Last note", on: $showNote)
                     ShowChip(title: "Corner mark", on: $showWatermark)
                 }
                 if showGreeting {

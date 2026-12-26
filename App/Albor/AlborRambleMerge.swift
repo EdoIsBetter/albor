@@ -155,10 +155,9 @@ enum AlborRambleMerge {
 
     @available(macOS 26, *)
     private static func fits(_ new: String, better old: String, in gap: String, until deadline: Date) async -> Bool {
-        async let first = pick(gap, new, old, until: deadline)
-        async let second = pick(gap, old, new, until: deadline)
-        let picks = await (first, second)
-        return picks.0 == "A" && picks.1 == "B"
+        // The other way round only when it matters: the first answer is often no.
+        guard await pick(gap, new, old, until: deadline) == "A" else { return false }
+        return await pick(gap, old, new, until: deadline) == "B"
     }
 
     private static func pick(_ gap: String, _ a: String, _ b: String, until deadline: Date) async -> String? {

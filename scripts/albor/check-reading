@@ -1,0 +1,64 @@
+#!/bin/sh
+# The parts of reading a Google document that need no page: export addresses, redirects, sign-in, cookies.
+# Run from anywhere: scripts/albor/check-reading
+set -e
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/main.swift" <<'SWIFT'
+import Foundation
+var failed = 0
+func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAIL " + what) } }
+typealias R = AlborDocumentRules
+func url(_ s: String) -> URL { URL(string: s)! }
+
+for (from, to) in [
+    ("https://docs.google.com/document/d/1Ab-_c/edit", "https://docs.google.com/document/d/1Ab-_c/export?format=txt"),
+    ("https://docs.google.com/document/d/1AbC/edit?usp=sharing&tab=t.ab12", "https://docs.google.com/document/d/1AbC/export?format=txt&tab=t.ab12"),
+    ("https://docs.google.com/document/u/1/d/1AbC/edit?resourcekey=0-xy", "https://docs.google.com/document/u/1/d/1AbC/export?format=txt&resourcekey=0-xy"),
+    ("https://docs.google.com/spreadsheets/d/1AbC/edit?gid=7#gid=42", "https://docs.google.com/spreadsheets/d/1AbC/export?format=csv&gid=42"),
+    ("https://docs.google.com/spreadsheets/d/1AbC/edit?authuser=2", "https://docs.google.com/spreadsheets/d/1AbC/export?format=csv&authuser=2"),
+    ("https://docs.google.com/spreadsheets/d/1AbC/edit#gid=1&range=A1", "https://docs.google.com/spreadsheets/d/1AbC/export?format=csv&gid=1"),
+    ("https://docs.google.com/presentation/d/1AbC/edit#slide=id.p", "https://docs.google.com/presentation/d/1AbC/export/txt"),
+] { let got = R.export(url(from))?.absoluteString.replacingOccurrences(of: "export/txt?", with: "export/txt"); check(got == to, "export \(from) -> \(got ?? "nil")") }
+for address in ["http://docs.google.com/document/d/1AbC/edit", "https://docs.google.com.evil.com/document/d/1AbC/edit",
+                "https://docs.google.com/forms/d/1AbC/edit", "https://docs.google.com/document/u/0/",
+                "https://docs.google.com/document/d/e/2PACX/pub", "https://docs.google.com/document/d/a%2F..%2Fb/edit",
+                "https://drive.google.com/file/d/1AbC/view", "https://word.cloud.microsoft/open/x"] {
+    check(R.export(url(address)) == nil, "no export for \(address)")
+}
+for address in ["https://docs.google.com/document/d/1/export?format=txt", "https://doc-0s-4c-docstext.googleusercontent.com/export/a/b/1?format=txt",
+                "https://drive.usercontent.google.com/download?id=1"] { check(R.mayFetch(url(address)), "may fetch \(address)") }
+for address in ["http://docs.google.com/x", "https://accounts.google.com/ServiceLogin?continue=x", "https://accounts.google.com/x",
+                "https://www.google.com/ServiceLogin", "https://google.com.evil.com/x", "https://evilgoogle.com/x",
+                "https://evilgoogleusercontent.com/x", "https://example.com/x", "https://a@docs.google.com/x",
+                "https://docs.google.com:8443/x", "file:///etc/hosts"] { check(!R.mayFetch(url(address)), "may not fetch \(address)") }
+
+func cookie(_ name: String, _ domain: String, _ path: String = "/", expires: Date? = nil) -> HTTPCookie {
+    var p: [HTTPCookiePropertyKey: Any] = [.name: name, .value: "v", .domain: domain, .path: path]
+    if let expires { p[.expires] = expires }
+    return HTTPCookie(properties: p)!
+}
+let jar = [cookie("all", ".google.com"), cookie("docs", "docs.google.com"), cookie("mail", "mail.google.com"),
+           cookie("other", ".example.com"), cookie("content", ".googleusercontent.com"), cookie("evil", ".evilgoogle.com"),
+           cookie("deep", ".google.com", "/spreadsheets"), cookie("old", ".google.com", expires: Date(timeIntervalSince1970: 1)),
+           cookie("doc", ".google.com", "/document")]
+let sent = Set(R.cookies(jar, for: url("https://docs.google.com/document/d/1/export")).map(\.name))
+check(sent == ["all", "docs", "doc"], "cookies sent: \(sent)")
+check(R.cookies(jar, for: url("https://doc-1-docstext.googleusercontent.com/export/a")).isEmpty, "no cookies to googleusercontent")
+check(R.cookies(jar, for: url("https://example.com/")).isEmpty, "no cookies elsewhere")
+
+check(R.isExport(status: 200, type: "text/plain") && R.isExport(status: 200, type: "text/csv"), "text is an export")
+check(!R.isExport(status: 200, type: "text/html") && !R.isExport(status: 403, type: "text/plain") && !R.isExport(status: 302, type: nil), "sign-in or refusal isn't")
+check(R.text(Data("\u{FEFF}a,b\r\n1,2\r\n".utf8)) == "a,b\n1,2", "bom and line ends")
+check(R.typed("Hello\tthere", before: "x", after: "x Hello there", replaced: false), "typed found")
+check(!R.typed("Hello", before: "Hello", after: "Hello!", replaced: false), "already there isn't typed")
+check(R.typed("Hello", before: "Hello", after: "Hello Hello", replaced: false), "once more is typed")
+check(R.typed("New", before: "New old", after: "New", replaced: true), "replaced")
+check(!R.typed("New", before: "New", after: "New", replaced: true), "unchanged")
+check(!R.typed("  ", before: "", after: "a", replaced: false), "nothing to find")
+print(failed == 0 ? "reading rules: all ok" : "reading rules: \(failed) failed")
+exit(failed == 0 ? 0 : 1)
+SWIFT
+swiftc -swift-version 5 "$root/App/Albor/YourAI/AlborDocumentRules.swift" "$root/App/Albor/YourAI/AlborTypingRules.swift" "$tmp/main.swift" -o "$tmp/check"
+"$tmp/check"

@@ -296,6 +296,7 @@ struct AlborSettingsPage: View {
         case .memory: Form { AlborMemorySection() }.alborSettingsForm()
         case .selection: Form { AlborSelectionSettingsSection() }.alborSettingsForm()
         case .aiServices: SettingsAIServicesPage()
+        case .translation: AlborTranslationPage()
         }
     }
 }
@@ -315,6 +316,7 @@ extension AlborSettingsPane {
         case .memory: return "Notes it has kept"
         case .selection: return "When you select text"
         case .aiServices: return "Other AI services"
+        case .translation: return "Translation"
         }
     }
 
@@ -325,6 +327,7 @@ extension AlborSettingsPane {
         case .youTube, .downloadSites, .linkRules, .aiServices: return .advanced
         case .shortcuts: return .shortcuts
         case .memory, .selection: return .ai
+        case .translation: return .general
         }
     }
 

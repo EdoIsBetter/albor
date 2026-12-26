@@ -28,6 +28,8 @@ enum Main {
         LegacyDataMigration.migrateIfNeeded()
         // Albor: before any web view, Chrome extensions move to chrome-extension://<id>/ with their data.
         AlborExtensionOrigin.prepare()
+        // Albor: its Reduce animations setting and Low Power Mode calm everything the Mac's Reduce Motion does.
+        MainActor.assumeIsolated { AlborCalm.install() }
         NookApp.main()
     }
 }

@@ -159,8 +159,8 @@ final class SlidingSwitch: NSView {
         // Concentric with the track: the pill's corners follow the track's at the same inset.
         pill.layer?.cornerRadius = max((track.layer?.cornerRadius ?? 0) - inset, 0)
         // The same glide as every moving selection: from where it's drawn, eased out; from the keyboard or with
-        // Reduce Motion it simply lands (`Motion.glide` skips the movement then).
-        if animated && !Tokens.Motion.isFromKey && pill.frame.width > 0 {
+        // Reduce Motion it simply lands.
+        if animated && !Tokens.Motion.isFromKey && !Tokens.Motion.reduceMotion && pill.frame.width > 0 {
             Tokens.Motion.glide(pill, to: target, duration: Tokens.Motion.highlightGlide, timing: Tokens.Motion.easeOut)
         } else {
             pill.layer?.removeAnimation(forKey: "glide")

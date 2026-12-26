@@ -78,7 +78,7 @@ public extension AnyTransition {
             insertion: .modifier(active: AlborToastMotion(progress: 0), identity: AlborToastMotion(progress: 1))
                 .animation(NookDesign.Motion.panel),
             removal: .modifier(active: AlborToastMotion(progress: 0), identity: AlborToastMotion(progress: 1))
-                .animation(.interpolatingSpring(Spring(response: 0.26, dampingRatio: 0.96)))
+                .animation(NookDesign.Motion.toastOut)
         )
     }
 }

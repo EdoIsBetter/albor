@@ -44,7 +44,7 @@ enum ChatProjectCommands {
 
     static func delete(_ project: Project, in browser: Browser) {
         let question = Question(title: "Delete “\(project.name)”?",
-            detail: "Its chats go back to Chats. Its instructions, memory and files are deleted.",
+            detail: "Its chats go back to Chats. Its instructions and files are deleted.",
             glyph: "trash", yes: "Delete Project", danger: true)
         Task { @MainActor in
             guard await Questions.shared.ask(question) else { return }

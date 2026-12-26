@@ -316,7 +316,7 @@ private struct ShimmerLines: View {
         }
         .opacity(phase ? 0.5 : 1)
         .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: phase)
-        .onAppear { phase = true }
+        .onAppear { phase = !NookDesign.Motion.isReduced }
         .accessibilityLabel("Loading preview")
     }
 }

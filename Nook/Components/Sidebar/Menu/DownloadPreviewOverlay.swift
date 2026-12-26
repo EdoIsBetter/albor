@@ -168,7 +168,7 @@ struct DownloadPreviewOverlay: View {
     }
 
     private func close() {
-        withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) { appeared = false }
+        withAnimation(NookDesign.Motion.panelOut) { appeared = false }
         Task {
             try? await Task.sleep(for: .milliseconds(180))
             downloads.previewing = nil

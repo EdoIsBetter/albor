@@ -85,6 +85,8 @@ struct SidebarAIChat: View {
     @AppStorage private var aiSource: String
     @AppStorage private var planID: String
     @State private var panelSettings = false
+    /// Albor: Chat Settings, over the chats (AlborPanelQuickSettings).
+    @State private var quickSettings = false
     @State private var panelActions = false
     @State private var panelProviders = false
     /// Albor: 0 for the first panel, 1 for the second beside it (AlborPanelLayout).
@@ -124,7 +126,7 @@ struct SidebarAIChat: View {
         ZStack {
             AlborOriginalYabPanel(panel: panel)
                 .onChange(of: windowState.agentDraft, initial: true) { takeAgentDraft() }
-                .yabVeiled(site != nil)
+                .yabVeiled(site != nil || quickSettings)
                 // Albor: the bridge that lets Albor's assistants answer in the Yab panel (AlborYabBridge, one per window).
                 .task {
                     while windowState.window == nil { try? await Task.sleep(for: .milliseconds(100)) }
@@ -138,7 +140,7 @@ struct SidebarAIChat: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AlborOriginalPanelSettings"))) { note in
                     guard ownsPanel(note) else { return }
-                    showSettings()
+                    if note.userInfo?["quick"] as? Bool == true { quickSettings = true } else { showSettings() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: Notification.Name("AlborOriginalPanelScreenshot"))) { note in
                     guard ownsPanel(note), let reply = note.userInfo?["reply"] as? @MainActor (NSImage?) -> Void else { return }
@@ -149,8 +151,16 @@ struct SidebarAIChat: View {
                     .id(site)
                     .transition(.yabHaze(depth: 1.03))
             }
+            if quickSettings {
+                AlborPanelQuickSettings(window: { windowState.window }, back: { quickSettings = false }, close: closePanel, openAll: {
+                    quickSettings = false
+                    showSettings()
+                })
+                .transition(.yabHaze(depth: 1.03))
+            }
         }
         .animation(YabPanelMotion.screen, value: site)
+        .animation(YabPanelMotion.screen, value: quickSettings)
     }
 
     /// A Yab panel's notification names its window and panel; each panel's view answers its own.
@@ -459,6 +469,7 @@ struct SidebarAIChat: View {
     }
 
     private func closePanel() {
+        quickSettings = false
         withAnimation(YabPanelMotion.panel(open: false)) {
             if !AlborPanelLayout.of(windowState.id).close(panel) { windowState.isSidebarAIChatVisible = false }
         }

@@ -42,7 +42,7 @@
       const exit = document.exitPictureInPicture
         ? document.exitPictureInPicture()
         : video.webkitSetPresentationMode('inline');
-      if (exit?.catch) exit.catch(error => console.warn('Yab: PiP return failed', error));
+      if (exit?.catch) exit.catch(error => console.warn('Albor: PiP return failed', error));
     });
 
     function place() {

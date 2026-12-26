@@ -76,7 +76,7 @@ struct AlborHello: View {
             var quiet = Transaction()
             quiet.disablesAnimations = true
             withTransaction(quiet) { waiting = false }
-            withAnimation(.easeInOut(duration: 0.85)) { risen = true }
+            withAnimation(NookDesign.Motion.isReduced ? nil : .easeInOut(duration: 0.85)) { risen = true }
         }
         .onAppear {
             // No intro coming (it already played, or there's no film): show everything now.

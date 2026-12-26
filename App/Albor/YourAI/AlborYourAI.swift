@@ -383,6 +383,9 @@ final class AlborClaudeChat {
     private var persistWaiting = false
     /// The chat's web search switch, as the panel last said it.
     var web = true
+    /// The project the chat is in, as the panel last said it, and what the running conversation was told of it.
+    @ObservationIgnored var project: AlborProjectBrief?
+    @ObservationIgnored private var toldProject: AlborProjectBrief?
 
     /// A private window's chat is never written.
     var isPrivate: Bool { AlborSavedChats.shared.isPrivate(window: window) }
@@ -393,7 +396,15 @@ final class AlborClaudeChat {
     /// The online documents the running turn typed in, newest of each (AlborDocuments).
     @ObservationIgnored private var documents: [AlborDocumentTouch] = []
 
-    /// The `type` tool changed a document. Outside a turn (a test, or a call that ends after Stop) its card comes at once.
+    /// The documents `write` may type in during the answer under way, and how many answers have begun or ended.
+    @ObservationIgnored var writeGrants: Set<String> = []
+    @ObservationIgnored private(set) var turn = 0
+    private func endTurn() {
+        turn += 1
+        writeGrants = []
+    }
+
+    /// The `type` or `write` tool changed a document. Outside a turn (a test, or a call that ends after Stop) its card comes at once.
     func documentTyped(_ touch: AlborDocumentTouch) {
         guard !isPrivate else { return }
         documents.removeAll { $0.document.identity == touch.document.identity }
@@ -412,6 +423,7 @@ final class AlborClaudeChat {
 
     /// The turn is over: a card for each, then its picture.
     private func showDocuments() {
+        endTurn()
         let touched = documents
         documents = []
         for touch in touched {
@@ -462,6 +474,7 @@ final class AlborClaudeChat {
         savedID = saved.id
         web = saved.web ?? true
         documents = []
+        endTurn()
         entries = saved.entries.map { AlborChatEntry(id: $0.id, kind: AlborChatEntry.Kind(rawValue: $0.kind) ?? .note, text: $0.text, memory: $0.memory, path: $0.path, attached: $0.attached, at: $0.at, sources: $0.sources) }
         allowedFiles = saved.files ?? []
         attachments = []
@@ -545,6 +558,8 @@ final class AlborClaudeChat {
         let site: String
         /// More lines under the action, one per change (a tab plan).
         var lines: [String] = []
+        /// A long text the card shows whole, scrolling (`write`).
+        var text = ""
         /// A click the person can answer once for this site (AlborSiteRules); nil when there is nothing to keep.
         struct Choice: Equatable {
             let site: String
@@ -564,9 +579,10 @@ final class AlborClaudeChat {
 
     /// Asks the person about `action`, said exactly as it will happen (Albor builds the words from the real data);
     /// false if they say no, or don't answer within five minutes.
-    func askApproval(action: String, site: String = "", lines: [String] = [], choice: Approval.Choice? = nil) async -> Bool {
+    func askApproval(action: String, site: String = "", lines: [String] = [], choice: Approval.Choice? = nil,
+                     text: String = "") async -> Bool {
         answer(false)   // only one at a time: an older question counts as no
-        let request = Approval(action: action, site: site, lines: lines, choice: choice)
+        let request = Approval(action: action, site: site, lines: lines, text: text, choice: choice)
         approval = request
         AlborAIAccess.announce("\(planName) needs your OK")
         let allowed = await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
@@ -776,6 +792,7 @@ final class AlborClaudeChat {
     private func send(_ text: String, echo: Bool, attached: [String]? = nil) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        endTurn()   // a new message is asked about anew
         if echo { entries.append(AlborChatEntry(id: UUID().uuidString, kind: .user, text: text, attached: attached)) }
         UserDefaults.standard.set(plan, forKey: AlborMemory.lastPlanKey)
         showMemoryNoticeOnce()
@@ -795,7 +812,15 @@ final class AlborClaudeChat {
         let context = carryOver
         carryOver = nil
         lastCarryOver = context
-        await runner.send(text, window: key, carryOver: context)
+        await runner.send(text, window: key, carryOver: withProject(context, new: runner.resumeID == nil))
+    }
+
+    /// The project's instructions before the earlier conversation, when this one hasn't been told them.
+    /// `new`: the plan has no conversation yet, so whatever was said before it got lost.
+    private func withProject(_ context: String?, new: Bool) -> String? {
+        let words = AlborProjectBrief.words(project, told: new ? nil : toldProject)
+        toldProject = project
+        return words.map { [$0, context].compactMap { $0 }.joined(separator: "\n\n---\n\n") } ?? context
     }
 
     /// The first Your AI chat with memory on says what memory is, once (owner, 20 Dec 2026).
@@ -843,6 +868,7 @@ final class AlborClaudeChat {
         default: made = AlborClaudeRunner()
         }
         made.sink = self
+        toldProject = nil
         // A saved chat carries on in the vendor's own conversation, when it has one for this plan.
         made.resume(from: resumeIDs[plan])
         return made
@@ -875,10 +901,12 @@ final class AlborClaudeChat {
         runner = nil
         savedID = UUID().uuidString
         web = true
+        project = nil
         resumeIDs = [:]
         resumeAt = [:]
         entries = []
         documents = []
+        endTurn()
         noteSafety = .init()
         allowedFiles = []
         attachments = []

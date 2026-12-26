@@ -416,7 +416,7 @@ enum AlborNoteTools {
                 if note.archived { parts.append("archived") }
                 if !short {
                     parts.append("created=\(date(note.created)) updated=\(date(note.updated))")
-                    if let place = note.place { parts.append("belongs to " + AlborMoreTools.clip(place, 120)) }
+                    if let place = note.attached { parts.append("attached to " + AlborMoreTools.clip(place, 120)) }
                 }
                 parts.append("preview=" + AlborMoreTools.clip(note.preview, short ? 40 : 160))
                 return parts.joined(separator: " | ")
@@ -434,7 +434,7 @@ enum AlborNoteTools {
     private static func read(_ note: AlborNote, offset: Int, chars: Int) -> Prepared {
         let id = note.id
         return .step(Step(toolClass: .read, words: "Read your note \(quoted(note.title))") {
-            guard let text = store.markdown(of: id) else { return Done(text: noNote, error: true) }
+            guard let text = store.whole(of: id) else { return Done(text: noNote, error: true) }
             let from = max(0, offset)
             var part = String(text.dropFirst(from).prefix(chars))
             if from + part.count < text.count { part += "\n[More: use offset \(from + part.count).]" }
@@ -450,6 +450,7 @@ enum AlborNoteTools {
     /// The fields the person or an AI can change, apart from dates.
     private static func same(_ a: AlborNote, _ b: AlborNote) -> Bool {
         a.name == b.name && a.folder == b.folder && a.pinned == b.pinned && a.archived == b.archived && words(a) == words(b)
+            && a.transcript == b.transcript && a.transcriptRuns == b.transcriptRuns
     }
 
     private static func words(_ note: AlborNote) -> String { AlborNoteMarkdown.write(note.text, note.runs) }

@@ -190,6 +190,7 @@ struct AlborSplitHeader: View {
 
             // What the shared toolbar carries that belongs to the window, not to a page.
             AlborToolsRow(gap: TopBarMetrics.gap) {
+                AlborLectureChip(height: TopBarMetrics.buttonHeight)
                 AlborGlanceChip(height: TopBarMetrics.buttonHeight)
                 AlborFocusChip(height: TopBarMetrics.buttonHeight)
                 AlborControlIndicator()

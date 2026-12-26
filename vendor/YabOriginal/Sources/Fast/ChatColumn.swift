@@ -1114,6 +1114,7 @@ struct ChatColumn: View {
     /// column went away would keep a question off the page (AgentDock).
     static func asks(for browser: Browser) {
         AssistantApprovals.shared.seen(in: browser)
+        AlborHost.seen(browser) // Albor host hook
         let id = browser.chatOpen && !browser.chatHistory ? browser.chatID : nil
         if Agents.shared.columnChat != id { Agents.shared.columnChat = id }
     }
@@ -1981,7 +1982,8 @@ struct ChatMoreMenu: View {
         }
         if chat == nil, let webItem { all.append(webItem) } // Albor host hook
         if chat != nil || list {
-            all.append(Item(id: "new", symbol: "square.and.pencil", title: "New Chat", keys: Keymap.shared.keys(.newWindow)?.text ?? "") { [browser] in browser.newChat() })
+            all.append(Item(id: "new", symbol: "square.and.pencil", title: "New Chat",
+                            keys: AlborHost.isOn ? "" : Keymap.shared.keys(.newWindow)?.text ?? "") /* Albor host hook: ⌘N is a new window there */ { [browser] in browser.newChat() })
         }
         if list {
             if !archive {
@@ -1994,7 +1996,8 @@ struct ChatMoreMenu: View {
                 browser.chatArchive.toggle()
             })
             all.append(Item(id: "settings", symbol: "gearshape", title: "Chat Settings\u{2026}") { [browser] in
-                browser.openSettings(.agents)
+                // Albor host hook: its own screen in the panel first, the whole page from there.
+                if AlborHost.isOn { AlborHost.tell(browser, "AlborOriginalPanelSettings", ["quick": true]) } else { browser.openSettings(.agents) }
             })
         } else {
             all.append(Item(id: "chats", symbol: "clock", title: "Your Chats") { [browser] in browser.chatHistory = true })

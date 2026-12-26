@@ -258,6 +258,9 @@ extension PageSession: WKUIDelegate {
     }
 
     // MARK: - File Upload Support
+    /// Albor: true while an AI is pressing on this page: it gets no file dialog (uploading is the person's).
+    public static var declinesOpenPanel: (WKWebView) -> Bool = { _ in false }
+
     public func webView(
         _ webView: WKWebView,
         runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -265,7 +268,7 @@ extension PageSession: WKUIDelegate {
         completionHandler: @escaping ([URL]?) -> Void
     ) {
 
-        guard !isAgentPage, let alerts = controller?.alerts else { return completionHandler(nil) }
+        guard !isAgentPage, !Self.declinesOpenPanel(webView), let alerts = controller?.alerts else { return completionHandler(nil) }
         alerts.presentOpenPanel(
             allowsMultipleSelection: parameters.allowsMultipleSelection,
             allowsDirectories: parameters.allowsDirectories,

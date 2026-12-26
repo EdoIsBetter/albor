@@ -39,22 +39,24 @@ struct WebsiteLoadingIndicator: View {
     var body: some View {
         GeometryReader { geo in
           // Suspense: past 70% the light breathes while it waits for the page.
-          TimelineView(.animation(paused: !line.breathing)) { timeline in
-            let pulse = line.breathing
+          let pulsing = showLine && line.breathing && line.opacity > 0
+          let tint = lineColor
+          TimelineView(.animation(paused: !pulsing)) { timeline in
+            let pulse = pulsing
                 ? 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 2 * .pi / 1.1) : 0
             // Albor (owner's reference): a light on the card's top edge, gold in the middle and
             // fading out towards the corners.
             DawnLens()
                 .fill(LinearGradient(stops: [
-                    .init(color: lineColor.opacity(0.15), location: 0),
-                    .init(color: lineColor, location: 0.12),
-                    .init(color: lineColor, location: 0.88),
-                    .init(color: lineColor.opacity(0.15), location: 1),
+                    .init(color: tint.opacity(0.15), location: 0),
+                    .init(color: tint, location: 0.12),
+                    .init(color: tint, location: 0.88),
+                    .init(color: tint.opacity(0.15), location: 1),
                 ], startPoint: .leading, endPoint: .trailing))
                 .frame(width: geo.size.width * line.fraction, height: line.thickness)
                 // The glow builds with the page's progress, flashes at the peak, dims for the held breath.
                 .brightness(line.glow ? 0.25 : line.held ? -0.12 : 0.08 * line.charge + 0.06 * pulse)
-                .shadow(color: lineColor.opacity(line.glow ? 1 : line.held ? 0.2 : 0.3 + 0.35 * line.charge + 0.25 * pulse),
+                .shadow(color: tint.opacity(line.glow ? 1 : line.held ? 0.2 : 0.3 + 0.35 * line.charge + 0.25 * pulse),
                         radius: line.glow ? 10 : 2 + 3 * line.charge + 2 * pulse)
                 .opacity(showLine ? line.opacity : 0)
                 // Centred, so it grows both ways, and on the strip's bottom: the card's top edge.

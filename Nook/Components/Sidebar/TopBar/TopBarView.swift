@@ -125,16 +125,11 @@ struct TopBarView: View {
                         // split its own buttons.
                         if isActive, paneWidth >= AlborSplitMetrics.widthForExtensions { pinnedExtensionButtons }
 
-                        // Albor (owner, 16 Dec 2026): translate, while the page is in a foreign language.
-                        if isActive {
-                            AlborTranslateButton(color: navButtonColor)
-                                .environment(\.colorScheme, toolbarIsDark ? .dark : .light)
-                        }
-
                         // Albor: the update notice, first of the tools on the right.
                         // Albor: the focus timer while a session runs.
                         // In split view what belongs to the window is in the row above (AlborSplitHeader).
                         if pane == nil {
+                            AlborLectureChip(height: TopBarMetrics.buttonHeight, barScheme: toolbarIsDark ? .dark : .light)
                             AlborGlanceChip(height: TopBarMetrics.buttonHeight, barScheme: toolbarIsDark ? .dark : .light)
                             AlborFocusChip(height: TopBarMetrics.buttonHeight, barScheme: toolbarIsDark ? .dark : .light)
                             AlborControlIndicator()
@@ -377,6 +372,10 @@ struct TopBarView: View {
                         }
                     }
                 }
+
+                // Albor (owner, 25 Dec 2026): translate, while the page is in a foreign language. Last, so
+                // the hover buttons' empty places are not between it and the field's edge.
+                if isActive { AlborTranslateButton(showsWords: showsFieldButtons) }
             } else {
                 // Albor: no tab open (the start page): the field still opens the address panel.
                 Text("Search or enter address")

@@ -30,7 +30,12 @@ extension PageSession {
     /// `then` runs once the picture is taken, or at once when there is none to take: a view that has
     /// left the window by then gives a blank one.
     public func captureSwitcherSnapshot(then: (@MainActor () -> Void)? = nil) {
-        guard !SwitcherPressure.isUnderPressure, let webView, webView.window != nil, webView.bounds.width > 0 else { then?(); return }
+        captureSwitcherSnapshot(while: { true }, then: then)
+    }
+
+    /// The window can leave the tab's space or evict its thumbnail while WebKit is drawing it.
+    func captureSwitcherSnapshot(while wanted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil) {
+        guard wanted(), !SwitcherPressure.isUnderPressure, let webView, webView.window != nil, webView.bounds.width > 0 else { then?(); return }
         // Albor: the new tab page is drawn over an empty web view, whose picture would be a white sheet.
         guard url.scheme != "about" else {
             switcherSnapshot = nil
@@ -40,9 +45,11 @@ extension PageSession {
         let configuration = WKSnapshotConfiguration()
         configuration.snapshotWidth = NSNumber(value: Double(Self.switcherSnapshotWidth))
         configuration.afterScreenUpdates = false
-        webView.takeSnapshot(with: configuration) { [weak self] image, _ in
-            // A picture that arrives after the page unloaded would pin its memory again.
-            if let image, self?.primaryWebView != nil { self?.switcherSnapshot = image }
+        webView.takeSnapshot(with: configuration) { [weak self, weak webView] image, _ in
+            if let self, let webView, self.primaryWebView === webView, let image,
+               !SwitcherPressure.isUnderPressure, wanted() {
+                self.switcherSnapshot = image
+            }
             then?()
         }
     }

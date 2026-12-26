@@ -71,7 +71,9 @@ struct AppleIntelligenceProvider: AIProviderProtocol {
     /// Albor (21 Dec 2026): whether the message is about the open page, asked of the model before the answer (about 0.4 s).
     /// The page is sent whenever that isn't clear: some text is selected, or the model can't say.
     static func needsPage(_ request: String, previous: String?, pageContext: String) async -> Bool {
-        guard #available(macOS 26, *), !pageContext.contains("\n<selected_text>\n") else { return true }
+        // Albor: a suggestion offered for this page (AlborPagePrompts) is about it.
+        guard #available(macOS 26, *), !AlborPagePrompts.all.contains(request),
+              !pageContext.contains("\n<selected_text>\n") else { return true }
         let title = pageContext.components(separatedBy: "<title>").dropFirst().first?
             .components(separatedBy: "</title>").first?.prefix(150) ?? ""
         let instructions = """

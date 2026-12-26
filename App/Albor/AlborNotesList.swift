@@ -16,14 +16,14 @@ import YabDesign
 import AlborYabPanel
 
 struct AlborNotesList: View {
-    /// The place the panel is on: where a new note goes.
-    let place: String?
     let close: () -> Void
 
     @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
     @State private var query = ""
     @State private var archive = false
+    /// A folder's circle flies from the list into its own screen.
+    @Namespace private var circles
 
     private var ui: AlborWindowUI { AlborWindowUI.of(windowState.id) }
     private var store: AlborNotesStore { .shared }
@@ -32,40 +32,44 @@ struct AlborNotesList: View {
         let folder = archive ? nil : store.folder(ui.notesFolder)
         // The list, a folder and the archive trade places as the AI panel's list and a project do.
         ZStack {
-            screen(folder)
+            Group {
+                if let folder { AlborNotesFolderScreen(folder: folder, space: circles, ui: ui, close: close) } else { screen }
+            }
                 .id(archive ? "archive" : folder?.id ?? "")
                 .transition(.yabHaze(depth: archive || folder != nil ? 1.03 : 0.97))
         }
         .animation(YabPanelMotion.screen, value: archive ? "archive" : folder?.id ?? "")
     }
 
-    private func screen(_ folder: AlborNoteFolder?) -> some View {
-        let notes = store.list(folder: folder?.id, archived: archive, query: query)
-        let folders = archive || folder != nil ? [] : store.folders.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+    private var screen: some View {
+        let notes = store.list(archived: archive, query: query)
+        let folders = archive ? [] : store.folders.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
         let away = store.notes.filter { $0.archived && !$0.isBlank }.count
         return VStack(spacing: 0) {
-            head(folder)
+            head
             search
             ScrollView {
+                if query.isEmpty, !folders.isEmpty { AlborFolderCircles(folders: folders, space: circles) { ui.notesFolder = $0 } }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 2), spacing: 10) {
-                    ForEach(folders) { FolderCard(folder: $0) { ui.notesFolder = $0; query = "" } }
+                    // Searched for, a folder is a card among the notes, as a project is.
+                    ForEach(query.isEmpty ? [] : folders) { FolderCard(folder: $0) { ui.notesFolder = $0; query = "" } }
                     ForEach(notes) { note in
-                        NoteCard(note: note, place: Self.name(of: note.place, tabs: browserManager.tabs),
-                                 folder: folder == nil ? store.folder(note.folder)?.name : nil) { ui.openNote(note, at: place) }
+                        NoteCard(note: note, place: note.attached.map(Self.name(of:)),
+                                 folder: store.folder(note.folder)?.name) { ui.openNote(note) }
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 if notes.isEmpty, folders.isEmpty {
                     Text(!query.isEmpty ? "No note says that" : archive ? "Notes you archive come here and stay."
-                         : folder != nil ? "This folder is empty. Drag a note onto it, or start a new one." : "Your notes come here.")
+: "Your notes come here.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(YabDesign.Palette.muted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(24)
                 }
-                if !archive, folder == nil, query.isEmpty, away > 0 {
+                if !archive, query.isEmpty, away > 0 {
                     Button { archive = true } label: {
                         HStack(spacing: 6) {
                             AlborNotesSymbol("archivebox", size: 13)
@@ -89,21 +93,21 @@ struct AlborNotesList: View {
         }
     }
 
-    private func head(_ folder: AlborNoteFolder?) -> some View {
+    private var head: some View {
         HStack(spacing: 8) {
-            if archive || folder != nil {
-                AlborNotesHeadButton(title: "All Notes", symbol: "chevron.left", alone: true) { archive = false; ui.notesFolder = nil; query = "" }
+            if archive {
+                AlborNotesHeadButton(title: "All Notes", symbol: "chevron.left", alone: true) { archive = false; query = "" }
             }
-            Text(archive ? "Archived" : folder?.name ?? "Notes")
+            Text(archive ? "Archived" : "Notes")
                 .font(.system(size: 20, weight: .semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                if let place, !archive {
-                    AlborNotesHeadButton(title: "New Note", symbol: "square.and.pencil") { ui.newNote(for: place, folder: folder?.id) }
+                if !archive {
+                    AlborNotesHeadButton(title: "New Note", symbol: "square.and.pencil") { ui.newNote() }
                         .yabZoom(.newButton)
                 }
-                if folder == nil, !archive {
+                if !archive {
                     AlborNotesHeadButton(title: "New Folder", symbol: "folder.badge.plus") {
                         ui.notesFolderForm = []
                     }
@@ -112,7 +116,7 @@ struct AlborNotesList: View {
             .modifier(AlborGlassCapsule())
             AlborNotesHeadButton(title: "Close Notes", symbol: "xmark", size: 14, alone: true, action: close)
         }
-        .padding(.leading, archive || folder != nil ? 12 : AlborNotesMetrics.side)
+        .padding(.leading, archive ? 12 : AlborNotesMetrics.side)
         .padding(.trailing, AlborNotesMetrics.sideButtons)
         .frame(height: AlborNotesMetrics.head)
     }
@@ -139,11 +143,10 @@ struct AlborNotesList: View {
     }
 
     /// The space's name, the site, or the page's site and path.
-    static func name(of place: String?, tabs: TabsController) -> String {
-        guard let place, let colon = place.firstIndex(of: ":") else { return "Any place" }
+    static func name(of place: String) -> String {
+        guard let colon = place.firstIndex(of: ":") else { return place }
         let value = String(place[place.index(after: colon)...])
         switch place[..<colon] {
-        case "space": return UUID(uuidString: value).flatMap { tabs.space($0)?.name } ?? "Deleted space"
         case "page":
             guard let url = URL(string: value), let host = url.host() else { return value }
             return bare(host) + (url.path() == "/" ? "" : url.path())
@@ -178,7 +181,7 @@ private struct CardGround: ViewModifier {
 
 private struct NoteCard: View {
     let note: AlborNote
-    let place: String
+    let place: String?
     let folder: String?
     let open: () -> Void
     @State private var over = false
@@ -203,7 +206,8 @@ private struct NoteCard: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(folder.map { "\($0) · \(place)" } ?? place).lineLimit(1).truncationMode(.middle)
+                    let about = [folder, place].compactMap { $0 }.joined(separator: " · ")
+                    if !about.isEmpty { Text(about).lineLimit(1).truncationMode(.middle) }
                     Text(note.updated, format: Calendar.current.isDateInToday(note.updated) ? .dateTime.hour().minute() : .dateTime.day().month())
                 }
                 .font(.system(size: 11.5))
@@ -214,7 +218,8 @@ private struct NoteCard: View {
         }
         .buttonStyle(YabCardPress())
         .onHover { over = $0 }
-        .draggable("albor-note:" + note.id)
+        // Dragged onto a folder's circle, it goes in (AlborNoteMoves.drop).
+        .onDrag { AlborNoteMoves.dragged(note) }
         .contextMenu { AlborNoteMenu(note: note) }
     }
 }
@@ -222,29 +227,15 @@ private struct NoteCard: View {
 private struct FolderCard: View {
     let folder: AlborNoteFolder
     let open: (String) -> Void
-    @EnvironmentObject private var browserManager: BrowserManager
     @State private var over = false
     @State private var dropping = false
-    @State private var choosing = false
 
     var body: some View {
         let store = AlborNotesStore.shared
         let notes = store.list(folder: folder.id)
         Button { open(folder.id) } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if let emoji = folder.emoji {
-                        YabProjectCircle(emoji: emoji, tint: folder.tint ?? "blue", size: 32)
-                    } else {
-                        AlborNotesSymbol("folder", size: 15)
-                            .foregroundStyle(YabDesign.Palette.muted)
-                            .frame(width: 32, height: 32)
-                            .background(YabDesign.Palette.ink.opacity(0.08), in: Circle())
-                    }
-                }
-                .popover(isPresented: $choosing, arrowEdge: .bottom) {
-                    YabIconPicker(mark: folder.emoji ?? "") { store.setFolderIcon(folder.id, $0); choosing = false } close: { choosing = false }
-                }
+                YabProjectCircle(emoji: folder.face, tint: folder.color, size: 32)
                 Text(folder.name)
                     .font(.system(size: 13.5, weight: .semibold))
                     .lineLimit(2)
@@ -258,19 +249,8 @@ private struct FolderCard: View {
         }
         .buttonStyle(YabCardPress())
         .onHover { over = $0 }
-        .dropDestination(for: String.self) { items, _ in
-            let ids = items.filter { $0.hasPrefix("albor-note:") }.map { String($0.dropFirst("albor-note:".count)) }
-            ids.forEach { store.move($0, toFolder: folder.id) }
-            return !ids.isEmpty
-        } isTargeted: { dropping = $0 }
-        .contextMenu {
-            Button("Rename…", systemImage: "pencil") {
-                if let name = AlborBookmarkPrompt.ask(title: "Rename Folder", value: folder.name) { store.renameFolder(folder.id, name) }
-            }
-            // Once the menu has gone, so its own end doesn't take the picker with it.
-            Button("Change Icon…", systemImage: "photo") { DispatchQueue.main.async { choosing = true } }
-            Button("Delete Folder", systemImage: "trash", role: .destructive) { store.deleteFolder(folder.id) }
-        }
+        .takesNotes(into: folder.id, over: $dropping)
+        .modifier(AlborFolderMenu(folder: folder, circle: CGRect(x: 12, y: 12, width: 32, height: 32)))
         .accessibilityLabel("Folder \(folder.name)")
     }
 }
@@ -297,6 +277,7 @@ struct AlborNoteMenu: View {
                 AlborWindowUI.of(windowState.id).notesFolderForm = [note.id]
             }
         }
+        AlborNoteAttach(id: note.id, ui: AlborWindowUI.of(windowState.id))
         Button(note.archived ? "Unarchive" : "Archive", systemImage: note.archived ? "tray.and.arrow.up" : "archivebox") {
             store.archive(note.id, !note.archived)
             if !note.archived { AlborWindowUI.of(windowState.id).noteGone(note.id) }
@@ -320,6 +301,7 @@ struct AlborNoteMenu: View {
                         DialogButton(text: "Delete", iconName: "trash", variant: .primary, action: {
                             ui.noteGone(note.id)
                             AlborNotesStore.shared.delete(note.id)
+                            AlborLectures.shared.forget(note.id)
                             dialogs.closeDialog()
                         }),
                     ])

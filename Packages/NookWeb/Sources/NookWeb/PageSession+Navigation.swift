@@ -217,11 +217,11 @@ extension PageSession: WKNavigationDelegate {
         jsDialogCount = 0
         jsDialogsSuppressed = false
         resetDownloadPermissions()
-        resetTranslation()
-        foreignLanguage = nil
+        forgetPageTranslation()
 
         if let newURL = webView.url {
             self.url = newURL
+            translateEarlyIfExpected()
             updateLoopbackStateOnCommit(newURL)
             controller?.pageCommitted(itemID: itemID, url: self.url)   // Albor: self.url keeps an Albor page's mark
             controller?.sessionDelegate?.navigateAcrossWindows(itemID, to: newURL)
@@ -311,7 +311,6 @@ extension PageSession: WKNavigationDelegate {
 
         injectPageObservers(into: webView)
         offerTranslationIfNeeded()
-        updateNavigationStateEnhanced(source: "didCommit")
 
         // Trigger background color extraction after page fully loads
         // Wait a bit for rendering to complete

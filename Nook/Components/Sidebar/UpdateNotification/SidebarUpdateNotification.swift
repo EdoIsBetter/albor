@@ -130,6 +130,7 @@ struct SidebarUpdateNotification: View {
             .animation(NookDesign.Motion.standard, value: isExpanded)
             .onAppear {
                 showNotification()
+                guard !NookDesign.Motion.isReduced else { return }   // Albor: the stripes stand still
                 withAnimation(.linear(duration: gradientAnimationDuration).repeatForever(autoreverses: false)) {
                     gradientPhase = 1.0
                 }

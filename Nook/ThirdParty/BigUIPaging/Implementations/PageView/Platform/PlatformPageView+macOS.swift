@@ -1,6 +1,7 @@
 #if canImport(AppKit)
 
 import SwiftUI
+import NookDesign
 
 // Nook: a trackpad pager modeled on Arc's. Pages sit on one strip; fingers move it at half
 // speed with rubber-banded ends, lifting commits the selection at once, and a critically
@@ -451,7 +452,7 @@ extension PlatformPageView: NSViewRepresentable {
                 }
             }
             relayout()
-            if offsets.count > 1 {
+            if offsets.count > 1, !NookDesign.Motion.isReduced {   // Albor: with less motion it is there at once
                 // Additive keyframes of the strip's x, sampled at 240 Hz as Arc does.
                 let animation = CAKeyframeAnimation(keyPath: "position.x")
                 animation.isAdditive = true

@@ -381,6 +381,7 @@ final class Chats: ObservableObject {
         all[index].unread = nil
         all[index].unreadOverride = false
         all[index].unreadGeneration = all[index].readGeneration
+        AlborHost.changed(id, "unread", false) // Albor host hook: does nothing outside Albor
         save(all[index])
     }
 
@@ -426,6 +427,7 @@ final class Chats: ObservableObject {
             guard let index = all.firstIndex(where: { $0.id == id }), all[index].project != project else { continue }
             all[index].project = project
             save(all[index])
+            AlborHost.changed(id, "project", project) // Albor host hook
         }
         if let project, !ids.isEmpty { projects.touch(project) }
     }
@@ -436,6 +438,14 @@ final class Chats: ObservableObject {
         var merged = chats
         for old in all where keeping.contains(old.id) && !chats.contains(where: { $0.id == old.id }) { merged.append(old) }
         all = merged.sorted { $0.pinned == $1.pinned ? $0.updated > $1.updated : $0.pinned }
+    }
+
+    /// Albor host hook: unread or read, on the list at once and kept with Albor's chat.
+    func alborUnread(_ id: String, _ on: Bool) {
+        guard let index = all.firstIndex(where: { $0.id == id }), (all[index].unread == true) != on else { return }
+        all[index].unread = on ? true : nil
+        all[index].unreadOverride = on ? true : nil
+        AlborHost.changed(id, "unread", on)
     }
 
     /// The chats of a project, newest first.

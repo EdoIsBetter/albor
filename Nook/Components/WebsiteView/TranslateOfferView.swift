@@ -4,8 +4,7 @@
 //  Nook
 //
 //  The invisible host whose .translationTask gives a page a session that can download a language
-//  pair. The offer to translate is a toast (AlborToasts.swift), and the translate button is on
-//  the toolbar (AlborTranslateButton.swift).
+//  pair. The button and card are in AlborTranslateButton.swift.
 //
 
 import SwiftUI

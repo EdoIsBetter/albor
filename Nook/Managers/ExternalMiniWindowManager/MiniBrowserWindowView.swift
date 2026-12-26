@@ -7,14 +7,18 @@ import NookUI
 
 struct MiniBrowserWindowView: View {
     let page: PageSession
+    /// Whether the bar is dark, for the title and buttons on it.
+    let barIsDark: (Bool?) -> Void
     @EnvironmentObject private var gradientColorManager: GradientColorManager
     @State private var showCopyToast = false
 
+    /// Albor: the page's colour, as the main toolbar takes it (TopBarView); nil until the page has one.
+    private var barColor: NSColor? { page.topBarBackgroundColor ?? page.pageBackgroundColor }
+
     var body: some View {
-        // On macOS 26 the page runs up under the toolbar; the load bar sits just below it.
+        // Albor: the page starts below the bar and never scrolls behind the title (owner, 25 Dec 2026).
         ZStack(alignment: .top) {
             DetachedPageHost(page: page)
-                .underToolbar()
             LoadErrorView(session: page)
             BlockedPageView(session: page)
             TranslationTaskHost(session: page)
@@ -23,7 +27,10 @@ struct MiniBrowserWindowView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: NookDesign.Surface.alborWin))
+        .background(Color(nsColor: NookDesign.Surface.alborWin), ignoresSafeAreaEdges: [])
+        .background(Color(nsColor: barColor ?? NookDesign.Surface.alborWin))   // up under the title and buttons
+        .animation(NookDesign.Motion.standard, value: barColor)
+        .onChange(of: barColor, initial: true) { _, color in barIsDark(color?.isPerceivedDark) }
         .overlay(alignment: .bottom) {
             if showCopyToast {
                 CopyURLToast()
@@ -44,15 +51,4 @@ struct MiniBrowserWindowView: View {
 extension Notification.Name {
     /// Posted with the page as object when Copy URL ran on a mini window.
     static let miniWindowCopiedURL = Notification.Name("nook.miniWindowCopiedURL")
-}
-
-private extension View {
-    /// Sequoia's WKWebView has no `obscuredContentInsets`, so there the page starts below the toolbar.
-    @ViewBuilder func underToolbar() -> some View {
-        if #available(macOS 26, *) {
-            ignoresSafeArea(.container, edges: .top)
-        } else {
-            self
-        }
-    }
 }

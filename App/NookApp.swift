@@ -229,6 +229,7 @@ struct NookApp: App {
 
         windowRegistry.onWindowClose = {
             [webViewCoordinator, weak browserManager] windowId in
+            AlborWebPanels.close(window: windowId)
             // Only cleanup if browserManager still exists (it's captured weakly)
             if let browserManager = browserManager {
                 browserManager.sidebarPiPWindowClosing(windowId)

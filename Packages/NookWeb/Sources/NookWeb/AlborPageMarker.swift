@@ -24,6 +24,12 @@ public enum AlborPageMarker {
         return URL(string: prefix + text.dropFirst(escapedPrefix.count)) ?? url
     }
 
+    /// A new tab nobody has gone anywhere in: Albor's new tab page, or a bare blank page.
+    static func isNewTab(_ url: URL) -> Bool {
+        let text = restored(url).absoluteString
+        return text == "about:blank" || text == prefix + "new-tab"
+    }
+
     /// The marked address to keep in place of `new`, or nil to take `new` as it is.
     static func kept(new: URL, previous: URL) -> URL? {
         let restored = restored(new)

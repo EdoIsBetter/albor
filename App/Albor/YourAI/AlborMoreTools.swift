@@ -245,17 +245,20 @@ enum AlborMoreTools {
         }
         // The page may have changed while the picture was taken: look again, and drop it if so.
         guard webView.url == url, !(await holdsSecret()) else { return text(refusal, error: true) }
+        // Only the page's own viewport is sent, so a point in the picture is a point on the page (AlborPage).
+        let seen = AlborPage.visible(cg, of: webView)
 
         var encoded: (data: Data, width: Int, height: Int)?
         search: for width in [shotWidth, 900, 640] {
             for quality in [0.7, 0.5] {
-                if let out = jpeg(cg, maxWidth: width, quality: quality), out.data.count <= shotBytes { encoded = out; break search }
+                if let out = jpeg(seen.picture, maxWidth: width, quality: quality), out.data.count <= shotBytes { encoded = out; break search }
             }
         }
         guard let encoded else { return text("The picture was too large to send.", error: true) }
+        await AlborPage.of(webView).noteShot(width: encoded.width, height: encoded.height, viewSize: seen.viewSize)
         return ["content": [
             ["type": "image", "data": encoded.data.base64EncodedString(), "mimeType": "image/jpeg"],
-            ["type": "text", "text": "Screenshot of the page, \(encoded.width) × \(encoded.height) pixels."],
+            ["type": "text", "text": "Screenshot of the page, \(encoded.width) × \(encoded.height) pixels. For click, hover, scroll and drag, x and y are pixels of this picture from its top left."],
         ]]
     }
 

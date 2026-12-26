@@ -296,6 +296,14 @@ final class AlborRamble {
     @available(macOS 26, *)
     private func startHearing(_ hearing: AlborRambleHearing) {
         requestBox.set { hearing.append($0) }
+        // Tidied ahead while you talk, so there is little to wait for at the end. Only by Apple's model on this Mac:
+        // half a sentence is never sent to a provider.
+        if Self.tidyWithAI, let ai, !ai.hasPlainProvider {
+            let surface = activeSurface
+            hearing.prepare = { words in
+                _ = await AlborRambleTidy.tidy(words.trimmingCharacters(in: .whitespacesAndNewlines), surface: surface, ai: ai)
+            }
+        }
         Task { @MainActor in
             do {
                 try await hearing.start { text in
@@ -400,6 +408,7 @@ final class AlborRamble {
 
     private func reset() {
         phase = .idle
+        Task { await AlborRambleAnswers.shared.forget() }
         partial = ""
         insert = nil
         target = nil

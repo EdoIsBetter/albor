@@ -34,6 +34,7 @@ extension PageSession {
                 window.__nookMediaDetectionInstalled = true;
                 const handlerName = 'mediaStateChange_\(itemID.uuidString)';
                 const media = new Set(document.querySelectorAll('audio, video'));
+                const observedTracks = new WeakSet();
                 let pendingCheck = null;
                 let lastState = null;
                 const host = location.hostname;
@@ -69,7 +70,17 @@ extension PageSession {
                         hasVideoContent ||= isVideo;
                         const playing = !element.paused && !element.ended && element.readyState >= 2;
                         hasPlayingVideo ||= isVideo && playing;
-                        hasPlayingAudio ||= playing && !element.muted && element.volume > 0;
+                        if (!playing || element.muted || element.volume <= 0) continue;
+                        const tracks = isVideo ? element.audioTracks : null;
+                        if (tracks && !observedTracks.has(tracks)) {
+                            observedTracks.add(tracks);
+                            tracks.addEventListener('addtrack', scheduleCheck);
+                            tracks.addEventListener('removetrack', scheduleCheck);
+                        }
+                        // A finite video file may have no audio track. Keep protecting live
+                        // streams, MediaSource blobs and players with unknown track support.
+                        hasPlayingAudio ||= tracks?.length !== 0 || !!element.srcObject ||
+                            !Number.isFinite(element.duration) || element.currentSrc.startsWith('blob:');
                     }
                     // Some streaming services use Web Audio instead of a DOM media element.
                     if (streamingControl) {
@@ -96,19 +107,29 @@ extension PageSession {
                     }, true);
                 });
                 const observer = new MutationObserver(mutations => {
-                    let changed = false;
+                    let changed = false, removed = false;
+                    function remember(element) {
+                        media.add(element);
+                        changed = true;
+                    }
                     for (const mutation of mutations) {
-                        for (const node of mutation.addedNodes) {
-                            if (node.nodeType !== 1) continue;
-                            if (node.matches('audio, video')) { media.add(node); changed = true; }
-                            node.querySelectorAll('audio, video').forEach(element => {
-                                media.add(element); changed = true;
-                            });
+                        if (media.size && mutation.removedNodes.length) removed = true;
+                        const added = mutation.addedNodes;
+                        // For a full replacement, scan the parent once rather than
+                        // running a selector on every row of the incoming list.
+                        if (added.length > 1 && !mutation.previousSibling && !mutation.nextSibling) {
+                            mutation.target.querySelectorAll('audio, video').forEach(remember);
+                            continue;
                         }
-                        if (mutation.removedNodes.length && media.size) {
-                            for (const element of media) {
-                                if (!element.isConnected) { media.delete(element); changed = true; }
-                            }
+                        for (const node of added) {
+                            if (node.nodeType !== 1) continue;
+                            if (node.localName === 'audio' || node.localName === 'video') remember(node);
+                            if (node.firstElementChild) node.querySelectorAll('audio, video').forEach(remember);
+                        }
+                    }
+                    if (removed && media.size) {
+                        for (const element of media) {
+                            if (!element.isConnected) { media.delete(element); changed = true; }
                         }
                     }
                     if (streamingSelector && !streamingControl?.isConnected) changed = true;

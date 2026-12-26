@@ -22,8 +22,8 @@ enum LibraryMotion {
     private static let log = Logger(subsystem: "com.gstudios.nook", category: "Library")
 
     /// The pager's spring: response 0.25, critically damped.
-    static let open = Animation.interpolatingSpring(NookDesign.Motion.librarySpring)
-    static let dismiss = open
+    static var open: Animation { NookDesign.Motion.library() }
+    static var dismiss: Animation { open }
 
     /// The width the tab asks for before the window's size limits it.
     static func preferredWidth(for tab: NookWeb.SidebarMenuTab) -> CGFloat {
@@ -37,7 +37,7 @@ enum LibraryMotion {
         log.debug("Library release: distance \(distance, format: .fixed(precision: 0)) velocity \(velocity, format: .fixed(precision: 0)) wasOpen \(wasOpen) opens \(opens)")
         let remaining = (opens ? width : 0) - min(max(distance, 0), width)
         let relativeVelocity = abs(remaining) > 1 ? velocity / remaining : 0
-        withAnimation(.interpolatingSpring(NookDesign.Motion.librarySpring, initialVelocity: relativeVelocity)) {
+        withAnimation(NookDesign.Motion.library(velocity: relativeVelocity)) {
             windowState.libraryDrag = nil
             windowState.isSidebarMenuVisible = opens
         }

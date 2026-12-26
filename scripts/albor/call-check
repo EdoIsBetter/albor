@@ -1,0 +1,8 @@
+#!/bin/zsh
+# Checks how a call is spotted and how its two sides are mixed (App/Albor/AlborCallSound.swift), with no microphone.
+# Usage: scripts/albor/call-check
+set -e
+root=${0:A:h:h:h}
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+swiftc -O -swift-version 5 -o "$tmp/check" "$root/App/Albor/AlborCallSound.swift" "$root/scripts/albor/call-check.d/main.swift" 2>&1 | grep error: && exit 1
+"$tmp/check"

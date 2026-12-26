@@ -1,0 +1,76 @@
+#!/bin/sh
+# Which three prompts a page gets, from made-up addresses and titles.
+# Run from anywhere: scripts/albor/check-prompts
+set -e
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/main.swift" <<'SWIFT'
+import Foundation
+var failed = 0, pages = 0
+func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAIL " + what) } }
+typealias P = AlborPagePrompts
+
+func page(_ address: String, _ kind: P.Kind, _ title: String = "Some page") {
+    pages += 1
+    let got = P.kind(address: address, title: title)
+    check(got == kind, "\(address) [\(title)] is \(got), not \(kind)")
+}
+let doc = "https://docs.google.com/document/d/1AbC/edit"
+page(doc, .emptyDocument, "Untitled document - Google Docs")
+page(doc, .emptyDocument, "Documento senza titolo - Documenti Google")
+page(doc, .document, "Trip plan - Google Docs")
+page(doc, .document, "Untitled document draft - Google Docs")
+page("https://docs.google.com/spreadsheets/d/1AbC/edit#gid=0", .sheet, "Budget - Google Sheets")
+page("https://docs.google.com/spreadsheets/d/1AbC/edit", .emptySheet, "Foglio di lavoro senza titolo - Fogli Google")
+page("https://docs.google.com/presentation/d/1AbC/edit", .slides, "Kickoff - Google Slides")
+page("https://docs.google.com/presentation/d/1AbC/edit", .emptySlides, "Untitled presentation - Google Slides")
+page("https://word.cloud.microsoft/open/onedrive/?docId=A1", .document, "Letter.docx - Word")
+page("https://www.notion.so/0123456789abcdef0123456789abcdef", .emptyDocument, "Untitled")
+page("https://www.youtube.com/watch?v=abc123", .video)
+page("https://vimeo.com/123456789", .video)
+page("https://www.youtube.com/", .other)
+page("https://www.amazon.it/Some-Thing/dp/B000000000", .product)
+page("https://shop.example.com/products/blue-mug", .product)
+page("https://www.ebay.com/itm/123", .product)
+page("https://github.com/someone/project", .repository)
+page("https://github.com/someone/project/blob/main/a.swift", .codeFile)
+page("https://github.com/someone/project/pull/4", .discussion)
+page("https://gitlab.com/group/project/-/issues/9", .discussion)
+page("https://github.com/settings/profile", .other)
+page("https://docs.python.org/3/library/json.html", .docs)
+page("https://example.com/docs/start", .docs)
+page("https://en.wikipedia.org/wiki/Rome", .article)
+page("https://example.com/blog/2026/how-we-built-the-thing", .article)
+page("https://www.theguardian.com/world/2026/dec/01/a-long-made-up-story", .article)
+page("https://www.bbc.com/", .other)
+page("https://mail.google.com/mail/u/0/#inbox", .inbox)
+page("https://mail.google.com/mail/u/0/#inbox/FMfcgzQXJsqLkfzGgrrXnxsSBVbTXxkq", .openEmail)
+page("https://mail.google.com/mail/u/0/#label/Averylonglabelname", .inbox)
+page("https://outlook.live.com/mail/0/inbox/id/AQQkADAw", .openEmail)
+page("https://www.google.com/search?q=made+up", .search)
+page("https://duckduckgo.com/?q=made+up", .search)
+page("https://www.google.it/maps/place/Roma", .map)
+page("https://example.com/files/report.pdf", .pdf)
+page("https://www.booking.com/hotel/it/made-up.html", .stay)
+page("https://example.com/recipes/lemon-tart", .recipe)
+page("https://example.com/", .other)
+page("https://docs.google.com/document/u/0/", .other)
+page("nook://settings", .other)
+
+for kind in P.Kind.allCases {
+    for plan in [true, false] {
+        let words = P.words(kind, plan: plan)
+        check(words.count == 3 && Set(words).count == 3, "three different for \(kind)")
+        for w in words { check(w.count <= 28 && !w.hasSuffix("."), "too long or a full stop: \(w) (\(w.count))") }
+    }
+}
+check(P.words(.other, plan: true) == ["Summarize this page", "What are the main points?", "Explain it simply"], "today's three")
+for w in ["Fix grammar and spelling", "Make it clearer", "Draft an outline", "Write speaker notes", "Draft a reply"] {
+    check(P.Kind.allCases.allSatisfy { !P.words($0, plan: false).contains(w) }, "Albor AI offered to type: \(w)")
+}
+print(failed == 0 ? "prompts: all ok (\(pages) pages)" : "prompts: \(failed) failed")
+exit(failed == 0 ? 0 : 1)
+SWIFT
+swiftc -swift-version 5 "$root/App/Albor/YourAI/AlborEditors.swift" "$root/App/Albor/YourAI/AlborPagePrompts.swift" "$tmp/main.swift" -o "$tmp/check"
+"$tmp/check"

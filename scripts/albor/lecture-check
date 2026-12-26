@@ -1,0 +1,8 @@
+#!/bin/zsh
+# Checks the lecture recorder (App/Albor/AlborLectureEars.swift) on an audio file, with no microphone.
+# Usage: scripts/albor/lecture-check <recording> [times real time, 60]
+set -e
+root=${0:A:h:h:h}; [[ -f "$1" ]] || { echo "Usage: lecture-check <recording> [speed]"; exit 1 }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+swiftc -O -D DEBUG -swift-version 5 -o "$tmp/check" "$root/App/Albor/AlborLectureEars.swift" "$root/scripts/albor/lecture-check.d/main.swift" 2>&1 | grep error: && exit 1
+"$tmp/check" "$1" "${2:-60}" "$tmp"

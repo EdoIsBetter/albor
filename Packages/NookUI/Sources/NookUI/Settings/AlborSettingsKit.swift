@@ -74,7 +74,7 @@ public extension EnvironmentValues {
 
 /// Pages shown in place of a section, with a way back.
 public enum AlborSettingsPane: String, Hashable, CaseIterable {
-    case cookies, cache, siteData, passwords, filters, youTube, downloadSites, linkRules, shortcuts, memory, selection, aiServices
+    case cookies, cache, siteData, passwords, filters, youTube, downloadSites, linkRules, shortcuts, memory, selection, aiServices, translation
 }
 
 /// How many rows a search found, so the page can say when there are none.

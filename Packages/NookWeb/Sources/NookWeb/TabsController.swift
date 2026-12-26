@@ -50,6 +50,9 @@ public final class TabsController {
     private var privateCollapsedPinned: Set<UUID> = []
     /// Live folders whose last refresh failed, and why. No entry when it worked.
     public internal(set) var liveStatus: [UUID: LiveFolderStatus] = [:]
+    // Thumbnail pruning should visit only sessions holding pictures, without keeping pages alive.
+    @ObservationIgnored let snapshotOwners = NSHashTable<PageSession>.weakObjects()
+
     @ObservationIgnored var liveRefreshed: [UUID: Date] = [:]
     @ObservationIgnored var liveRefreshing: Set<UUID> = []
     /// Tabs Air Traffic Control opened from a page, and that page's tab: Back returns there.
@@ -397,6 +400,12 @@ public final class TabsController {
     }
 
     public func session(for webView: WKWebView) -> PageSession? {
+        // Frame messages usually come from the primary view. Confirm both ends
+        // before skipping the scan, since delegates can outlive a tab or view swap.
+        if let page = webView.navigationDelegate as? PageSession,
+           page.webView === webView, session(for: page.itemID) === page {
+            return page
+        }
         let coordinator = webViews
         return sessions.first { session in
             session.webView === webView
@@ -669,6 +678,7 @@ public final class TabsController {
     func recordClosed(_ entry: ClosedEntry) {
         // The agent's closed tabs stay out of the person's Reopen Closed Tab.
         if let agent = agentSpaceID, entry.section.spaceID == agent { return }
+        guard !entry.isOnlyNewTabs else { return }
         device.pushClosed(entry)
         save()
     }
@@ -678,6 +688,12 @@ public final class TabsController {
         let count = device.closed.count
         device.closed.removeAll { entry in entry.items.contains { ids.contains($0.id) } }
         if device.closed.count != count { save() }
+    }
+
+    /// Albor (owner, 25 Dec 2026): blank new tabs an older version put at the end of the reopen history.
+    func dropTrailingNewTabs(in window: BrowserWindowState) {
+        while window.privateClosed.last?.isOnlyNewTabs == true { window.privateClosed.removeLast() }
+        while device.closed.last?.isOnlyNewTabs == true { dropLastClosed() }
     }
 
     func dropLastClosed() {

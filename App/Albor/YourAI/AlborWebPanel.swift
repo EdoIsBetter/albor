@@ -146,8 +146,18 @@ enum AlborWebPanels {
 
     private static func key(_ window: UUID, _ panel: Int, _ site: AlborWebSite) -> String { "\(window)|\(panel)|\(site.id)" }
 
-    /// The live web view for this slot, made on first use. Slots of windows that have gone are
-    /// dropped on every call, which is the window-close hook.
+    /// The host view can outlive a closed window. Drop its pages even when
+    /// nobody opens another website panel to trigger the fallback sweep.
+    static func close(window id: UUID) {
+        let closing = entries.filter { $0.value.window?.id == id }
+        for (key, entry) in closing {
+            entries.removeValue(forKey: key)
+            entry.webView.stopLoading()
+            entry.webView.removeFromSuperview()
+        }
+    }
+
+    /// The live web view for this slot, made on first use.
     static func entry(window state: BrowserWindowState, tabs: TabsController, panel: Int, site: AlborWebSite) -> Entry {
         entries = entries.filter { $0.value.window != nil }
         let k = key(state.id, panel, site)
@@ -200,14 +210,17 @@ enum AlborWebPanels {
         var spins = 0
         while (web.isLoading || web.url == nil) && spins < 60 {
             try? await Task.sleep(for: .milliseconds(250))
+            guard entries[k] === entry else { return nil }
             spins += 1
         }
         for _ in 0..<12 {
+            guard entries[k] === entry else { return nil }
             let result = await fill(prompt, in: web)
             if result == "ok" { return nil }
             if result == "nochange" { break }
             try? await Task.sleep(for: .milliseconds(700))
         }
+        guard entries[k] === entry else { return nil }
         return copy(prompt)
     }
 
@@ -337,15 +350,17 @@ struct AlborWebPanelView: View {
     }
 
     private struct WebHost: NSViewRepresentable {
-        let entry: AlborWebPanels.Entry
+        // The panel cache owns this entry only while the window is open.
+        weak var entry: AlborWebPanels.Entry?
 
         func makeNSView(context: Context) -> NSView {
             let container = NSView()
-            attach(entry.webView, to: container)
+            if let entry { attach(entry.webView, to: container) }
             return container
         }
 
         func updateNSView(_ container: NSView, context: Context) {
+            guard let entry else { return }
             if entry.webView.superview !== container {
                 container.subviews.forEach { $0.removeFromSuperview() }
                 attach(entry.webView, to: container)

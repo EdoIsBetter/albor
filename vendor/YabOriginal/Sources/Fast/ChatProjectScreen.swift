@@ -30,6 +30,10 @@ struct ChatProjectScreen: View {
             ChatSwipe.shared.watch()
         }
         .onDisappear { ChatSwipe.shared.unwatch() }
+        .onReceive(NotificationCenter.default.publisher(for: Self.debugSend)) { note in
+            words = note.object as? String ?? ""
+            DispatchQueue.main.async { send() }
+        }
         // The column's keys go to its field, as they go to a chat's.
         .onReceive(browser.changes(\.chatFocus).dropFirst()) { _ in
             DispatchQueue.main.async { if !info { focused = true } }
@@ -93,7 +97,7 @@ struct ChatProjectScreen: View {
             .padding(.top, 12)
             .padding(.horizontal, 24)
             .accessibilityLabel(project.name + ", about the project")
-            Text(project.instructions.isEmpty ? "Chats you start here share its instructions and memory." : project.instructions)
+            Text(project.instructions.isEmpty ? "Chats you start here share its instructions." : project.instructions)
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
@@ -204,9 +208,17 @@ struct ChatProjectScreen: View {
     private func send() {
         let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        // Albor host hook: Albor's assistants answer; Yab's own runners stay off (as ChatComposer.send).
+        if AlborHost.isOn {
+            if AlborHost.send(chat: nil, text: text, attachments: [], browser: browser, project: project.id) { words = "" }
+            return
+        }
         guard ChatComposer.begin(text, with: [], in: browser, project: project.id) != nil else { return }
         words = ""
     }
+
+    /// yab-project:send (AlborHost's debug): the words are put in the field and sent as Return would.
+    static let debugSend = Notification.Name("AlborPanel.debug.projectSend")
 
     static let circle: CGFloat = 56
     static let bigCircle: CGFloat = 96

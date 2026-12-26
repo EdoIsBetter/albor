@@ -18,25 +18,95 @@ struct AlborAppMenuButton: View {
     let color: Color
     var buttonScheme: ColorScheme? = nil
     @Environment(\.colorScheme) private var windowScheme
-    @State private var open = false
-    @EnvironmentObject private var browserManager: BrowserManager
     @Environment(BrowserWindowState.self) private var windowState
 
     var body: some View {
-        Button { open.toggle() } label: {
+        let ui = AlborWindowUI.of(windowState.id)
+        Button { ui.appMenuOpen ? AlborAppMenuOverlay.close(ui) : (ui.appMenuOpen = true) } label: {
             Label { Text("Application Menu") } icon: { AlborIcon(.more) }
                 .labelStyle(.iconOnly)
         }
         .foregroundStyle(color)
-        .buttonStyle(NookIconButtonStyleAlbor(on: open, radius: TopBarMetrics.buttonRadius, side: TopBarMetrics.control))
-        // Only the toolbar button follows the page color. The popover follows the window.
+        .buttonStyle(NookIconButtonStyleAlbor(on: ui.appMenuOpen, radius: TopBarMetrics.buttonRadius, side: TopBarMetrics.control))
+        // Only the toolbar button follows the page color. The panel follows the window.
         .environment(\.colorScheme, buttonScheme ?? windowScheme)
         .alborHelp("Application menu")
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            AlborAppMenuPanel(close: { open = false })
-                .environmentObject(browserManager)
-                .environment(windowState)
+        .anchorPreference(key: AlborAppMenuAnchorKey.self, value: .bounds) { $0 }
+    }
+}
+
+/// Where the button sits, so the panel can hang off it.
+struct AlborAppMenuAnchorKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>?
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+/// The menu in the window, as the other toolbar panels (owner, 25 Dec 2026). A system popover ran its arrow into
+/// its own rounded corner here, with the button at the window's edge.
+struct AlborAppMenuOverlay: View {
+    let anchor: Anchor<CGRect>?
+
+    @Environment(BrowserWindowState.self) private var windowState
+    @State private var appeared = false
+
+    private var ui: AlborWindowUI { AlborWindowUI.of(windowState.id) }
+
+    var body: some View {
+        GeometryReader { proxy in
+            if ui.appMenuOpen, let anchor {
+                let place = AlborPanelMetrics.place(under: proxy[anchor], in: proxy.size)
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { close() }
+
+                    // In a short window the rows scroll.
+                    ViewThatFits(in: .vertical) {
+                        AlborAppMenuPanel(close: close)
+                        ScrollView { AlborAppMenuPanel(close: close) }
+                    }
+                    .frame(width: AlborPanelMetrics.width)
+                    .alborPanelSurface(arrowX: place.arrowX)
+                    .scaleEffect(appeared ? 1 : 0.88, anchor: place.growth)
+                    .opacity(appeared ? 1 : 0)
+                    .onAppear {
+                        withAnimation(NookDesign.Motion.panel) { appeared = true }
+                    }
+                    .onDisappear { appeared = false }
+                    .frame(height: max(0, proxy.size.height - place.origin.y - AlborPanelMetrics.inset), alignment: .top)
+                    .offset(x: place.origin.x, y: place.origin.y)
+
+                    // Escape, even while the page has the keyboard.
+                    Button("Close", action: close)
+                        .keyboardShortcut(.cancelAction)
+                        .opacity(0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .transition(.opacity)
+                .onExitCommand { close() }
+            }
         }
+        .ignoresSafeArea()
+        .onChange(of: windowState.selectedItemID) { _, _ in close() }
+        // One toolbar panel at a time.
+        .onChange(of: ui.appMenuOpen) { _, open in
+            guard open else { return }
+            ui.bookmarkCardID = nil
+            ui.siteInfoHost = nil
+            windowState.isExtensionLibraryVisible = false
+        }
+        .onChange(of: ui.bookmarkCardID) { _, id in if id != nil { ui.appMenuOpen = false } }
+        .onChange(of: windowState.isExtensionLibraryVisible) { _, shown in if shown { ui.appMenuOpen = false } }
+    }
+
+    private func close() { Self.close(ui) }
+
+    static func close(_ ui: AlborWindowUI) {
+        guard ui.appMenuOpen else { return }
+        withAnimation(NookDesign.Motion.panelOut) { ui.appMenuOpen = false }
     }
 }
 

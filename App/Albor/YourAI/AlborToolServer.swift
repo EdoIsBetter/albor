@@ -295,15 +295,15 @@ final class AlborToolServer {
                          "selector": ["type": "string", "description": "Optional CSS selector to read one element"]])),
             tool("find_in_page", .read, "Search the current page for some text and get each match with the words around it.",
                  schema(["query": ["type": "string", "description": "Text to search for"]], required: ["query"])),
-            tool("page_elements", .read, "List the buttons, links, fields and menus on the current page with their text and selector. Call it before click or type to see what is there.",
-                 schema(["filter": ["type": "string", "description": "Only elements whose text, label or placeholder contains this"],
-                         "limit": ["type": "integer", "description": "Most elements to return (default 50)"]])),
-            tool("click", .risky, "Click something on the current page, found by CSS selector or by its visible text. The person is asked first for anything that commits them, such as paying or sending.",
-                 schema(["selector": ["type": "string", "description": "CSS selector of the element"],
-                         "text": ["type": "string", "description": "Visible text of the button, link or input"]])),
-            tool("type", .change, "Type text into a field on the current page, found by its label, placeholder or name.",
-                 schema(["label": ["type": "string", "description": "The field's label, placeholder or name"],
-                         "text": ["type": "string", "description": "The text to type"]], required: ["label", "text"])),
+            tool("page_elements", .read, AlborHands.mapWords, schema(AlborHands.mapProperties)),
+            tool("click", .risky, AlborHands.clickWords, schema(AlborHands.clickProperties(points: true))),
+            tool("type", .change, AlborHands.typeWords, schema(AlborHands.typeProperties, required: ["text"])),
+            tool("hover", .change, AlborHands.hoverWords, schema(AlborHands.hoverProperties(points: true))),
+            tool("scroll", .change, AlborHands.scrollWords, schema(AlborHands.scrollProperties(points: true))),
+            tool("drag", .risky, AlborHands.dragWords, schema(AlborHands.dragProperties(points: true))),
+            tool("choose", .risky, AlborHands.chooseWords, schema(AlborHands.chooseProperties, required: ["ref", "value"])),
+            tool("wait", .read, AlborHands.waitWords, schema(AlborHands.waitProperties)),
+            tool(AlborWrite.name, .change, AlborWrite.words, schema(AlborWrite.properties)),
             tool("selected_text", .read, "Get the text the person has selected on the current page.", schema([:])),
         ]
     }()
@@ -327,9 +327,15 @@ final class AlborToolServer {
         case "switch_tab": return ("switchTab", pick(["index": "index"]))
         case "read_page": return ("readPageContent", pick(["max_length": "maxLength", "selector": "selector"]))
         case "find_in_page": return ("searchInPage", pick(["query": "query"]))
-        case "page_elements": return ("getInteractiveElements", pick(["filter": "filter", "limit": "limit"]))
-        case "click": return ("clickElement", pick(["selector": "selector", "text": "text"]))
-        case "type": return ("fillField", pick(["label": "label", "text": "text"]))
+        // The page tools (AlborHands) keep their argument names.
+        case "page_elements": return ("getInteractiveElements", args)
+        case "click": return ("clickElement", args)
+        case "type": return ("fillField", args)
+        case "hover": return ("hoverElement", args)
+        case "scroll": return ("scrollPage", args)
+        case "drag": return ("dragElement", args)
+        case "choose": return ("chooseOption", args)
+        case "wait": return ("waitForPage", args)
         case "selected_text": return ("getSelectedText", [:])
         default: return nil
         }
@@ -373,14 +379,22 @@ final class AlborToolServer {
 
     /// Test hook (WindowView `tool:` command): the same path a tool call from the CLI takes, for the chat with this key.
     func callForTesting(_ name: String, _ args: [String: Any], chatKey: UUID) async -> [String: Any] {
-        await call(name, args, window: chatKey)
+        #if DEBUG
+        // tool:test-ask, tool:test-allow, tool:test-deny: the question a tool call waits on with no answer running.
+        if name.hasPrefix("test-"), let chat = AlborClaudeChats.chat(key: chatKey) {
+            let asked = chat.approval.map { $0.action + "\n" + $0.lines.joined(separator: "\n") } ?? "no question"
+            if name != "test-ask" { chat.answer(name == "test-allow") }
+            return text(asked)
+        }
+        #endif
+        return await call(name, args, window: chatKey)
     }
 
     private func call(_ name: String, _ args: [String: Any], window: UUID) async -> [String: Any] {
         if Self.memoryTools.contains(name) { return callMemory(name, args, window: window) }
         if quietKeys.contains(window) { return text("That tool isn't available here.", error: true) }
         let isMore = AlborMoreTools.names.contains(name), isNote = AlborNoteTools.names.contains(name)
-        guard isMore || isNote || Self.mapped(name, args) != nil else { return text("Unknown tool: \(name)", error: true) }
+        guard isMore || isNote || name == AlborWrite.name || Self.mapped(name, args) != nil else { return text("Unknown tool: \(name)", error: true) }
         // The path holds the chat's key; the chat knows its window.
         guard let chat = AlborClaudeChats.chat(key: window), let browserManager,
               let state = browserManager.windowRegistry?.windows[chat.window] else {
@@ -412,15 +426,25 @@ final class AlborToolServer {
             }
             return result
         }
-        // At Read only, opening, clicking and typing are refused too; the rest keep their own asking (AlborRisk).
-        if ["open", "click", "type"].contains(name), case .refuse(let why) = AlborControl.gate(.change) {
+        // At Read only, opening and acting on the page are refused too; the rest keep their own asking (AlborRisk).
+        if ["open", "click", "type", "hover", "scroll", "drag", "choose", AlborWrite.name].contains(name), case .refuse(let why) = AlborControl.gate(.change) {
             return text(why, error: true)
+        }
+        if name == AlborWrite.name { return await write(args, chat: chat, browserManager: browserManager, state: state) }
+        // Opening some addresses makes a document in the person's account: that is asked, like typing.
+        if name == "open", let url = (args["url"] as? String).flatMap(URL.init(string:)), let service = AlborTypingRules.creates(url) {
+            guard await chat.askApproval(action: "Create a new \(service) document in your account", lines: [url.absoluteString]) else {
+                return text("The person didn't allow this, so nothing was created. Don't try it another way; ask them what to do.", error: true)
+            }
         }
         guard let (tool, toolArgs) = Self.mapped(name, args) else { return text("Unknown tool: \(name)", error: true) }
 
         let executor = BrowserToolExecutor(browserManager: browserManager, windowState: state)
         executor.approvalHandler = { await chat.mayClick($0) }
         executor.cursorName = chat.planName
+        executor.askHandler = { await chat.askApproval(action: $0, lines: $1) }
+        let turn = chat.turn
+        executor.stopCheck = { chat.turn == turn ? nil : "Stopped by the person." }
 
         // Typing into a document of an online editor puts its card on the turn: note where it types.
         let page = name == "type" ? state.selectedItemID.flatMap { browserManager.getWebView(for: $0, in: state.id) } : nil
@@ -445,6 +469,28 @@ final class AlborToolServer {
             content = DevHandoff.pageContent(content, nonce: String(format: "%08x", UInt32.random(in: .min ... .max)))
         }
         return text(content, error: result.isError)
+    }
+
+    /// The `write` tool (AlborWrite): a document allowed once stays allowed until the answer ends.
+    private func write(_ args: [String: Any], chat: AlborClaudeChat, browserManager: BrowserManager,
+                       state: BrowserWindowState) async -> [String: Any] {
+        let turn = chat.turn
+        let outcome = await withTimeout(Self.callTimeout) { () -> (String, Bool) in
+            let done = await AlborWrite.run(
+                args, browserManager: browserManager, state: state, cursorName: chat.planName,
+                // "Ask for every change" means every call.
+                granted: { id in
+                    if case .ask = AlborControl.gate(.change) { return false }
+                    return chat.writeGrants.contains(id)
+                },
+                grant: { chat.writeGrants.insert($0) },
+                ask: { await chat.askApproval(action: $0.action, lines: $0.lines, text: $0.text) },
+                stop: { chat.turn == turn ? nil : "Stopped by the person." })
+            if let touch = done.touch { chat.documentTyped(touch) }
+            return (done.words, done.error)
+        }
+        guard let outcome else { return text("write did not finish in time.", error: true) }
+        return text(outcome.0, error: outcome.1)
     }
 
     /// Races `operation` against a deadline; nil means the deadline won.

@@ -44,6 +44,7 @@ public struct AlborGeneralSections: View {
     @AppStorage("albor.ramble.enabled") private var rambleOn = true
     @AppStorage("albor.ramble.holdKey") private var rambleKey = "rightOption"
     @AppStorage("albor.ramble.ai") private var rambleAI = true
+    @AppStorage("albor.calls.offer") private var callOffer = true
 
     public var body: some View {
         @Bindable var settings = nookSettings
@@ -70,6 +71,7 @@ public struct AlborGeneralSections: View {
             AlborPrefToggle("Space and arrow keys control videos", detail: "After you click the video", isOn: $videoKeys)
             AlborPrefToggle("Keep videos playing when you change tab", detail: UserDefaults.standard.string(forKey: "albor.tabLayout") == "top" ? "In a small floating window" : "In a small window above the sidebar",
                             isOn: $settings.autoPictureInPicture)
+            AlborPrefPaneButton("Translation", detail: "Languages and sites you chose always or never for", find: "translate language", pane: .translation)
             AlborPrefToggle("Backspace goes back a page", detail: "In pages you open from now on", isOn: $backspace)
         }
         Section("Voice") {
@@ -80,6 +82,7 @@ public struct AlborGeneralSections: View {
                                                  ("function", "Fn"), ("off", "Off")], selection: $rambleKey)
                 AlborPrefToggle("Tidy what I said with my AI", detail: "The words go to the AI you've connected", isOn: $rambleAI)
             }
+            AlborPrefToggle("Offer to record calls", detail: "When a call starts in a tab, Zoom, FaceTime and others. It never records by itself", isOn: $callOffer)
         }
         AlborSyncSettings()
         Section("Moving to another browser") {

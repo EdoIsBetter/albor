@@ -719,27 +719,28 @@ private struct AlborNewTabChipStyle: ButtonStyle {
     }
 }
 
-/// This space's note on the new tab page; a click opens the notes panel on it.
+/// The last note you had open, on the new tab page; a click opens Notes on it.
 private struct AlborNewTabNote: View {
     @Environment(BrowserWindowState.self) private var windowState
     let width: CGFloat
     @State private var hovering = false
 
     var body: some View {
-        let text = windowState.spaceID.map { AlborNotesStore.shared.text(for: "space:\($0.uuidString)") } ?? ""
+        let note = AlborNotesStore.shared.lastOpen
+        let text = note?.text ?? ""
         let shape = NookDesign.Radius.shape(NookDesign.Radius.control)
         Button {
             let ui = AlborWindowUI.of(windowState.id)
-            ui.notesScope = .space
             withAnimation(YabPanelMotion.panel(open: true)) { ui.notesOpen = true }
+            if let note { ui.openNote(note) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     AlborIcon(.notes, size: 14).environment(\.alborIconHover, hovering)
-                    Text("This space's note").font(.system(size: 11, weight: .semibold))
+                    Text("Last note").font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(.secondary)
-                Text(text.isEmpty ? "Write a note for this space" : text)
+                Text(text.isEmpty ? "Write a note" : text)
                     .font(.system(size: 13))
                     .foregroundStyle(text.isEmpty ? .tertiary : .primary)
                     .lineLimit(AlborNewTab.noteMaxLines)

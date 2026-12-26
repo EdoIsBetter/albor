@@ -9,6 +9,7 @@
 //
 
 import SwiftUI
+import NookDesign
 
 public struct AlborFolderIcon: View {
     let open: Bool
@@ -27,6 +28,6 @@ public struct AlborFolderIcon: View {
                 .opacity(open ? 1 : 0)
                 .rotationEffect(.degrees(open ? 0 : -12), anchor: .bottomLeading)
         }
-        .animation(.spring(response: 0.32, dampingFraction: 0.62), value: open)
+        .animation(NookDesign.Motion.isReduced ? nil : .spring(response: 0.32, dampingFraction: 0.62), value: open)
     }
 }

@@ -33,6 +33,7 @@ class TabCompositorManager: ObservableObject {
     private var lastMemoryPressureTime: Date?
     private var lastMemoryPressureWasCritical = false
     private var budgetRetryTimer: Timer?
+    private weak var deferredTrim: PageSession?
 
     weak var browserManager: BrowserManager?
 
@@ -81,12 +82,14 @@ class TabCompositorManager: ObservableObject {
     // MARK: - Access & Loading
 
     func markTabAccessed(_ itemID: UUID) {
+        if deferredTrim?.itemID == itemID { deferredTrim = nil }
         lastAccessTimes[itemID] = Date()
         // The compositor marks the selected page on every SwiftUI update (hover, resize).
         // A timer rescheduled within the last minute is close enough; handleTimeout re-arms
         // for any remaining time.
         if let timer = unloadTimers[itemID], timer.isValid,
-           timer.fireDate.timeIntervalSinceNow > firstStageDelay - 60 {
+           timer.fireDate.timeIntervalSinceNow > firstStageDelay - 60,
+           timer.fireDate.timeIntervalSinceNow <= firstStageDelay {
             return
         }
         restartTimer(for: itemID)
@@ -121,6 +124,7 @@ class TabCompositorManager: ObservableObject {
     }
 
     func forget(_ itemID: UUID) {
+        if deferredTrim?.itemID == itemID { deferredTrim = nil }
         unloadTimers[itemID]?.invalidate()
         unloadTimers.removeValue(forKey: itemID)
         lastAccessTimes.removeValue(forKey: itemID)
@@ -165,6 +169,15 @@ class TabCompositorManager: ObservableObject {
             restartTimer(for: itemID)
             return
         }
+        // A routine cache trim can erase a draft on Back. Give one hidden tab
+        // until the standard idle timeout at most. Sleep and pressure still win.
+        let grace = min(mode.unloadTimeout, TabManagementMode.standard.unloadTimeout) - idle
+        if grace > 1, deferredTrim == nil || deferredTrim === session, session.hasEditedBackPage {
+            deferredTrim = session
+            restartTimer(for: itemID, after: grace)
+            return
+        }
+        if deferredTrim === session { deferredTrim = nil }
         session.clearPageCache()
         // Pinned tabs and favorites are never unloaded automatically, so re-arming would only
         // wake the app.
@@ -237,6 +250,48 @@ class TabCompositorManager: ObservableObject {
         memoryPressureSource = source
     }
 
+    // Only sample on a pressure event. A process footprint is a hint, not a tab's byte
+    // count. Leave shared, unavailable and unreadable processes in their original slots.
+    private func pressureOrder(_ candidates: [PageSession], sessions: [PageSession]) -> [PageSession] {
+        let ranked = candidates.map { (page: $0, score: importance($0)) }
+            .sorted { $0.score < $1.score }
+        var result = ranked.map(\.page)
+        guard ranked.count > 1 else { return result }
+        var pids: [UUID: Int32] = [:]
+        var seen = Set<Int32>()
+        var shared = Set<Int32>()
+        for page in sessions where !page.isUnloaded {
+            let pid = page.webProcessID
+            guard pid > 0 else { continue }
+            pids[page.itemID] = pid
+            if !seen.insert(pid).inserted { shared.insert(pid) }
+        }
+        var start = 0
+        while start < ranked.count {
+            var end = start + 1
+            while end < ranked.count && ranked[end].score == ranked[start].score { end += 1 }
+            defer { start = end }
+            guard end - start > 1 else { continue }
+            var measured: [(index: Int, bytes: UInt64)] = []
+            for index in start..<end {
+                guard let pid = pids[ranked[index].page.itemID], !shared.contains(pid) else { continue }
+                var usage = rusage_info_v6()
+                let status = withUnsafeMutablePointer(to: &usage) {
+                    $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                        proc_pid_rusage(pid, RUSAGE_INFO_V6, $0)
+                    }
+                }
+                if status == 0, usage.ri_phys_footprint > 0 {
+                    measured.append((index, usage.ri_phys_footprint))
+                }
+            }
+            for (slot, choice) in zip(measured, measured.sorted { $0.bytes > $1.bytes }) {
+                result[slot.index] = ranked[choice.index].page
+            }
+        }
+        return result
+    }
+
     private func handleMemoryPressure(critical: Bool) {
         // Act at most once per 30 seconds, except that a critical event right after a warning
         // still gets its full response.
@@ -250,9 +305,13 @@ class TabCompositorManager: ObservableObject {
 
         guard let tabs else { return }
         let sessions = tabs.sessions
-        // Costs nothing the user can see until they press Back, so it goes before any page does.
-        sessions.filter { !tabs.isOnScreen($0.itemID) }.forEach { $0.clearPageCache() }
-        let candidates = sessions.filter(canUnloadInactive).sorted { importance($0) < importance($1) }
+        // Reclaim hidden caches before unloading any pages, including a deferred trim.
+        deferredTrim = nil
+        for page in sessions where !page.isUnloaded && !tabs.isOnScreen(page.itemID) {
+            if page.switcherSnapshot != nil { page.switcherSnapshot = nil }
+            page.clearPageCache()
+        }
+        let candidates = sessions.filter(canUnloadInactive)
         guard !candidates.isEmpty else { return }
 
         let count: Int
@@ -269,7 +328,9 @@ class TabCompositorManager: ObservableObject {
         }
         Self.log.notice(
             "memory pressure (\(critical ? "critical" : "warning", privacy: .public)): loaded \(self.loadedCount, privacy: .public), evicting \(count, privacy: .public)")
-        candidates.prefix(count).forEach { evict($0, reason: .memoryPressure) }
+        guard count > 0 else { return }
+        let ordered = count < candidates.count ? pressureOrder(candidates, sessions: sessions) : candidates
+        ordered.prefix(count).forEach { evict($0, reason: .memoryPressure) }
     }
 
     // MARK: - Background Unloading

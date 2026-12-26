@@ -109,6 +109,13 @@ final class MiniBrowserWindow: NSWindow {
     /// The page shortcuts act on while this window is key (`KeyboardShortcutManager`).
     weak var page: PageSession?
 
+    /// Albor: light or dark title and buttons, to read on the bar; nil follows the Mac. Only the title strip
+    /// takes it: on the whole window it would turn the website's own light or dark mode too.
+    func setBar(dark: Bool?) {
+        let strip = standardWindowButton(.closeButton)?.superview?.superview
+        strip?.appearance = dark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) }
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "o" {
@@ -151,16 +158,15 @@ final class MiniBrowserWindowController: NSWindowController, NSWindowDelegate {
         self.adoptAction = adoptAction
         self.onClose = onClose
 
-        let contentView = MiniBrowserWindowView(page: page)
-            .environmentObject(gradientColorManager)
-
-        let hostingController = NSHostingController(rootView: contentView)
         let window = MiniBrowserWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        let contentView = MiniBrowserWindowView(page: page, barIsDark: { [weak window] in window?.setBar(dark: $0) })
+            .environmentObject(gradientColorManager)
+        let hostingController = NSHostingController(rootView: contentView)
         window.titlebarAppearsTransparent = true
         window.tabbingMode = .disallowed
         window.contentMinSize = Self.minimumSize

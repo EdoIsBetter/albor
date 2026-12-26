@@ -238,6 +238,9 @@ struct WindowView: View {
                         let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
                         try? AlborSiteInfo.dump(browserManager, windowState)
                             .write(toFile: dir + "/lock.txt", atomically: true, encoding: .utf8)
+                    case "close-tab": tabs.closeSelected(in: windowState)   // Albor: as ⌘W (test)
+                    case "reopen-tab": tabs.reopenLastClosed(in: windowState)   // Albor: as ⇧⌘T (test)
+                    case "app-menu": AlborWindowUI.of(windowState.id).appMenuOpen.toggle()   // Albor: the ⋯ panel
                     case "site-menu":   // Albor: toggles the site menu (ExtensionLibraryOverlay)
                         windowState.isExtensionLibraryVisible.toggle()
                     case "chrome-probe":
@@ -667,9 +670,28 @@ struct WindowView: View {
                         } else {
                             try? "renderer returned no image".write(to: out.appendingPathExtension("err"), atomically: true, encoding: .utf8)
                         }
-                    case let word? where word.hasPrefix("translate-card:"):   // Albor: holds the download card at 0...1; "off" clears it
+                    case let word? where word.hasPrefix("translate-card:"):   // Albor: holds the card at a download, 0...1, or "failed"
                         let value = String(word.dropFirst(15))
-                        tabs.selectedSession(in: windowState)?.debugShowDownloadCard(value == "off" ? nil : Double(value))
+                        tabs.selectedSession(in: windowState)?.debugHoldTranslation(Double(value).map { .downloading($0) } ?? .failed(.broken))
+                    case "translate-press":   // Albor: a click on the address field's translate button
+                        if let session = tabs.selectedSession(in: windowState) { AlborTranslateCardOverlay.press(session, AlborWindowUI.of(windowState.id)) }
+                    case let word? where word.hasPrefix("translate-into:"):   // Albor: the card's language menu
+                        tabs.selectedSession(in: windowState)?.translate(into: Locale.Language(identifier: String(word.dropFirst(15))))
+                    case let word? where word.hasPrefix("translate-always:"):   // Albor: "fr>en" on, "fr" off
+                        let codes = word.dropFirst(17).split(separator: ">").map(String.init)
+                        if codes.count == 2 { AlborTranslateRules.shared.setAlways(Locale.Language(identifier: codes[0]), into: Locale.Language(identifier: codes[1])) }
+                        else if let code = codes.first { AlborTranslateRules.shared.removeAlways(code) }
+                    case "translate-never-site":
+                        if let session = tabs.selectedSession(in: windowState) { AlborTranslateRules.shared.setNever(site: session.url); session.stopOfferingTranslation() }
+                    case let word? where word.hasPrefix("translate-ask-site:"):
+                        AlborTranslateRules.shared.removeNever(site: String(word.dropFirst(19)))
+                    case "translate-settings": AlborSettingsTab.open(in: windowState, tabs: tabs, page: .general, pane: .translation)
+                    case "translate-dump":
+                        let dir = ProcessInfo.processInfo.environment["ALBOR_SNAPSHOT_DIR"] ?? NSTemporaryDirectory()
+                        let page = tabs.selectedSession(in: windowState)
+                        let rules = AlborTranslateRules.shared
+                        let text = "url=\(page?.url.absoluteString ?? "")\nphase=\(page.map { "\($0.translationPhase)" } ?? "")\ntranslated=\(page?.isTranslated ?? false) silent=\(page?.translationIsSilent ?? false)\nforeign=\(page?.foreignLanguage?.minimalIdentifier ?? "-") offer=\(page?.translationOffer?.minimalIdentifier ?? "-") target=\(page?.translationTarget.minimalIdentifier ?? "-")\ncard=\(AlborWindowUI.of(windowState.id).translateCardOpen)\nalways=\(rules.always) neverSites=\(rules.neverSites)\n"
+                        try? text.write(toFile: dir + "/translate.txt", atomically: true, encoding: .utf8)
                     case "translate":   // Albor: as the Translate Page menu item (toggles)
                         tabs.selectedSession(in: windowState)?.toggleTranslation()
                     case let word? where word.hasPrefix("open:"):
@@ -718,6 +740,10 @@ struct WindowView: View {
             // Ramble: the model that tidies what is said, and the hold-to-talk key.
             AlborRamble.shared.ai = browserManager.aiService
             AlborRamble.installHoldKey()
+            // Lectures: who writes the summary, and one a crash cut off.
+            AlborLectures.shared.ai = browserManager.aiService
+            AlborLectures.shared.open()
+            AlborCalls.shared.open(browserManager, windowRegistry)
         }
         .onChange(of: alborSpaceInk) { _, ink in AlborAccent.shared.color = ink }
 
@@ -738,6 +764,16 @@ struct WindowView: View {
         // Albor: the lock's panel, hung off the lock in the address field.
         .overlayPreferenceValue(AlborSiteLockAnchorKey.self) { anchor in
             AlborSiteInfoOverlay(anchor: anchor)
+                .zIndex(9000)
+        }
+        // Albor: the translate card, hung off the button in the address field.
+        .overlayPreferenceValue(AlborTranslateAnchorKey.self) { anchor in
+            AlborTranslateCardOverlay(anchor: anchor)
+                .zIndex(9000)
+        }
+        // Albor: the application menu, hung off the ⋯ button.
+        .overlayPreferenceValue(AlborAppMenuAnchorKey.self) { anchor in
+            AlborAppMenuOverlay(anchor: anchor)
                 .zIndex(9000)
         }
         .overlay { BoostOverlay().zIndex(9500) }

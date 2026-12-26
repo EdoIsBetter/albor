@@ -1,0 +1,49 @@
+#!/bin/sh
+# The parts of the page tools that need no page: the map's cap, what changed, screenshot points.
+# Run from anywhere: scripts/albor/check-hands
+set -e
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/main.swift" <<'SWIFT'
+import Foundation
+var failed = 0
+func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAIL " + what) } }
+typealias R = AlborPageRules
+
+for ref in ["e1", "e1200", "f1e3"] { check(R.isRef(ref), "ref \(ref)") }
+for ref in ["", "e", "f1", "E1", "#e1", "e1 ", "button"] { check(!R.isRef(ref), "not a ref \(ref)") }
+check(R.frame(of: "e3") == 0 && R.frame(of: "f12e3") == 12, "frame of a ref")
+
+let rows = (1...1000).map { AlborLine(text: "e\($0) button \"Row \($0)\"", inView: $0 > 900) }
+let map = R.render(rows, budget: 1000)
+check(map.count < 1200 && map.contains("e901 ") && !map.contains("e1 button"), "on screen first, within the budget")
+check(map.contains("more lines not shown (") && map.contains("on screen)"), "says what was cut")
+check(R.render(rows, filter: "row 77\"").split(separator: "\n").count == 1, "filter")
+check(R.render(rows, limit: 3).split(separator: "\n").count == 4, "limit")
+check(R.render([], filter: "x").contains("nothing matches"), "no match")
+
+func shot(_ lines: [String], said: [String] = []) -> AlborSnapshot {
+    AlborSnapshot(url: "u", doc: "d", lines: lines.map { AlborLine(text: $0) }, said: said)
+}
+let a = shot(["heading \"T\"", "e1 button \"Add\"", "e2 button \"Old\""], said: ["T"])
+let b = shot(["heading \"T\"", "e1 button \"Added\"", "e3 button \"Undo\""], said: ["T", "Saved"])
+let d = R.diff(a, b)!
+for part in ["~ e1 button \"Added\"", "+ e3 button \"Undo\"", "- e2 button \"Old\"", "new text: “Saved”"] { check(d.contains(part), "diff has \(part): \(d)") }
+check(R.diff(a, a) == "Nothing on the page changed.", "no change")
+check(R.diff(a, shot(a.lines.map(\.text), said: []))!.contains("text gone"), "text gone")
+let many = shot((1...500).map { "e\($0) button \"A\($0)\"" })
+let other = shot((1...500).map { "e\($0) button \"\($0 <= 300 ? "B" : "A")\($0)\"" })
+let capped = R.diff(many, other)!
+check(capped.count <= R.diffBudget && capped.contains("more changes"), "capped diff: \(capped.count)")
+check(R.diff(many, shot((600...900).map { "e\($0) link \"z\($0)\"" })) == nil, "a new page's worth of change is not a diff")
+
+let s = R.Shot(width: 1200, height: 900, viewWidth: 800, viewHeight: 600, scale: 1.25, url: "u", scrollX: 0, scrollY: 0)
+let p = R.point(x: 600, y: 450, in: s)
+check(p?.x == 320 && p?.y == 240, "a picture's point: \(String(describing: p))")
+for (x, y) in [(-1.0, 0.0), (1200, 0), (0, 900), (.nan, 0), (.infinity, 1)] { check(R.point(x: x, y: y, in: s) == nil, "outside \(x),\(y)") }
+print(failed == 0 ? "page rules: all ok" : "page rules: \(failed) failed")
+exit(failed == 0 ? 0 : 1)
+SWIFT
+swiftc -swift-version 5 "$root/App/Albor/YourAI/AlborPageRules.swift" "$tmp/main.swift" -o "$tmp/check"
+"$tmp/check"

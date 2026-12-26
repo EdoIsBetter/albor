@@ -145,7 +145,9 @@ public class SearchManager {
             // Albor: history first (hosts visited twice or more in this space), then sites the
             // person typed before (any space), then well-known sites, so "you" reaches
             // youtube.com even before there is any history.
-            let host = await historyManager.autofillHost(prefix: prefix)
+            let visited = await historyManager.autofillHost(prefix: prefix)
+            guard !Task.isCancelled else { return }
+            let host = visited
                 ?? AlborQueryMemory.shared.bestHost(prefix: prefix)
                 ?? AlborPopularSites.bestHost(prefix: prefix)
             guard !Task.isCancelled, self.searchGeneration == generation,
@@ -171,7 +173,7 @@ public class SearchManager {
         historyTask = Task { [weak self] in
             guard let self else { return }
             // Two spare rows, for when the first three turn out to be open tabs.
-            let history = Array(await self.searchHistory(for: query).prefix(5))
+            let history = await self.searchHistory(for: query, limit: 5)
             guard !Task.isCancelled, self.searchGeneration == generation,
                   self.window?.spaceID == space else { return }
             self.historyRows = history
@@ -282,18 +284,33 @@ public class SearchManager {
         // The agent's tabs are not the person's to switch to.
         let items = spaces.filter { $0 != tabs.agentSpaceID }.flatMap { tabs.items(inSpace: $0) }
             .filter { $0.id != window.selectedItemID }
-        let here = Set(tabs.items(inSpace: spaceID).map(\.id))
-        let matches: [TabMatch] = items.compactMap { item in
+        // Rank lightweight rows first. Only the displayed rows need icons.
+        struct Candidate {
+            let itemID: UUID
+            let title: String
+            let url: URL
+            let titleMatch: Bool
+            let session: PageSession?
+        }
+        let matches: [Candidate] = items.compactMap { item in
             let session = tabs.session(for: item.id)
             guard let url = session?.url ?? tabs.device.openPages[item.id]?.url ?? item.url else { return nil }
             let title = item.customTitle.flatMap { $0.isEmpty ? nil : $0 } ?? session?.title ?? item.displayTitle
-            let haystack = title.lowercased() + " " + url.absoluteString.lowercased()
-            guard words.allSatisfy(haystack.contains) else { return nil }
-            let favicon = session?.favicon
-                ?? FaviconCache.shared.swiftUIImage(forPage: url)
+            let folded = words.isEmpty ? "" : title.lowercased()
+            if !words.isEmpty {
+                let haystack = folded + " " + url.absoluteString.lowercased()
+                guard words.allSatisfy(haystack.contains) else { return nil }
+            }
+            let titleMatch = words.allSatisfy(folded.contains)
+            return Candidate(itemID: item.id, title: title, url: url, titleMatch: titleMatch, session: session)
+        }
+        func suggestion(_ row: Candidate) -> SearchSuggestion {
+            let favicon = row.session?.favicon
+                ?? FaviconCache.shared.swiftUIImage(forPage: row.url)
                 ?? SwiftUI.Image(systemName: "globe")
-            return TabMatch(itemID: item.id, title: title, url: url, favicon: favicon,
-                            faviconBitmap: session?.faviconBitmap ?? FaviconCache.shared.image(forPage: url))
+            let tab = TabMatch(itemID: row.itemID, title: row.title, url: row.url, favicon: favicon,
+                               faviconBitmap: row.session?.faviconBitmap ?? FaviconCache.shared.image(forPage: row.url))
+            return SearchSuggestion(text: row.title, type: .tab(tab))
         }
         // Nothing typed: most recently used first, like Cmd-Tab, so the top row is the tab you
         // were on before this one. This window's own recent list decides first (it also covers
@@ -314,57 +331,36 @@ public class SearchManager {
                 if ld != rd { return ld > rd }
                 return lhs.offset < rhs.offset
             }
-            return ranked.prefix(limit).map { SearchSuggestion(text: $0.element.title, type: .tab($0.element)) }
+            return ranked.prefix(limit).map { suggestion($0.element) }
         }
-        // Title matches first, then shorter titles.
+        let here = Set(tabs.items(inSpace: spaceID).map(\.id))
         let sorted = matches.sorted { lhs, rhs in
-            let lhsTitle = words.allSatisfy(lhs.title.lowercased().contains)
-            let rhsTitle = words.allSatisfy(rhs.title.lowercased().contains)
-            if lhsTitle != rhsTitle { return lhsTitle }
+            if lhs.titleMatch != rhs.titleMatch { return lhs.titleMatch }
             let lhsHere = here.contains(lhs.itemID), rhsHere = here.contains(rhs.itemID)
             if lhsHere != rhsHere { return lhsHere }
             return lhs.title.count < rhs.title.count
         }
-        return sorted.prefix(limit).map { SearchSuggestion(text: $0.title, type: .tab($0)) }
+        return sorted.prefix(limit).map(suggestion)
     }
 
-    @MainActor private func searchHistory(for query: String) async -> [SearchSuggestion] {
-        guard let historyManager = historyManager else { return [] }
-        
+    @MainActor private func searchHistory(for query: String, limit: Int) async -> [SearchSuggestion] {
+        guard let historyManager, !Task.isCancelled else { return [] }
+        // Keep all 100 contenders so a frequently visited older page can still win.
+        let history = await historyManager.searchHistory(query: query, offset: 0, limit: 100)
+        guard !Task.isCancelled else { return [] }
         let words = Self.words(of: query)
-        // Enough matches that the sort below, not recency alone, picks the rows shown.
-        let historyEntries = await historyManager.searchHistory(query: query, offset: 0, limit: 100)
-        
-        let matchingHistory = historyEntries.entries.map {
-            SearchSuggestion(text: $0.displayTitle, type: .history($0))
+        let ranked = history.entries.map { entry in
+            (entry: entry, titleMatch: words.allSatisfy(entry.title.lowercased().contains))
+        }.sorted { lhs, rhs in
+            if lhs.titleMatch != rhs.titleMatch { return lhs.titleMatch }
+            if lhs.entry.visitCount != rhs.entry.visitCount { return lhs.entry.visitCount > rhs.entry.visitCount }
+            return lhs.entry.lastVisited > rhs.entry.lastVisited
         }
-
-        // Sort by relevance (title matches first, then URL matches, then by visit count and recency)
-        let sortedHistory = matchingHistory.sorted { (lhs: SearchSuggestion, rhs: SearchSuggestion) -> Bool in
-            if case .history(let lhsHistory) = lhs.type, case .history(let rhsHistory) = rhs.type {
-                let lhsTitleMatch = words.allSatisfy(lhsHistory.title.lowercased().contains)
-                let rhsTitleMatch = words.allSatisfy(rhsHistory.title.lowercased().contains)
-                
-                // First prioritize title matches
-                if lhsTitleMatch && !rhsTitleMatch {
-                    return true
-                } else if !lhsTitleMatch && rhsTitleMatch {
-                    return false
-                } else {
-                    // Then prioritize by visit count and recency
-                    if lhsHistory.visitCount != rhsHistory.visitCount {
-                        return lhsHistory.visitCount > rhsHistory.visitCount
-                    } else {
-                        return lhsHistory.lastVisited > rhsHistory.lastVisited
-                    }
-                }
-            }
-            return false
+        return ranked.prefix(limit).map {
+            SearchSuggestion(text: $0.entry.displayTitle, type: .history($0.entry))
         }
-        
-        return sortedHistory
     }
-    
+
     private func fetchWebSuggestions(for query: String) async -> [SearchSuggestion] {
         // Every keystroke goes to the endpoint, so a private window sends none, and each engine
         // only hears from people who chose it. Unknown window or settings: send nothing.

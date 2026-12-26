@@ -8,8 +8,8 @@
 //  on a saved page (gold star) it opens the card to rename, refile or remove it.
 //
 //  Spacing: the star is a button inside the field, 28 pt (24 in the top-tabs field), r12/r10,
-//  as the field's other buttons. Card: 300 wide, 14 padding, 32 pt controls (r14), 28 pt buttons
-//  (r12), 8 between controls, 12 above the buttons.
+//  as the field's other buttons. Card: 300 wide, 12 padding, 32 pt controls and buttons (r12), 8 between
+//  controls, 12 between the title, the fields and the buttons.
 //
 
 import AppKit
@@ -77,7 +77,9 @@ struct AlborBookmarkStar: View {
     private func toggleCard() {
         if cardFor != nil { cardFor = nil; return }
         guard let page, let space = windowState.bookmarkSpaceID else { return }
-        let mark = saved ?? store.addLink(title: page.title, url: page.url, in: space)
+        let old = saved
+        let mark = old ?? store.addLink(title: page.title, url: page.url, in: space)
+        AlborWindowUI.of(windowState.id).bookmarkIsNew = old == nil
         cardFor = mark.id
     }
 }
@@ -86,6 +88,7 @@ struct AlborBookmarkStar: View {
 struct AlborBookmarkCard: View {
     let bookmarkID: UUID
     let spaceID: UUID
+    let isNew: Bool
     let onClose: () -> Void
 
     @Environment(\.alborSpaceTint) private var spaceTint
@@ -99,63 +102,61 @@ struct AlborBookmarkCard: View {
     private var mark: AlborBookmark? { store.records[bookmarkID] }
 
     var body: some View {
-        // Albor (owner, 6 Dec 2026): the site menu's look: section titles, soft tiles (r12),
-        // 12 padding and gaps, a hairline over the footer.
+        // Refined (owner, 25 Dec 2026): one title; the names of the fields sit quietly beside them, on one
+        // column; no line over the buttons. 12 around and between the parts, 8 between the two fields.
         VStack(alignment: .leading, spacing: NookDesign.Spacing.lg) {
             HStack(spacing: NookDesign.Spacing.md) {
                 AlborIcon(.star, size: 14, filled: true).foregroundStyle(NookDesign.Surface.readable(spaceTint ?? NookDesign.Surface.dawn))
-                Text("Bookmark saved")
+                Text(isNew ? "Bookmark saved" : "Edit bookmark")
             }
             .font(NookDesign.Font.title)
 
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-                label("Name")
-                TextField("Name", text: $name)
-                    .textFieldStyle(.plain)
-                    .focused($nameFocused)
-                    .onSubmit(done)
-                    .modifier(CardControl())
-            }
+            VStack(spacing: NookDesign.Spacing.md) {
+                field("Name") {
+                    TextField("Name", text: $name)
+                        .textFieldStyle(.plain)
+                        .focused($nameFocused)
+                        .onSubmit(done)
+                        .modifier(CardControl())
+                }
 
-            VStack(alignment: .leading, spacing: NookDesign.Spacing.sm) {
-                label("Folder")
-                if makingFolder {
-                    HStack(spacing: NookDesign.Spacing.sm) {
-                        TextField("New folder", text: $newFolderName)
-                            .textFieldStyle(.plain)
-                            .onSubmit(makeFolder)
-                            .modifier(CardControl())
-                        Button("Add", action: makeFolder).buttonStyle(CardButton(primary: false))
-                    }
-                } else {
-                    Menu {
-                        Button("Bookmarks") { store.move(bookmarkID, to: nil, in: spaceID) }
-                        ForEach(folders(), id: \.id) { folder in
-                            Button(String(repeating: "    ", count: folder.depth) + folder.title) {
-                                store.move(bookmarkID, to: folder.id, in: spaceID)
+                field("Folder") {
+                    if makingFolder {
+                        HStack(spacing: NookDesign.Spacing.sm) {
+                            TextField("New folder", text: $newFolderName)
+                                .textFieldStyle(.plain)
+                                .onSubmit(makeFolder)
+                                .modifier(CardControl())
+                            Button("Add", action: makeFolder).buttonStyle(CardButton(primary: false))
+                        }
+                    } else {
+                        Menu {
+                            Button("Bookmarks") { store.move(bookmarkID, to: nil, in: spaceID) }
+                            ForEach(folders(), id: \.id) { folder in
+                                Button(String(repeating: "    ", count: folder.depth) + folder.title) {
+                                    store.move(bookmarkID, to: folder.id, in: spaceID)
+                                }
                             }
+                            Divider()
+                            Button("New Folder…") { makingFolder = true }
+                        } label: {
+                            HStack(spacing: NookDesign.Spacing.md) {
+                                AlborIcon(.folderClosed, size: 14)
+                                Text(folderTitle).lineLimit(1)
+                                Spacer(minLength: 0)
+                                AlborIcon(.chevronsUpDown, size: 12).foregroundStyle(.secondary)
+                            }
+                            .modifier(CardControl(hoverable: true))
                         }
-                        Divider()
-                        Button("New Folder…") { makingFolder = true }
-                    } label: {
-                        HStack(spacing: NookDesign.Spacing.md) {
-                            AlborIcon(.folderClosed, size: 14)
-                            Text(folderTitle).lineLimit(1)
-                            Spacer(minLength: 0)
-                            AlborIcon(.chevronsUpDown, size: 12).foregroundStyle(.secondary)
-                        }
-                        .modifier(CardControl(hoverable: true))
+                        .menuStyle(.button)
+                        .menuIndicator(.hidden)
+                        .buttonStyle(.plain)
                     }
-                    .menuStyle(.button)
-                    .menuIndicator(.hidden)
-                    .buttonStyle(.plain)
                 }
             }
 
-            Rectangle().fill(NookDesign.Surface.hairline).frame(height: 1)
-
-            HStack(spacing: NookDesign.Spacing.sm) {
-                Spacer()
+            HStack(spacing: NookDesign.Spacing.md) {
+                Spacer(minLength: 0)
                 Button("Remove") {
                     store.delete(bookmarkID)
                     onClose()
@@ -174,8 +175,15 @@ struct AlborBookmarkCard: View {
         }
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text).font(NookDesign.Font.title)
+    /// A field with its name before it. The names share a column, so the fields line up.
+    private func field<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: NookDesign.Spacing.md) {
+            Text(name)
+                .font(NookDesign.Font.body)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, alignment: .leading)
+            content()
+        }
     }
 
     private var folderTitle: String {
@@ -278,7 +286,7 @@ struct AlborBookmarkAnchorKey: PreferenceKey {
     }
 }
 
-/// The ⌘D card in the window, as the site menu: glass, notched at the star, growing from it.
+/// The ⌘D card in the window, as the site menu: glass, its arrow at the star, growing from it.
 struct AlborBookmarkCardOverlay: View {
     let anchor: Anchor<CGRect>?
 
@@ -291,23 +299,22 @@ struct AlborBookmarkCardOverlay: View {
         GeometryReader { proxy in
             if let id = ui.bookmarkCardID, let space = windowState.bookmarkSpaceID, let anchor {
                 let star = proxy[anchor]
-                let width = AlborPanelMetrics.width
-                let x = min(max(AlborPanelMetrics.gap, star.midX - width / 2), max(AlborPanelMetrics.gap, proxy.size.width - width - AlborPanelMetrics.gap))
+                let place = AlborPanelMetrics.place(under: star, in: proxy.size)
                 ZStack(alignment: .topLeading) {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { close() }
 
-                    AlborBookmarkCard(bookmarkID: id, spaceID: space) { close() }
-                        .alborPanelSurface(notchX: star.midX - x)
+                    AlborBookmarkCard(bookmarkID: id, spaceID: space, isNew: ui.bookmarkIsNew) { close() }
+                        .alborPanelSurface(arrowX: place.arrowX)
                         .fixedSize()
-                        .scaleEffect(appeared ? 1 : 0.88, anchor: UnitPoint(x: (star.midX - x) / width, y: 0))
+                        .scaleEffect(appeared ? 1 : 0.88, anchor: place.growth)
                         .opacity(appeared ? 1 : 0)
                         .onAppear {
                             withAnimation(NookDesign.Motion.panel) { appeared = true }
                         }
                         .onDisappear { appeared = false }
-                        .offset(x: x, y: star.maxY + AlborPanelMetrics.gap)
+                        .offset(x: place.origin.x, y: place.origin.y)
                 }
                 .transition(.opacity)
                 .onExitCommand { close() }
@@ -318,7 +325,7 @@ struct AlborBookmarkCardOverlay: View {
     }
 
     private func close() {
-        withAnimation(.interpolatingSpring(Spring(response: 0.25, dampingRatio: 1))) {
+        withAnimation(NookDesign.Motion.panelOut) {
             ui.bookmarkCardID = nil
         }
     }

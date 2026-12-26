@@ -290,8 +290,6 @@ struct AlborToastWatchers: ViewModifier {
                 if let space = windowState.spaceID, entry.section.spaceID != space { return }
                 browserManager.alborToastTabClosed(entry, in: windowState)
             }
-            // Foreign-language page: offer to translate; while a language downloads, show how far.
-            .onChange(of: translateToastState) { _, _ in postTranslateToast() }
             .onReceive(NotificationCenter.default.publisher(for: .downloadDidStart)) { note in
                 guard let download = note.object as? Download, owns(download) else { return }
                 browserManager.alborToastDownloadStarted(download, in: windowState)
@@ -300,51 +298,6 @@ struct AlborToastWatchers: ViewModifier {
                 guard let download = note.object as? Download, owns(download) else { return }
                 browserManager.alborToastDownloadEnded(download, in: windowState)
             }
-    }
-
-    private struct TranslateToastState: Equatable {
-        var offer: String?
-        var download: Int?       // percent
-        var translated: Bool
-    }
-
-    private var translateSession: PageSession? { browserManager.tabs.controllableSession(in: windowState) }
-
-    private var translateToastState: TranslateToastState {
-        let session = translateSession
-        return TranslateToastState(
-            offer: session?.translationOffer?.minimalIdentifier,
-            download: session?.translationDownload.map { Int(($0 * 100).rounded()) },
-            translated: session?.isTranslated ?? false
-        )
-    }
-
-    private func languageName(_ language: Locale.Language) -> String {
-        let code = language.languageCode?.identifier ?? language.minimalIdentifier
-        return Locale.current.localizedString(forLanguageCode: code) ?? code
-    }
-
-    private func postTranslateToast() {
-        let center = AlborToastCenter.shared
-        guard let session = translateSession else { return center.dismiss(key: "translate", windowID: windowState.id) }
-        if let fraction = session.translationDownload, let language = session.translationDownloadLanguage {
-            // One toast for the whole download, updated in place; it goes when translating starts.
-            center.post(AlborToast(
-                key: "translate", windowID: windowState.id, leading: .icon(.translate),
-                title: "Downloading \(languageName(language)) for translation", progress: fraction,
-                duration: 600
-            ))
-        } else if let language = session.translationOffer, !session.isTranslated {
-            center.post(AlborToast(
-                key: "translate", windowID: windowState.id, leading: .icon(.translate),
-                title: "Translate from \(languageName(language))?",
-                action: .init(label: "Translate") { [weak session] in session?.toggleTranslation() },
-                onExpire: { [weak session] in session?.declineTranslationOffer() },
-                duration: AlborToastCenter.actionSeconds
-            ))
-        } else {
-            center.dismiss(key: "translate", windowID: windowState.id)
-        }
     }
 
     /// The window a download started from, else the active one.
@@ -495,8 +448,7 @@ struct AlborToastRow: View {
         .padding(.trailing, toast.action == nil ? AlborToastMetrics.leading : AlborToastMetrics.actionInset)
         .padding(.vertical, AlborToastMetrics.actionInset)
         .frame(minHeight: AlborToastMetrics.minHeight)
-        .frame(idealWidth: toast.wraps ? maxWidth : nil, maxWidth: maxWidth)
-        .fixedSize(horizontal: true, vertical: false)
+        .modifier(AlborToastHug(most: maxWidth))
         .overlay(NookDesign.Radius.shape(AlborToastMetrics.radius)
             .fill(Color.primary.opacity(hovering && tap != nil ? 0.05 : 0)))
         .alborToastSurface()
@@ -528,6 +480,24 @@ struct AlborToastRow: View {
     private func run(_ work: () -> Void) {
         work()
         AlborToastCenter.shared.dismiss(toast.id)
+    }
+}
+
+/// As wide as its words, up to `most`; then they go over more lines, and it is as wide as the longest of those.
+/// (A frame of the full width centred short sentences in it, with 40 of nothing on both sides.)
+private struct AlborToastHug: ViewModifier {
+    let most: CGFloat
+    func body(content: Content) -> some View { Hug(most: most) { content } }
+
+    private struct Hug: Layout {
+        let most: CGFloat
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let view = subviews.first else { return .zero }
+            return view.sizeThatFits(.init(width: min(view.sizeThatFits(.unspecified).width, most), height: nil))
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: .init(bounds.size))
+        }
     }
 }
 
@@ -625,6 +595,16 @@ enum AlborToastDebug {
                 key: "download-test", windowID: window.id, leading: .icon(.download),
                 title: "Download failed", detail: "report-2026.pdf", tone: .bad,
                 onTap: {}, duration: AlborToastCenter.actionSeconds))
+        case "words":   // sentences on one line; `lines`, over several
+            AlborToastCenter.shared.post(AlborToast(key: "words", windowID: window.id, leading: .icon(.mic), title: "Couldn't write it",
+                                                    detail: "Your transcript is still there. Try again in a moment.", wraps: true, duration: 6))
+        case "lines":
+            AlborToastCenter.shared.post(AlborToast(key: "lines", windowID: window.id, leading: .icon(.mic), title: "No sound came in",
+                                                    detail: "So there was nothing to save. Check that the lecture is playing, or your microphone.", wraps: true, duration: 6))
+        case "settings":
+            AlborToastCenter.shared.post(AlborToast(key: "settings", windowID: window.id, leading: .icon(.mic), title: "No sound from your tabs",
+                                                    detail: "Press play, or allow Albor under Screen & System Audio Recording.", wraps: true,
+                                                    action: .init(label: "Open Settings") {}, duration: 6))
         case "switch":   // runs the New tab toast's own action, as its Switch button does
             if let toast = AlborToastCenter.shared.toast(key: "background-tab", windowID: window.id) {
                 toast.action?.run()

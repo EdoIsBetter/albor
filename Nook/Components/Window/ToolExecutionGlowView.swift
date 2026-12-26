@@ -63,6 +63,7 @@ struct ToolExecutionGlowView: View {
         .padding(1)
         .allowsHitTesting(false)
         .onAppear {
+            guard !NookDesign.Motion.isReduced else { return }   // Albor: the light stands still
             withAnimation(.linear(duration: rotation1Duration).repeatForever(autoreverses: false)) {
                 rotation1 = 360
             }

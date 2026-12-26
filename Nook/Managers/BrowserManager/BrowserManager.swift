@@ -691,7 +691,7 @@ class BrowserManager: ObservableObject {
         if let windowState = windowRegistry?.activeWindow {
             toggleSidebar(for: windowState)
         } else {
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(NookDesign.Motion.isReduced ? nil : .easeInOut(duration: 0.1)) {
                 isSidebarVisible.toggle()
                 // Width stays the same whether visible or hidden
             }

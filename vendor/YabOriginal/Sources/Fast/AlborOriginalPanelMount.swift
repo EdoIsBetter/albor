@@ -48,6 +48,7 @@ public final class AlborOriginalPanelMount {
         /// Albor host hook: the note that stands in for a chat the other panel shows, and the click watch.
         private var elsewhere: StagedHost?
         private var activity: Any?
+        private var keys: Any?
 
         init(browser: Browser, panel index: Int, width: CGFloat) {
             self.browser = browser
@@ -128,6 +129,8 @@ public final class AlborOriginalPanelMount {
                 if question != nil { showQuestion(nil); Questions.shared.answer(false) }
                 if let activity { NSEvent.removeMonitor(activity) }
                 activity = nil
+                if let keys { NSEvent.removeMonitor(keys) }
+                keys = nil
             }
             super.viewWillMove(toWindow: newWindow)
         }
@@ -139,6 +142,15 @@ public final class AlborOriginalPanelMount {
             AlborHost.sync(window) // Albor host hook: Albor sends its chats and models
             AlborHost.announce(browser)
             updateElsewhere()
+            DispatchQueue.main.async { [weak self] in if let self { AlborHost.seen(self.browser) } }
+            // Albor host hook: ⇧Esc hides the chat, as its menu says, wherever the keyboard is.
+            if keys == nil {
+                keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+                    let hides = MainActor.assumeIsolated { self?.hides(event) == true }
+                    if hides { MainActor.assumeIsolated { self?.browser.moveChat(open: false) } }
+                    return hides ? nil : event
+                }
+            }
             // Albor host hook: a click in this panel makes it the one Albor's commands follow.
             if activity == nil {
                 activity = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
@@ -150,6 +162,18 @@ public final class AlborOriginalPanelMount {
                     return event
                 }
             }
+        }
+
+        /// ⇧Esc in this window; of two panels, for the one with the keyboard, else the second.
+        private func hides(_ event: NSEvent) -> Bool {
+            guard event.keyCode == 53, let window, event.window === window,
+                  event.modifierFlags.intersection([.shift, .command, .option, .control]) == .shift else { return false }
+            let panels = AlborHost.panels(in: window)
+            guard panels.count > 1 else { return true }
+            let holder = panels.first { browser in
+                (window.firstResponder as? NSView).map { view in browser.chatColumnView.map(view.isDescendant(of:)) ?? false } ?? false
+            }
+            return holder.map { $0 === browser } ?? (index == 1)
         }
 
         private func notify(_ name: String) {
@@ -404,7 +428,7 @@ public func albor_yab_original_make_panel(
         )
         return Unmanaged.passRetained(view).toOpaque()
     } catch {
-        NSLog("Original Yab panel failed to mount: %@", String(describing: error))
+        NSLog("Albor AI panel failed to mount: %@", String(describing: error))
         return nil
     }
 }

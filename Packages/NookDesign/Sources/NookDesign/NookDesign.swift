@@ -194,11 +194,18 @@ public enum NookDesign {
     public enum Motion {
         public static var tabReorder: Animation { isReduced ? instant : .easeOut(duration: 0.10) }
         public static let tabCloseDuration: TimeInterval = 0.20
-        public static let tabClose = Animation.easeOut(duration: tabCloseDuration)
+        public static var tabClose: Animation { isReduced ? instant : .easeOut(duration: tabCloseDuration) }
         public static let tabLandingDuration: TimeInterval = 0.10
-        /// Albor: Settings › Appearance › Reduce animations, or Low Power Mode with "Save power"
-        /// on: changes happen at once. Read straight from UserDefaults (keys in AlborPrefs).
+        /// Albor: changes happen at once: the Mac's Reduce Motion, or Albor's own (owner, 25 Dec 2026).
         public static var isReduced: Bool {
+            #if canImport(AppKit)
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return true }
+            #endif
+            return isReducedHere
+        }
+        /// Albor's own part: Settings › Appearance › Reduce animations, or Low Power Mode with "Save power" on.
+        /// Read straight from UserDefaults (keys in AlborPrefs). It must not ask NSWorkspace: AlborCalm answers that with this.
+        public static var isReducedHere: Bool {
             let d = UserDefaults.standard
             if d.bool(forKey: "albor.motion.reduce") { return true }
             let lowPowerSimple = d.object(forKey: "albor.motion.lowPower") as? Bool ?? true
@@ -214,15 +221,21 @@ public enum NookDesign {
         public static var standard: Animation { isReduced ? instant : .smooth(duration: standardDuration) }    // selection, reveal, fold
         public static var settle: Animation { isReduced ? instant : .smooth(duration: 0.6) }       // the separator wave rising and flattening
         public static let pulseDuration: TimeInterval = 0.5              // one fade of `nookPulse`, down or back up
-        public static let pulse = Animation.easeInOut(duration: pulseDuration).repeatForever(autoreverses: true)
+        public static var pulse: Animation { isReduced ? instant : .easeInOut(duration: pulseDuration).repeatForever(autoreverses: true) }
         public static let pulseDim: Double = 0.4                          // opacity at the bottom of a pulse
         public static let wavePeriod: TimeInterval = 1.6                 // seconds for the wave to travel one cycle
-        public static let flight = Animation.easeIn(duration: 0.6)       // a download flying from the page to its button
+        public static var flight: Animation { isReduced ? instant : .easeIn(duration: 0.6) }      // a download flying from the page to its button
         public static var spring: Animation { isReduced ? instant : .snappy(duration: 0.3) }      // palette, dialog, toast, drag reorder, gesture-tracked motion
         /// Albor (owner, 22 Dec 2026): the one spring for anything small that appears: toolbar panels, toasts, downloads.
         public static var panel: Animation { isReduced ? instant : .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.86)) }
-        public static let pageSettle = Animation.spring(response: 0.25, dampingFraction: 1)  // the space pager's settle, so the dots land with the pages
-        public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // library open, close and release, the pager's spring
+        /// Albor: a small panel leaving, quicker and calmer than `panel`.
+        public static var panelOut: Animation { isReduced ? instant : .interpolatingSpring(Spring(response: 0.25, dampingRatio: 1)) }
+        /// Albor: a toast leaving.
+        public static var toastOut: Animation { isReduced ? instant : .interpolatingSpring(Spring(response: 0.26, dampingRatio: 0.96)) }
+        public static var pageSettle: Animation { isReduced ? instant : .spring(response: 0.25, dampingFraction: 1) }  // the space pager's settle, so the dots land with the pages
+        public static let librarySpring = Spring(response: 0.25, dampingRatio: 1)   // the pager's spring
+        /// The library opening, closing, and let go of mid-swipe.
+        public static func library(velocity: Double = 0) -> Animation { isReduced ? instant : .interpolatingSpring(librarySpring, initialVelocity: velocity) }
         public static let libraryRubberBand: CGFloat = 0.55              // resistance past fully open
         public static let libraryVelocityWindow: TimeInterval = 0.1      // swipe samples older than this are dropped from the velocity
         public static let swipeAxisLock: CGFloat = 10                    // points of travel before a swipe commits to an axis

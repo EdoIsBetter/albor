@@ -675,7 +675,8 @@ struct ChatComposer: View {
             attach.clear(for: chat?.id)
             browser.chatEditing = nil
             let cut = editing != nil && !live ? AlborHost.cutBack(chat: chat, from: editing?.item) : nil
-            AlborHost.send(chat: chat, text: text, attachments: items, browser: browser, edit: cut)
+            AlborHost.send(chat: chat, text: text, attachments: items, browser: browser, edit: cut,
+                           project: chat == nil ? browser.chatNewProject : nil)
             return
         }
         if AlborOriginalPanelMount.isPreview {
@@ -1390,9 +1391,11 @@ private struct AlborSuggestions: View {
         let _ = (front.changes, up)
         VStack(alignment: .leading, spacing: 2) {
             if let tab = AlborHost.frontTab(in: browser) {
-                ForEach(Array(AlborHost.ideas.enumerated()), id: \.element) { index, words in
+                let ideas = AlborHost.ideas(for: tab, in: browser)
+                // By place, not words: a row whose words change with the page stays as it is, without rising again.
+                ForEach(Array(ideas.enumerated()), id: \.offset) { index, words in
                     // From the bottom up: the row by the field first.
-                    ChatIdea(host: tab.host, icon: tab.icon, words: words, order: AlborHost.ideas.count - 1 - index, rise: true, haze: true) {
+                    ChatIdea(host: tab.host, icon: tab.icon, words: words, order: ideas.count - 1 - index, rise: true, haze: true) {
                         AlborHost.idea(index, in: browser)
                     }
                 }

@@ -162,7 +162,15 @@ public final class PageSession: NSObject, Identifiable {
     /// WebKit's own PDF viewer is showing the page, so Nook draws its controls over it.
     public var isDisplayingPDF: Bool = false
     /// A small picture of the page taken as the window left it, for the Control-Tab switcher.
-    public var switcherSnapshot: PlatformImage?
+    public var switcherSnapshot: PlatformImage? {
+        didSet {
+            if switcherSnapshot == nil {
+                if oldValue != nil { controller?.snapshotOwners.remove(self) }
+            } else if oldValue == nil {
+                controller?.snapshotOwners.add(self)
+            }
+        }
+    }
     /// The link under the pointer while Shift is held, for Link Previews; nil otherwise.
     public var linkPreview: LinkPreviewTarget?
     /// Bumped whenever the PDF controls should show: a PDF loads, or the pointer moves over one.
@@ -190,18 +198,22 @@ public final class PageSession: NSObject, Identifiable {
     /// The page's text is shown translated, or a translation is under way.
     public internal(set) var isTranslated = false
     /// The language of the page when it is foreign to the reader and can be translated: the
-    /// toolbar's translate button shows while this is set, whether or not the offer toast does.
+    /// address field's translate button shows while this is set.
     public internal(set) var foreignLanguage: Locale.Language?
-    /// The detected language while the window offers to translate the page.
+    /// The detected language while the button still spells out "Translate", the first moments on a site.
     public internal(set) var translationOffer: Locale.Language?
+    /// How far the translation is, for the card under the button.
+    public internal(set) var translationPhase: AlborTranslationPhase = .idle
+    /// It began by itself (always translate, or the site stays translated): no card opens for it.
+    public internal(set) var translationIsSilent = false
+    /// The language picked in the card for this page; nil is the reader's own.
+    public internal(set) var translationPick: Locale.Language?
+    /// The site this tab keeps translated as links are followed, until Show original.
+    @ObservationIgnored var translationStay: (site: String, target: Locale.Language)?
     /// Requests a view-hosted session for language downloads, or any translation on Sequoia.
     public internal(set) var translationRequest: TranslationSession.Configuration?
-    @ObservationIgnored var translationSource: Locale.Language?
+    public internal(set) var translationSource: Locale.Language?
     @ObservationIgnored var translationGeneration = 0
-    /// How much of a language download is done (0...1) while Albor fetches the models for a page; nil otherwise.
-    public internal(set) var translationDownload: Double?
-    /// The language being downloaded, for the card that shows the progress.
-    public internal(set) var translationDownloadLanguage: Locale.Language?
     @ObservationIgnored var translationFeed: AsyncStream<Void>.Continuation?
     @ObservationIgnored var installedTranslation: Task<Void, Never>?
 

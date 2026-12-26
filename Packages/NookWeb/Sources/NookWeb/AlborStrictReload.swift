@@ -40,6 +40,7 @@ final class AlborStrictReload: NSObject, WKScriptMessageHandler {
         var applied: Bool?
         var requested: Bool?
         var edited = false
+        var leftEditedPage = false
         var waiting = false
     }
 
@@ -83,6 +84,9 @@ final class AlborStrictReload: NSObject, WKScriptMessageHandler {
         guard let state = documents.object(forKey: view), let session = state.session else { return }
         state.applied = state.requested ?? session.strictProtection
         state.requested = nil
+        // Preserve the previous document's edit bit for one navigation only.
+        // Never keep a field value or a reference to the document.
+        state.leftEditedPage = state.edited
         state.edited = false
         setWaiting(false, for: view, state: state)
         if state.applied != session.strictProtection && !WKWebpagePreferences().isLockdownModeEnabled {
@@ -98,6 +102,10 @@ final class AlborStrictReload: NSObject, WKScriptMessageHandler {
             where documents.object(forKey: view)?.session?.protectionSpace == space {
             update(view)
         }
+    }
+
+    func hasEditedBackPage(_ view: WKWebView) -> Bool {
+        documents.object(forKey: view)?.leftEditedPage == true && view.backForwardList.backItem != nil
     }
 
     func needsReload(_ view: WKWebView) -> Bool { documents.object(forKey: view)?.waiting == true }
@@ -117,5 +125,12 @@ final class AlborStrictReload: NSObject, WKScriptMessageHandler {
         guard waiting != state.waiting else { return }
         state.waiting = waiting
         (view as? AlborStrictReloadPresenting)?.showStrictReloadNotice(waiting)
+    }
+}
+
+extension PageSession {
+    public var hasEditedBackPage: Bool {
+        guard let webView else { return false }
+        return AlborStrictReload.shared.hasEditedBackPage(webView)
     }
 }

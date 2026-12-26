@@ -702,6 +702,46 @@ Source: https://github.com/altic-dev/FluidVoice
 GNU General Public License, version 3, the same licence as Albor (see `LICENSE`).
 
 
+## side-huddle
+
+Which apps count as a call when they use the microphone (`App/Albor/AlborCallSound.swift`) began from side-huddle's list. No
+code of it is used. MIT licence.
+
+Source: https://docs.rs/crate/side-huddle
+
+## AudioCap
+
+Lecture notes from a tab (`App/Albor/AlborLectureSound.swift`) follow AudioCap's steps for listening in on one process
+with Core Audio: the process tap, the private aggregate device and its callback. Only Albor's own process is listened to, or
+the app of a call you chose to record.
+
+Source: https://github.com/insidegui/AudioCap
+
+```
+Copyright (c) 2024 Guilherme Rambo
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer. 
+
+- Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ## Yab
 
 Your AI, the AI panel that runs the person's own Claude Code, Codex or Gemini command-line tool on their own
@@ -724,6 +764,7 @@ The space picker (`AlborSpacePicker.swift` and `AlborLookSlider.swift`, in the s
 (the dotted field and the paged colour row), `LookCard.swift` (the layout and the buttons over the field) and `LookSlider.swift`
 (the wave and grain sliders).
 The list of notes (`App/Albor/AlborNotesList.swift`) takes the sizes and order of Yab's `ChatColumn.swift` (its list of chats and projects).
+Its folders (`App/Albor/AlborNotesFolders.swift`) adapt `ChatProjectViews.swift`, `ChatProjectScreen.swift` and `ChatProjectMoves.swift`.
 Its New Folder form (`vendor/YabAIPanel/Adapters/YabNewFolderSheet.swift`) is Yab's `ChatNewProjectSheet.swift` and the circle from `ChatProjectViews.swift`, adapted.
 Albor's tooltips (`vendor/YabAIPanel/Adapters/YabKeyTip.swift`) are Yab's `KeyTip` from `Hotkeys.swift`, adapted.
 The panels' transitions (`vendor/YabAIPanel/Adapters/YabMotion.swift`, `YabCardZoom.swift`) are Yab's haze and sheet from `ChatColumn.swift` and its flight from `ChatZoom.swift`, adapted. The icon picker in New Folder (`YabIconPicker.swift`) is Yab's `IconPicker.swift`, icons only, with Lucide's drawings.

@@ -96,6 +96,10 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
     var shortName: String? = nil
     /// The chat's web search switch; missing is on (Albor AI: the person's own setting).
     var web: Bool? = nil
+    /// The project of the AI panel it is in.
+    var project: String? = nil
+    /// An answer came while the chat wasn't on show, and it hasn't been opened since.
+    var unread: Bool? = nil
 
     var isArchived: Bool { archived == true }
     var isAlbor: Bool { kind == Self.alborKind }
@@ -131,6 +135,8 @@ struct AlborSavedChat: Codable, Identifiable, Equatable {
         chat.created = old.created
         chat.shortName = old.shortName
         chat.web = old.web
+        chat.project = old.project
+        chat.unread = old.unread
         if let title = old.titleOverride ?? old.shortName { chat.title = title }
         return chat
     }
@@ -200,6 +206,7 @@ final class AlborSavedChats {
     @ObservationIgnored private var writing = false
     @ObservationIgnored private var early: [String: String] = [:]
     @ObservationIgnored private var earlyWeb: [String: Bool] = [:]
+    @ObservationIgnored private var earlyProject: [String: String] = [:]
     @ObservationIgnored private var isPrivateWindow: (UUID) -> Bool = { _ in true }   // until configured: nothing is written
     nonisolated private static let disk = DispatchQueue(label: "albor.chats", qos: .utility)
     @ObservationIgnored private let storage: URL
@@ -237,7 +244,8 @@ final class AlborSavedChats {
                 MainActor.assumeIsolated {
                     // Anything kept since loading began is newer than the disk.
                     var merged = self.all
-                    for chat in found where !merged.contains(where: { $0.id == chat.id }) { merged.append(chat) }
+                    var seen = Set(merged.map(\.id))
+                    for chat in found where seen.insert(chat.id).inserted { merged.append(chat) }
                     self.all = merged.sorted { $0.updated > $1.updated }
                     self.archiveOld()
                 }
@@ -267,6 +275,7 @@ final class AlborSavedChats {
             chat.title = name
         }
         if old == nil, let on = earlyWeb.removeValue(forKey: chat.id) { chat.web = on }
+        if old == nil, let project = earlyProject.removeValue(forKey: chat.id) { chat.project = project }
         if let old, old.sameContent(as: chat) { return }
         chat.updated = Date()
         if old != nil { chat.archived = nil }
@@ -320,9 +329,25 @@ final class AlborSavedChats {
         save(all[index])
     }
 
+    /// Into a project, or out of one (nil). One begun in a project is there before it is stored.
+    func setProject(_ id: String, _ project: String?) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { earlyProject[id] = project; return }
+        guard all[index].project != project else { return }
+        all[index].project = project
+        save(all[index])
+    }
+
+    /// Unread, or read (the panel says which: AlborHost.seen).
+    func setUnread(_ id: String, _ on: Bool) {
+        guard let index = all.firstIndex(where: { $0.id == id }), (all[index].unread == true) != on else { return }
+        all[index].unread = on ? true : nil
+        save(all[index])
+    }
+
     func remove(_ id: String) {
         early[id] = nil
         earlyWeb[id] = nil
+        earlyProject[id] = nil
         all.removeAll { $0.id == id }
         waiting[id] = nil
         AlborArtifacts.shared.forget(chat: id)

@@ -1,52 +1,52 @@
 {
   "adguard-url-tracking.txt": {
-    "fetched": "2026-12-13T11:58:45Z",
-    "sha256": "9eadaf5d9e954264f2eae65cfb7bd784061bf479f08c4da33ebd5567830e3c49",
+    "fetched": "2026-12-30T20:31:44Z",
+    "sha256": "57fbd8609ba75272aba13be5ee1f1bb5e07cf034a03ac6e631828968c150ff3e",
     "source": "https://filters.adtidy.org/extension/ublock/filters/17.txt"
   },
   "easylist.txt": {
-    "fetched": "2026-12-13T11:58:41Z",
-    "sha256": "607c222fd4d92aad281945145649ec7865cc66bb4e895e4e1733af61d1f678a6",
+    "fetched": "2026-12-30T20:31:42Z",
+    "sha256": "11579fcc7bdf900b41c2764e34c72aa05ad41bb47c872f9df815f2efda1f7d5b",
     "source": "https://easylist.to/easylist/easylist.txt"
   },
   "easyprivacy.txt": {
-    "fetched": "2026-12-13T11:58:42Z",
-    "sha256": "5863ea47f5cbabbef76aae93ed9a2e040b8692a9bdc536a40bc421b43e01b52b",
+    "fetched": "2026-12-30T20:31:42Z",
+    "sha256": "ae9918e9aa80dc7c6c4cea8cac438c0ad47e921a8d6f340ec81a47fd30a5895b",
     "source": "https://easylist.to/easylist/easyprivacy.txt"
   },
   "peter-lowes.txt": {
-    "fetched": "2026-12-13T11:58:42Z",
-    "sha256": "5889147b6194fadc121a6a550adcd5ed89dc936fec48ce29a9416cb3f1d57c15",
+    "fetched": "2026-12-30T20:31:43Z",
+    "sha256": "1d617ded51d56740ea36ae8f7753f11bedf5caf7ff2ba5c4acaa945fb58d8e03",
     "source": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext"
   },
   "ublock-badware.txt": {
-    "fetched": "2026-12-13T11:58:44Z",
-    "sha256": "0de30e8d3423340f902647ee2381b506c5fe1b22247e8b4f944598c795ce8fb5",
+    "fetched": "2026-12-30T20:31:44Z",
+    "sha256": "92d4efb09310b1d13346f0a2f662ad70ec55cb4be66dbe6e657b07abd022053e",
     "source": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt"
   },
   "ublock-filters.min.txt": {
-    "fetched": "2026-12-13T11:58:43Z",
-    "sha256": "0a981c5db26b9eb851f7f248ee0bcf7ef3f6688a80eb13ec4fbdaaf932ea1d0f",
+    "fetched": "2026-12-30T20:31:43Z",
+    "sha256": "95b1abfa3d14e2091c21319486a836bd2fe168fdae37162eaf8e3223fcf8a0c6",
     "source": "https://ublockorigin.github.io/uAssetsCDN/filters/filters.min.txt"
   },
   "ublock-privacy.min.txt": {
-    "fetched": "2026-12-13T11:58:44Z",
-    "sha256": "848c71a7bcd904d3023578716fc28a2e34e9e0746bda35e910b087df04d3796f",
+    "fetched": "2026-12-30T20:31:44Z",
+    "sha256": "bcb8d0b6b3778abfe4449c652bb1f9c5969b412e7a1c38379437e9856650c3ff",
     "source": "https://ublockorigin.github.io/uAssetsCDN/filters/privacy.min.txt"
   },
   "ublock-quick-fixes.txt": {
-    "fetched": "2026-12-13T11:58:44Z",
-    "sha256": "f3c091270f70c77ff8c4ac6324eb6e4936c76c2981b1475ca92d675598a7b161",
+    "fetched": "2026-12-30T20:31:44Z",
+    "sha256": "b13fa24cb0259baa98b951953ff2db3f25f019015f27e1c57751e4b7948bc126",
     "source": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt"
   },
   "ublock-unbreak.txt": {
-    "fetched": "2026-12-13T11:58:43Z",
-    "sha256": "2de14fb3ee6e304b7b4efd8bb44ab9afe21a8011c484936adb82372f801da629",
+    "fetched": "2026-12-30T20:31:43Z",
+    "sha256": "93e9c8b3d76f4b4ced68c62159464e00a9088ba1689f8932c0b09f9da5f76e75",
     "source": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt"
   },
   "urlhaus-filter.txt": {
-    "fetched": "2026-12-13T11:58:46Z",
-    "sha256": "9db610af8a6770247b4a85a54d1db913afc24051ffbc687fc759de84599bdc3d",
+    "fetched": "2026-12-30T20:31:47Z",
+    "sha256": "c495f5c50ef2f78f12bd46431119fe0ea0bbda784af1805fe0b770b2b67ff16d",
     "source": "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt"
   }
 }

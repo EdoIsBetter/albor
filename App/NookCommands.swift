@@ -429,10 +429,6 @@ struct NookCommands: Commands {
 
                     Divider()
 
-                    Button("Clear Third-Party Cookies") {
-                        browserManager.clearThirdPartyCookies()
-                    }
-
                     Button("Clear High-Risk Cookies") {
                         browserManager.clearHighRiskCookies()
                     }

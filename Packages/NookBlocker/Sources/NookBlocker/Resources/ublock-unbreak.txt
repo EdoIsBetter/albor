@@ -6097,3 +6097,16 @@ firstinspires.org##+js(set, googleAnalytics, noopFunc)
 
 ! https://github.com/uBlockOrigin/uAssets/issues/35553
 ||imasdk.googleapis.com/js/sdkloader/ima3.js$redirect=google-ima.js,domain=ekstrabladet.dk
+
+! https://github.com/uBlockOrigin/uAssets/issues/35816
+||dmt.fidelity.com/prod/meas/$badfilter
+
+! https://github.com/uBlockOrigin/uAssets/issues/35943
+@@||tili.sanoma.fi^$cname
+
+! https://github.com/uBlockOrigin/uAssets/issues/32196
+||imasdk.googleapis.com/js/sdkloader/ima3.js$redirect=google-ima.js,domain=thegatewaypundit.com
+
+! https://github.com/uBlockOrigin/uAssets/pull/36097
+! https://github.com/uBlockOrigin/uAssets/pull/36108
+epaper.indiatimes.com,m.economictimes.com,economictimes.indiatimes.com##+js(set-cookie, _grx, none, /, dontOverwrite, 1)

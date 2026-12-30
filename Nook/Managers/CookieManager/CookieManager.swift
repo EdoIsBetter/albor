@@ -131,17 +131,6 @@ class CookieManager: ObservableObject {
         await loadCookies()
     }
     
-    func deleteThirdPartyCookies() async {
-        let httpCookies = await dataStore.httpCookieStore.allCookiesAsync()
-        let thirdPartyCookies = httpCookies.filter { $0.domain.hasPrefix(".") }
-        
-        for cookie in thirdPartyCookies {
-            await dataStore.httpCookieStore.deleteCookieAsync(cookie)
-        }
-        
-        await loadCookies()
-    }
-    
     func performPrivacyCleanup() async {
         // Comprehensive privacy-compliant cleanup
         await deleteExpiredCookies()

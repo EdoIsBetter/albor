@@ -1566,6 +1566,10 @@ cracksmid.com##div[style=""] > center > center
 ||cb-customa.com^$all
 ! https://x.com/masaomi346/status/2122161201132277825
 ||googlea.eu.cc^$all
+! https://x.com/harugasumi/status/2137827940977250606
+||backgrounddownload.com^$all
+! https://x.com/okerror/status/2138223720019931351
+||cleanapphone.world^$all
 
 ! scam sites
 ||webuzz.me^$doc
@@ -2781,6 +2785,56 @@ cracksmid.com##div[style=""] > center > center
 ||ejpjeip.com^$doc
 ||jpjeip.com^$doc
 ||pjpjeip.com^$doc
+||true-connection.jp^$doc
+||goldenft.com^$doc
+||goldenlp.com^$doc
+||inoinoriris.com^$doc
+||inoinoris.com^$doc
+||inonoinorias.com^$doc
+||inorinorinos.com^$doc
+||retro-showacircle.net^$doc
+||s1-shoshowa.org^$doc
+||www.wellmarry.com^$doc
+||seraphia.site^$doc
+||aitaine.jp^$doc
+||bmieoahe.click^$doc
+||connect-sp.org^$doc
+||helios-sols.com^$doc
+||frost-thatch.com^$doc
+||tumble-wool.com^$doc
+||james-halo.com^$doc
+||fearlessepic.net^$doc
+||goalworship.net^$doc
+||kernelprevail.com^$doc
+||notedlocate.net^$doc
+||saint-gmn.com^$doc
+||watch-wordle.com^$doc
+||lowelovi.com^$doc
+||lovelowi.com^$doc
+||orakuru-letter.com^$doc
+||ol08-birthmoon.orakuru-letter-lp.com^$doc
+||bbs-jubilant.com^$doc
+||bbs-glisten.com^$doc
+||joshdlkja4f.site^$doc
+||start-jeat.com^$doc
+||start1123.com^$doc
+||universe-tokyo.info^$doc
+||ueac-eafj.com^$doc
+||pp2612as.com^$doc
+||eve.eve--eve-dear.com^$doc
+||love.pure-iron.net^$doc
+||ot2601.com^$doc
+||cancel2026.click^$doc
+||do2601.com^$doc
+||pc2601.com^$doc
+||vip-user.com^$doc
+||gold.p2-time.com^$doc
+||ccer-xwfs.com^$doc
+||pc-he12.com^$doc
+||pg-kakuri26.click^$doc
+||afmy-yhfy.com^$doc
+||pure.mail-ash.com^$doc
+||kakuri2026.click^$doc
 
 ! https://github.com/AdguardTeam/AdguardFilters/issues/142492
 ||webogram.ru^$all
@@ -2896,6 +2950,7 @@ azurefd.net,azurestaticapps.net,ondigitalocean.app,web.core.windows.net###frame[
 ||azurefd.net/Win20Errfb020/index.html$doc
 sgp1.cdn.digitaloceanspaces.com###frame[title="encrypted shop"][allowfullscreen][allow="fullscreen"][src^="blob"][style="display: block;"]
 ||azurefd.net/?smash=$doc
+.co.in/redirect/?lpname=$doc
 !
 ! https://github.com/uBlockOrigin/uAssets/issues/35661
 ||cha2-d5cbaxdubjedcvef.a02.azurefd.net^
@@ -3007,7 +3062,7 @@ sgp1.cdn.digitaloceanspaces.com###frame[title="encrypted shop"][allowfullscreen]
 ||web.core.windows.net/vault/stack-vendor.mp3
 ||github.io/*/js/esc.js
 ||github.io/*/js/flscn.js
-||github.io/*/before.js
+!||github.io/*/before.js
 ||github.io/*/fullscreen.js
 ||github.io/*/media/beep.mp3
 ||azurefd.net/media/beep.mp3
@@ -6873,9 +6928,51 @@ msm-wroclaw.pl##+js(noeval-if, _0x)
 
 ! https://github.com/uBlockOrigin/uAssets/pull/35378
 ! https://bazaar.abuse.ch/browse/tag/kurdishmyth/
-/^https?:\/\/cdn\.discordapp\.com\/[^?]*\/(?:[A-Z][a-z]+SMP.zip|[A-Za-z_]+Mod.zip)(?:\?|$)/$document,match-case
-/^https?:\/\/cdn\.discordapp\.com\/[^?]*\.(?:jar|mrpack|litemod|mcpack|mcaddon)(?:\?|$)/$document
+/^https?:\/\/cdn\.discordapp\.com\/[^?]*\/(?:[A-Z][a-z]+SMP.zip|[A-Za-z_]+Mod.zip)(?:\?|$)/$document,match-case,reason="Minecraft mods sent over Discord may contain malware"
+/^https?:\/\/cdn\.discordapp\.com\/[^?]*\.(?:jar|mrpack|litemod)(?:\?|$)/$document,reason="Minecraft mods sent over Discord may contain malware"
 
 ! https://github.com/uBlockOrigin/uAssets/issues/35746
 ! https://www.virustotal.com/gui/url/36795f3cceb1c5c3049a2339d08acd8386cc6a8925fe4d4436dfd0bbacc7e232
 ||fostergrantstore.com^$doc
+
+! https://github.com/uBlockOrigin/uAssets/issues/35852
+! https://github.com/uBlockOrigin/uAssets/issues/35929
+! https://www.virustotal.com/gui/url/a15faf9269e89d2c942235485a0246efafbd519875b2a402de89578fbb629592
+||webenvysolutions.com/composer.php$all
+||techsequire.com/getter.php$all
+||trevsautomotive.com^$doc
+||saltercapital.com.au^$doc
+! https://github.com/uBlockOrigin/uAssets/commit/0728fc6135c902caaf5017e4c5476d6ca1fb5bfe#commitcomment-217176466
+! ##div[style="text-align:center;"]:has(> a[href="#"][onclick^="var t=document.getElementById('installCode');"], > a[href="#"][onclick^="var t=document.getElementById('crackCode');"])
+
+! https://github.com/uBlockOrigin/uAssets/issues/35909
+||tenies-online.uno^$doc
+
+! https://github.com/uBlockOrigin/uAssets/issues/36004
+! https://www.virustotal.com/gui/url/a98791afde1b78846ca8074f0e38dae6f23ec4a68745a09332e2d60063d8ac4e
+! https://www.virustotal.com/gui/url/d75649f4452a7ce81c0307adb2afd535a63e11152fadc48b8cc9ee736af061b9
+! https://research.checkpoint.com/2026/impersonation-click-hijacking-and-tds-inside-a-malware-distribution-ecosystem/
+||d33f51dyacx7bd.cloudfront.net^$all
+||dcbbwymp1bhlf.cloudfront.net^$all
+
+! https://github.com/uBlockOrigin/uAssets/issues/36027
+! https://www.virustotal.com/gui/url/18af06835c2b924021dba145639b067bcdb0bc7ffff1f7f732c2532624707ddb
+||noamaddons.st^$all
+
+! https://github.com/AdguardTeam/AdguardFilters/issues/250576
+||kastropolites.com^$all
+
+! https://github.com/uBlockOrigin/uAssets/issues/36042
+! https://www.virustotal.com/gui/url/93688614bba3784bebe95b489d75757ee7f1b5ebd49b2553c3b04face33d2799
+||villagernewsmod.net^$doc
+
+! https://github.com/uBlockOrigin/uAssets/issues/36088
+||cdburnerxp.com^$doc
+
+! https://github.com/uBlockOrigin/uAssets/issues/36083
+! https://www.virustotal.com/gui/url/ec82d93d4566eb33eb86c96c98b46cd527fa34465334e71f6c5c0204bd82891c
+||vid.comvid.website^$all
+
+! https://github.com/uBlockOrigin/uAssets/issues/36131
+! https://www.virustotal.com/gui/url/71e940fa46fa6983092d0fef3ddc9392f6227aaae7c072cbaaeeaaf8b1e0f98e
+||sbs-files.site^$all

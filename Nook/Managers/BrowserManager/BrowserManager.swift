@@ -941,12 +941,6 @@ class BrowserManager: ObservableObject {
 
     // MARK: - Privacy-Compliant Management
 
-    func clearThirdPartyCookies() {
-        Task {
-            await cookieManager.deleteThirdPartyCookies()
-        }
-    }
-
     func clearHighRiskCookies() {
         Task {
             await cookieManager.deleteHighRiskCookies()

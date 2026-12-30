@@ -102,11 +102,6 @@ struct CookieInfo: Identifiable, Hashable, Codable {
         }
     }
     
-    var isThirdParty: Bool {
-        // Basic heuristic: domain starts with dot indicates third-party
-        return domain.hasPrefix(".")
-    }
-    
     var isExpired: Bool {
         guard let expiresDate = expiresDate else { return false }
         return expiresDate < Date()
@@ -134,10 +129,6 @@ struct CookieInfo: Identifiable, Hashable, Codable {
         
         if let expiry = expiresDate, expiry.timeIntervalSinceNow > 31536000 {
             issues.append("Cookie expiration exceeds 1 year (GDPR concern)")
-        }
-        
-        if isThirdParty && sameSitePolicy == "None" {
-            issues.append("Third-party cookie with SameSite=None")
         }
         
         return issues
@@ -211,7 +202,6 @@ enum CookieFilter: String, CaseIterable {
     case persistent = "Persistent Only"
     case secure = "Secure Only"
     case expired = "Expired"
-    case thirdParty = "Third-Party"
     case highRisk = "High Privacy Risk"
     case nonCompliant = "Non-Compliant"
     
@@ -227,8 +217,6 @@ enum CookieFilter: String, CaseIterable {
             return cookie.isSecure
         case .expired:
             return cookie.isExpired
-        case .thirdParty:
-            return cookie.isThirdParty
         case .highRisk:
             return cookie.privacyRisk == .high
         case .nonCompliant:

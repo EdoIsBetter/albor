@@ -447,7 +447,7 @@ struct AlborSecurityCheck {
     static func syncSettings(tabs: TabsController) throws {
         let defaults = UserDefaults.standard
         let folder = TabsController.defaultDirectory.appendingPathComponent("sync")
-        precondition(AlborFolderSync.allowedSettings.count == 37, "Review changes to the sync allowlist")
+        precondition(AlborFolderSync.allowedSettings.count == 38, "Review changes to the sync allowlist")
         let safe = AlborPrefs.Key.showNotesButton
         let local = [AlborPrefs.Key.touchIDBeforeFilling, AlborPrefs.Key.fillSignIns,
                      "albor.storageAccess.files.invalid|class.invalid", "albor.storageAccess.v2.default",

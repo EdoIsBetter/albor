@@ -66,9 +66,6 @@ struct PrivacySettingsView: View {
             Button("Clear Expired Cookies") {
                 clearExpiredCookies()
             }
-            Button("Clear Third-Party Cookies") {
-                clearThirdPartyCookies()
-            }
             Button("Clear High-Risk Cookies") {
                 clearHighRiskCookies()
             }
@@ -262,16 +259,6 @@ struct PrivacySettingsView: View {
     }
     
     // MARK: - Privacy-Compliant Actions
-    
-    private func clearThirdPartyCookies() {
-        isClearing = true
-        Task {
-            await cookieManager.deleteThirdPartyCookies()
-            await MainActor.run {
-                isClearing = false
-            }
-        }
-    }
     
     private func clearHighRiskCookies() {
         isClearing = true

@@ -218,8 +218,6 @@ struct AlborCoachStage: View {
     @State private var light = 1.0
     /// The light round a bar's edge: 0 as the arrow presses, 1 when it is back and gone.
     @State private var lap = 1.0
-    /// The same light round the card itself, once it is over.
-    @State private var farewell = 0.0
     /// A tab is in hand.
     @State private var carries = false
     /// The person's own pointer is there: the arrow makes way.
@@ -245,26 +243,22 @@ struct AlborCoachStage: View {
                     .animation(NookDesign.Motion.standard, value: makesWay)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
+            if coach.ended, let origin {
+                AlborEdgeDawn(size: window, start: CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2))
+                    .transition(.identity)
+            }
             AlborCoachCard(kind: kind)
                 .fixedSize()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0; place() }
                 .offset(x: origin?.x ?? 0, y: origin?.y ?? 0)
                 .opacity(ready ? 1 : 0)
                 .allowsHitTesting(ready && !coach.ended)   // over: the page under it is free again
-            if let origin, size != .zero {
-                AlborEdgeLight(edge: AlborGuideEdge(rect: CGRect(origin: origin, size: size), radius: NookDesign.Radius.page),
-                               start: CGPoint(x: origin.x + 56, y: origin.y + size.height), lap: farewell)
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
             if stops.indices.contains(stop), !coach.ended {
                 arrow(stops[stop]).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
         .task(id: kind) { await look() }
         .task(id: "\(ready) \(stops.count) \(coach.done) \(coach.ended)") { if ready, !coach.ended { await tour() } }
-        .onChange(of: coach.ended) { _, ended in
-            if !ended { farewell = 0 } else if !still { withAnimation(.timingCurve(0.45, 0.05, 0.35, 1, duration: AlborCoach.ending - 0.35).delay(0.1)) { farewell = 1 } }
-        }
         .onChange(of: window) { read(); place() }
         .onDisappear { coach.pointing = nil }
     }

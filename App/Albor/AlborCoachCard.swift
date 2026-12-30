@@ -217,7 +217,7 @@ final class AlborCoach {
         if done >= kind.steps.count { finish() }
     }
 
-    /// The tutorial is over: "All done", the light once round the card, and it goes by itself. Where a feature's
+    /// The tutorial is over: the card becomes a tick and goes by itself (AlborCoachEnding). Where a feature's
     /// lesson follows its tip, the lesson comes at once instead.
     private func finish() {
         guard let kind = card?.kind, !ended else { return }
@@ -230,13 +230,10 @@ final class AlborCoach {
                 .announcement: "\(kind.title). All done",
                 .priority: NSAccessibilityPriorityLevel.medium.rawValue,
             ])
-            try? await Task.sleep(for: .seconds(Self.ending))
+            try? await Task.sleep(for: .seconds(AlborCoachEnding.whole - 0.1))
             if !Task.isCancelled, self?.card?.kind == kind { self?.dismiss() }
         }
     }
-
-    /// The light's lap round the card, and a beat after it.
-    static let ending = 1.9
 
     /// A favourite was made, by hand or from the card.
     func madeFavourite(in window: UUID) {
@@ -571,12 +568,17 @@ struct AlborCoachCard: View {
     @AppStorage(AlborPrefs.Key.pinsPeek) private var pinsPeek = true
     @Environment(\.alborSpaceAccent) private var spaceAccent
     @FocusState private var focused: Bool
+    /// The tick's one beat, the light that leaves it, and its going.
+    @State private var swell = 1.0
+    @State private var pulse = 1.0
+    @State private var leaves = false
 
     private var coach: AlborCoach { .shared }
+    private var still: Bool { NookDesign.Motion.isReduced }
     private var done: Int { coach.done }
 
     var body: some View {
-        let shape = NookDesign.Radius.shape(NookDesign.Radius.page)
+        let shape = NookDesign.Radius.shape(NookDesign.Radius.page), ended = coach.ended
         VStack(alignment: .leading, spacing: 0) {
             AlborTeachScene(kind.scene, still: NookDesign.Motion.isReduced, held: coach.ended)
             Group {
@@ -617,41 +619,28 @@ struct AlborCoachCard: View {
                     .toggleStyle(.switch).controlSize(.small)
                     .padding(.top, 12)
                 }
-                ZStack(alignment: .leading) {
-                    if coach.ended {
-                        HStack(spacing: 6) {
-                            AlborIcon(.check, size: 16).foregroundStyle(NookDesign.Surface.good)
-                                .transition(NookDesign.Motion.isReduced ? .identity : .scale(scale: 0.3).combined(with: .opacity))
-                            Text("All done")
+                HStack(spacing: 8) {
+                    if !kind.isTried {
+                        Button(action: coach.accept) {
+                            Text(kind.button)
+                                .foregroundStyle(NookDesign.Surface.onAction(accent: spaceAccent))
+                                .padding(.horizontal, 16)
+                                .frame(height: 36)
+                                .background(NookDesign.Surface.action(accent: spaceAccent), in: NookDesign.Radius.shape(NookDesign.Radius.control))
+                                .contentShape(Rectangle())
                         }
-                        .frame(height: 36)
-                        .transition(NookDesign.Motion.isReduced ? .identity : .opacity)
-                    } else {
-                        HStack(spacing: 8) {
-                            if !kind.isTried {
-                                Button(action: coach.accept) {
-                                    Text(kind.button)
-                                        .foregroundStyle(NookDesign.Surface.onAction(accent: spaceAccent))
-                                        .padding(.horizontal, 16)
-                                        .frame(height: 36)
-                                        .background(NookDesign.Surface.action(accent: spaceAccent), in: NookDesign.Radius.shape(NookDesign.Radius.control))
-                                        .contentShape(Rectangle())
-                                }
-                            }
-                            if kind.isTip {
-                                Button(action: coach.dismiss) {
-                                    Text("Not now")
-                                        .foregroundStyle(NookDesign.Surface.glassSecondaryText)
-                                        .padding(.horizontal, kind.isTried ? 0 : 12)
-                                        .frame(height: 36)
-                                        .contentShape(Rectangle())
-                                }
-                            }
+                    }
+                    if kind.isTip {
+                        Button(action: coach.dismiss) {
+                            Text("Not now")
+                                .foregroundStyle(NookDesign.Surface.glassSecondaryText)
+                                .padding(.horizontal, kind.isTried ? 0 : 12)
+                                .frame(height: 36)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .transition(NookDesign.Motion.isReduced ? .identity : .opacity)
                     }
                 }
+                .buttonStyle(.plain)
                 .fontWeight(.semibold)
                 .padding(.top, 12)
             }
@@ -660,7 +649,26 @@ struct AlborCoachCard: View {
         }
         .padding(EdgeInsets(top: 10, leading: 10, bottom: 16, trailing: 10))   // scene radius 10 in a 20 card
         .frame(width: Self.width)
-        .background { glass(shape) }
+        // Over: its words blur away as the glass draws in, and the tick comes out of the same blur.
+        .blur(radius: ended && !still ? 14 : 0)
+        .scaleEffect(ended && !still ? 0.6 : 1)
+        .opacity(ended ? 0 : 1)
+        .animation(.easeOut(duration: 0.3), value: ended)
+        .accessibilityHidden(ended)
+        .background {
+            glass(NookDesign.Radius.shape(ended ? AlborCoachEnding.circle / 2 : NookDesign.Radius.page))
+                .frame(maxWidth: ended ? AlborCoachEnding.circle : .infinity, maxHeight: ended ? AlborCoachEnding.circle : .infinity)
+                .animation(still ? nil : AlborCoachEnding.morph, value: ended)
+                .opacity(leaves ? 0 : 1)
+        }
+        .background {
+            AlborDawnLight(size: CGSize(width: 340, height: 340), still: true)
+                .scaleEffect(0.45 + 0.8 * pulse)
+                .opacity(pulse < 1 ? 1 - pulse : 0)
+        }
+        .overlay { if ended { AlborCoachTick(leaves: leaves).transition(.identity) } }
+        .scaleEffect(swell)
+        .task(id: ended) { await end(ended) }
         .contentShape(shape)
         // Focus only when asked for (a click or Tab), so typing stays with the page.
         .focusable()
@@ -669,6 +677,25 @@ struct AlborCoachCard: View {
         .onKeyPress(.escape) { coach.dismiss(); return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(kind.title)
+    }
+
+    private func end(_ ended: Bool) async {
+        leaves = false; swell = 1; pulse = 1
+        guard ended else { return }
+        func wait(_ seconds: Double) async -> Bool {
+            try? await Task.sleep(for: .seconds(seconds))
+            return !Task.isCancelled
+        }
+        guard await wait(AlborCoachEnding.beat) else { return }
+        if !still {
+            pulse = 0
+            withAnimation(.easeOut(duration: 0.8)) { pulse = 1 }
+            withAnimation(.easeOut(duration: 0.13)) { swell = 1.12 }
+        }
+        guard await wait(0.13) else { return }
+        if !still { withAnimation(.spring(duration: 0.42, bounce: 0.3)) { swell = 1 } }
+        guard await wait(AlborCoachEnding.leaves - AlborCoachEnding.beat - 0.13) else { return }
+        withAnimation(.easeOut(duration: 0.24)) { leaves = true; if !still { swell = 0.85 } }
     }
 
     @ViewBuilder private func glass(_ shape: RoundedRectangle) -> some View {
